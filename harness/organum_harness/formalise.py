@@ -334,6 +334,43 @@ Each group has two or more members from different files. Use only names that occ
 are no such groups, reply with `[]`."""
 
 
+INSTRUCTION_1D = """You are formalising the observations in one paper as Lean 4, adding words to a library where it must.
+
+An observation `Organum.Obs σ π γ μ u` has five slots: its subject (what the value is about), its property
+(which quantity), its conditions (what the value depends on), its method (how it was obtained) and its source.
+The first four are typed by library classes: a type fills a slot because there is an instance for it
+(`instance : Organum.Subject T := ⟨⟩`, and likewise `Organum.Property`, `Organum.Conditions`,
+`Organum.ObsMethod`). `u` is the unit.
+
+The library has two parts: the core files, in full, and an index of the reading files (one line per word:
+module, name, kind, type, a line of documentation). Call `get_definitions` with qualified names to read any
+definition in full. A word is a type that fills a slot, or a named value of such a type.
+
+REUSE FIRST. Before you write a word, look in the index for one that means the same thing, whatever its name or
+slot class, and use it (`import Reading.<module>`) or extend it (a `structure` that `extends` it). Define a new
+word or type only when none fits, give every new type `deriving DecidableEq, Repr`, and put one line on why in
+its doc comment, a line starting `New because:`. If the paper's subject or property has no word, define it.
+Observation records are not words and need no such line.
+
+Write ONE Lean file, in a single ```lean code block, that starts with `import Organum` and then imports the
+reading files whose words you use. For each value the paper reports for a specific material (band gap,
+formation energy, magnetic moment, or any other quantity the library has a unit for), write an `Organum.Obs`
+record: the value as an integer `Organum.Qty` of a unit from the library (choose the power of ten so the value
+is a whole number, as the library's units take an exponent), with the four slots filled by words (`PUnit` is
+allowed only for a slot the paper says nothing about), the source, the kind (measurement, simulation, summary
+or copy) and what it was derived from. Name the paper in a list of `Organum.SourceEntry` (its arXiv number, and
+a locator such as the table or section the value is in). A `SourceEntry` has three fields, in this order:
+`source` (`⟨n⟩`, the number the records use), `name`, `locator`; so one entry is written
+`⟨⟨1⟩, "name", "locator"⟩`. Do not use `sorry`, `axiom` or `native_decide`.
+
+Items that you found in the paper but could not write (a quantity with no unit, a claim rather than an
+observation) are NOT written as Lean. List them in a doc comment at the end of the file, headed
+`/-! ## Not fitting`, one line per item starting with `- `, each with a short reason. If every item fit, write
+`- none`.
+
+Reply with the code block only."""
+
+
 def _json_block(text: str):
     import json
     m = re.findall(r"```(?:json)?\s*\n(.*?)```", text, re.S)
