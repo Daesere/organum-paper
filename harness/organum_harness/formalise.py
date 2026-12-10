@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+from types import SimpleNamespace as NS
 import subprocess
 import tempfile
 from pathlib import Path
@@ -80,6 +81,40 @@ def _call(client, model, msgs, max_tokens):
     return "".join(b.text for b in r.content if b.type == "text"), r.stop_reason, r.usage
 
 
+TOOL = {"name": "get_definitions",
+        "description": "Full Lean text of definitions of the reading library, by qualified name as written in the index "
+                       "(for example `Kirklin2015.Compound`). Returns each definition with its doc comment and the module to import.",
+        "input_schema": {"type": "object", "properties": {"names": {"type": "array", "items": {"type": "string"}}},
+                         "required": ["names"]}}
+MAX_TOOL_ROUNDS = 8
+
+
+def _converse(client, model, msgs, max_tokens, tool_fn=None):
+    """Like `_call`, but when `tool_fn` is given the model may call `get_definitions`; the tool exchanges are
+    appended to `msgs`. Returns (text, stop_reason, usage dict summed over the rounds, number of lookups)."""
+    tot = {"input_tokens": 0, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}
+    looked = 0
+    for rnd in range(MAX_TOOL_ROUNDS + 1):
+        kw = dict(model=model, max_tokens=max_tokens, messages=msgs, cache_control={"type": "ephemeral"})
+        if tool_fn and rnd < MAX_TOOL_ROUNDS:
+            kw["tools"] = [TOOL]
+        with client.messages.stream(**kw) as st:
+            r = st.get_final_message()
+        for k in tot:
+            tot[k] += getattr(r.usage, k, 0) or 0
+        text = "".join(b.text for b in r.content if b.type == "text")
+        uses = [b for b in r.content if b.type == "tool_use"]
+        if r.stop_reason != "tool_use" or not uses:
+            return text, r.stop_reason, NS(**tot), looked
+        msgs.append({"role": "assistant", "content": [
+            ({"type": "text", "text": b.text} if b.type == "text" else {"type": "tool_use", "id": b.id, "name": b.name, "input": b.input})
+            for b in r.content if b.type in ("text", "tool_use")]})
+        msgs.append({"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": b.id, "content": tool_fn(list(b.input.get("names", [])))} for b in uses]})
+        looked += len(uses)
+    return text, r.stop_reason, NS(**tot), looked
+
+
 _ARXIV = re.compile(r"\b(\d{4}\.\d{4,5})(?:v\d+)?\b")
 _LOC = re.compile(r"\b((?i:tables?|figs?\.?|figures?|eqs?\.?|equations?|appendix|sec(?:tion|s)?\.?)|§)\s*"
                   r"([A-Z]?[0-9]+(?:\.[0-9]+)*[a-z]?|[IVXLC]+\b|[A-Z]\b)")
@@ -127,7 +162,8 @@ def source_check(sources: list[dict], obs: list[dict], paper_text: str) -> list[
 
 def formalise(paper_text: str, library_text: str, package: Path, client, *, model: str = reader.HAIKU,
               max_repairs: int = 3, max_tokens: int = MAX_OUTPUT, lean_path: str | None = None,
-              instruction: str | None = None, words: bool = False) -> dict:
+              instruction: str | None = None, words: bool = False, index_text: str | None = None,
+              tool_fn=None) -> dict:
     """The loop. `attempts` holds, per call, the reply, whether it compiled, the compiler output and the
     tokens used. A reply cut off at `max_tokens` is not compiled: the same request is sent again (up to
     `MAX_TRUNCATION_RETRIES` times in a row) and that does not count as a repair. `ok` is whether the
@@ -135,10 +171,13 @@ def formalise(paper_text: str, library_text: str, package: Path, client, *, mode
     is run on them; its failures are reported, they do not trigger a repair. With `words=True` (a defining
     source, `instruction=WORDS_INSTRUCTION`) no records are read back."""
     msgs = reader.build_messages(instruction or INSTRUCTION, paper_text, library_text)
+    if index_text is not None:       # the reading files as an index, after the core library
+        body = msgs[0]["content"]
+        msgs[0]["content"] = body.replace("</library>", "</library>\n\n<index>\n" + index_text + "\n</index>", 1)
     attempts, repairs, trunc_run = [], 0, 0
     while True:
-        text, stop, u = _call(client, model, msgs, max_tokens)
-        rec = {"attempt": len(attempts), "reply": text, "stop_reason": stop, "truncated": stop == "max_tokens",
+        text, stop, u, looked = _converse(client, model, msgs, max_tokens, tool_fn)
+        rec = {"attempt": len(attempts), "reply": text, "stop_reason": stop, "truncated": stop == "max_tokens", "lookups": looked,
                "input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
                "cache_write_tokens": getattr(u, "cache_creation_input_tokens", 0) or 0,
                "cache_read_tokens": getattr(u, "cache_read_input_tokens", 0) or 0}
@@ -218,6 +257,68 @@ definitions (as `<module>:<qualified name>`) that cover it, or write GAP if no d
 structure, conditions, method, band gap, formation energy, magnetic moment. A definition covers a topic only if
 it defines that topic itself, not if it merely mentions it. Reply with a JSON object in a single ```json code
 block mapping each topic to a list of names (empty list for GAP)."""
+
+
+INSTRUCTION_1C = """You are formalising the observations in one paper as Lean 4, against the library below.
+
+The library has two parts: the core files, in full, and an index of the reading files written so far (one line
+per word: module, name, kind, type, a line of documentation). The index lists words, not their definitions: call
+`get_definitions` with qualified names to read any definition in full before you use it.
+
+Write ONE Lean file, in a single ```lean code block, that starts with `import Organum` and then imports the
+reading files whose words you use (`import Reading.<module>`, the module is the first column of the index). For
+each value the paper reports for a specific material (band gap, formation energy, magnetic moment, or any other
+quantity the library has a unit for), write an `Organum.Obs` record: the value as an integer `Organum.Qty` of a
+unit from the library (choose the power of ten so the value is a whole number, as the library's units take an
+exponent), the source, the kind (measurement, simulation, summary or copy) and what it was derived from. State
+the material and the conditions of every record with words from the library: the record's conditions are a
+structure or tuple whose fields are library words (plain whole numbers only for a quantity the library has no
+word for, such as a temperature). If the library has no word for the material or for a condition of a value, do
+not write the record: list it under Not fitting and name the missing word. Name the paper in a list of
+`Organum.SourceEntry` (its arXiv number, and a locator such as the table or section the value is in). A
+`SourceEntry` has three fields, in this order: `source` (`⟨n⟩`, the number the records use), `name`, `locator`;
+so one entry is written `⟨⟨1⟩, "name", "locator"⟩`. Do not redefine library words. Do not use `sorry`, `axiom`
+or `native_decide`.
+
+Items that you found in the paper but could not write against the library (a quantity with no unit, a condition
+the library has no word for, a claim rather than an observation) are NOT written as Lean. List them in a doc
+comment at the end of the file, headed `/-! ## Not fitting`, one line per item starting with `- `, each with a
+short reason. If every item fit, write `- none`.
+
+Reply with the code block only."""
+
+WORDS_INSTRUCTION_1C = """You are writing the defining words of a field as Lean 4, against the library below, from one source text.
+
+The library has two parts: the core files, in full, and an index of the reading files written so far (one line
+per word: module, name, kind, type, a line of documentation). Call `get_definitions` with qualified names to read
+any definition in full.
+
+Write ONE Lean file, in a single ```lean code block, that starts with `import Organum`. Write only what the
+source itself defines or explains, for these topics: materials (what a material or compound is), structure
+(crystal structure, cell, sites), conditions (what a reported value depends on, such as functional, spin
+treatment, correction scheme, temperature), method (how a value is computed or measured), and the three
+properties band gap, formation energy and magnetic moment. A word is a definition (a `structure`, `inductive` or
+`def`) with a readable name and a doc comment that says in plain language what it is and names the passage of
+the source that defines it. REUSE an existing word whenever one fits: import its file (`import Reading.<module>`)
+and use it, and do not write a second definition of it. Define a NEW word only when no existing word fits, and
+give one line on why in its doc comment, a line starting `New because:`. Write no observation records and no
+values for specific materials. Do not use `sorry`, `axiom` or `native_decide`.
+
+Things in the source that you could not write as a definition (an equation with no library words to state it
+in, a claim rather than a definition) are NOT written as Lean. List them in a doc comment at the end of the
+file, headed `/-! ## Not fitting`, one line per item starting with `- `, each with a short reason. If every
+item fit, write `- none`.
+
+Reply with the code block only."""
+
+DETECT_INSTRUCTION_1C = """Below are Lean files, each marked `-- FILE: Reading/<module>.lean`. Find definitions in
+DIFFERENT files that define the same thing under different words. The members of a group must have the same type
+(the same fields, constructors or signature) and mean the same thing: do not group things that merely sound alike.
+
+Reply with a JSON list in a single ```json code block, one object per group:
+{"concept": "<plain-language name>", "members": ["<module>:<fully qualified Lean name>", ...], "reason": "<one line saying why they mean the same>"}
+Each group has two or more members from different files. Use only names that occur in the files. If there
+are no such groups, reply with `[]`."""
 
 
 def _json_block(text: str):

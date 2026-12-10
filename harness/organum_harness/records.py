@@ -99,3 +99,97 @@ def extract(src: str, package: Path, lean_path: str | None = None, timeout: int 
             srcrecs.append(d)
     err = out[:2000] if "error" in out and not recs and not srcrecs else None
     return {"obs": recs, "sources": srcrecs, "error": err}
+
+
+_TYPEINFO = """
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  for (n, ci) in env.constants.map₂.toList do
+    if n.isInternal then continue
+    let isObs := ci.type.getAppFn.isConstOf ``Organum.Obs
+    let isList := ci.type.isAppOf ``List && ci.type.getAppArgs[0]!.getAppFn.isConstOf ``Organum.Obs
+    if isObs || isList then
+      let obsT := if isObs then ci.type else ci.type.getAppArgs[0]!
+      let alpha := obsT.getAppArgs[0]!
+      let mut work : Array Name := alpha.getUsedConstants
+      let mut seen : Array Name := #[]
+      let mut fuel := 400
+      while !work.isEmpty && fuel > 0 do
+        fuel := fuel - 1
+        let c := work.back!
+        work := work.pop
+        if seen.contains c then continue
+        seen := seen.push c
+        if (env.getModuleIdxFor? c).isNone then
+          match env.find? c with
+          | some (.inductInfo iv) =>
+            for k in iv.ctors do
+              if let some ki := env.find? k then work := work ++ ki.type.getUsedConstants
+          | some (.defnInfo dv) => work := work ++ dv.value.getUsedConstants ++ dv.type.getUsedConstants
+          | _ => pure ()
+      let rd := seen.filter fun c => match env.getModuleIdxFor? c with
+        | some i => (`Reading).isPrefixOf (env.header.moduleNames[i.toNat]!)
+        | none => false
+      let own := seen.filter fun c => (env.getModuleIdxFor? c).isNone
+      logInfo m!"OBSTYPE {n} R: {rd.toList} O: {own.toList}"
+"""
+
+_REUSE = """
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let mut used : Array Name := #[]
+  for (n, ci) in env.constants.map₂.toList do
+    if n.isInternal then continue
+    let cs := ci.type.getUsedConstants ++ (ci.value?.map (·.getUsedConstants)).getD #[]
+    for c in cs do
+      if let some i := env.getModuleIdxFor? c then
+        let m := env.header.moduleNames[i.toNat]!
+        if (`Reading).isPrefixOf m && !used.contains c then used := used.push c
+  for c in used.toList do
+    let m := env.header.moduleNames[(env.getModuleIdxFor? c).get!.toNat]!
+    logInfo m!"REUSE {m} {c}"
+"""
+
+
+def type_info(src: str, package: Path, lean_path: str | None = None, timeout: int = 600) -> dict:
+    """For each observation constant (or list of them) of a compiled file: the constants of the Reading library
+    and the file's own constants that its conditions type reaches (own structures are expanded to their fields)."""
+    out = _lean(src + _TYPEINFO, package, lean_path, timeout)
+    res = {}
+    for m in re.finditer(r"OBSTYPE (\S+) R: \[(.*?)\] O: \[(.*?)\]", out, re.S):
+        split = lambda t: [x.strip() for x in t.split(",") if x.strip()]
+        res[m.group(1)] = {"reading": split(m.group(2)), "own": split(m.group(3))}
+    return res
+
+
+def reuse(src: str, package: Path, lean_path: str | None = None, timeout: int = 600) -> list[tuple[str, str]]:
+    """(module, constant) of every Reading-library constant that the file's own declarations use."""
+    out = _lean(src + _REUSE, package, lean_path, timeout)
+    return sorted(set(re.findall(r"REUSE (\S+) (\S+)", out)))
+
+
+def signatures(src: str, names: list[str], package: Path, lean_path: str | None = None, timeout: int = 600) -> dict:
+    """The type of each named constant (for an inductive or structure: its constructors' types), as printed by Lean."""
+    lst = ", ".join("`" + n for n in names)
+    code = f"""
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  for n in [{lst}] do
+    match env.find? n with
+    | some (.inductInfo iv) =>
+      for k in iv.ctors do
+        if let some ki := env.find? k then logInfo m!"SIG {{n}} ::: {{k}} : {{ki.type.dbgToString}}"
+    | some ci => logInfo m!"SIG {{n}} ::: : {{ci.type.dbgToString}}"
+    | none => logInfo m!"SIG {{n}} ::: MISSING"
+"""
+    out = _lean(src + code, package, lean_path, timeout)
+    res: dict = {}
+    for m in re.finditer(r"SIG (\S+) ::: ([^\n]*)", out):
+        res.setdefault(m.group(1), []).append(m.group(2).strip())
+    return res
