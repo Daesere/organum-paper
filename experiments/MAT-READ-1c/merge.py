@@ -1,4 +1,4 @@
-"""MAT-READ-1c: merging duplicate definitions across the reading library files, with a stricter gate than 1b.
+"""MAT-READ-1c: merging duplicate WORDS (values and functions, never types) across the reading library files, with a stricter gate than 1b.
 
 A member is replaced only if (1) the model gave a one-line reason that the group means one thing, (2) the member has
 exactly the same type as the kept definition (Lean's printed type, or the constructors' types for a structure or
@@ -88,7 +88,9 @@ def index_lines(lib, layer):
             if d["kind"] in ("theorem", "lemma"):
                 continue
             sig = d["sig"] if d["kind"] not in ("structure", "inductive", "class") else "Type"
-            rows.append(f"Reading.{e['module']} | {d['name']} | {d['kind']} | {sig} | {d['doc']}")
+            slot = (e.get("slots") or {}).get(d["name"])
+            kind = d["kind"] + (f" [fills {slot}]" if slot else "")
+            rows.append(f"Reading.{e['module']} | {d['name']} | {kind} | {sig} | {d['doc']}")
     return "\n".join(rows)
 
 
@@ -146,6 +148,11 @@ def detect(client, lib):
             if len(cand) == 1:
                 mem.append((mod, cand[0]))
         mem = list(dict.fromkeys(mem))
+        kinds = {n: k for m_ in lib.modules() for n, k in decls(lib.text(m_))}
+        sigs = {d["name"]: d["sig"] for m_ in lib.modules() for d in spans(lib.text(m_))}
+        if any(kinds.get(n) in ("structure", "inductive", "class") or (kinds.get(n) == "abbrev" and "Type" in sigs.get(n, ""))
+               for _, n in mem):
+            dropped.append({**g, "why dropped": "names a type"}); continue
         if len({m for m, _ in mem}) >= 2 and str(g.get("reason", "")).strip():
             groups.append({"concept": g.get("concept", ""), "reason": g.get("reason", ""), "members": mem})
         else:

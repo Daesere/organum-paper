@@ -34,12 +34,19 @@ namespace OrganumCheck
 class MR (α : Type) where r : α → String
 instance (priority := low) {α : Type} : MR α := ⟨fun _ => "?"⟩
 instance {α : Type} [Repr α] : MR α := ⟨fun a => toString (repr a)⟩
-def dumpObs {α : Type} {u : Organum.U} [MR α] (name : String) (o : Organum.Obs α u) : IO Unit :=
+def dumpObs {σ π γ μ : Type} [Organum.Subject σ] [Organum.Property π] [Organum.Conditions γ]
+    [Organum.ObsMethod μ] {u : Organum.U} [MR σ] [MR π] [MR γ] [MR μ] (name : String)
+    (o : Organum.Obs σ π γ μ u) : IO Unit :=
   IO.println (Lean.Json.compress (Lean.Json.mkObj [("t", "obs"), ("name", name), ("id", o.id.id),
-    ("feat", MR.r o.feat), ("v", Lean.toJson o.value.v), ("mant", Lean.toJson u.mantissa), ("exp", Lean.toJson u.exp10),
+    ("subject", MR.r o.subject), ("property", MR.r o.property), ("conditions", MR.r o.conditions),
+    ("method", MR.r o.method),
+    ("feat", MR.r o.subject ++ " | " ++ MR.r o.property ++ " | " ++ MR.r o.conditions ++ " | " ++ MR.r o.method),
+    ("v", Lean.toJson o.value.v), ("mant", Lean.toJson u.mantissa), ("exp", Lean.toJson u.exp10),
     ("dim", toString (repr u.dim)), ("source", o.source.id), ("kind", toString (repr o.kind)),
     ("derived", Lean.toJson (o.derivedFrom.map (·.id)))]))
-def dumpObsList {α : Type} {u : Organum.U} [MR α] (name : String) (l : List (Organum.Obs α u)) : IO Unit :=
+def dumpObsList {σ π γ μ : Type} [Organum.Subject σ] [Organum.Property π] [Organum.Conditions γ]
+    [Organum.ObsMethod μ] {u : Organum.U} [MR σ] [MR π] [MR γ] [MR μ] (name : String)
+    (l : List (Organum.Obs σ π γ μ u)) : IO Unit :=
   (List.range l.length).forM fun i => match l[i]? with
     | some o => dumpObs (name ++ "[" ++ toString i ++ "]") o
     | none => pure ()
@@ -193,3 +200,58 @@ run_cmd do
     for m in re.finditer(r"SIG (\S+) ::: ([^\n]*)", out):
         res.setdefault(m.group(1), []).append(m.group(2).strip())
     return res
+
+
+_SLOTS = """
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let tag (e : Expr) : String :=
+    match e.getAppFn with
+    | .const c _ =>
+      match env.getModuleIdxFor? c with
+      | some i => s!"{env.header.moduleNames[i.toNat]!}:{c}"
+      | none => s!"own:{c}"
+    | _ => "?"
+  for (n, ci) in env.constants.map₂.toList do
+    if n.isInternal then continue
+    let isObs := ci.type.getAppFn.isConstOf ``Organum.Obs
+    let isList := ci.type.isAppOf ``List && ci.type.getAppArgs[0]!.getAppFn.isConstOf ``Organum.Obs
+    if isObs || isList then
+      let t := if isObs then ci.type else ci.type.getAppArgs[0]!
+      let a := t.getAppArgs
+      logInfo m!"SLOTS {n} S={tag a[0]!} P={tag a[1]!} C={tag a[2]!} M={tag a[3]!}"
+"""
+
+_SLOTWORDS = """
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  for (n, ci) in env.constants.map₂.toList do
+    if n.isInternal then continue
+    for (cls, nm) in [(``Organum.Subject, "subject"), (``Organum.Property, "property"),
+                      (``Organum.Conditions, "conditions"), (``Organum.ObsMethod, "method")] do
+      if ci.type.getAppFn.isConstOf cls then
+        match ci.type.getAppArgs[0]!.getAppFn with
+        | .const c _ => logInfo m!"SLOTWORD {nm} {c}"
+        | _ => pure ()
+"""
+
+
+def slot_types(src: str, package: Path, lean_path: str | None = None, timeout: int = 600) -> dict:
+    """For each observation constant (or list of them): where the type of each slot comes from, as
+    `own:<name>` (declared in the file), `Reading.<module>:<name>` (the reading library) or
+    `<other module>:<name>` (the core library)."""
+    out = _lean(src + _SLOTS, package, lean_path, timeout)
+    res = {}
+    for m in re.finditer(r"SLOTS (\S+) S=(\S+) P=(\S+) C=(\S+) M=(\S+)", out):
+        res[m.group(1)] = dict(zip("SPCM", m.groups()[1:]))
+    return res
+
+
+def slot_words(src: str, package: Path, lean_path: str | None = None, timeout: int = 600) -> list[tuple[str, str]]:
+    """(slot, type) for every instance of a slot class declared in the file."""
+    out = _lean(src + _SLOTWORDS, package, lean_path, timeout)
+    return sorted(set(re.findall(r"SLOTWORD (\w+) (\S+)", out)))

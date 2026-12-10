@@ -259,61 +259,74 @@ it defines that topic itself, not if it merely mentions it. Reply with a JSON ob
 block mapping each topic to a list of names (empty list for GAP)."""
 
 
-INSTRUCTION_1C = """You are formalising the observations in one paper as Lean 4, against the library below.
+INSTRUCTION_1C = """You are formalising the observations in one paper as Lean 4, against a frozen library.
 
-The library has two parts: the core files, in full, and an index of the reading files written so far (one line
-per word: module, name, kind, type, a line of documentation). The index lists words, not their definitions: call
-`get_definitions` with qualified names to read any definition in full before you use it.
+An observation `Organum.Obs σ π γ μ u` has five slots: its subject (what the value is about), its property
+(which quantity), its conditions (what the value depends on), its method (how it was obtained) and its source.
+The first four are typed by library classes: a type fills a slot because the library has an instance for it
+(`Organum.Subject`, `Organum.Property`, `Organum.Conditions`, `Organum.ObsMethod`). `u` is the unit.
+
+The library has two parts: the core files, in full, and an index of the reading files (one line per word:
+module, name, kind, type, a line of documentation). Call `get_definitions` with qualified names to read any
+definition in full. The library is FROZEN: define no `structure`, `inductive`, `class`, `abbrev` or `instance`
+of your own.
 
 Write ONE Lean file, in a single ```lean code block, that starts with `import Organum` and then imports the
 reading files whose words you use (`import Reading.<module>`, the module is the first column of the index). For
 each value the paper reports for a specific material (band gap, formation energy, magnetic moment, or any other
 quantity the library has a unit for), write an `Organum.Obs` record: the value as an integer `Organum.Qty` of a
 unit from the library (choose the power of ten so the value is a whole number, as the library's units take an
-exponent), the source, the kind (measurement, simulation, summary or copy) and what it was derived from. State
-the material and the conditions of every record with words from the library: the record's conditions are a
-structure or tuple whose fields are library words (plain whole numbers only for a quantity the library has no
-word for, such as a temperature). If the library has no word for the material or for a condition of a value, do
-not write the record: list it under Not fitting and name the missing word. Name the paper in a list of
-`Organum.SourceEntry` (its arXiv number, and a locator such as the table or section the value is in). A
-`SourceEntry` has three fields, in this order: `source` (`⟨n⟩`, the number the records use), `name`, `locator`;
-so one entry is written `⟨⟨1⟩, "name", "locator"⟩`. Do not redefine library words. Do not use `sorry`, `axiom`
-or `native_decide`.
+exponent), with the four slots filled by library types and values built from library words (`PUnit` is allowed
+only for a slot the paper says nothing about), the source, the kind (measurement, simulation, summary or copy)
+and what it was derived from. If the library has no word for the subject, property, conditions or method of a
+value, do not write the record: list it under Not fitting, naming the slot and the missing word. Name the paper
+in a list of `Organum.SourceEntry` (its arXiv number, and a locator such as the table or section the value is
+in). A `SourceEntry` has three fields, in this order: `source` (`⟨n⟩`, the number the records use), `name`,
+`locator`; so one entry is written `⟨⟨1⟩, "name", "locator"⟩`. Do not use `sorry`, `axiom` or `native_decide`.
 
-Items that you found in the paper but could not write against the library (a quantity with no unit, a condition
-the library has no word for, a claim rather than an observation) are NOT written as Lean. List them in a doc
-comment at the end of the file, headed `/-! ## Not fitting`, one line per item starting with `- `, each with a
-short reason. If every item fit, write `- none`.
+Items that you found in the paper but could not write against the library (a quantity with no unit, a slot with
+no library word, a claim rather than an observation) are NOT written as Lean. List them in a doc comment at the
+end of the file, headed `/-! ## Not fitting`, one line per item starting with `- `, each with a short reason. If
+every item fit, write `- none`.
 
 Reply with the code block only."""
 
-WORDS_INSTRUCTION_1C = """You are writing the defining words of a field as Lean 4, against the library below, from one source text.
+WORDS_INSTRUCTION_1C = """You are writing the defining words of a field as Lean 4, from one source text, for a library of
+observations.
+
+An observation `Organum.Obs σ π γ μ u` has five slots: its subject (what the value is about), its property
+(which quantity), its conditions (what the value depends on), its method (how it was obtained) and its source.
+The first four are typed by library classes: a type fills a slot by an instance, written
+`instance : Organum.Subject T := ⟨⟩` (and likewise `Organum.Property`, `Organum.Conditions`,
+`Organum.ObsMethod`). A WORD is a type that fills a slot, or a named value of such a type (a `def`). Define only
+words, and give every type `deriving DecidableEq, Repr`. Every word has a doc comment that says in plain
+language what it is and names the passage of the source that defines it.
 
 The library has two parts: the core files, in full, and an index of the reading files written so far (one line
 per word: module, name, kind, type, a line of documentation). Call `get_definitions` with qualified names to read
 any definition in full.
 
-Write ONE Lean file, in a single ```lean code block, that starts with `import Organum`. Write only what the
-source itself defines or explains, for these topics: materials (what a material or compound is), structure
-(crystal structure, cell, sites), conditions (what a reported value depends on, such as functional, spin
-treatment, correction scheme, temperature), method (how a value is computed or measured), and the three
-properties band gap, formation energy and magnetic moment. A word is a definition (a `structure`, `inductive` or
-`def`) with a readable name and a doc comment that says in plain language what it is and names the passage of
-the source that defines it. REUSE an existing word whenever one fits: import its file (`import Reading.<module>`)
-and use it, and do not write a second definition of it. Define a NEW word only when no existing word fits, and
-give one line on why in its doc comment, a line starting `New because:`. Write no observation records and no
-values for specific materials. Do not use `sorry`, `axiom` or `native_decide`.
+Write ONE Lean file, in a single ```lean code block, that starts with `import Organum`. The first source that
+needs a type for a slot creates it. Later sources must USE that type (`import Reading.<module>`) or EXTEND it (a
+`structure` that `extends` it, or a new type that wraps it). Define a new type for a slot that already has one
+only when the existing one cannot be used or extended, and say why in one line in its doc comment, a line
+starting `New because:`. Write only what the source itself defines or explains, about subjects (materials,
+compounds, crystal structures, sites), properties (band gap, formation energy, magnetic moment), conditions
+(functional, spin treatment, correction scheme, temperature) and methods (how a value is computed or
+measured). Write no observation records and no values for specific materials. Do not use `sorry`, `axiom` or
+`native_decide`.
 
-Things in the source that you could not write as a definition (an equation with no library words to state it
-in, a claim rather than a definition) are NOT written as Lean. List them in a doc comment at the end of the
-file, headed `/-! ## Not fitting`, one line per item starting with `- `, each with a short reason. If every
-item fit, write `- none`.
+Things in the source that you could not write as a word are NOT written as Lean. List them in a doc comment at
+the end of the file, headed `/-! ## Not fitting`, one line per item starting with `- `, each with a short
+reason. If every item fit, write `- none`.
 
 Reply with the code block only."""
 
-DETECT_INSTRUCTION_1C = """Below are Lean files, each marked `-- FILE: Reading/<module>.lean`. Find definitions in
-DIFFERENT files that define the same thing under different words. The members of a group must have the same type
-(the same fields, constructors or signature) and mean the same thing: do not group things that merely sound alike.
+DETECT_INSTRUCTION_1C = """Below are Lean files of words, each marked `-- FILE: Reading/<module>.lean`. Find named
+VALUES and functions (`def`s that are not types) in DIFFERENT files that define the same thing under different
+words. Never group types (`structure`, `inductive`, `class`, or an `abbrev` that is a type): types are not
+merged. The members of a group must have the same type (the same signature) and mean the same thing: do not
+group things that merely sound alike.
 
 Reply with a JSON list in a single ```json code block, one object per group:
 {"concept": "<plain-language name>", "members": ["<module>:<fully qualified Lean name>", ...], "reason": "<one line saying why they mean the same>"}
