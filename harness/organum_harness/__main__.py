@@ -21,6 +21,7 @@ def main(argv=None) -> int:
     c.add_argument("--fraction", type=float, required=True)
     c.add_argument("--seed", type=int, required=True)
     c.add_argument("--data-version", required=True)
+    c.add_argument("--level", default="9/10", help="k/n: the band must cover k of n")
     c.add_argument("--out", type=Path, required=True)
     k = sub.add_parser("check", help="check an answer by compiling it")
     k.add_argument("--out", type=Path, required=True)
@@ -36,7 +37,8 @@ def main(argv=None) -> int:
         g = core.fix_groups(rows, a.group_by.split(","))
         d = core.draw(g, a.fraction, a.seed)
         src = {int(k): (v["name"], v["locator"]) for k, v in json.loads(a.sources.read_text()).items()}
-        core.write_challenge(a.out, rows, g, d, a.unit, a.data_version, src)
+        level = tuple(int(x) for x in a.level.split("/"))
+        core.write_challenge(a.out, rows, g, d, a.unit, a.data_version, src, level)
         print((a.out / "public" / "draw.json").read_text(), end="")
         return 0
     if a.cmd == "check":

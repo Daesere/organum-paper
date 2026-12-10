@@ -80,27 +80,35 @@ def fix_groups(rows: list[Row], by: list[str]) -> Groups:
 
 @dataclass(frozen=True)
 class Draw:
-    """Which cases are hidden. Seeded from the groups' digest and `seed`, so it is reproducible
-    and cannot be made before the groups are fixed."""
+    """Which cases are withheld, and which withheld case is hidden. Seeded from the groups'
+    digest and `seed`, so it is reproducible and cannot be made before the groups are fixed."""
     seed: int
     groups_digest: str
     fraction: float
-    hidden: dict[str, list[int]] = field(default_factory=dict)
+    withheld: dict[str, list[int]] = field(default_factory=dict)
+    hidden: dict[str, int] = field(default_factory=dict)
 
     def hidden_ids(self) -> set[int]:
-        return {i for v in self.hidden.values() for i in v}
+        return set(self.hidden.values())
+
+    def withheld_ids(self) -> set[int]:
+        return {i for v in self.withheld.values() for i in v}
 
 
 def draw(groups: Groups, fraction: float, seed: int) -> Draw:
-    """Hide `round(fraction * n)` cases of each group of size n, keeping at least one revealed."""
+    """Withhold `round(fraction * n)` cases of each group of size n, keeping at least one
+    revealed, then hide one withheld case of each group, each equally likely. The other withheld
+    cases are the calibration cases."""
     if not 0 < fraction < 1:
         raise ValueError("fraction must be strictly between 0 and 1")
     rng = random.Random(f"{groups.digest}:{seed}")
-    hidden = {}
+    withheld, hidden = {}, {}
     for key, ids in groups.members.items():
         k = min(round(fraction * len(ids)), len(ids) - 1)
-        hidden[key] = sorted(rng.sample(ids, k))
-    return Draw(seed, groups.digest, fraction, hidden)
+        withheld[key] = sorted(rng.sample(ids, k))
+        if withheld[key]:
+            hidden[key] = rng.choice(withheld[key])
+    return Draw(seed, groups.digest, fraction, withheld, hidden)
 
 
 def _lean_obs(r: Row, names: list[str]) -> str:
@@ -118,54 +126,82 @@ def _lean_str(x: str) -> str:
     return json.dumps(x, ensure_ascii=False)
 
 
+def _lean_case(r: Row, names: list[str]) -> str:
+    feat = ", ".join(f"{k} := {r.feat[k]}" for k in names)
+    return f"(({{ {feat} }} : Challenge.Feat), ({r.value} : Int))"
+
+
 def write_challenge(out: Path, rows: list[Row], groups: Groups, d: Draw, unit: str,
-                    data_version: str, sources: dict[int, tuple[str, str]]) -> None:
+                    data_version: str, sources: dict[int, tuple[str, str]],
+                    level: tuple[int, int] = (9, 10)) -> None:
     """Write `public/Challenge.lean` and `public/draw.json` (for the reasoner) and
-    `private/hidden.json` (for the environment only). `sources` names every source number:
-    number -> (name, locator)."""
+    `private/withheld.json` (for the environment only). `sources` names every source number:
+    number -> (name, locator). `level` is `(k, n)`: the band must cover k of n."""
     if d.groups_digest != groups.digest:
         raise ValueError("the draw was not made on these groups")
+    k, n = level
+    if not 0 <= k <= n or n <= 0:
+        raise ValueError(f"level {k} of {n} is not 0 <= k <= n with n > 0")
     unnamed = sorted({r.source for r in rows} - set(sources))
     if unnamed:
         raise ValueError(f"source numbers with no entry in the source table: {unnamed}")
     names = sorted(rows[0].feat)
-    for n in names:
-        if not NAME.match(n):
-            raise ValueError(f"feature name {n!r} is not a plain Lean identifier")
-    hid = d.hidden_ids()
-    shown = [r for r in sorted(rows, key=lambda r: r.id) if r.id not in hid]
-    hidden = [r for r in sorted(rows, key=lambda r: r.id) if r.id in hid]
+    for nm in names:
+        if not NAME.match(nm):
+            raise ValueError(f"feature name {nm!r} is not a plain Lean identifier")
+    wid = d.withheld_ids()
+    by_id = {r.id: r for r in rows}
+    shown = [r for r in sorted(rows, key=lambda r: r.id) if r.id not in wid]
+    revealed = {key: [i for i in ids if i not in wid] for key, ids in groups.members.items()}
     report = {"data version": data_version, "seed": d.seed, "fraction": d.fraction,
               "groups digest": groups.digest, "grouped by": list(groups.by),
-              "groups": {k: {"size": len(v), "hidden": len(d.hidden[k])} for k, v in groups.members.items()},
-              "revealed": len(shown), "hidden": len(hidden), "hidden ids": sorted(hid)}
+              "level": {"k": k, "n": n}, "hypothesis": "uniformAmongWithheld",
+              "groups": {key: {"size": len(ids), "revealed": revealed[key],
+                               "withheld": len(d.withheld[key])}
+                         for key, ids in groups.members.items()},
+              "revealed": len(shown), "withheld": len(wid), "hidden": len(d.hidden)}
     pub, priv = out / "public", out / "private"
     pub.mkdir(parents=True, exist_ok=True)
     priv.mkdir(parents=True, exist_ok=True)
     used = sorted({r.source for r in rows})
     table = ",\n  ".join(f"{{ source := ⟨{i}⟩, name := {_lean_str(sources[i][0])}, "
                           f"locator := {_lean_str(sources[i][1])} }}" for i in used)
-    gdraw = ", ".join(f"⟨{len(v)}, {len(d.hidden[k])}⟩" for k, v in groups.members.items())
+    gdraw = ",\n  ".join(f"⟨{_lean_str(key)}, [{', '.join(map(str, revealed[key]))}], "
+                         f"{len(d.withheld[key])}⟩" for key in groups.members)
     lines = ["import Organum", "", "/-!", "# Challenge", "",
-             "Fill the blank: `def explain : Challenge.Blank := _`, in `Answer.lean`.",
-             "It is scored by its sum of absolute errors on the hidden cases.", "",
+             "In `Answer.lean`, give `def predictor : Challenge.Blank` and, optionally,",
+             "`def width : Challenge.Width`. The environment builds the band from them and the",
+             "withheld cases through a theorem whose premise is `Challenge.hypothesis`, and",
+             "scores it by interval score on the hidden cases.", "",
              "## The draw, as reported by the environment", "", "```",
              *json.dumps(report, indent=1, sort_keys=True).splitlines(), "```", "-/", "",
              "namespace Challenge", "", "/-- The conditions of a case. -/", "structure Feat where",
-             *[f"  {n} : Int" for n in names], "  deriving Repr", "",
+             *[f"  {nm} : Int" for nm in names], "  deriving Repr", "",
              "/-- The unit of every value. -/", f"def unit : Organum.U := {unit}", "",
-             "/-- The statement, with its blank: an answer is a term of this type. -/",
+             "/-- The statement, with its blank: a predictor is a term of this type. -/",
              "abbrev Blank : Type := Feat → Organum.Qty unit", "",
-             "/-- How the hidden results were drawn: groups fixed first, then the draw. -/",
-             f"def draw : Organum.Draw := ⟨{_lean_str(groups.digest)}, {d.seed}, [{gdraw}]⟩", "",
+             "/-- An optional width: the band at `x` is scaled by `width x` (`0` counts as `1`). -/",
+             "abbrev Width : Type := Feat → Nat", "",
+             f"/-- The level: the band must cover {k} of {n}. -/",
+             f"def level : Organum.Level := ⟨{k}, {n}, by decide, by decide⟩", "",
+             "/-- The environment's hypothesis: in each group, the hidden case is equally likely",
+             "to be any one of the group's withheld cases. -/",
+             "def hypothesis : Organum.DrawHypothesis := .uniformAmongWithheld", "",
+             "/-- How the hidden results were drawn: groups fixed first, then each split into",
+             "revealed and withheld cases. -/",
+             f"def draw : Organum.Draw := ⟨{_lean_str(groups.digest)}, {d.seed}, [\n  {gdraw}\n]⟩", "",
              "/-- The named sources. -/",
              f"def sources : List Organum.SourceEntry := [\n  {table}\n]", "",
-             "/-- The revealed observations. -/", _lean_list("revealed", shown, names),
+             "/-- The revealed observations: the fitting part of every group. -/",
+             _lean_list("revealed", shown, names),
              "end Challenge", ""]
     (pub / "Challenge.lean").write_text("\n".join(lines))
     (pub / "draw.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
-    (priv / "hidden.json").write_text(json.dumps([asdict(r) for r in hidden], indent=1) + "\n")
-    (priv / "meta.json").write_text(json.dumps({"features": names}) + "\n")
+    groups_priv = {key: {"calibration": [asdict(by_id[i]) for i in d.withheld[key] if i != d.hidden.get(key)],
+                         "hidden": asdict(by_id[d.hidden[key]])}
+                   for key in groups.members if key in d.hidden}
+    (priv / "withheld.json").write_text(json.dumps(groups_priv, indent=1) + "\n")
+    (priv / "meta.json").write_text(json.dumps({"features": names, "level": [k, n]}) + "\n")
 
 
 class Lean:
@@ -193,11 +229,45 @@ def _axioms(out: str, name: str) -> set[str] | None:
     return {a.strip() for a in m.group(1).split(",")} if m else None
 
 
-def check(out: Path, answer_text: str, lean: Lean) -> dict:
-    """Accept an answer only if it compiles, has the exact type trusted code states, and rests
-    only on Lean's standard axioms. The trusted statement is written here, never by the answer."""
+# The proved routes to `Organum.Valid`: name -> (the method, built from the answer, and the proof).
+# Acceptance is a term of `Organum.Valid Challenge.hypothesis Challenge.level method`, so a second
+# route is one more entry here, with its own method and proof.
+ROUTES = {
+    "conformal": ("Organum.Conformal.band Challenge.level (fun x ↦ (Answer.predictor x).v) {width}",
+                  "Organum.Conformal.band_valid _ _ _"),
+}
+WIDTH = re.compile(r"(?m)^\s*(?:noncomputable\s+)?(?:def|abbrev)\s+width\b")
+
+# Run in the check file: an answer may not declare anything whose type names a draw hypothesis or
+# a likelihood statement. The environment states the hypothesis; the answer gives a predictor.
+NO_HYPOTHESIS = """open Lean Elab Command in
+/-- Fail if a declaration of the answer has a type naming a draw hypothesis or `Organum.Valid`. -/
+elab "#check_answer_states_no_hypothesis" : command => do
+  let env ← getEnv
+  for (name, info) in env.constants.map₁.toList do
+    let some idx := env.getModuleIdxFor? name | continue
+    unless env.header.moduleNames[idx.toNat]! == `Answer do continue
+    if info.type.getUsedConstants.any
+        (fun c => (`Organum.DrawHypothesis).isPrefixOf c || c == `Organum.Valid) then
+      throwError "the answer states a draw hypothesis or a likelihood: {name}"
+
+#check_answer_states_no_hypothesis
+"""
+
+
+def _method(answer_text: str, route: str = "conformal") -> str:
+    width = "Answer.width" if WIDTH.search(answer_text) else "(fun _ ↦ 1)"
+    return ROUTES[route][0].format(width=width)
+
+
+def check(out: Path, answer_text: str, lean: Lean, route: str = "conformal") -> dict:
+    """Accept an answer only if it compiles, gives a predictor (and optionally a width) of the
+    types the challenge states, states no draw hypothesis of its own, and the band built from it
+    has a proof of `Organum.Valid Challenge.hypothesis Challenge.level _` resting only on Lean's
+    standard axioms. Every statement checked is written here, never by the answer."""
     pub, work = out / "public", out / "work"
     work.mkdir(exist_ok=True)
+    (work / "accepted.json").unlink(missing_ok=True)
     bad = sorted({w for w in FORBIDDEN if re.search(rf"(?<![A-Za-z0-9_.]){w}(?![A-Za-z0-9_])", answer_text)})
     if bad:
         return {"accepted": False, "reason": f"forbidden words: {bad}"}
@@ -208,33 +278,64 @@ def check(out: Path, answer_text: str, lean: Lean) -> dict:
     rc, msg = lean.compile(work / "Answer.lean", work / "Answer.olean", work)
     if rc:
         return {"accepted": False, "reason": "answer did not compile", "log": msg}
+    method = _method(answer_text, route)
+    has_width = WIDTH.search(answer_text) is not None
     (work / "Check.lean").write_text(
-        "import Answer\n\nnoncomputable example : Challenge.Blank := Answer.explain\n\n"
-        "#print axioms Answer.explain\n")
+        "import Answer\n\n" + NO_HYPOTHESIS + "\n"
+        "noncomputable example : Challenge.Blank := Answer.predictor\n"
+        + ("noncomputable example : Challenge.Width := Answer.width\n" if has_width else "")
+        + f"\ntheorem accepted : Organum.Valid Challenge.hypothesis Challenge.level\n    ({method}) :=\n"
+        f"  {ROUTES[route][1]}\n\n#print axioms accepted\n")
     rc, msg = lean.compile(work / "Check.lean", None, work)
-    ax = _axioms(msg, "Answer.explain")
+    if "states a draw hypothesis" in msg:
+        return {"accepted": False, "reason": "the answer states its own draw hypothesis", "log": msg}
+    ax = _axioms(msg, "accepted")
     if rc or ax is None:
-        return {"accepted": False, "reason": "answer does not have the required type", "log": msg}
+        return {"accepted": False, "reason": "no proof of the likelihood statement for this answer", "log": msg}
     if ax - STANDARD_AXIOMS:
         return {"accepted": False, "reason": f"non-standard axioms: {sorted(ax - STANDARD_AXIOMS)}"}
-    return {"accepted": True, "axioms": sorted(ax)}
+    result = {"accepted": True, "route": route, "width": has_width, "axioms": sorted(ax)}
+    (work / "accepted.json").write_text(json.dumps({**result, "method": method}) + "\n")
+    return result
 
 
 def score(out: Path, lean: Lean) -> dict:
-    """The answer's error on the hidden cases, by `#eval` (calculated, not proved).
-    Run after `check` accepted the answer."""
+    """The band's interval score on the hidden cases. The bands are built in Lean from the answer
+    and each group's calibration cases, and scored there by `Organum.intervalScore`, by `#eval`
+    (calculated, not proved). An answer with no accepted likelihood proof gets no score."""
     work, priv = out / "work", out / "private"
-    hidden = [Row.from_dict(d) for d in json.loads((priv / "hidden.json").read_text())]
-    names = json.loads((priv / "meta.json").read_text())["features"]
-    src = ["import Answer", "", "namespace Challenge", "", _lean_list("hidden", hidden, names),
-           "end Challenge", "", "#eval Organum.sae Answer.explain Challenge.hidden", ""]
-    (work / "Score.lean").write_text("\n".join(src))
-    rc, msg = lean.compile(work / "Score.lean", None, work)
-    nums = re.findall(r"^\d+$", msg, re.M)
-    if rc or len(nums) != 1:
+    acc = work / "accepted.json"
+    if not acc.exists():
+        raise RuntimeError("no accepted likelihood proof: the answer gets no score")
+    method = json.loads(acc.read_text())["method"]
+    meta = json.loads((priv / "meta.json").read_text())
+    names, (k, n) = meta["features"], meta["level"]
+    groups = json.loads((priv / "withheld.json").read_text())
+    cases = []
+    for g in groups.values():
+        cal = ", ".join(_lean_case(Row.from_dict(r), names) for r in g["calibration"])
+        cases.append(f"([{cal}], {_lean_case(Row.from_dict(g['hidden']), names)})")
+    body = ",\n  ".join(cases)
+    src = ["import Answer", "",
+           "/-- Each group's calibration cases and its hidden case. -/",
+           f"def withheld : List (List (Challenge.Feat × Int) × (Challenge.Feat × Int)) := [\n  {body}\n]", "",
+           f"def method : Organum.Method Challenge.Feat := {method}", "",
+           "#eval show IO Unit from do",
+           "  for (cal, h) in withheld do",
+           "    match method cal h.1 with",
+           "    | none => IO.println s!\"none {h.2}\"",
+           "    | some (lo, hi) => IO.println s!\"{lo} {hi} {h.2} "
+           "{(Organum.intervalScore Challenge.level (some (lo, hi)) h.2).getD 0}\"", ""]
+    (priv / "Score.lean").write_text("\n".join(src))
+    rc, msg = lean.compile(priv / "Score.lean", None, work)
+    lines = [ln.split() for ln in msg.splitlines() if re.fullmatch(r"(none|-?\d+ -?\d+) -?\d+( \d+)?", ln)]
+    if rc or len(lines) != len(groups):
         raise RuntimeError(f"scoring failed:\n{msg}")
-    sae = int(nums[0])
-    result = {"hidden": len(hidden), "sae": sae, "mae": sae / len(hidden) if hidden else None,
-              "proved": False}
+    bounded = [tuple(map(int, ln)) for ln in lines if ln[0] != "none"]
+    covered = sum(1 for lo, hi, y, _ in bounded if lo <= y <= hi) + (len(lines) - len(bounded))
+    total = sum(sc for *_, sc in bounded)
+    mean = total / ((n - k) * len(lines)) if lines and n > k and len(bounded) == len(lines) else None
+    result = {"hidden": len(lines), "level": [k, n], "covered": covered, "unbounded": len(lines) - len(bounded),
+              "interval score": mean, "proved": False}
     (out / "score.json").write_text(json.dumps(result, indent=1) + "\n")
     return result

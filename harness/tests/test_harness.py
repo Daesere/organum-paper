@@ -56,7 +56,7 @@ def test_draw_keeps_one_revealed_per_group():
     g = core.fix_groups(rows(3, 2), ["a"])
     d = core.draw(g, 0.9, 1)
     for k, ids in g.members.items():
-        assert len(d.hidden[k]) == len(ids) - 1
+        assert len(d.withheld[k]) == len(ids) - 1 and d.hidden[k] in d.withheld[k]
     with pytest.raises(ValueError):
         core.draw(g, 1.0, 1)
 
@@ -66,27 +66,41 @@ def test_draw_keeps_one_revealed_per_group():
 SOURCES = {1: ("Smith 2020", "doi:10.0000/a"), 2: ("Jones \"2021\"", "https://example.org/b")}
 
 
-def make(tmp_path, seed=3, r=None):
+def make(tmp_path, seed=3, r=None, level=(1, 2)):
+    """Groups of 5, 2 withheld in each: one calibration case and one hidden."""
     r = r or rows()
     g = core.fix_groups(r, ["a"])
     d = core.draw(g, 0.4, seed)
-    core.write_challenge(tmp_path, r, g, d, "Organum.U.one", "toy-v1", SOURCES)
+    core.write_challenge(tmp_path, r, g, d, "Organum.U.one", "toy-v1", SOURCES, level)
     return r, g, d
 
 
-def test_challenge_reports_the_draw_and_hides_hidden_values(tmp_path):
+def test_draw_hides_one_withheld_case_per_group_each_equally_often():
+    g = core.fix_groups(rows(1, 5), ["a"])
+    key = next(iter(g.members))
+    counts = {}
+    for seed in range(4000):
+        d = core.draw(g, 0.6, seed)
+        pos = d.withheld[key].index(d.hidden[key])
+        counts[pos] = counts.get(pos, 0) + 1
+    assert sorted(counts) == [0, 1, 2] and all(abs(c - 4000 / 3) < 150 for c in counts.values())
+
+
+def test_challenge_reports_the_draw_and_hides_withheld_cases(tmp_path):
     r, g, d = make(tmp_path)
     text = (tmp_path / "public" / "Challenge.lean").read_text()
     report = json.loads((tmp_path / "public" / "draw.json").read_text())
-    assert report["seed"] == 3 and report["groups digest"] == g.digest
-    assert report["hidden ids"] == sorted(d.hidden_ids()) and g.digest in text
-    hidden = json.loads((tmp_path / "private" / "hidden.json").read_text())
-    assert sorted(h["id"] for h in hidden) == sorted(d.hidden_ids())
-    for h in hidden:
-        assert f"id := ⟨{h['id']}⟩" not in text
+    assert report["seed"] == 3 and report["groups digest"] == g.digest and g.digest in text
+    assert report["hypothesis"] == "uniformAmongWithheld" and report["level"] == {"k": 1, "n": 2}
+    assert "hidden ids" not in report and report["hidden"] == 3 and report["withheld"] == 6
+    for key, ids in g.members.items():
+        assert report["groups"][key]["revealed"] == [i for i in ids if i not in d.withheld[key]]
+    withheld = json.loads((tmp_path / "private" / "withheld.json").read_text())
+    for key, w in withheld.items():
+        assert w["hidden"]["id"] == d.hidden[key]
+        assert sorted([c["id"] for c in w["calibration"]] + [d.hidden[key]]) == d.withheld[key]
     for x in r:
-        if x.id not in d.hidden_ids():
-            assert f"id := ⟨{x.id}⟩" in text
+        assert (f"id := ⟨{x.id}⟩" in text) == (x.id not in d.withheld_ids())
 
 
 def test_challenge_refuses_a_draw_on_other_groups(tmp_path):
@@ -108,6 +122,8 @@ def test_challenge_states_the_blank_the_draw_and_the_sources(tmp_path):
     _, g, d = make(tmp_path)
     text = (tmp_path / "public" / "Challenge.lean").read_text()
     assert "abbrev Blank : Type := Feat → Organum.Qty unit" in text
+    assert "def hypothesis : Organum.DrawHypothesis := .uniformAmongWithheld" in text
+    assert "def level : Organum.Level := ⟨1, 2, by decide, by decide⟩" in text
     assert f'def draw : Organum.Draw := ⟨"{g.digest}", 3, [' in text
     assert 'source := ⟨1⟩, name := "Smith 2020", locator := "doi:10.0000/a"' in text
 
@@ -119,7 +135,8 @@ def test_wellformed_is_not_required(tmp_path):
     r[1] = core.Row(1, r[1].feat, r[1].value, 1, kind="copy")
     make(tmp_path, r=r)
     text = (tmp_path / "public" / "Challenge.lean").read_text()
-    hidden = {h["id"]: h["kind"] for h in json.loads((tmp_path / "private" / "hidden.json").read_text())}
+    w = json.loads((tmp_path / "private" / "withheld.json").read_text())
+    hidden = {c["id"]: c["kind"] for g in w.values() for c in g["calibration"] + [g["hidden"]]}
     for i, kind in ((0, "simulation"), (1, "copy")):
         assert hidden.get(i) == kind or f"id := ⟨{i}⟩, feat := {{ a := 0, b := {i} }}, value := ⟨{i}⟩, source := ⟨1⟩, kind := .{kind}" in text
 
@@ -129,9 +146,9 @@ def test_forbidden_words_are_refused_before_compiling(tmp_path):
         def compile(self, *a, **k):
             raise AssertionError("must not compile")
     make(tmp_path)
-    for t in ("def explain : Challenge.Feat → Organum.Qty Challenge.unit := sorry",
-              "axiom explain : Challenge.Feat → Organum.Qty Challenge.unit",
-              "macro \"explain\" : term => `(0)"):
+    for t in ("def predictor : Challenge.Feat → Organum.Qty Challenge.unit := sorry",
+              "axiom predictor : Challenge.Feat → Organum.Qty Challenge.unit",
+              "macro \"predictor\" : term => `(0)"):
         assert not core.check(tmp_path, t, NoLean())["accepted"]
 
 
@@ -139,39 +156,82 @@ def test_forbidden_words_are_refused_before_compiling(tmp_path):
 
 lean_only = pytest.mark.skipif(shutil.which("lake") is None or not (PACKAGE / ".lake" / "build").is_dir(),
                                reason="needs `lake build` in the Organum package")
-GOOD = "def explain (f : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨10 * f.a + f.b⟩"
+GOOD = "def predictor (f : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨10 * f.a + f.b⟩"
+OFF = "def predictor (f : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨10 * f.a + f.b + 2⟩"
+ALL3 = ["Classical.choice", "Quot.sound", "propext"]
 
 
 @lean_only
-def test_good_answer_is_accepted_and_scored_on_hidden_cases(tmp_path):
+def test_a_predictor_is_accepted_and_scored_by_interval_score(tmp_path):
+    make(tmp_path)
+    lean = core.Lean(PACKAGE)
+    assert core.check(tmp_path, GOOD, lean) == {"accepted": True, "route": "conformal", "width": False,
+                                                "axioms": ALL3}
+    assert core.score(tmp_path, lean) == {"hidden": 3, "level": [1, 2], "covered": 3, "unbounded": 0,
+                                          "interval score": 0.0, "proved": False}
+    # Off by 2 everywhere: radius 2, so the band is [y, y + 4] on every hidden case.
+    assert core.check(tmp_path, OFF, lean)["accepted"]
+    assert core.score(tmp_path, lean)["interval score"] == 4.0
+
+
+@lean_only
+def test_a_width_scales_the_band(tmp_path):
+    make(tmp_path)
+    lean = core.Lean(PACKAGE)
+    t = OFF + "\ndef width (_ : Challenge.Feat) : Nat := 4"
+    assert core.check(tmp_path, t, lean)["width"]
+    # Scores are ⌈2 / 4⌉ = 1, so the radius is 1 and the band is f ± 4: width 8, still covered.
+    assert core.score(tmp_path, lean)["interval score"] == 8.0
+
+
+@lean_only
+def test_an_answer_that_states_its_own_draw_hypothesis_is_rejected(tmp_path):
+    make(tmp_path)
+    lean = core.Lean(PACKAGE)
+    own = ("def hypothesis : Organum.DrawHypothesis := .uniformAmongWithheld\n"
+           "theorem mine : Organum.Valid hypothesis Challenge.level\n"
+           "    (Organum.Conformal.band Challenge.level (fun (_ : Challenge.Feat) ↦ (0 : Int)) (fun _ ↦ 1)) :=\n"
+           "  Organum.Conformal.band_valid _ _ _")
+    for extra in (own, "def hypothesis : Organum.DrawHypothesis := .uniformAmongWithheld"):
+        r = core.check(tmp_path, GOOD + "\n" + extra, lean)
+        assert r["accepted"] is False and r["reason"] == "the answer states its own draw hypothesis", r
+    assert core.check(tmp_path, GOOD, lean)["accepted"]
+
+
+@lean_only
+def test_an_answer_that_refers_to_a_withheld_case_does_not_compile(tmp_path):
     _, _, d = make(tmp_path)
     lean = core.Lean(PACKAGE)
     assert core.check(tmp_path, GOOD, lean)["accepted"]
-    s = core.score(tmp_path, lean)
-    assert s == {"hidden": len(d.hidden_ids()), "sae": 0, "mae": 0.0, "proved": False}
+    core.score(tmp_path, lean)  # the scoring file, which names the withheld cases, now exists
+    for name in ("Challenge.withheld", "withheld", "Challenge.hidden", "Challenge.calibration"):
+        t = f"def predictor (_ : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨{name}.length⟩"
+        r = core.check(tmp_path, t, lean)
+        assert r["reason"] == "answer did not compile" and "Unknown identifier" in r["log"], r
+    text = (tmp_path / "public" / "Challenge.lean").read_text()
+    assert all(f"id := ⟨{i}⟩" not in text for i in d.withheld_ids())
 
 
 @lean_only
-def test_score_is_the_sum_of_absolute_errors(tmp_path):
-    _, _, d = make(tmp_path)
+def test_no_accepted_proof_no_score(tmp_path):
+    make(tmp_path)
     lean = core.Lean(PACKAGE)
-    off = "def explain (f : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨10 * f.a + f.b + 2⟩"
-    assert core.check(tmp_path, off, lean)["accepted"]
-    assert core.score(tmp_path, lean)["sae"] == 2 * len(d.hidden_ids())
+    assert core.check(tmp_path, GOOD, lean)["accepted"]
+    wrong = "def predictor (f : Challenge.Feat) : Organum.Qty Organum.U.percent := ⟨f.a⟩"
+    r = core.check(tmp_path, wrong, lean)
+    assert not r["accepted"] and "likelihood" in r["reason"]
+    with pytest.raises(RuntimeError, match="no score"):
+        core.score(tmp_path, lean)
 
 
 @lean_only
 def test_answers_that_should_fail_do(tmp_path):
     make(tmp_path)
     lean = core.Lean(PACKAGE)
-    wrong_unit = "def explain (f : Challenge.Feat) : Organum.Qty Organum.U.percent := ⟨f.a⟩"
-    no_compile = "def explain (f : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨f.c⟩"
-    choice = ("noncomputable def explain (_ : Challenge.Feat) : Organum.Qty Challenge.unit :=\n"
-              "  Classical.choice ⟨⟨0⟩⟩")
-    r = core.check(tmp_path, wrong_unit, lean)
-    assert not r["accepted"] and "type" in r["reason"]
+    no_compile = "def predictor (f : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨f.c⟩"
+    no_predictor = "def explain (f : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨f.a⟩"
     assert not core.check(tmp_path, no_compile, lean)["accepted"]
-    assert core.check(tmp_path, choice, lean) == {"accepted": True, "axioms": ["Classical.choice"]}
+    assert not core.check(tmp_path, no_predictor, lean)["accepted"]
 
 
 @lean_only
@@ -179,13 +239,8 @@ def test_standard_axioms_accepted_others_rejected_after_compiling(tmp_path):
     """Gets past the word screen, so the axiom check after compiling decides."""
     make(tmp_path)
     lean = core.Lean(PACKAGE)
-    three = ("theorem t : ∀ p : Prop, p ∨ ¬p := fun p ↦ Classical.em p\n"
-             "noncomputable def explain (_ : Challenge.Feat) : Organum.Qty Challenge.unit :=\n"
-             "  have _ := t; ⟨0⟩")
-    r = core.check(tmp_path, three, lean)
-    assert r == {"accepted": True, "axioms": ["Classical.choice", "Quot.sound", "propext"]}
     for bad, ax in (("sorryAx Int false", "sorryAx"), ("have _ : 2 + 2 = 4 := (by decide +native); 0", "_native.decide")):
-        t = f"def explain (_ : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨{bad}⟩"
+        t = f"def predictor (_ : Challenge.Feat) : Organum.Qty Challenge.unit := ⟨{bad}⟩"
         r = core.check(tmp_path, t, lean)
         assert not r["accepted"] and ax in r["reason"], r
 
