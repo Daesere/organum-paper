@@ -1,0 +1,133 @@
+[
+ {
+  "paper": "1311.5943",
+  "rank": 13,
+  "title": "A new investigation of oxygen flow influence on ITO thin films by magnetron sputtering",
+  "compiled": true,
+  "repairs": 3,
+  "tokens": {
+   "input_tokens": 16,
+   "output_tokens": 54454,
+   "cache_write_tokens": 47310,
+   "cache_read_tokens": 132669
+  },
+  "cost_usd": 0.03446904,
+  "not_fitting": [
+   "Experimental optical band gap 3.6 eV (ref. [34]): quoted from another paper, not measured here, and a copy needs an observation of this paper to derive from.",
+   "Oxygen flow 46.1 sccm (Section 2) against 41.6 sccm (Section 3 and Table I) for the fourth sample: a conflict between the paper's own labels, so no value is written for it.",
+   "Transmittance above 80% (as-deposited) and above 90% (annealed) over 400\u2013800 nm: bounds on films, not a value for a named material.",
+   "Film thickness 43\u201377 nm: a range over the samples, not a value for a single material.",
+   "Carrier concentration at 18.5 sccm at 300 K: shown as a dash in Table I, so no value.",
+   "Ratio (OI+OII)/(In+Sn) of 1.11\u20131.24 and the Table II row values: a summary ratio with no clear unit, left out.",
+   "Qualitative claims (oxygen vacancies increase with flow, blue shift, second band gap, Burstein-Moss explanation): claims rather than observations."
+  ],
+  "final_lean": "import Organum\n\n/-! Values from Chen, Zhu, Zhong, Shao and Ge, \"A new investigation of oxygen flow influence on\nITO thin films by magnetron sputtering\". The arXiv number is not stated in the paper text. -/\n\nnamespace ItoOxygen\n\nopen Organum\n\n/-- Conditions of the density-functional band gap: oxygen atoms removed from the cell and Sn atoms\nreplacing In. -/\nstructure GapCond where\n  oxygenRemoved : Int\n  snAtoms : Int\n  deriving DecidableEq, Repr\n\n/-- Conditions of a Hall measurement: oxygen flow in tenths of sccm, temperature in tenths of\nkelvin. -/\nstructure CarrierCond where\n  flowTenths : Int\n  kelvinTenths : Int\n  deriving DecidableEq, Repr\n\n/-- Conditions of an atomic-ratio entry: oxygen flow in tenths of sccm, and the anneal state. -/\ninductive Anneal where\n  | beforeAnneal\n  | afterAnneal\n  deriving DecidableEq, Repr\n\nstructure RatioCond where\n  flowTenths : Int\n  anneal : Anneal\n  deriving DecidableEq, Repr\n\n/-- Carrier concentration unit: `10^17 cm^-3`, that is `10^23 m^-3`. -/\ndef carrierUnit : Organum.U := \u27e8{ length := -3 }, 1, 23\u27e9\n\n/-- Hall mobility unit: `10^-7 m^2 V^-1 s^-1`, that is `10^-3 cm^2 V^-1 s^-1`. -/\ndef mobilityUnit : Organum.U := \u27e8{ mass := -1, time := 2, current := 1 }, 1, -7\u27e9\n\n/-- A pure ratio in thousandths. -/\ndef ratioUnit : Organum.U := \u27e8Organum.Dimension.one, 1, -3\u27e9\n\n/-- A measured observation with the given name, conditions, value and source. -/\ndef mk {\u03b1 : Type} {u : Organum.U} (i : Nat) (c : \u03b1) (v : Int) (s : Nat) : Obs \u03b1 u :=\n  \u27e8\u27e8i\u27e9, c, \u27e8v\u27e9, \u27e8s\u27e9, .measurement, []\u27e9\n\n/-- The sources: the paper, one entry per table or section. -/\ndef sources : List SourceEntry :=\n  [ \u27e8\u27e81\u27e9, \"Chen, Zhu, Zhong, Shao, Ge: oxygen flow influence on ITO thin films (arXiv number not stated)\", \"Table I\"\u27e9,\n    \u27e8\u27e82\u27e9, \"Chen, Zhu, Zhong, Shao, Ge: oxygen flow influence on ITO thin films (arXiv number not stated)\", \"Table II\"\u27e9,\n    \u27e8\u27e83\u27e9, \"Chen, Zhu, Zhong, Shao, Ge: oxygen flow influence on ITO thin films (arXiv number not stated)\", \"Section 3, band structure of In29Sn3O48\"\u27e9 ]\n\n/-- Band gap 1.8 eV of the In29Sn3O48 cell, from the DFT calculation (stored as 18 tenths of an eV). -/\ndef gapDFT : Obs GapCond (Organum.Materials.U.eV (-1)) :=\n  \u27e8\u27e81\u27e9, \u27e80, 3\u27e9, \u27e818\u27e9, \u27e83\u27e9, .simulation, []\u27e9\n\n/-- Carrier concentration at 27.6 sccm, 300 K: 9.879e20 cm^-3. -/\ndef carrier276_300 : Obs CarrierCond carrierUnit := mk 2 \u27e8276, 3000\u27e9 9879 1\n/-- Carrier concentration at 37.2 sccm, 300 K: 1.204e21 cm^-3. -/\ndef carrier372_300 : Obs CarrierCond carrierUnit := mk 3 \u27e8372, 3000\u27e9 12040 1\n/-- Carrier concentration at 41.6 sccm, 300 K: 1.264e21 cm^-3. -/\ndef carrier416_300 : Obs CarrierCond carrierUnit := mk 4 \u27e8416, 3000\u27e9 12640 1\n/-- Carrier concentration at 18.5 sccm, 2.5 K: 7.1e20 cm^-3. -/\ndef carrier185_2p5 : Obs CarrierCond carrierUnit := mk 5 \u27e8185, 25\u27e9 7100 1\n/-- Carrier concentration at 27.6 sccm, 2.5 K: 7.25e20 cm^-3. -/\ndef carrier276_2p5 : Obs CarrierCond carrierUnit := mk 6 \u27e8276, 25\u27e9 7250 1\n/-- Carrier concentration at 37.2 sccm, 2.5 K: 7.65e20 cm^-3. -/\ndef carrier372_2p5 : Obs CarrierCond carrierUnit := mk 7 \u27e8372, 25\u27e9 7650 1\n/-- Carrier concentration at 41.6 sccm, 2.5 K: 10.9e20 cm^-3. -/\ndef carrier416_2p5 : Obs CarrierCond carrierUnit := mk 8 \u27e8416, 25\u27e9 10900 1\n\n/-- Hall mobility at 27.6 sccm, 300 K: 7.581 cm^2 V^-1 s^-1. -/\ndef mobility276_300 : Obs CarrierCond mobilityUnit := mk 9 \u27e8276, 3000\u27e9 7581 1\n/-- Hall mobility at 37.2 sccm, 300 K: 4.920 cm^2 V^-1 s^-1. -/\ndef mobility372_300 : Obs CarrierCond mobilityUnit := mk 10 \u27e8372, 3000\u27e9 4920 1\n/-- Hall mobility at 41.6 sccm, 300 K: 3.670 cm^2 V^-1 s^-1. -/\ndef mobility416_300 : Obs CarrierCond mobilityUnit := mk 11 \u27e8416, 3000\u27e9 3670 1\n\n/-- OII/OI before annealing, 18.5 sccm. -/\ndef ratio185_before : Obs RatioCond ratioUnit := mk 12 \u27e8185, .beforeAnneal\u27e9 463 2\n/-- OII/OI before annealing, 27.6 sccm. -/\ndef ratio276_before : Obs RatioCond ratioUnit := mk 13 \u27e8276, .beforeAnneal\u27e9 475 2\n/-- OII/OI before annealing, 37.2 sccm. -/\ndef ratio372_before : Obs RatioCond ratioUnit := mk 14 \u27e8372, .beforeAnneal\u27e9 477 2\n/-- OII/OI before annealing, 41.6 sccm. -/\ndef ratio416_before : Obs RatioCond ratioUnit := mk 15 \u27e8416, .beforeAnneal\u27e9 491 2\n\n/-- OII/OI after annealing, 18.5 sccm. -/\ndef ratio185_after : Obs RatioCond ratioUnit := mk 16 \u27e8185, .afterAnneal\u27e9 1055 2\n/-- OII/OI after annealing, 27.6 sccm. -/\ndef ratio276_after : Obs RatioCond ratioUnit := mk 17 \u27e8276, .afterAnneal\u27e9 1343 2\n/-- OII/OI after annealing, 37.2 sccm. -/\ndef ratio372_after : Obs RatioCond ratioUnit := mk 18 \u27e8372, .afterAnneal\u27e9 1386 2\n/-- OII/OI after annealing, 41.6 sccm. -/\ndef ratio416_after : Obs RatioCond ratioUnit := mk 19 \u27e8416, .afterAnneal\u27e9 1555 2\n\n/-! ## Not fitting\n\n- Experimental optical band gap 3.6 eV (ref. [34]): quoted from another paper, not measured here, and a copy needs an observation of this paper to derive from.\n- Oxygen flow 46.1 sccm (Section 2) against 41.6 sccm (Section 3 and Table I) for the fourth sample: a conflict between the paper's own labels, so no value is written for it.\n- Transmittance above 80% (as-deposited) and above 90% (annealed) over 400\u2013800 nm: bounds on films, not a value for a named material.\n- Film thickness 43\u201377 nm: a range over the samples, not a value for a single material.\n- Carrier concentration at 18.5 sccm at 300 K: shown as a dash in Table I, so no value.\n- Ratio (OI+OII)/(In+Sn) of 1.11\u20131.24 and the Table II row values: a summary ratio with no clear unit, left out.\n- Qualitative claims (oxygen vacancies increase with flow, blue shift, second band gap, Burstein-Moss explanation): claims rather than observations.\n-/\n\nend ItoOxygen\n",
+  "attempts": [
+   {
+    "attempt": 0,
+    "stop_reason": "max_tokens",
+    "input_tokens": 4,
+    "output_tokens": 16000,
+    "cache_write_tokens": 44174,
+    "cache_read_tokens": 0,
+    "compiled": false,
+    "compiler": "no ```lean block in the reply",
+    "reply_chars": 0
+   },
+   {
+    "attempt": 1,
+    "stop_reason": "max_tokens",
+    "input_tokens": 4,
+    "output_tokens": 16000,
+    "cache_write_tokens": 49,
+    "cache_read_tokens": 44174,
+    "compiled": false,
+    "compiler": "no ```lean block in the reply",
+    "reply_chars": 0
+   },
+   {
+    "attempt": 2,
+    "stop_reason": "max_tokens",
+    "input_tokens": 4,
+    "output_tokens": 16000,
+    "cache_write_tokens": 49,
+    "cache_read_tokens": 44223,
+    "compiled": false,
+    "compiler": "no ```lean block in the reply",
+    "reply_chars": 4939
+   },
+   {
+    "attempt": 3,
+    "stop_reason": "end_turn",
+    "input_tokens": 4,
+    "output_tokens": 6454,
+    "cache_write_tokens": 3038,
+    "cache_read_tokens": 44272,
+    "compiled": true,
+    "compiler": "",
+    "not_fitting": [
+     "Experimental optical band gap 3.6 eV (ref. [34]): quoted from another paper, not measured here, and a copy needs an observation of this paper to derive from.",
+     "Oxygen flow 46.1 sccm (Section 2) against 41.6 sccm (Section 3 and Table I) for the fourth sample: a conflict between the paper's own labels, so no value is written for it.",
+     "Transmittance above 80% (as-deposited) and above 90% (annealed) over 400\u2013800 nm: bounds on films, not a value for a named material.",
+     "Film thickness 43\u201377 nm: a range over the samples, not a value for a single material.",
+     "Carrier concentration at 18.5 sccm at 300 K: shown as a dash in Table I, so no value.",
+     "Ratio (OI+OII)/(In+Sn) of 1.11\u20131.24 and the Table II row values: a summary ratio with no clear unit, left out.",
+     "Qualitative claims (oxygen vacancies increase with flow, blue shift, second band gap, Burstein-Moss explanation): claims rather than observations."
+    ],
+    "reply_chars": 5586
+   }
+  ]
+ },
+ {
+  "paper": "2008.08781",
+  "rank": 14,
+  "title": "Boron cage effects on Nd\u2013Fe\u2013B crystal structure\u2019s stability",
+  "compiled": true,
+  "repairs": 0,
+  "tokens": {
+   "input_tokens": 4,
+   "output_tokens": 4946,
+   "cache_write_tokens": 52879,
+   "cache_read_tokens": 0
+  },
+  "cost_usd": 0.009083274999999998,
+  "not_fitting": [
+   "Nd2FeB10 stability \"less than \u22120.01 eV/atom\": an inequality bound, not a reported value.",
+   "NdFe12B6 stability \"less than 0.1 eV/atom\": an inequality bound, not a reported value.",
+   "The 0.1 eV/atom formability threshold: a definition of the criterion, not an observation.",
+   "Initial magnetic moments of 5 \u00b5B (Fe), 0 (Nd), 0 (B): calculation inputs, not reported results; the library's Bohr magneton unit is only per formula unit, not per atom.",
+   "Cutoff energy 520 eV and k-point densities (4000, 6000, 8000 KPRA): calculation settings, not properties of a material.",
+   "Pearson coefficients (0.84, 0.85, \u22120.73, etc.): correlations within a group of structures, dimensionless and not for a specific material.",
+   "Counts (5967 host structures, 149 substituted, 20 potentially formable, 19 of 20, 35 references, seven ternaries): counts, not quantities of a material.",
+   "Coordination-number threshold 6.5 and t-SNE perplexity and early exaggeration values: dimensionless parameters, not material properties.",
+   "OQMD stable fraction of about 30%: a database statistic, not a specific material.",
+   "OQMD formation-energy prediction accuracy of about 0.1 eV/atom: a claim about the method, not an observation of a material."
+  ],
+  "final_lean": "import Organum\n\nnamespace NdFeBPaper\n\nopen Organum Organum.Materials\n\n/-- The materials whose values the paper reports. -/\ninductive Material where\n  | nd2fe14b\n  | ndfe4b4\n  | nd5fe2b6\n  deriving DecidableEq, Repr\n\n/-- The conditions under which a value was reported: the material. -/\nstructure Cond where\n  material : Material\n  deriving DecidableEq, Repr\n\n/-- The paper: arXiv:2008.08781. -/\ndef paperTable : List SourceEntry :=\n  [\u27e8\u27e81\u27e9, \"Nguyen et al. 2020, sec. 2.2\", \"arXiv:2008.08781\"\u27e9]\n\n/-- Formation energy of Nd2Fe14B per atom, -0.057 eV/atom (DFT, computed by the authors). -/\ndef nd2fe14bFormation : Obs Cond (U.eVPerAtom (-3)) :=\n  { id := \u27e81\u27e9\n    feat := \u27e8.nd2fe14b\u27e9\n    value := \u27e8-57\u27e9\n    source := \u27e81\u27e9\n    kind := .simulation\n    derivedFrom := [] }\n\n/-- Distance to the convex hull of Nd2Fe14B, 1.4\u00d710\u207b\u2074 eV/atom, from its formation energy. -/\ndef nd2fe14bDeltaE : Obs Cond (U.eVPerAtom (-6)) :=\n  { id := \u27e82\u27e9\n    feat := \u27e8.nd2fe14b\u27e9\n    value := \u27e8140\u27e9\n    source := \u27e81\u27e9\n    kind := .simulation\n    derivedFrom := [\u27e81\u27e9] }\n\n/-- Distance to the convex hull of NdFe4B4, 0.0 eV/atom. -/\ndef ndfe4b4DeltaE : Obs Cond (U.eVPerAtom (-3)) :=\n  { id := \u27e83\u27e9\n    feat := \u27e8.ndfe4b4\u27e9\n    value := \u27e80\u27e9\n    source := \u27e81\u27e9\n    kind := .simulation\n    derivedFrom := [] }\n\n/-- Distance to the convex hull of Nd5Fe2B6, 0.0 eV/atom. -/\ndef nd5fe2b6DeltaE : Obs Cond (U.eVPerAtom (-3)) :=\n  { id := \u27e84\u27e9\n    feat := \u27e8.nd5fe2b6\u27e9\n    value := \u27e80\u27e9\n    source := \u27e81\u27e9\n    kind := .simulation\n    derivedFrom := [] }\n\n/-! ## Not fitting\n\n- Nd2FeB10 stability \"less than \u22120.01 eV/atom\": an inequality bound, not a reported value.\n- NdFe12B6 stability \"less than 0.1 eV/atom\": an inequality bound, not a reported value.\n- The 0.1 eV/atom formability threshold: a definition of the criterion, not an observation.\n- Initial magnetic moments of 5 \u00b5B (Fe), 0 (Nd), 0 (B): calculation inputs, not reported results; the library's Bohr magneton unit is only per formula unit, not per atom.\n- Cutoff energy 520 eV and k-point densities (4000, 6000, 8000 KPRA): calculation settings, not properties of a material.\n- Pearson coefficients (0.84, 0.85, \u22120.73, etc.): correlations within a group of structures, dimensionless and not for a specific material.\n- Counts (5967 host structures, 149 substituted, 20 potentially formable, 19 of 20, 35 references, seven ternaries): counts, not quantities of a material.\n- Coordination-number threshold 6.5 and t-SNE perplexity and early exaggeration values: dimensionless parameters, not material properties.\n- OQMD stable fraction of about 30%: a database statistic, not a specific material.\n- OQMD formation-energy prediction accuracy of about 0.1 eV/atom: a claim about the method, not an observation of a material.\n-/\n\nend NdFeBPaper\n",
+  "attempts": [
+   {
+    "attempt": 0,
+    "stop_reason": "end_turn",
+    "input_tokens": 4,
+    "output_tokens": 4946,
+    "cache_write_tokens": 52879,
+    "cache_read_tokens": 0,
+    "compiled": true,
+    "compiler": "",
+    "not_fitting": [
+     "Nd2FeB10 stability \"less than \u22120.01 eV/atom\": an inequality bound, not a reported value.",
+     "NdFe12B6 stability \"less than 0.1 eV/atom\": an inequality bound, not a reported value.",
+     "The 0.1 eV/atom formability threshold: a definition of the criterion, not an observation.",
+     "Initial magnetic moments of 5 \u00b5B (Fe), 0 (Nd), 0 (B): calculation inputs, not reported results; the library's Bohr magneton unit is only per formula unit, not per atom.",
+     "Cutoff energy 520 eV and k-point densities (4000, 6000, 8000 KPRA): calculation settings, not properties of a material.",
+     "Pearson coefficients (0.84, 0.85, \u22120.73, etc.): correlations within a group of structures, dimensionless and not for a specific material.",
+     "Counts (5967 host structures, 149 substituted, 20 potentially formable, 19 of 20, 35 references, seven ternaries): counts, not quantities of a material.",
+     "Coordination-number threshold 6.5 and t-SNE perplexity and early exaggeration values: dimensionless parameters, not material properties.",
+     "OQMD stable fraction of about 30%: a database statistic, not a specific material.",
+     "OQMD formation-energy prediction accuracy of about 0.1 eV/atom: a claim about the method, not an observation of a material."
+    ],
+    "reply_chars": 2765
+   }
+  ]
+ }
+]
