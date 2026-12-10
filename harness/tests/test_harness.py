@@ -323,3 +323,62 @@ def test_template_has_every_field(tmp_path):
     p.write_text("## Question\n\nx\n")
     with pytest.raises(ValueError):
         tables.read_experiment(p)
+
+
+# categorical conditions
+
+def cat_rows():
+    """Value = 10 * a + (5 if phase is fcc) + number of elements: zero error for CAT_GOOD."""
+    out = []
+    for i in range(12):
+        a, phase = i % 3, ("fcc", "bcc")[i % 2]
+        els = (["Fe"], ["Fe", "Ni"], ["Ni", "Fe", "Ni"])[i % 3]
+        out.append(core.Row(i, {"a": a, "phase": phase, "els": els},
+                            10 * a + (5 if phase == "fcc" else 0) + len(set(els)), 1))
+    return out
+
+
+CAT_GOOD = ("def predictor (f : Challenge.Feat) : Organum.Qty Challenge.unit :=\n"
+            "  ⟨10 * f.a + (match f.phase with | .«fcc» => 5 | .«bcc» => 0) + f.els.card⟩")
+
+
+def test_conditions_can_be_labels_and_finite_sets(tmp_path):
+    r = cat_rows()
+    assert r[2].feat["els"] == ("Fe", "Ni")  # a set: sorted, without repeats
+    make(tmp_path, r=r)
+    text = (tmp_path / "public" / "Challenge.lean").read_text()
+    assert "inductive Label.phase where\n  | «bcc»\n  | «fcc»\n  deriving DecidableEq, Repr" in text
+    assert "  els : Finset Label.els\n  phase : Label.phase\n" in text
+    assert "els := ({Challenge.Label.els.«Fe», Challenge.Label.els.«Ni»} : Finset Challenge.Label.els)" in text
+    assert "phase := Challenge.Label.phase.«fcc»" in text or "phase := Challenge.Label.phase.«bcc»" in text
+
+
+def test_numbers_read_from_json_as_before():
+    row = core.Row.from_dict({"id": 1, "feat": {"a": "3", "b": 2.0, "c": "fcc", "d": ["x", "x"]},
+                              "value": 0, "source": 1})
+    assert row.feat == {"a": 3, "b": 2, "c": "fcc", "d": ("x",)}
+
+
+def test_conditions_refuse_mixed_kinds_and_bad_values(tmp_path):
+    r = rows()
+    r[0] = core.Row(0, {"a": 0, "b": "zero"}, 0, 1)
+    g = core.fix_groups(r, ["a"])
+    with pytest.raises(ValueError, match="mixes kinds"):
+        core.write_challenge(tmp_path, r, g, core.draw(g, 0.4, 1), "Organum.U.one", "v", SOURCES)
+    for bad in (1.5, True, [1], "a«b"):
+        with pytest.raises(ValueError):
+            r2 = [core.Row(0, {"a": 0, "b": bad}, 0, 1)]
+            core.write_challenge(tmp_path, r2, core.fix_groups(r2, ["a"]),
+                                 core.draw(core.fix_groups(r2, ["a"]), 0.4, 1), "Organum.U.one", "v", SOURCES)
+
+
+@lean_only
+def test_a_predictor_on_labels_and_sets_is_accepted_and_scored(tmp_path):
+    r = cat_rows()
+    g = core.fix_groups(r, ["phase"])
+    core.write_challenge(tmp_path, r, g, core.draw(g, 0.4, 3), "Organum.U.one", "v", SOURCES, (1, 2))
+    lean = core.Lean(PACKAGE)
+    assert core.check(tmp_path, CAT_GOOD, lean) == {"accepted": True, "route": "conformal", "width": False,
+                                                    "axioms": ALL3}
+    s = core.score(tmp_path, lean)
+    assert s["hidden"] == 2 and s["interval score"] == 0.0 and s["unbounded"] == 0

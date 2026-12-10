@@ -26,21 +26,53 @@ FORBIDDEN = ("sorry", "admit", "native_decide", "axiom", "implemented_by", "exte
              "macro", "macro_rules", "elab", "elab_rules", "syntax", "notation", "infix", "infixl",
              "infixr", "prefix", "postfix", "run_cmd", "run_elab", "run_meta", "initialize")
 NAME = re.compile(r"[a-z][A-Za-z0-9_]*\Z")
+# A label is written in Lean as `«label»`, so any text without guillemets or line breaks will do.
+LABEL = re.compile(r"[^«»\n\r]+\Z")
+
+
+def _condition(v):
+    """A condition's value as the store holds it: a number (int), a label (str), or a finite set
+    of labels (list of str, kept sorted and without repeats)."""
+    if isinstance(v, bool) or not isinstance(v, (int, str, list, tuple)):
+        raise ValueError(f"condition value {v!r} is not an integer, a label or a list of labels")
+    if isinstance(v, (list, tuple)):
+        if not all(isinstance(x, str) for x in v):
+            raise ValueError(f"condition value {v!r}: a set holds labels only")
+        return tuple(sorted(set(v)))
+    return v
+
+
+def _from_json(v):
+    """As before labels existed, a number written as text or as a whole float reads as an
+    integer; any other text is a label."""
+    if isinstance(v, str) and re.fullmatch(r"\s*[+-]?\d+\s*", v):
+        return int(v)
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    return v
+
+
+def _kind(v) -> str:
+    return "set" if isinstance(v, tuple) else "label" if isinstance(v, str) else "number"
 
 
 @dataclass(frozen=True)
 class Row:
-    """One observation as the store holds it. Values are integers in the challenge's unit."""
+    """One observation as the store holds it. Values are integers in the challenge's unit;
+    conditions are integers, labels or finite sets of labels."""
     id: int
-    feat: dict[str, int]
+    feat: dict[str, int | str | tuple[str, ...]]
     value: int
     source: int
     kind: str = "measurement"
     derived_from: tuple[int, ...] = ()
 
+    def __post_init__(self):
+        object.__setattr__(self, "feat", {k: _condition(v) for k, v in self.feat.items()})
+
     @staticmethod
     def from_dict(d: dict) -> "Row":
-        r = Row(int(d["id"]), {str(k): int(v) for k, v in d["feat"].items()}, int(d["value"]),
+        r = Row(int(d["id"]), {str(k): _from_json(v) for k, v in d["feat"].items()}, int(d["value"]),
                 int(d["source"]), d.get("kind", "measurement"), tuple(d.get("derived_from", ())))
         if r.kind not in KINDS:
             raise ValueError(f"row {r.id}: kind {r.kind!r} is not one of {KINDS}")
@@ -111,8 +143,40 @@ def draw(groups: Groups, fraction: float, seed: int) -> Draw:
     return Draw(seed, groups.digest, fraction, withheld, hidden)
 
 
+def _lean_value(name: str, v) -> str:
+    """A condition's value as a Lean term: a label is a constructor of `Challenge.Label.<name>`."""
+    if isinstance(v, tuple):
+        return f"({{{', '.join(_lean_value(name, x) for x in v)}}} : Finset Challenge.Label.{name})" if v \
+            else f"(∅ : Finset Challenge.Label.{name})"
+    if isinstance(v, str):
+        return f"Challenge.Label.{name}.«{v}»"
+    return str(v)
+
+
+def _lean_feat(r: Row, names: list[str]) -> str:
+    return ", ".join(f"{k} := {_lean_value(k, r.feat[k])}" for k in names)
+
+
+def _conditions(rows: list[Row], names: list[str]) -> dict[str, tuple[str, list[str]]]:
+    """Each condition's kind, and for labels and sets the labels it takes in any row (revealed or
+    withheld), sorted. A condition must have one kind in every row."""
+    out = {}
+    for nm in names:
+        kinds = {_kind(r.feat[nm]) for r in rows}
+        if len(kinds) != 1:
+            raise ValueError(f"condition {nm!r} mixes kinds: {sorted(kinds)}")
+        kind = kinds.pop()
+        labels = sorted({x for r in rows for x in (r.feat[nm] if kind == "set" else (r.feat[nm],))}) \
+            if kind != "number" else []
+        bad = [x for x in labels if not LABEL.match(x)]
+        if bad:
+            raise ValueError(f"condition {nm!r}: labels {bad} cannot be written in Lean")
+        out[nm] = (kind, labels)
+    return out
+
+
 def _lean_obs(r: Row, names: list[str]) -> str:
-    feat = ", ".join(f"{k} := {r.feat[k]}" for k in names)
+    feat = _lean_feat(r, names)
     return (f"{{ id := ⟨{r.id}⟩, feat := {{ {feat} }}, value := ⟨{r.value}⟩, source := ⟨{r.source}⟩, "
             f"kind := .{r.kind}, derivedFrom := [{', '.join(f'⟨{i}⟩' for i in r.derived_from)}] }}")
 
@@ -127,7 +191,7 @@ def _lean_str(x: str) -> str:
 
 
 def _lean_case(r: Row, names: list[str]) -> str:
-    feat = ", ".join(f"{k} := {r.feat[k]}" for k in names)
+    feat = _lean_feat(r, names)
     return f"(({{ {feat} }} : Challenge.Feat), ({r.value} : Int))"
 
 
@@ -149,6 +213,16 @@ def write_challenge(out: Path, rows: list[Row], groups: Groups, d: Draw, unit: s
     for nm in names:
         if not NAME.match(nm):
             raise ValueError(f"feature name {nm!r} is not a plain Lean identifier")
+    conds = _conditions(rows, names)
+    label_types = []
+    for nm, (kind, labels) in conds.items():
+        if kind != "number":
+            label_types += [f"/-- The labels of the condition `{nm}`. -/", f"inductive Label.{nm} where",
+                            *[f"  | «{x}»" for x in labels], "  deriving DecidableEq, Repr", ""]
+    field_type = {"number": lambda nm: "Int", "label": lambda nm: f"Label.{nm}",
+                  "set": lambda nm: f"Finset Label.{nm}"}
+    # `Finset` has no safe `Repr`, so a structure with a set condition derives only `DecidableEq`.
+    has_set = any(kind == "set" for kind, _ in conds.values())
     wid = d.withheld_ids()
     by_id = {r.id: r for r in rows}
     shown = [r for r in sorted(rows, key=lambda r: r.id) if r.id not in wid]
@@ -175,8 +249,9 @@ def write_challenge(out: Path, rows: list[Row], groups: Groups, d: Draw, unit: s
              "scores it by interval score on the hidden cases.", "",
              "## The draw, as reported by the environment", "", "```",
              *json.dumps(report, indent=1, sort_keys=True).splitlines(), "```", "-/", "",
-             "namespace Challenge", "", "/-- The conditions of a case. -/", "structure Feat where",
-             *[f"  {nm} : Int" for nm in names], "  deriving Repr", "",
+             "namespace Challenge", "", *label_types, "/-- The conditions of a case. -/", "structure Feat where",
+             *[f"  {nm} : {field_type[conds[nm][0]](nm)}" for nm in names],
+             "  deriving DecidableEq" if has_set else "  deriving Repr", "",
              "/-- The unit of every value. -/", f"def unit : Organum.U := {unit}", "",
              "/-- The statement, with its blank: a predictor is a term of this type. -/",
              "abbrev Blank : Type := Feat → Organum.Qty unit", "",

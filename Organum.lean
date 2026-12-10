@@ -11,6 +11,8 @@ import Organum.Core.Coverage
 import Organum.Core.CoverageAt
 import Organum.Core.Likelihood
 import Organum.Core.Band
+import Organum.Core.Quantity
+import Organum.Core.Conditions
 
 /-!
 # Organum
@@ -19,5 +21,7 @@ Lean used as it stands, extended from mathematics to empirical claims by what is
 files. This root module imports the core: units in the type, the observation record and its source
 table, the error sum with the block lemma, the record of a draw, the finite coverage theorem
 for the split-conformal interval, the same theorem at any level and for any score, the likelihood
-statement an accepted band must have, and the conformal band that is its first proved route.
+statement an accepted band must have, the conformal band that is its first proved route,
+quantities in any unit with proved conversions, and the kinds of condition: numbers, labels and
+finite sets of labels.
 -/
