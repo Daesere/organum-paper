@@ -399,3 +399,21 @@ def test_coarsest_unit_makes_every_value_whole():
         core.coarsest_exponent([float("nan")])
     with pytest.raises(ValueError):
         core.coarsest_exponent([True])
+
+
+def test_reader_public_library_refuses_private(tmp_path):
+    import pytest
+    from organum_harness import reader
+    bad = tmp_path / "private" / "x"
+    bad.mkdir(parents=True)
+    with pytest.raises(ValueError):
+        reader.public_library(bad)
+    ok = tmp_path / "lib"
+    (ok / "Organum" / "private").mkdir(parents=True)
+    (ok / "Organum.lean").write_text("import Organum.A")
+    (ok / "Organum" / "A.lean").write_text("def a := 1")
+    (ok / "Organum" / "private" / "B.lean").write_text("def hidden := 2")
+    text = reader.public_library(ok)
+    assert "def a" in text and "hidden" not in text
+    m = reader.build_messages("ask", "PAPER", text)
+    assert len(m) == 1 and "PAPER" in m[0]["content"] and "hidden" not in m[0]["content"]
