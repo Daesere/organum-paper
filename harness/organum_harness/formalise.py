@@ -126,13 +126,15 @@ def source_check(sources: list[dict], obs: list[dict], paper_text: str) -> list[
 
 
 def formalise(paper_text: str, library_text: str, package: Path, client, *, model: str = reader.HAIKU,
-              max_repairs: int = 3, max_tokens: int = MAX_OUTPUT, lean_path: str | None = None) -> dict:
+              max_repairs: int = 3, max_tokens: int = MAX_OUTPUT, lean_path: str | None = None,
+              instruction: str | None = None, words: bool = False) -> dict:
     """The loop. `attempts` holds, per call, the reply, whether it compiled, the compiler output and the
     tokens used. A reply cut off at `max_tokens` is not compiled: the same request is sent again (up to
     `MAX_TRUNCATION_RETRIES` times in a row) and that does not count as a repair. `ok` is whether the
     last attempt compiled. After a compile, the records and sources are read back and the source check
-    is run on them; its failures are reported, they do not trigger a repair."""
-    msgs = reader.build_messages(INSTRUCTION, paper_text, library_text)
+    is run on them; its failures are reported, they do not trigger a repair. With `words=True` (a defining
+    source, `instruction=WORDS_INSTRUCTION`) no records are read back."""
+    msgs = reader.build_messages(instruction or INSTRUCTION, paper_text, library_text)
     attempts, repairs, trunc_run = [], 0, 0
     while True:
         text, stop, u = _call(client, model, msgs, max_tokens)
@@ -167,11 +169,94 @@ def formalise(paper_text: str, library_text: str, package: Path, client, *, mode
     final = extract_lean(last["reply"]) if not last["truncated"] else None
     out = {"ok": last["compiled"], "repairs": repairs, "truncations": sum(a["truncated"] for a in attempts),
            "attempts": attempts, "final_lean": final, "records": None, "source_failures": None}
-    if last["compiled"]:
+    if last["compiled"] and not words:
         x = records.extract(final, package, lean_path)
         out["records"] = x
         out["source_failures"] = source_check(x["sources"], x["obs"], paper_text)
     return out
+
+
+WORDS_INSTRUCTION = """You are writing the defining words of a field as Lean 4, against the library below, from one source text.
+
+Write ONE Lean file, in a single ```lean code block, that starts with `import Organum`. Write only what the
+source itself defines or explains, for these topics: materials (what a material or compound is), structure
+(crystal structure, cell, sites), conditions (what a reported value depends on, such as functional, spin
+treatment, correction scheme, temperature), method (how a value is computed or measured), and the three
+properties band gap, formation energy and magnetic moment. A word is a definition (a `structure`,
+`inductive` or `def`) with a readable name and a doc comment that says in plain language what it is and
+names the passage of the source that defines it. Use the library's definitions where one exists; do not
+redefine them. Write no observation records and no values for specific materials. Do not use `sorry`,
+`axiom` or `native_decide`.
+
+Things in the source that you could not write as a definition (an equation with no library words to state it
+in, a claim rather than a definition) are NOT written as Lean. List them in a doc comment at the end of the
+file, headed `/-! ## Not fitting`, one line per item starting with `- `, each with a short reason. If every
+item fit, write `- none`.
+
+Reply with the code block only."""
+
+DETECT_INSTRUCTION = """Below are Lean files, each marked `-- FILE: Reading/<module>.lean`. Find definitions in
+DIFFERENT files that define the same thing under different words (for example two structures for the
+conditions of a band gap with the same fields, or two inductives listing the same functionals). Do not
+group things that merely sound alike: the members of a group must be interchangeable, with each field,
+constructor and meaning of one matched by one of the other.
+
+Reply with a JSON list in a single ```json code block, one object per group:
+{"concept": "<plain-language name>", "members": ["<module>:<fully qualified Lean name>", ...], "reason": "<one sentence>"}
+Each group has two or more members from different files. Use only names that occur in the files. If there
+are no such groups, reply with `[]`."""
+
+REWRITE_INSTRUCTION = """Below is one Lean file, then the files it should use. Some of its definitions duplicate
+definitions in earlier files (the merges listed). For each merge, delete this file's own definition and use the
+kept definition instead, written with its qualified name, adding `import Reading.<module>` after
+`import Organum` for the module that holds it. Change nothing else: in particular no observation record may
+change its value, unit, id, source, kind or derived-from list, and the `/-! ## Not fitting` comment stays.
+Reply with the whole corrected file in one ```lean code block."""
+
+COVERAGE_INSTRUCTION = """Below are Lean files of defining words. For each of these seven topics, name the
+definitions (as `<module>:<qualified name>`) that cover it, or write GAP if no definition does: materials,
+structure, conditions, method, band gap, formation energy, magnetic moment. A definition covers a topic only if
+it defines that topic itself, not if it merely mentions it. Reply with a JSON object in a single ```json code
+block mapping each topic to a list of names (empty list for GAP)."""
+
+
+def _json_block(text: str):
+    import json
+    m = re.findall(r"```(?:json)?\s*\n(.*?)```", text, re.S)
+    return json.loads(max(m, key=len)) if m else None
+
+
+def ask(client, instruction: str, files: str, *, model: str = reader.HAIKU, max_tokens: int = MAX_OUTPUT):
+    """One call with `instruction` and the files text; returns (reply text, usage dict)."""
+    for _ in range(MAX_TRUNCATION_RETRIES + 1):
+        text, stop, u = _call(client, model, [{"role": "user", "content": f"{instruction}\n\n{files}"}], max_tokens)
+        if stop != "max_tokens":
+            break
+    return text, {"input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
+                  "cache_write_tokens": getattr(u, "cache_creation_input_tokens", 0) or 0,
+                  "cache_read_tokens": getattr(u, "cache_read_input_tokens", 0) or 0}
+
+
+def repair_loop(client, first: str, check, *, model: str = reader.HAIKU, max_repairs: int = 3,
+                max_tokens: int = MAX_OUTPUT):
+    """Ask once (`first`), then up to `max_repairs` times with the message `check(src)` returns while it is
+    not None. `check` returns None when the file is accepted. Returns (src or None, ok, usages)."""
+    msgs, uses, src = [{"role": "user", "content": first}], [], None
+    for k in range(max_repairs + 1):
+        for _ in range(MAX_TRUNCATION_RETRIES + 1):
+            text, stop, u = _call(client, model, msgs, max_tokens)
+            uses.append({"input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
+                         "cache_write_tokens": getattr(u, "cache_creation_input_tokens", 0) or 0,
+                         "cache_read_tokens": getattr(u, "cache_read_input_tokens", 0) or 0})
+            if stop != "max_tokens":
+                break
+        src = extract_lean(text)
+        msg = "no ```lean block in the reply" if src is None else check(src)
+        if msg is None:
+            return src, True, uses
+        msgs = msgs + [{"role": "assistant", "content": text},
+                       {"role": "user", "content": msg + "\n\nFix the file. Reply with the whole corrected file in one ```lean code block."}]
+    return src, False, uses
 
 
 # $/token for claude-haiku-5-5 (prompts up to 100K tokens): input 0.10, output 0.50 per million;
@@ -180,6 +265,7 @@ HAIKU_PRICE = {"input": 0.10e-6, "output": 0.50e-6, "cache_write": 0.125e-6, "ca
 
 
 def cost(attempts: list[dict]) -> float:
+    """Imputed cost of a list of usage dicts (attempts or usages)."""
     return sum(a["input_tokens"] * HAIKU_PRICE["input"] + a["output_tokens"] * HAIKU_PRICE["output"]
                + a["cache_write_tokens"] * HAIKU_PRICE["cache_write"] + a["cache_read_tokens"] * HAIKU_PRICE["cache_read"]
                for a in attempts)
