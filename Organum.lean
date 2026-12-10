@@ -1,0 +1,19 @@
+/-
+Copyright (c) 2026 Thomas Lewis. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Thomas Lewis
+-/
+import Organum.Core.Unit
+import Organum.Core.Observation
+import Organum.Core.Block
+import Organum.Core.Draw
+import Organum.Core.Coverage
+
+/-!
+# Organum
+
+Lean used as it stands, extended from mathematics to empirical claims by what is put in the
+files. This root module imports the core: units in the type, the observation record and its source
+table, the error sum with the block lemma, the record of a draw, and the finite coverage theorem
+for the split-conformal interval.
+-/
