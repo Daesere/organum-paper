@@ -300,7 +300,8 @@ def check(out: Path, answer_text: str, lean: Lean, route: str = "conformal") -> 
 
 
 def score(out: Path, lean: Lean) -> dict:
-    """The band's interval score on the hidden cases. The bands are built in Lean from the answer
+    """The band's mean interval score on the hidden cases whose band is bounded, with the number
+    of unbounded bands (whole line, infinite score) beside it. The bands are built in Lean from the answer
     and each group's calibration cases, and scored there by `Organum.intervalScore`, by `#eval`
     (calculated, not proved). An answer with no accepted likelihood proof gets no score."""
     work, priv = out / "work", out / "private"
@@ -333,9 +334,11 @@ def score(out: Path, lean: Lean) -> dict:
         raise RuntimeError(f"scoring failed:\n{msg}")
     bounded = [tuple(map(int, ln)) for ln in lines if ln[0] != "none"]
     covered = sum(1 for lo, hi, y, _ in bounded if lo <= y <= hi) + (len(lines) - len(bounded))
+    # The mean is over the bounded bands only (an unbounded band's score is infinite), so the
+    # number of unbounded bands is always reported beside it.
     total = sum(sc for *_, sc in bounded)
-    mean = total / ((n - k) * len(lines)) if lines and n > k and len(bounded) == len(lines) else None
-    result = {"hidden": len(lines), "level": [k, n], "covered": covered, "unbounded": len(lines) - len(bounded),
-              "interval score": mean, "proved": False}
+    mean = total / ((n - k) * len(bounded)) if bounded and n > k else None
+    result = {"hidden": len(lines), "level": [k, n], "covered": covered,
+              "interval score": mean, "unbounded": len(lines) - len(bounded), "proved": False}
     (out / "score.json").write_text(json.dumps(result, indent=1) + "\n")
     return result

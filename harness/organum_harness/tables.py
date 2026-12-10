@@ -29,10 +29,23 @@ def _cell(v) -> str:
     return s.replace("|", "\\|").replace("\n", " ")
 
 
+# A score column and the count that must stand beside it: a mean interval score is taken over the
+# bounded bands only, so a table that shows it shows the number of unbounded bands next to it.
+BESIDE = {"interval score": "unbounded"}
+
+
 def markdown_table(records: list[dict]) -> str:
     if not records:
         return "(no results)\n"
+    for i, r in enumerate(records):
+        for score, count in BESIDE.items():
+            if score in r and count not in r:
+                raise ValueError(f"record {i} has {score!r} without {count!r} beside it")
     cols = list(dict.fromkeys(k for r in records for k in r))
+    for score, count in BESIDE.items():
+        if score in cols:
+            cols.remove(count)
+            cols.insert(cols.index(score) + 1, count)
     lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     lines += ["| " + " | ".join(_cell(r.get(c, "")) for c in cols) + " |" for r in records]
     return "\n".join(lines) + "\n"

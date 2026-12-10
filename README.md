@@ -55,8 +55,9 @@ An answer is accepted when it compiles, states no draw hypothesis or likelihood 
 the band built from it has a proof of `Organum.Valid Challenge.hypothesis Challenge.level _`
 resting only on `propext`, `Classical.choice` and `Quot.sound`. The proof comes from a route in
 `ROUTES` (now only the conformal band). An answer with no accepted proof gets no score. The score
-is the mean interval score of the band on the hidden cases; scores are calculated by `#eval`, not
-proved, and are labelled so.
+is the mean interval score of the band on the hidden cases whose band is bounded, always with the
+number of unbounded bands (the whole line) beside it, in `score.json` and in every table. Scores
+are calculated by `#eval`, not proved, and are labelled so.
 
 ## Experiments
 

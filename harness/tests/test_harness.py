@@ -167,11 +167,40 @@ def test_a_predictor_is_accepted_and_scored_by_interval_score(tmp_path):
     lean = core.Lean(PACKAGE)
     assert core.check(tmp_path, GOOD, lean) == {"accepted": True, "route": "conformal", "width": False,
                                                 "axioms": ALL3}
-    assert core.score(tmp_path, lean) == {"hidden": 3, "level": [1, 2], "covered": 3, "unbounded": 0,
-                                          "interval score": 0.0, "proved": False}
+    assert core.score(tmp_path, lean) == {"hidden": 3, "level": [1, 2], "covered": 3, "interval score": 0.0,
+                                          "unbounded": 0, "proved": False}
     # Off by 2 everywhere: radius 2, so the band is [y, y + 4] on every hidden case.
     assert core.check(tmp_path, OFF, lean)["accepted"]
     assert core.score(tmp_path, lean)["interval score"] == 4.0
+
+
+@lean_only
+def test_unbounded_bands_are_counted_beside_the_mean(tmp_path):
+    """Level 9 of 10: the group with 9 calibration cases gets a bounded band, the group with 1
+    gets the whole line. The mean is over the bounded band, with the unbounded one counted."""
+    r = ([core.Row(i, {"a": 0, "b": i}, i, 1) for i in range(25)]
+         + [core.Row(25 + j, {"a": 1, "b": j}, 10 + j, 1) for j in range(5)])
+    make(tmp_path, r=r, level=(9, 10))
+    lean = core.Lean(PACKAGE)
+    assert core.check(tmp_path, GOOD, lean)["accepted"]
+    s = core.score(tmp_path, lean)
+    assert s == {"hidden": 2, "level": [9, 10], "covered": 2, "interval score": 0.0, "unbounded": 1,
+                 "proved": False}
+    assert list(s).index("unbounded") == list(s).index("interval score") + 1
+    t = tables.markdown_table([s])
+    assert "| interval score | unbounded |" in t and "| 0 | 1 |" in t
+
+
+@lean_only
+def test_computable_predictor_using_classical_em_is_accepted_and_scored(tmp_path):
+    make(tmp_path)
+    lean = core.Lean(PACKAGE)
+    t = ("theorem t : ∀ p : Prop, p ∨ ¬p := fun p ↦ Classical.em p\n"
+         "def predictor (f : Challenge.Feat) : Organum.Qty Challenge.unit :=\n"
+         "  have _ := t; ⟨10 * f.a + f.b⟩")
+    assert core.check(tmp_path, t, lean) == {"accepted": True, "route": "conformal", "width": False,
+                                             "axioms": ALL3}
+    assert core.score(tmp_path, lean)["interval score"] == 0.0
 
 
 @lean_only
@@ -277,6 +306,14 @@ def test_tables_rebuild_from_stored_results(tmp_path):
     first = top
     tables.rebuild(tmp_path)
     assert (tmp_path / "TABLES.md").read_text() == first
+
+
+def test_score_tables_keep_the_unbounded_count_beside_the_mean():
+    recs = [{"interval score": 2.5, "seed": 1, "unbounded": 3}, {"seed": 2, "interval score": 1.0, "unbounded": 0}]
+    t = tables.markdown_table(recs)
+    assert t.splitlines()[0] == "| interval score | unbounded | seed |"
+    with pytest.raises(ValueError, match="unbounded"):
+        tables.markdown_table([{"seed": 1, "interval score": 2.5}])
 
 
 def test_template_has_every_field(tmp_path):
