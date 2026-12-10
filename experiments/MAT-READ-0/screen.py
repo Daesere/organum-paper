@@ -3,15 +3,17 @@
 The cases screened against are all withheld cases of the three seed-0 splits (a superset of the one
 hidden case per group), from `experiments/MAT-DRAW-1/split_*.json`. A paper is dropped when
  (1) it mentions the MP ID of a withheld case ("mp-<number>", the legacy number the store uses), or
- (2) one sentence holds the case's formula (written as the MP reduced formula) and a number that
-     equals the case's value for that property when rounded to the number's own decimals (at least
-     one decimal; signs ignored).
+ (2) one sentence holds the case's formula (written as the MP reduced formula), a number that equals
+     the case's value for that property when rounded to the number's own decimals (at least two
+     decimals; signs ignored), and a word naming the property.
 Sentences are cut at ". " / "; " and blank lines after joining line breaks; text is normalised for
 LaTeX subscripts (`_`, braces, `$`) and Unicode subscripts. A formula split by the PDF into pieces
 ("Fe 2 O 3") is not found: a known gap, reported in the table.
 
-Usage: python3 -I screen.py MP_SUMMARY_JSON TEXT_DIR [TEXT_DIR ...]  > writes screen.json to cwd.
-Records only the kind of reason, never the matched ID, formula or value.
+Usage: python3 -I screen.py MP_SUMMARY_JSON OUT_DIR TEXT_DIR [TEXT_DIR ...]  (dirs named papers, sources).
+Writes OUT_DIR/screen.json, OUT_DIR/redactions.json and OUT_DIR/sources_redacted/. Records only the kind of
+reason, never the matched ID, formula or value. Papers with a flagged sentence are dropped; a source with
+flagged sentences is kept with those sentences redacted.
 """
 import json, re, sys
 from collections import defaultdict
@@ -75,38 +77,53 @@ def matches(token, v):
     return Decimal(repr(abs(v))).quantize(Decimal(1).scaleb(-d), ROUND_HALF_EVEN) == Decimal(token.lstrip("+-"))
 
 
-def screen_text(text, ids, idx):
-    found = {int(x) for x in re.findall(r"\bmp-(\d+)\b", text)} & ids
-    reasons = {}
-    if found: reasons["mp id"] = {"hidden": any(i in HIDDEN for i in found)}
-    for s in sentences(text):
+def flagged(text, ids, idx):
+    """The strict rule. Returns (sentences, flags) where flags maps a sentence index to a kind:
+    "mp id" (the sentence names a withheld case's MP ID) or "formula and value" (the sentence holds
+    a withheld case's formula, a number equal to that case's value for a property when rounded to
+    the number's own decimals with at least 2 decimals, and a word naming that property)."""
+    sents = sentences(text)
+    flags = {}
+    for i, s in enumerate(sents):
+        if {int(x) for x in re.findall(r"\bmp-(\d+)\b", s)} & ids:
+            flags[i] = ("mp id", any(int(x) in HIDDEN for x in re.findall(r"\bmp-(\d+)\b", s)))
+            continue
         fs = formulas(s) & idx.keys()
         if not fs: continue
-        nums = re.findall(r"(?<![\w.])[-+]?\d*\.\d+", s)
+        nums = [n for n in re.findall(r"(?<![\w.])[-+]?\d*\.\d+", s) if len(n.split(".")[1]) >= 2]
         for f in fs:
             for p, v, h in idx[f]:
-                ms = [n for n in nums if matches(n, v)]
-                if ms:
-                    cur = reasons.setdefault("formula and value", {"hidden": False, "two_decimals": False, "property_named": False})
-                    cur["hidden"] |= h
-                    cur["two_decimals"] |= any(len(n.split(".")[1]) >= 2 for n in ms)
-                    cur["property_named"] |= bool(NAMED[p].search(s))
-                    cur["both"] = cur.get("both", False) or (cur["two_decimals"] and cur["property_named"])
-    return reasons
+                if NAMED[p].search(s) and any(matches(n, v) for n in nums):
+                    flags[i] = ("formula and value", flags.get(i, (0, False))[1] or h)
+    return sents, flags
 
 
 if __name__ == "__main__":
+    import hashlib
     ids, HIDDEN, idx = cases(json.load(open(sys.argv[1])))
-    out = {}
-    for d in sys.argv[2:]:
+    outdir = Path(sys.argv[2]); outdir.mkdir(parents=True, exist_ok=True)
+    out, redactions = {}, []
+    for d in sys.argv[3:]:
+        kind = Path(d).name
         for f in sorted(Path(d).glob("*.txt")):
-            out[f"{Path(d).name}/{f.stem}"] = screen_text(f.read_text(), ids, idx)
-    Path("screen.json").write_text(json.dumps(out, indent=1) + "\n")
-    drop = {k: v for k, v in out.items() if v}
-    print("screened", len(out), "dropped", len(drop), "kept", len(out) - len(drop))
-    print("by reason:", {r: sum(r in v for v in drop.values()) for r in ("mp id", "formula and value")})
-    fv = [v["formula and value"] for v in drop.values() if "formula and value" in v]
-    print("formula-and-value drops: with a 2+ decimal match", sum(x["two_decimals"] for x in fv),
-          "| sentence also names the property", sum(x["property_named"] for x in fv),
-          "| both", sum(x.get("both", False) for x in fv))
-    print("dropped involving a hidden case (not only a withheld one):", sum(any(x["hidden"] for x in v.values()) for v in drop.values()))
+            sents, fl = flagged(f.read_text(), ids, idx)
+            out[f"{kind}/{f.stem}"] = {"strict reasons": sorted({k for k, _ in fl.values()}),
+                                       "involves a hidden case": any(h for _, h in fl.values())} if fl else {}
+            if fl and kind == "sources":
+                (outdir / "sources_redacted").mkdir(exist_ok=True)
+                red = [("[REDACTED by the screen]" if i in fl else s) for i, s in enumerate(sents)]
+                (outdir / "sources_redacted" / f"{f.stem}.txt").write_text("\n".join(red))
+                redactions.append({"source": f.stem, "sentences redacted": len(fl), "of": len(sents),
+                                   "reasons": sorted({k for k, _ in fl.values()}),
+                                   "sha256 of each redacted sentence": [hashlib.sha256(sents[i].encode()).hexdigest() for i in sorted(fl)]})
+            elif kind == "sources":
+                (outdir / "sources_redacted").mkdir(exist_ok=True)
+                (outdir / "sources_redacted" / f"{f.stem}.txt").write_text(f.read_text())
+    (outdir / "screen.json").write_text(json.dumps(out, indent=1) + "\n")
+    (outdir / "redactions.json").write_text(json.dumps(redactions, indent=1) + "\n")
+    drop = {k: v for k, v in out.items() if v and k.startswith("papers/")}
+    n = sum(k.startswith("papers/") for k in out)
+    print("papers screened", n, "dropped", len(drop), "kept", n - len(drop))
+    print("by reason:", {r: sum(r in v["strict reasons"] for v in drop.values()) for r in ("mp id", "formula and value")})
+    print("dropped involving a hidden case:", sum(v["involves a hidden case"] for v in drop.values()))
+    print("sources redacted:", [(r["source"], r["sentences redacted"]) for r in redactions])

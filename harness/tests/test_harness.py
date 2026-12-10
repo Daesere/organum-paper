@@ -417,3 +417,28 @@ def test_reader_public_library_refuses_private(tmp_path):
     assert "def a" in text and "hidden" not in text
     m = reader.build_messages("ask", "PAPER", text)
     assert len(m) == 1 and "PAPER" in m[0]["content"] and "hidden" not in m[0]["content"]
+
+
+def test_formalise_loop_with_a_fake_client(tmp_path):
+    """The repair loop: first reply fails to compile, the second is accepted. No network, no Lean."""
+    from types import SimpleNamespace as NS
+    from organum_harness import formalise as F
+    replies = ["```lean\nimport Organum\ndef x : Nat := sorry\n```", "```lean\nimport Organum\n-- ok\n/-! ## Not fitting\n- a thing: no unit\n-/\n```"]
+    seen = []
+    class C:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                seen.append(kw["messages"])
+                t = replies[len(seen) - 1]
+                return NS(content=[NS(type="text", text=t)], stop_reason="end_turn",
+                          usage=NS(input_tokens=10, output_tokens=5, cache_creation_input_tokens=0, cache_read_input_tokens=0))
+    orig = F.compile_lean
+    F.compile_lean = lambda src, pkg, timeout=600: orig(src, pkg, timeout) if "sorry" in src else (True, "")
+    try:
+        r = F.formalise("PAPER", "LIB", tmp_path, C)
+    finally:
+        F.compile_lean = orig
+    assert r["ok"] and r["repairs"] == 1 and len(seen) == 2
+    assert "forbidden" in r["attempts"][0]["compiler"] and r["attempts"][1]["not_fitting"] == ["a thing: no unit"]
+    assert len(seen[1]) == 3 and "compiler reported" in seen[1][2]["content"]
