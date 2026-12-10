@@ -14,8 +14,16 @@ for e in order:
     f = out / f"{e['key']}.txt"
     if f.exists():
         continue
-    if (old / f.name).exists():
+    if False:
+        pass
+    elif (old / f.name).exists():
         shutil.copy(old / f.name, f)
     else:
         f.write_text(corpus.pdf_text(e["key"]))
     print(e["rank"], e["key"], f.stat().st_size, flush=True)
+
+# every saved text starts with a header: arXiv id, title, submission date (added once)
+for e in order:
+    f = out / f"{e['key']}.txt"; t = f.read_text()
+    if not t.startswith("arXiv: "):
+        f.write_text(f"arXiv: {e['key']}\nTitle: {e['title']}\nSubmitted: {e['date']}\n\n" + t)

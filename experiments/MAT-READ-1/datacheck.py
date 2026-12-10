@@ -74,7 +74,7 @@ def parse_lower(word: str) -> list[dict]:
         for L in (2, 1):
             s = word[i:i + L]
             if s in syms:
-                m = re.match(r"\d+", word[i + L:])
+                m = re.match(r"[1-9]\d*", word[i + L:])          # no zero or leading-zero counts
                 n = int(m.group()) if m else 1
                 c2 = dict(cur); c2[syms[s]] = c2.get(syms[s], 0) + n
                 go(i + L + (len(m.group()) if m else 0), c2)
@@ -116,7 +116,7 @@ class Store:
         # a field value of the conditions that is a lower-case formula, e.g. `Material.nd2fe14b`
         for w in re.findall(r":=\s*(?:[A-Za-z0-9_.]*\.)?([a-z][a-z0-9]*)\b", feat):
             hits = {k for k in (_key(c) for c in parse_lower(w)) if k in self.by_key}
-            if len(hits) == 1 and (re.search(r"\d", w) or len(next(iter(hits))) >= 2):
+            if len(hits) == 1 and re.search(r"\d", w):
                 return set(self.by_key[hits.pop()]), "conditions"
         for w in re.findall(r'"([^"]{1,40})"', feat) + [feat]:
             ks = self._formulas(w)
@@ -134,7 +134,7 @@ class Store:
                 continue
             c = parse_formula(tok)
             k = _key(c) if c else None
-            if k and k in self.by_key and (len(c) >= 2 or re.search(r"\d", tok) or len(tok) == 2):
+            if k and k in self.by_key and len(c) >= 2:
                 found.add(k)
         return found
 

@@ -81,7 +81,7 @@ def _call(client, model, msgs, max_tokens):
 
 
 _ARXIV = re.compile(r"\b(\d{4}\.\d{4,5})(?:v\d+)?\b")
-_LOC = re.compile(r"\b(Tables?|TABLES?|Figs?\.?|Figures?|Eqs?\.?|Equations?|Appendix|Sec(?:tion|s)?\.?|§)\s*"
+_LOC = re.compile(r"\b((?i:tables?|figs?\.?|figures?|eqs?\.?|equations?|appendix|sec(?:tion|s)?\.?)|§)\s*"
                   r"([A-Z]?[0-9]+(?:\.[0-9]+)*[a-z]?|[IVXLC]+\b|[A-Z]\b)")
 
 

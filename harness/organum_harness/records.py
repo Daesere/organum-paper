@@ -24,6 +24,8 @@ run_cmd do
       logInfo m!"OBSNAME {n}"
     else if ci.type.isAppOf ``List && ci.type.getAppArgs[0]!.isConstOf ``Organum.SourceEntry then
       logInfo m!"SRCNAME {n}"
+    else if ci.type.isAppOf ``List && ci.type.getAppArgs[0]!.getAppFn.isConstOf ``Organum.Obs then
+      logInfo m!"OBSLIST {n}"
 """
 
 _HELPERS = """
@@ -37,6 +39,10 @@ def dumpObs {α : Type} {u : Organum.U} [MR α] (name : String) (o : Organum.Obs
     ("feat", MR.r o.feat), ("v", Lean.toJson o.value.v), ("mant", Lean.toJson u.mantissa), ("exp", Lean.toJson u.exp10),
     ("dim", toString (repr u.dim)), ("source", o.source.id), ("kind", toString (repr o.kind)),
     ("derived", Lean.toJson (o.derivedFrom.map (·.id)))]))
+def dumpObsList {α : Type} {u : Organum.U} [MR α] (name : String) (l : List (Organum.Obs α u)) : IO Unit :=
+  (List.range l.length).forM fun i => match l[i]? with
+    | some o => dumpObs (name ++ "[" ++ toString i ++ "]") o
+    | none => pure ()
 def dumpSrc (name : String) (l : List Organum.SourceEntry) : IO Unit :=
   for e in l do
     IO.println (Lean.Json.compress (Lean.Json.mkObj [("t", "src"), ("name", name), ("id", e.source.id),
@@ -58,6 +64,7 @@ def _lean(src: str, package: Path, lean_path: str | None, timeout: int) -> str:
 
 
 def _doc(src: str, name: str) -> str:
+    name = re.sub(r"\[\d+\]$", "", name)
     last = re.escape(name.rsplit(".", 1)[-1].strip("«»"))
     m = re.search(r"/--((?:(?!-/).)*)-/\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|noncomputable|protected|abbrev)\s+)*(?:def|abbrev)\s+"
                   + last + r"\b", src, re.S)
@@ -69,10 +76,12 @@ def extract(src: str, package: Path, lean_path: str | None = None, timeout: int 
     out = _lean(src + _LIST, package, lean_path, timeout)
     obs = re.findall(r"OBSNAME (\S+)", out)
     srcs = re.findall(r"SRCNAME (\S+)", out)
-    if not obs and not srcs:
+    lists = re.findall(r"OBSLIST (\S+)", out)
+    if not obs and not srcs and not lists:
         err = None if "error" not in out else out[:2000]
         return {"obs": [], "sources": [], "error": err}
     evals = "".join(f"\n#eval OrganumCheck.dumpObs {json.dumps(n)} {n}" for n in obs) + \
+            "".join(f"\n#eval OrganumCheck.dumpObsList {json.dumps(n)} {n}" for n in lists) + \
             "".join(f"\n#eval OrganumCheck.dumpSrc {json.dumps(n)} {n}" for n in srcs)
     out = _lean(src + _HELPERS + evals, package, lean_path, timeout)
     recs, srcrecs = [], []
