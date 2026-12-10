@@ -428,17 +428,22 @@ def test_formalise_loop_with_a_fake_client(tmp_path):
     class C:
         class messages:
             @staticmethod
-            def create(**kw):
+            def stream(**kw):
                 seen.append(kw["messages"])
                 t = replies[len(seen) - 1]
-                return NS(content=[NS(type="text", text=t)], stop_reason="end_turn",
-                          usage=NS(input_tokens=10, output_tokens=5, cache_creation_input_tokens=0, cache_read_input_tokens=0))
-    orig = F.compile_lean
-    F.compile_lean = lambda src, pkg, timeout=600: orig(src, pkg, timeout) if "sorry" in src else (True, "")
+                m = NS(content=[NS(type="text", text=t)], stop_reason="end_turn",
+                       usage=NS(input_tokens=10, output_tokens=5, cache_creation_input_tokens=0, cache_read_input_tokens=0))
+                class Ctx:
+                    def __enter__(self): return NS(get_final_message=lambda: m)
+                    def __exit__(self, *a): return False
+                return Ctx()
+    orig, orig_x = F.compile_lean, F.records.extract
+    F.compile_lean = lambda src, pkg, timeout=600, lean_path=None: orig(src, pkg, timeout) if "sorry" in src else (True, "")
+    F.records.extract = lambda *a, **k: {"obs": [], "sources": [], "error": None}
     try:
         r = F.formalise("PAPER", "LIB", tmp_path, C)
     finally:
-        F.compile_lean = orig
+        F.compile_lean, F.records.extract = orig, orig_x
     assert r["ok"] and r["repairs"] == 1 and len(seen) == 2
     assert "forbidden" in r["attempts"][0]["compiler"] and r["attempts"][1]["not_fitting"] == ["a thing: no unit"]
     assert len(seen[1]) == 3 and "compiler reported" in seen[1][2]["content"]

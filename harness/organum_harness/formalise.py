@@ -7,12 +7,13 @@ by the harness (`lake env lean` in the package); the compiler's messages are the
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import tempfile
 from pathlib import Path
 
-from . import reader
+from . import reader, records
 from .core import FORBIDDEN
 
 INSTRUCTION = """You are formalising the observations in one paper as Lean 4, against the library below.
@@ -23,7 +24,9 @@ the library has a unit for), write an `Organum.Obs` record: the conditions as a 
 value as an integer `Organum.Qty` of a unit from the library (choose the power of ten so the value is a
 whole number, as the library's units take an exponent), the source, the kind (measurement, simulation,
 summary or copy) and what it was derived from. Name the paper in a list of `Organum.SourceEntry` (its arXiv
-number, and a locator such as the table or section the value is in). Use the library's definitions where one
+number, and a locator such as the table or section the value is in). A `SourceEntry` has three fields, in
+this order: `source` (`⟨n⟩`, the number the records use), `name`, `locator`; so one entry is written
+`⟨⟨1⟩, "name", "locator"⟩`. Use the library's definitions where one
 exists; do not redefine them. Do not use `sorry`, `axiom` or `native_decide`.
 
 Items that you found in the paper but could not write against the library (a quantity with no unit, a
@@ -47,49 +50,128 @@ def not_fitting(src: str) -> list[str]:
     return [l.strip()[2:].strip() for l in (m.group(1).splitlines() if m else []) if l.strip().startswith("- ")]
 
 
-def compile_lean(src: str, package: Path, timeout: int = 600) -> tuple[bool, str]:
-    """True when `src` compiles with no error and uses none of the forbidden words."""
+def compile_lean(src: str, package: Path, timeout: int = 600, lean_path: str | None = None) -> tuple[bool, str]:
+    """True when `src` compiles with no error and uses none of the forbidden words. `lean_path` adds a
+    directory of compiled modules (earlier papers' files) to the search path."""
     bad = sorted(set(_FORBID.findall(src)))
     if bad:
         return False, f"forbidden words: {bad}"
+    env = dict(os.environ)
+    if lean_path:
+        env["LEAN_PATH"] = lean_path + (":" + env["LEAN_PATH"] if env.get("LEAN_PATH") else "")
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "Reading.lean"
         f.write_text(src)
         p = subprocess.run(["lake", "env", "lean", str(f)], cwd=package, capture_output=True, text=True,
-                           timeout=timeout)
+                           timeout=timeout, env=env)
     out = (p.stdout + p.stderr).replace(str(f), "Reading.lean")
     return p.returncode == 0, out
 
 
+MAX_OUTPUT = 128000       # claude-haiku-5-5's maximum output tokens (models API, max_tokens)
+MAX_TRUNCATION_RETRIES = 2
+
+
+def _call(client, model, msgs, max_tokens):
+    """One call, streamed (a long reply is refused otherwise). Returns (text, stop_reason, usage)."""
+    with client.messages.stream(model=model, max_tokens=max_tokens, messages=msgs,
+                                cache_control={"type": "ephemeral"}) as st:
+        r = st.get_final_message()
+    return "".join(b.text for b in r.content if b.type == "text"), r.stop_reason, r.usage
+
+
+_ARXIV = re.compile(r"\b(\d{4}\.\d{4,5})(?:v\d+)?\b")
+_LOC = re.compile(r"\b(Tables?|TABLES?|Figs?\.?|Figures?|Eqs?\.?|Equations?|Appendix|Sec(?:tion|s)?\.?|§)\s*"
+                  r"([A-Z]?[0-9]+(?:\.[0-9]+)*[a-z]?|[IVXLC]+\b|[A-Z]\b)")
+
+
+def _flat(t: str) -> str:
+    return re.sub(r"\s+", " ", t.replace("\ufb01", "fi").replace("\ufb02", "fl")).lower()
+
+
+def source_check(sources: list[dict], obs: list[dict], paper_text: str) -> list[str]:
+    """Failures of the source check, as sentences (empty when it passes). Every source number an
+    observation uses must have an entry; every entry must carry an arXiv number that appears in the
+    paper's text; every table, figure, equation or section it names as a locator must appear in the
+    text, and an entry that names none fails."""
+    bad = []
+    flat, raw = _flat(paper_text), paper_text
+    have = {e["id"] for e in sources}
+    for n in sorted({o["source"] for o in obs} - have):
+        bad.append(f"source number {n} is used by an observation and has no SourceEntry")
+    for e in sources:
+        text = f'{e["entry_name"]} {e["locator"]}'
+        ids = _ARXIV.findall(text)
+        if not ids:
+            bad.append(f'source {e["id"]}: no arXiv number in name or locator')
+        for a in ids:
+            if a not in raw:
+                bad.append(f'source {e["id"]}: arXiv number {a} is not in the paper text')
+        locs = _LOC.findall(e["locator"]) or _LOC.findall(e["entry_name"])
+        if not locs:
+            bad.append(f'source {e["id"]}: locator {e["locator"]!r} names no table, figure, equation or section')
+        for kind, num in locs:
+            k = kind.lower().rstrip(".")
+            if k.startswith("sec") or k == "§" or k == "appendix":
+                ok = (re.search(r"(?m)^\s*(?:appendix\s+)?" + re.escape(num) + r"[\s.]", raw, re.I) or
+                      re.search(r"(?:sec(?:tion)?s?\.?|§|appendix)\s*" + re.escape(num) + r"\b", flat)) is not None
+            else:
+                stem = {"table": "table", "tables": "table", "fig": "fig", "figs": "fig", "figure": "fig",
+                        "figures": "fig", "eq": "eq", "eqs": "eq", "equation": "eq", "equations": "eq"}[k]
+                pat = {"table": r"tables?", "fig": r"fig(?:ure|s)?\.?", "eq": r"(?:eqs?\.?|equations?)"}[stem]
+                ok = re.search(pat + r"\s*" + re.escape(num.lower()) + r"\b", flat) is not None
+            if not ok:
+                bad.append(f'source {e["id"]}: locator "{kind} {num}" is not in the paper text')
+    return bad
+
+
 def formalise(paper_text: str, library_text: str, package: Path, client, *, model: str = reader.HAIKU,
-              max_repairs: int = 3, max_tokens: int = 16000) -> dict:
+              max_repairs: int = 3, max_tokens: int = MAX_OUTPUT, lean_path: str | None = None) -> dict:
     """The loop. `attempts` holds, per call, the reply, whether it compiled, the compiler output and the
-    tokens used. `ok` is whether the last attempt compiled."""
+    tokens used. A reply cut off at `max_tokens` is not compiled: the same request is sent again (up to
+    `MAX_TRUNCATION_RETRIES` times in a row) and that does not count as a repair. `ok` is whether the
+    last attempt compiled. After a compile, the records and sources are read back and the source check
+    is run on them; its failures are reported, they do not trigger a repair."""
     msgs = reader.build_messages(INSTRUCTION, paper_text, library_text)
-    attempts = []
-    for k in range(max_repairs + 1):
-        r = client.messages.create(model=model, max_tokens=max_tokens, messages=msgs,
-                                   cache_control={"type": "ephemeral"})
-        text = "".join(b.text for b in r.content if b.type == "text")
-        u = r.usage
-        rec = {"attempt": k, "reply": text, "stop_reason": r.stop_reason,
+    attempts, repairs, trunc_run = [], 0, 0
+    while True:
+        text, stop, u = _call(client, model, msgs, max_tokens)
+        rec = {"attempt": len(attempts), "reply": text, "stop_reason": stop, "truncated": stop == "max_tokens",
                "input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
                "cache_write_tokens": getattr(u, "cache_creation_input_tokens", 0) or 0,
                "cache_read_tokens": getattr(u, "cache_read_input_tokens", 0) or 0}
-        src = extract_lean(text)
-        if src is None:
+        src = None if rec["truncated"] else extract_lean(text)
+        if rec["truncated"]:
+            rec.update(compiled=False, compiler="reply cut off at max_tokens; not compiled")
+        elif src is None:
             rec.update(compiled=False, compiler="no ```lean block in the reply")
         else:
-            rec["compiled"], rec["compiler"] = compile_lean(src, package)
+            rec["compiled"], rec["compiler"] = compile_lean(src, package, lean_path=lean_path)
             rec["not_fitting"] = not_fitting(src)
         attempts.append(rec)
-        if rec["compiled"] or k == max_repairs:
+        if rec["compiled"]:
             break
+        if rec["truncated"]:
+            trunc_run += 1
+            if trunc_run > MAX_TRUNCATION_RETRIES:
+                break
+            continue                      # same request again; not a repair
+        trunc_run = 0
+        if repairs == max_repairs:
+            break
+        repairs += 1
         msgs = msgs + [{"role": "assistant", "content": text},
                        {"role": "user", "content": "The compiler reported:\n\n" + rec["compiler"][:6000] +
                         "\n\nFix the file. Reply with the whole corrected file in one ```lean code block."}]
-    return {"ok": attempts[-1]["compiled"], "repairs": len(attempts) - 1, "attempts": attempts,
-            "final_lean": extract_lean(attempts[-1]["reply"])}
+    last = attempts[-1]
+    final = extract_lean(last["reply"]) if not last["truncated"] else None
+    out = {"ok": last["compiled"], "repairs": repairs, "truncations": sum(a["truncated"] for a in attempts),
+           "attempts": attempts, "final_lean": final, "records": None, "source_failures": None}
+    if last["compiled"]:
+        x = records.extract(final, package, lean_path)
+        out["records"] = x
+        out["source_failures"] = source_check(x["sources"], x["obs"], paper_text)
+    return out
 
 
 # $/token for claude-haiku-5-5 (prompts up to 100K tokens): input 0.10, output 0.50 per million;
