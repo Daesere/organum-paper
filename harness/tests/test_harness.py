@@ -392,6 +392,9 @@ def test_coarsest_unit_makes_every_value_whole():
     k, n = core.whole_numbers([3.9223999999999997, 1.0])
     assert k == -16 and n == [39223999999999997, 10000000000000000]
     assert core.coarsest_exponent(["1.50", "2"]) == -1
+    # shortest round-trip decimal, not the binary expansion (which would give -69 here)
+    assert core.coarsest_exponent([5.921189464667501e-16]) == -31
+    assert core.coarsest_exponent([0.1, 2.5e-05]) == -6
     with pytest.raises(ValueError):
         core.coarsest_exponent([float("nan")])
     with pytest.raises(ValueError):
