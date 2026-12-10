@@ -15,7 +15,10 @@ proved, or named as an assumption.
 ## Main definitions
 
 * `Organum.Kind`: measurement, simulation, summary or copy.
-* `Organum.Obs`: the observation record.
+* `Organum.Subject`, `Organum.Property`, `Organum.Conditions`, `Organum.ObsMethod`: the classes that
+  type the slots of an observation. A type fills a slot by having an instance of its class.
+* `Organum.Obs`: the observation record, with the slots subject, property, conditions, method and
+  source.
 * `Organum.Obs.WellFormed`: the kind agrees with what the observation was derived from. Nothing
   requires it: it is a word for statements, not a gate.
 * `Organum.SourceEntry`, `Organum.Source.lookup`: the table from source numbers to named
@@ -54,13 +57,48 @@ structure ObsId where
   id : Nat
   deriving DecidableEq, Repr
 
-/-- An observation: the value a source reports under the conditions `feat`, with the unit `u`
-in its type. -/
-structure Obs (α : Type) (u : U) where
+/-- What a value is about: a material, a structure, a sample. A type fills the subject slot of an
+observation by having an instance of this class. -/
+class Subject (σ : Type) : Prop where
+
+/-- Which quantity is reported: a band gap, a formation energy, a moment. A type fills the property
+slot by having an instance of this class. -/
+class Property (π : Type) : Prop where
+
+/-- What the value depends on: functional, spin treatment, temperature. A type fills the conditions
+slot by having an instance of this class. -/
+class Conditions (γ : Type) : Prop where
+
+/-- How the value was obtained: a calculation scheme or a measurement technique. A type fills the
+method slot by having an instance of this class. -/
+class ObsMethod (μ : Type) : Prop where
+
+/-- The empty type fills every slot, for observations that leave it out. -/
+instance : Subject PUnit := ⟨⟩
+
+/-- The empty type fills every slot, for observations that leave it out. -/
+instance : Property PUnit := ⟨⟩
+
+/-- The empty type fills every slot, for observations that leave it out. -/
+instance : Conditions PUnit := ⟨⟩
+
+/-- The empty type fills every slot, for observations that leave it out. -/
+instance : ObsMethod PUnit := ⟨⟩
+
+/-- An observation: the value a source reports for a subject and property under conditions and by a
+method, with the unit `u` in its type. Each slot is typed by a library class, so any type with the
+instance fills it. -/
+structure Obs (σ π γ μ : Type) [Subject σ] [Property π] [Conditions γ] [ObsMethod μ] (u : U) where
   /-- this observation's name -/
   id : ObsId
-  /-- the conditions under which the value was reported -/
-  feat : α
+  /-- what the value is about -/
+  subject : σ
+  /-- which quantity is reported -/
+  property : π
+  /-- what the value depends on -/
+  conditions : γ
+  /-- how the value was obtained -/
+  method : μ
   /-- the reported value -/
   value : Qty u
   /-- who reports it -/
@@ -73,26 +111,29 @@ structure Obs (α : Type) (u : U) where
 
 namespace Obs
 
-variable {α : Type} {u : U}
+variable {σ π γ μ : Type} [Subject σ] [Property π] [Conditions γ] [ObsMethod μ] {u : U}
+
+/-- The four slots other than the source, as one tuple: what an explanation of the value reads. -/
+def feat (o : Obs σ π γ μ u) : σ × π × γ × μ := (o.subject, o.property, o.conditions, o.method)
 
 /-- The kind agrees with the derivation: a measurement is derived from nothing, a copy from
 exactly one observation, and a summary from at least one. A simulation may be derived from any
 number of observations (its inputs, if they are recorded), so nothing is required of it. -/
-def WellFormed (o : Obs α u) : Prop :=
+def WellFormed (o : Obs σ π γ μ u) : Prop :=
   match o.kind with
   | .measurement => o.derivedFrom = []
   | .simulation => True
   | .copy => o.derivedFrom.length = 1
   | .summary => o.derivedFrom ≠ []
 
-instance (o : Obs α u) : Decidable o.WellFormed := by
+instance (o : Obs σ π γ μ u) : Decidable o.WellFormed := by
   unfold WellFormed
   cases o.kind <;> infer_instance
 
-theorem wellFormed_of_simulation (o : Obs α u) (h : o.kind = .simulation) : o.WellFormed := by
+theorem wellFormed_of_simulation (o : Obs σ π γ μ u) (h : o.kind = .simulation) : o.WellFormed := by
   simp [WellFormed, h]
 
-theorem derivedFrom_eq_nil_of_measurement (o : Obs α u) (h : o.kind = .measurement)
+theorem derivedFrom_eq_nil_of_measurement (o : Obs σ π γ μ u) (h : o.kind = .measurement)
     (hw : o.WellFormed) : o.derivedFrom = [] := by
   simpa [WellFormed, h] using hw
 

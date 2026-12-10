@@ -138,7 +138,7 @@ def test_wellformed_is_not_required(tmp_path):
     w = json.loads((tmp_path / "private" / "withheld.json").read_text())
     hidden = {c["id"]: c["kind"] for g in w.values() for c in g["calibration"] + [g["hidden"]]}
     for i, kind in ((0, "simulation"), (1, "copy")):
-        assert hidden.get(i) == kind or f"id := ⟨{i}⟩, feat := {{ a := 0, b := {i} }}, value := ⟨{i}⟩, source := ⟨1⟩, kind := .{kind}" in text
+        assert hidden.get(i) == kind or f"id := ⟨{i}⟩, subject := PUnit.unit, property := PUnit.unit, conditions := {{ a := 0, b := {i} }}, method := PUnit.unit, value := ⟨{i}⟩, source := ⟨1⟩, kind := .{kind}" in text
 
 
 def test_forbidden_words_are_refused_before_compiling(tmp_path):

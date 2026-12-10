@@ -8,8 +8,9 @@ import Mathlib.Data.Finset.Basic
 /-!
 # Conditions
 
-The conditions of an observation are any Lean type: `Organum.Obs α u` takes them as `α`. A
-challenge writes them as a structure with one field per condition, and each field is one of
+The conditions of an observation are any Lean type with an `Organum.Conditions` instance:
+`Organum.Obs σ π γ μ u` takes them as `γ`. A challenge writes them as a structure with one field
+per condition, and each field is one of
 
 * a number: an `Int`;
 * a label: a value of an inductive type with one constructor per label, deriving `DecidableEq`;

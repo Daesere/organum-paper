@@ -211,13 +211,14 @@ def _conditions(rows: list[Row], names: list[str]) -> dict[str, tuple[str, list[
 
 def _lean_obs(r: Row, names: list[str]) -> str:
     feat = _lean_feat(r, names)
-    return (f"{{ id := ⟨{r.id}⟩, feat := {{ {feat} }}, value := ⟨{r.value}⟩, source := ⟨{r.source}⟩, "
+    return (f"{{ id := ⟨{r.id}⟩, subject := PUnit.unit, property := PUnit.unit, conditions := {{ {feat} }}, "
+            f"method := PUnit.unit, value := ⟨{r.value}⟩, source := ⟨{r.source}⟩, "
             f"kind := .{r.kind}, derivedFrom := [{', '.join(f'⟨{i}⟩' for i in r.derived_from)}] }}")
 
 
 def _lean_list(name: str, rows: list[Row], names: list[str]) -> str:
     body = ",\n  ".join(_lean_obs(r, names) for r in rows)
-    return f"def {name} : List (Organum.Obs Feat unit) := [\n  {body}\n]\n"
+    return f"def {name} : List (Organum.Obs PUnit PUnit Feat PUnit unit) := [\n  {body}\n]\n"
 
 
 def _lean_str(x: str) -> str:
@@ -286,6 +287,8 @@ def write_challenge(out: Path, rows: list[Row], groups: Groups, d: Draw, unit: s
              "namespace Challenge", "", *label_types, "/-- The conditions of a case. -/", "structure Feat where",
              *[f"  {nm} : {field_type[conds[nm][0]](nm)}" for nm in names],
              "  deriving DecidableEq" if has_set else "  deriving Repr", "",
+             "/-- The conditions fill the conditions slot of an observation. -/",
+             "instance : Organum.Conditions Feat := ⟨⟩", "",
              "/-- The unit of every value. -/", f"def unit : Organum.U := {unit}", "",
              "/-- The statement, with its blank: a predictor is a term of this type. -/",
              "abbrev Blank : Type := Feat → Organum.Qty unit", "",
