@@ -62,6 +62,7 @@ def detect(client, lib):
         mem = []
         for s in g.get("members", []):
             mod, _, name = s.partition(":")
+            mod = re.sub(r"\.lean$", "", mod.strip().removeprefix("Reading/").removeprefix("Reading."))
             cand = [n for n in have.get(mod, []) if n == name] or [n for n in have.get(mod, []) if n.endswith("." + name)]
             if len(cand) == 1:
                 mem.append((mod, cand[0]))

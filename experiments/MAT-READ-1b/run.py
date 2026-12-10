@@ -77,7 +77,9 @@ def do_sources(client, base):
     lib.backup(SNAP[0])
     text, use = formalise.ask(client, formalise.COVERAGE_INSTRUCTION, merge.files_text(lib, trimmed=False))
     cov = formalise._json_block(text)
-    have = {f"{m}:{n}" for m in lib.modules() for n, _ in merge.decls(lib.text(m))}
+    norm = lambda n: re.sub(r"\.lean$", "", n.removeprefix("Reading/").removeprefix("Reading."))
+    cov = {t: [norm(n).split(":", 1)[-1] for n in v] for t, v in (cov or {}).items()}
+    have = {n for m in lib.modules() for n, _ in merge.decls(lib.text(m))}
     bad = {t: [n for n in v if n not in have] for t, v in (cov or {}).items()}
     (D1b / "coverage.json").write_text(json.dumps({"coverage": cov, "names_not_found": bad, "tokens": use, "cost_usd": formalise.cost([use])}, indent=1) + "\n")
     print("coverage:", {t: len(v) for t, v in (cov or {}).items()}, "names not found:", {t: len(v) for t, v in bad.items() if v}, flush=True)
