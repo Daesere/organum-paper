@@ -13,6 +13,7 @@ import json
 import random
 import re
 import subprocess
+from decimal import Decimal
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -40,6 +41,39 @@ def _condition(v):
             raise ValueError(f"condition value {v!r}: a set holds labels only")
         return tuple(sorted(set(v)))
     return v
+
+
+def coarsest_exponent(values) -> int:
+    """The coarsest power-of-ten unit that makes every value whole: the largest `k` such that every
+    value is a whole multiple of `10 ** k`. A value is read as the shortest decimal that gives the
+    same float (a float) or as written (a `str` or `Decimal`); an `int` is exact. Zero is whole at
+    every scale, so a set of zeros gives `0`. The same rule serves every value set and every numeric
+    condition; nothing is chosen per field."""
+    ks = []
+    for v in values:
+        if isinstance(v, bool):
+            raise ValueError("a boolean is not a number")
+        d = Decimal(repr(v)) if isinstance(v, float) else Decimal(v)
+        if not d.is_finite():
+            raise ValueError(f"{v!r} is not a finite number")
+        if d != 0:
+            t = d.normalize().as_tuple()
+            ks.append(t.exponent)
+    return min(ks) if ks else 0
+
+
+def whole_numbers(values) -> tuple[int, list[int]]:
+    """`(k, ints)`: the exponent from `coarsest_exponent` and each value as a whole number of
+    `10 ** k`, in order. Exact (decimal arithmetic), so `ints[i] * 10 ** k` is the value."""
+    values = list(values)
+    k = coarsest_exponent(values)
+    out = []
+    for v in values:
+        d = Decimal(repr(v)) if isinstance(v, float) else Decimal(v)
+        n = d.scaleb(-k)
+        assert n == n.to_integral_value()
+        out.append(int(n))
+    return k, out
 
 
 def _from_json(v):

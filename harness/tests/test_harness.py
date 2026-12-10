@@ -382,3 +382,17 @@ def test_a_predictor_on_labels_and_sets_is_accepted_and_scored(tmp_path):
                                                     "axioms": ALL3}
     s = core.score(tmp_path, lean)
     assert s["hidden"] == 2 and s["interval score"] == 0.0 and s["unbounded"] == 0
+
+
+def test_coarsest_unit_makes_every_value_whole():
+    assert core.whole_numbers([1.5, 2.0, 0.25]) == (-2, [150, 200, 25])
+    assert core.whole_numbers([1200, 300, 0]) == (2, [12, 3, 0])
+    assert core.whole_numbers([0.0, 0.0]) == (0, [0, 0])
+    assert core.whole_numbers([-0.5, 3]) == (-1, [-5, 30])
+    k, n = core.whole_numbers([3.9223999999999997, 1.0])
+    assert k == -16 and n == [39223999999999997, 10000000000000000]
+    assert core.coarsest_exponent(["1.50", "2"]) == -1
+    with pytest.raises(ValueError):
+        core.coarsest_exponent([float("nan")])
+    with pytest.raises(ValueError):
+        core.coarsest_exponent([True])

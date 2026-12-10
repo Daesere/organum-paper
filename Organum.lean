@@ -13,6 +13,8 @@ import Organum.Core.Likelihood
 import Organum.Core.Band
 import Organum.Core.Quantity
 import Organum.Core.Conditions
+import Organum.Materials.Units
+import Organum.Materials.Words
 
 /-!
 # Organum
