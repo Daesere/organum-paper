@@ -263,6 +263,8 @@ def finish_all(readers):
     def finish(r):
         r.stage4()
         r.stage5()
+        (OUT / f"read_{r.run}").mkdir(parents=True, exist_ok=True)       # checkpoint before the judge (Sonnet, the costly part)
+        (OUT / f"read_{r.run}" / f"{r.key}.before_judge.json").write_text(json.dumps(r.result(), indent=1, ensure_ascii=False) + "\n")
         r.stage6()
         r.ledger()
         (OUT / f"read_{r.run}").mkdir(parents=True, exist_ok=True)
