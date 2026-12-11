@@ -90,3 +90,47 @@ None of the 10 is clearly a wrong role. I only compared against the printed cont
 ## spend.json
 
 {"total": 0.6503, "pass": 0.3403, "phase": "done"} (imputed $). The read itself cost $0.31. Session token use was not measured separately.
+
+## Rerun after the compile fix (sub)
+
+Written for: Thomas. Same read (2104.10991 r1), stage 2 and the definitions reused from the first 3d run (`ORG3D_REUSE=1`), stages 4-6 run again on the subscription route (`ORG_ROUTE=sub`, `ORG3D_JOBS=2`) with the code of 3bfb599 (definitions with full names, repair sees them, unglued citations). Output: `~/organum-data/mat-read-3/3d1/rerun`. The route and the code both changed, so the table cannot say which one moved the numbers.
+
+| Measure | 3c r1 | 3d r1 (first) | 3d r1 rerun (sub) |
+|---|---|---|---|
+| Numbers (data or both) | 258 | 258 | 258 |
+| Kept (record or condition of record) | 8 | 19 | 170 |
+| Coverage per number | 3.1% | 7.4% | 65.9% |
+| status: record | 8 | 19 | 174 |
+| status: condition of lost record | 0 | 4 | 4 |
+| status: failed check | 13 | 8 | 25 |
+| status: no compile after repair | 0 | 195 | 15 |
+| status: word not definable | 231 | 16 | 24 |
+| status: out of scope | 0 | 16 | 16 |
+| Records written / judged 'different' | 21 / 0 | 27 / 8 | 199 / 16 |
+| Judge 'different' rate | 0.0% | 29.6% | 8.0% |
+| Compile rounds checked / failing | | 222 / 195 | 214 / 45, then 30 / 0 |
+| Unit check of records (ok / wrong / unchecked) | | 11/0/16 | 77/9/113 |
+| $ of the read (imputed) | 0.21 | 0.31 | 0.79 |
+
+(The "kept" row counts 4 more numbers than "record" in the first column's source table only through "condition of record"; the rerun's 170 is what the report prints as kept, against 174 + 4 statuses. I did not reconcile the two counts.)
+
+Unglued citations: 0 cells (glued_cells and unglued are both empty in the rerun's log), so none was split in this read.
+
+Tokens of the rerun (all `claude -p`, subscription): s4 Haiku 11 calls, s5 Haiku 43, s6 Haiku 9, s6 Sonnet 9 (72 calls; about 1.24M cache-write tokens, 0.19M output). Imputed $0.786. Subscription % used: not measured; `claude -p` replies carry no quota figure and the weekly percentage is only on the account's usage page. Steps 1-2 added about $0.017 imputed more.
+
+### The remaining compile losses: 15 of 258 (first 5 in item order)
+
+All 15 are the same two causes: `Organum.Subject W3c.MGGACFunctional` has no instance (the S26/S27/S65 values, 7 numbers) and the same kind of failure on the T2r2/T2r3 pressure cells (8 numbers). The first 5:
+
+1. S26.v1 "1.174": `Check.lean:454:16: error(lean.synthInstanceFailed): failed to synthesize instance of type class Organum.Subject W3c.MGGACFunctional`
+2. S26.v2 "1.174": `Check.lean:475:16: ... failed to synthesize instance of type class Organum.Subject W3c.MGGACFunctional`
+3. S26.v3 "1": same message, `Check.lean:475:16`
+4. S26.v5 "0.937": same message, `Check.lean:475:16`
+5. S27.v1 "0.030": same message, `Check.lean:475:16`
+
+The five are one failure (a functional word used in the subject slot), not five. The list of all 15 ids is in the rerun's read_r1 json.
+
+### Route and label check (same session)
+
+- 3 live calls: Haiku (2 in, 4 out, 855 cache-write; $0.00011), Sonnet (2 in, 4 out, 833 cache-write; $0.0021), repair loop on Haiku (2 calls, 4 in, 15 out, 1857 cache-write; $0.00024). Every call carries about 850 cache-write tokens of CLI overhead even with the minimal system prompt.
+- Stage-1 labels, 2104.10991, one sub vote per candidate (253 candidates, 14 Haiku calls, $0.017) against 3b r1's cached votes: (a) sub vs API majority 241/253 = 95.3%; (b) each API vote vs the majority of the other two 720/733 = 98.2% (733 of 759 pairs have two agreeing others). Gap 3.0 points, inside the 5-point stop. Sub-vs-API disagreements: out of scope to neither 7, neither to out of scope 3, data to both 1, out of scope to claim 1. Per API label (agree/n): both 11/11, claim 27/27, data 125/126, neither 12/15, out of scope 66/74. Reference for (a) is a three-vote majority and for (b) a two-vote one.
