@@ -6,7 +6,11 @@ prompts up to 100K tokens): input, output, cache write (1.25x input), cache read
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import threading
 
 HAIKU, SONNET, OPUS = "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"
@@ -21,6 +25,17 @@ class BudgetExceeded(BaseException):
     """Raised by a call that takes the round's imputed cost past the ceiling (a BaseException so no `except Exception` hides it)."""
 
 
+class UsageLimit(BaseException):
+    """The subscription's usage-limit notice came back instead of an answer (a BaseException, like BudgetExceeded, so no
+    `except Exception` turns it into a missing answer). It is never parsed, cached or retried."""
+
+
+# ported from strictverif/form/routes.py (LIMIT): the CLI's limit notices arrive as the reply text
+LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?resets|resets \d{1,2}(?::\d{2})?\s*(?:am|pm)", re.I)
+STOP = threading.Event()          # set by the first UsageLimit: every later sub call raises at once, no further spawn
+SUB_LOG = {"path": None, "logged": False}       # the exact command line is written once per process (and appended to path)
+SUB_SYSTEM = "Answer the user's message."       # the most minimal system prompt (replaces the CLI's default one)
+FORBIDDEN_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 GUARD = {"limit": None, "spent": 0.0}
 _GLOCK = threading.Lock()
 KEYS = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens")
@@ -34,8 +49,13 @@ def usd(model: str, u: dict) -> float:
 class LLM:
     """Thread-safe caller. `tally[(stage, model)]` holds token sums and the number of calls."""
 
-    def __init__(self, client, max_tokens: int = 64000):
-        self.client, self.max_tokens, self.tally, self.lock = client, max_tokens, {}, threading.Lock()
+    def __init__(self, client, max_tokens: int = 64000, route: str = "api", extra_env: dict | None = None):
+        if route not in ("api", "sub"):
+            raise ValueError(f"route must be 'api' or 'sub', not {route!r}")
+        self.client, self.max_tokens, self.tally, self.lock, self.route = client, max_tokens, {}, threading.Lock(), route
+        self.sub_env = None
+        if route == "sub":
+            self.sub_env = child_env(extra_env)         # refuses here, before any call, if an API credential is still in it
 
     def _add(self, stage, model, u):
         with self.lock:
@@ -45,6 +65,8 @@ class LLM:
             t["cache_write_tokens"] += u.get("cache_creation_input_tokens", 0) or 0
             t["cache_read_tokens"] += u.get("cache_read_input_tokens", 0) or 0
             t["calls"] += 1
+        if self.route == "sub":              # imputed subscription cost: in the tally, never in GUARD (API spend)
+            return
         c = usd(model, {k: u.get(k2, 0) or 0 for k, k2 in zip(KEYS, ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))})
         with _GLOCK:
             GUARD["spent"] += c
@@ -55,6 +77,8 @@ class LLM:
         """One streamed call. `content` is the user text; `msgs` a full message list (repair loops). A reply cut at
         max_tokens is asked for again once with the same request."""
         msgs = msgs or [{"role": "user", "content": content}]
+        if self.route == "sub":
+            return self._call_sub(stage, model, msgs)
         for attempt in range(2):
             with self.client.messages.stream(model=model, max_tokens=max_tokens or self.max_tokens, messages=msgs,
                                              cache_control={"type": "ephemeral"}) as st:
@@ -65,6 +89,36 @@ class LLM:
             if r.stop_reason != "max_tokens":
                 return text
         return text
+
+    def _call_sub(self, stage, model, msgs) -> str:
+        """One `claude -p` call on the subscription: fresh empty temp dir, prompt on stdin, no tools, no session, no settings,
+        no MCP. A reply cut at max_tokens is not detectable and not re-asked; max_tokens is not passed (the CLI has no flag)."""
+        if STOP.is_set():
+            raise UsageLimit("usage limit already reached in this run; no call made")
+        cmd = sub_command(model)
+        _log_command_once(cmd)
+        prompt = sub_prompt(msgs)
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run(cmd, input=prompt, cwd=d, env=self.sub_env, capture_output=True, text=True, timeout=1800)
+        try:
+            j = json.loads(r.stdout)
+            if not isinstance(j, dict):
+                raise ValueError("reply is not an object")
+        except ValueError:
+            for txt in (r.stdout, r.stderr):             # a limit notice may come as plain text
+                if txt and LIMIT.search(txt[:300]):
+                    STOP.set()
+                    raise UsageLimit("usage limit: " + txt[:160])
+            raise RuntimeError(f"claude -p gave no JSON reply (exit {r.returncode}): {(r.stderr or r.stdout)[:300]}")
+        res = j.get("result")
+        res = res if isinstance(res, str) else ""
+        if LIMIT.search(res[:300]) or (j.get("is_error") and LIMIT.search(json.dumps(j)[:600])):
+            STOP.set()
+            raise UsageLimit("usage limit: " + res[:160])
+        if j.get("is_error") or not res:
+            raise RuntimeError(f"claude -p returned no answer (exit {r.returncode}): {json.dumps(j)[:300]}")
+        self._add(stage, model, j.get("usage") or {})
+        return res
 
     def json(self, stage: str, model: str, content: str, *, retries: int = 1):
         """Call and parse the largest ```json block (or the whole reply); on a parse failure say so and ask again."""
@@ -85,6 +139,49 @@ class LLM:
     def snapshot(self) -> dict:
         with self.lock:
             return {f"{s}|{m}": dict(t) for (s, m), t in self.tally.items()}
+
+
+def child_env(extra: dict | None = None) -> dict:
+    """The child's environment: ours without the API credentials (plus `extra`, for tests). Refuses to start if one is still set in it."""
+    env = {k: v for k, v in os.environ.items() if k not in FORBIDDEN_ENV}
+    env.update(extra or {})
+    bad = [k for k in FORBIDDEN_ENV if env.get(k)]
+    if bad:
+        raise RuntimeError(f"refusing the subscription route: {', '.join(bad)} is set in the child environment (it would bill the API)")
+    return env
+
+
+def claude_exe() -> str:
+    exe = os.environ.get("ORG_CLAUDE_EXE") or shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH")
+    if not exe:
+        raise RuntimeError("no `claude` executable found (ORG_CLAUDE_EXE, PATH, CLAUDE_CODE_EXECPATH)")
+    return exe
+
+
+def sub_command(model: str) -> list:
+    """Same flags as the strictverif form/routes.py call (no --bare: that bills the API key)."""
+    return [claude_exe(), "-p", "--model", model, "--tools", "", "--system-prompt", SUB_SYSTEM, "--output-format", "json",
+            "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"]
+
+
+def sub_prompt(msgs) -> str:
+    """One user turn goes in as is. choke.py has no way to send earlier turns, so a repair loop becomes one prompt with the turns labelled."""
+    if len(msgs) == 1:
+        return msgs[0]["content"]
+    parts = [f"[Turn {i} - {'user' if m['role'] == 'user' else 'assistant (your earlier reply)'}]\n{m['content']}" for i, m in enumerate(msgs, 1)]
+    return "\n\n".join(parts) + "\n\n[End of turns] Reply to the last user turn only, as the assistant."
+
+
+def _log_command_once(cmd):
+    with _GLOCK:
+        if SUB_LOG["logged"]:
+            return
+        SUB_LOG["logged"] = True
+    line = "SUB COMMAND LINE (first call; --model is the call's own model id; prompt on stdin, cwd a fresh empty temp dir): " + " ".join(repr(c) if (c == "" or " " in c) else c for c in cmd)
+    print(line, flush=True)
+    if SUB_LOG["path"]:
+        with open(SUB_LOG["path"], "a") as f:
+            f.write(line + "\n")
 
 
 def parse_json(text: str):

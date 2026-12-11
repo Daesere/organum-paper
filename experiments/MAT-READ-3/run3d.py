@@ -35,6 +35,10 @@ HARD = float(os.environ.get("ORG3D_HARD", "5.0"))           # the guard: no call
 PER_CONCEPT = 0.02                             # imputed $ per Sonnet definition call (3c: 0.0176 plus repairs)
 REUSE = bool(os.environ.get("ORG3D_REUSE"))      # stage 2 and the definitions from the earlier run in D; outputs go to D/rerun
 OUT = D / "rerun" if REUSE else D
+ROUTE = os.environ.get("ORG_ROUTE", "api")                 # read once: "api" (default) or "sub" (claude -p on the subscription); fixed for the run
+if ROUTE not in ("api", "sub"):
+    sys.exit(f"ORG_ROUTE must be api or sub, not {ROUTE!r}")
+RESUME = bool(os.environ.get("ORG3D_RESUME"))                # skip reads already saved in OUT (same route only)
 PER_ITEM = float(os.environ.get("ORG3D_PER_ITEM", "0.003"))                              # imputed $ per number or claim for stages 4-6 (3c: $5.18 over about 1,560 items)
 
 
@@ -102,7 +106,7 @@ def make_readers(client, L, known, keys, runs):
     def prep(arg):
         run_, k = arg
         work = libindex.Work(FROZEN, D / "work" / run_ / k)
-        r = staged_3d.Reader3d(k, text(k), llm.LLM(client), work, tag=f"S3d{run_}", run=run_, known=dict(known),
+        r = staged_3d.Reader3d(k, text(k), llm.LLM(client, route=ROUTE), work, tag=f"S3d{run_}", run=run_, known=dict(known),
                                labels=labels_of(run_, k))
         adopt_all(r, L)
         return (run_, k), r
@@ -126,14 +130,47 @@ def dry(keys, runs):
     print(json.dumps(out, indent=1))
 
 
+def saved_reads():
+    return sorted(str(f.relative_to(OUT)) for f in OUT.glob("read_*/*.json")) if OUT.exists() else []
+
+
+def pause(phase, keys, runs, why):
+    """Usage limit reached: STATUS.md and RESUME.md in the output folder; the reads already saved stay saved."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    saved = saved_reads()
+    (OUT / "STATUS.md").write_text(
+        f"# MAT-READ-3d paused at the usage limit\n\n- route: {ROUTE}\n- phase: {phase}\n- reads finished and saved ({len(saved)}): "
+        f"{', '.join(saved) or 'none'}\n- saved in {OUT}: the reads above; units.json / words.json / words_state.json if their phase finished\n"
+        f"- not saved: anything in progress in the phase above (stage 2 and the definitions are not saved before they finish)\n- limit notice: {why}\n")
+    (OUT / "RESUME.md").write_text(
+        "# Continue after the reset\n\nSame folder, same route; saved reads are skipped:\n\n```\n"
+        f"cd {ROOT} && ORG_ROUTE={ROUTE} ORG3D_RESUME=1 " + (f"ORG3D_D={D} " if os.environ.get("ORG3D_D") else "") +
+        f"python3 -u experiments/MAT-READ-3/run3d.py run {','.join(keys)} {','.join(runs)}\n```\n")
+    print("USAGE LIMIT: stopped cleanly; see", OUT / "STATUS.md", flush=True)
+
+
 def run(keys, runs):
-    import anthropic
     D.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    rt = OUT / "route.txt"
+    have = rt.read_text().strip() if rt.exists() else ("api" if saved_reads() else ROUTE)      # reads saved before route.txt existed are API reads
+    if have != ROUTE:
+        sys.exit(f"{OUT} holds reads from route {have}; this run is {ROUTE}. No mixing in one folder.")
+    rt.write_text(ROUTE + "\n")
+    done = {(f.parent.name[5:], f.stem) for f in OUT.glob("read_*/*.json")} if RESUME else set()
+    if RESUME and all((r_, k) in done for r_ in runs for k in keys):
+        return print("nothing to resume: every read is saved")
+    readers = {}
     llm.GUARD["limit"], llm.GUARD["spent"] = HARD, 0.0
-    client = anthropic.Anthropic(max_retries=8)
-    mpass = llm.LLM(client)
+    if ROUTE == "sub":
+        client = None
+        llm.SUB_LOG["path"] = str(OUT / "sub_command.log")
+    else:
+        import anthropic
+        client = anthropic.Anthropic(max_retries=8)
+    mpass = llm.LLM(client, route=ROUTE)
     L, known = layer()
-    readers = make_readers(client, L, known, keys, runs)
+    readers = {rk: r for rk, r in make_readers(client, L, known, keys, runs).items() if (rk[0], rk[1]) not in done}
     phase = "start"
     if REUSE:
         return rerun(readers, mpass)
@@ -210,8 +247,12 @@ def run(keys, runs):
         phase = "stages 4-6"
         finish_all(readers)
         phase = "done"
+    except llm.UsageLimit as e:
+        pause(phase, keys, runs, str(e))
     finally:
-        sp = {"total": round(llm.GUARD["spent"], 4), "pass": round(mpass.cost(), 4), "phase": phase}
+        sp = {"route": ROUTE, "total": round(llm.GUARD["spent"], 4), "pass": round(mpass.cost(), 4), "phase": phase}
+        if ROUTE == "sub":
+            sp["imputed_subscription"] = round(mpass.cost() + sum(r.m.cost() for r in readers.values()), 4)
         (D / "spend.json").write_text(json.dumps(sp) + "\n")
         (D / "pass_tokens.json").write_text(json.dumps({"tokens": mpass.snapshot(), "cost_usd": mpass.cost()}) + "\n")
         print("phase reached:", phase, "spend:", sp, flush=True)
@@ -249,8 +290,10 @@ def rerun(readers, mpass):
             sys.exit("STOPPED: projected $%.2f passes the ceiling $%.2f" % (proj["projected"], CEILING))
         finish_all(readers)
         phase = "done"
+    except llm.UsageLimit as e:
+        pause(phase, sorted({r.key for r in readers.values()}), sorted({r.run for r in readers.values()}), str(e))
     finally:
-        sp = {"total": round(llm.GUARD["spent"], 4), "pass": 0.0, "phase": phase}
+        sp = {"route": ROUTE, "total": round(llm.GUARD["spent"], 4), "pass": 0.0, "phase": phase}
         OUT.mkdir(parents=True, exist_ok=True)
         (OUT / "spend.json").write_text(json.dumps(sp) + "\n")
         print("phase reached:", phase, "spend:", sp, flush=True)
@@ -264,7 +307,7 @@ if __name__ == "__main__":
     if cmd == "dry":
         dry(keys, runs)
     elif cmd == "run":
-        if not os.environ.get("ANTHROPIC_API_KEY"):
+        if ROUTE == "api" and not os.environ.get("ANTHROPIC_API_KEY"):
             sys.exit("ANTHROPIC_API_KEY is not set; no call made.")
         run(keys, runs)
     else:
