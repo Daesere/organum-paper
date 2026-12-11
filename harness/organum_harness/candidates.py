@@ -67,3 +67,59 @@ def candidates(parsed: dict) -> list[dict]:
 
 def parsed_unit(parsed, uid):
     return next(u for u in parsed["units"] if u["id"] == uid)
+
+
+# ---------------------------------------------------------------------------------------------- MAT-READ-3b: broad rule
+COMPARE = re.compile(r"(?<![A-Za-z])(?:larger|smaller|higher|lower|greater|less|fewer|exceed\w*|outperform\w*|better|worse|than|versus|vs\.?|"
+                     r"similar to|same as|comparable|ordering|order of|ranks?)(?![A-Za-z])|[<>≤≥]", re.I)
+ANYNUM = re.compile(r"(?<![\w.\-])[-−–+]?(?:\d[\d,]*\.\d+|\d[\d,]*|\.\d+)(?![\w])")
+
+
+def numbers_in(text: str) -> list[dict]:
+    out = []
+    for m in ANYNUM.finditer(text):
+        sg = _sig(m.group(0))
+        if sg is not None:
+            out.append({"text": m.group(0).strip(), "num": m.group(0).strip(), "sig": sg})
+    return out
+
+
+def candidates_broad(parsed: dict) -> list[dict]:
+    """Any sentence holding a number (unit or not) or a comparison, and every numeric table cell outside the header row.
+    `values` are the numbers found; a comparison sentence with no number has an empty list."""
+    out = []
+    for u in parsed["units"]:
+        if u["kind"] == "sentence":
+            v = numbers_in(u["text"])
+            if v or COMPARE.search(u["text"]):
+                out.append({"id": u["id"], "unit": u["id"], "kind": "sentence", "values": v})
+            continue
+        t = next(t for t in parsed["tables"] if t["id"] == u["table"])
+        if u["id"] == t["rows"][0]:
+            continue
+        for c in u["cells"]:
+            if c["numeric"]:
+                sg = _sig(c["text"])
+                if sg is not None:
+                    out.append({"id": c["id"], "unit": u["id"], "kind": "cell", "values": [{"text": c["text"], "num": c["text"], "sig": sg}]})
+    return out
+
+
+def missed_tables(text: str, parsed: dict) -> dict:
+    """What the parser does not turn into tables: table captions in the raw text with no parsed table, and sentence units that
+    look like table rows (6 or more numbers, at least half of their tokens numeric)."""
+    raw = paperparse.clean(text)
+    caps = []
+    for line in raw.split("\n"):
+        c = paperparse._CAP.match(line)
+        if c and c.group(1).upper().startswith("TAB") and len(line.strip()) < 400:
+            caps.append(c.group(2))
+    parsed_labels = {t["label"] for t in parsed["tables"]}
+    rows = []
+    for u in parsed["units"]:
+        if u["kind"] == "sentence":
+            toks = u["text"].split()
+            nums = [x for x in toks if paperparse._NUMTOK.match(x)]
+            if len(nums) >= 6 and len(nums) * 2 >= len(toks):
+                rows.append(u["id"])
+    return {"captions": caps, "captions_without_table": [c for c in caps if c not in parsed_labels], "table_like_sentences": rows}
