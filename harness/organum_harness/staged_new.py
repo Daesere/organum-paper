@@ -262,7 +262,7 @@ class ReaderNew(staged.Reader):
 
     def stage2(self):
         idx = self.work.index_lines()
-        live = [it for it in self.items if it["status"] is None]
+        live = [it for it in self.items if it["status"] is None and "s2" not in it]
         pending = list(live)
         seen_new = {n["name"]: n for n in self.new_words}
         for rnd in range(2):

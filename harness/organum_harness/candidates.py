@@ -95,7 +95,7 @@ def candidates_broad(parsed: dict) -> list[dict]:
                 out.append({"id": u["id"], "unit": u["id"], "kind": "sentence", "values": v})
             continue
         t = next(t for t in parsed["tables"] if t["id"] == u["table"])
-        if u["id"] == t["rows"][0]:
+        if u["id"] == t["rows"][0] and not t.get("noheader"):
             continue
         for c in u["cells"]:
             if c["numeric"]:

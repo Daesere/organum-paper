@@ -137,3 +137,98 @@ def chunks(parsed: dict, max_units: int = 120) -> list[list[dict]]:
 
 def numbered(units: list[dict]) -> str:
     return "\n".join(f"[{u['id']}] {u['text']}" for u in units)
+
+
+# ---------------------------------------------------------------------------------------------- MAT-READ-3c: recovery
+def _rowlike(line: str) -> bool:
+    toks = line.split()
+    if not toks or len(line) > 400:
+        return False
+    nums = sum(1 for t in toks if _NUMTOK.match(t))
+    return nums >= 2 or (len(toks) <= 10 and nums >= 1) or len(toks) <= 6
+
+
+def _cells_relaxed(line: str) -> list[str]:
+    parts = [p for p in re.split(r"\s{2,}|\t", line.strip()) if p]
+    if len(parts) >= 2:
+        return parts
+    out, run = [], []
+    for t in line.split():
+        if _NUMTOK.match(t):
+            if run:
+                out.append(" ".join(run)); run = []
+            out.append(t)
+        else:
+            run.append(t)
+    if run:
+        out.append(" ".join(run))
+    return out
+
+
+def recover(text: str, parsed: dict) -> tuple[dict, dict]:
+    """MAT-READ-3c: tables the parser missed. (a) A caption with no parsed table gets a table from the lines after it under relaxed
+    row rules (a row has 2 or more numeric tokens, or is short; lines up to 400 characters). (b) A sentence unit that is a flattened
+    table row (6 or more numeric tokens, at least half of its tokens numeric) becomes a one-row table without a header, and its
+    sentence unit is dropped. Unit ids of everything else are unchanged. Returns (new parsed, log). No model is called."""
+    import copy
+    new = copy.deepcopy(parsed)
+    text = clean(text)
+    for m in _REFS.finditer(text):
+        if m.start() > len(text) * 0.4:
+            text = text[:m.start()]
+            break
+    lines = text.split("\n")
+    have = {(t["label"], (t["caption"] or "")[:40]) for t in parsed["tables"]}
+    log = {"captions_without_table": 0, "recovered_tables": 0, "recovered_rows": 0, "recovered_numeric_cells": 0, "unrecovered": [],
+           "table_like_sentences": 0, "recovered_sentence_tables": 0, "sentence_numeric_cells": 0}
+    k = len(new["tables"])
+
+    def add_table(label, caption, rows_cells, noheader=False):
+        nonlocal k
+        k += 1
+        sec = len(new["sections"])
+        new["sections"].append([])
+        t = {"id": f"T{k}", "label": label, "caption": caption, "rows": [], "recovered": True, "noheader": noheader}
+        for r, cells in enumerate(rows_cells, 1):
+            uid = f"T{k}r{r}"
+            cs = [{"id": f"{uid}c{ci}", "text": x, "numeric": bool(_NUMTOK.match(x))} for ci, x in enumerate(cells, 1)]
+            new["units"].append({"id": uid, "kind": "row", "text": " | ".join(x["text"] for x in cs), "section": sec, "table": f"T{k}", "cells": cs})
+            new["sections"][sec].append(uid); t["rows"].append(uid)
+        new["tables"].append(t)
+        return sum(c["numeric"] for r in t["rows"] for c in next(u for u in new["units"] if u["id"] == r)["cells"])
+
+    for i, line in enumerate(lines):
+        c = _CAP.match(line)
+        if not (c and c.group(1).upper().startswith("TAB") and len(line.strip()) < 400):
+            continue
+        if (c.group(2), c.group(3).strip()[:40]) in have:
+            continue
+        log["captions_without_table"] += 1
+        cap, j = c.group(3).strip(), i + 1
+        while j < len(lines) and lines[j].strip() and not _rowlike(lines[j]) and not _CAP.match(lines[j]) and len(cap) < 800:
+            cap += " " + lines[j].strip(); j += 1
+        rows = []
+        while j < len(lines) and lines[j].strip() and _rowlike(lines[j]) and not _CAP.match(lines[j]) and len(rows) < 200:
+            rows.append(_cells_relaxed(lines[j])); j += 1
+        nums = sum(1 for r in rows for x in r if _NUMTOK.match(x))
+        if len(rows) >= 2 and nums >= 3:
+            n = add_table(c.group(2), cap, rows)
+            log["recovered_tables"] += 1; log["recovered_rows"] += len(rows); log["recovered_numeric_cells"] += n
+        else:
+            log["unrecovered"].append({"label": c.group(2), "rows": len(rows), "numeric": nums})
+    drop = set()
+    for u in parsed["units"]:
+        if u["kind"] != "sentence":
+            continue
+        toks = u["text"].split()
+        nums = [x for x in toks if _NUMTOK.match(x)]
+        if len(nums) >= 6 and len(nums) * 2 >= len(toks):
+            log["table_like_sentences"] += 1
+            n = add_table("", "", [_cells_relaxed(u["text"])], noheader=True)
+            log["recovered_sentence_tables"] += 1; log["sentence_numeric_cells"] += n
+            drop.add(u["id"])
+    if drop:
+        new["units"] = [u for u in new["units"] if u["id"] not in drop]
+        new["sections"] = [[x for x in s if x not in drop] for s in new["sections"]]
+    new["sections"] = [s for s in new["sections"] if s]
+    return new, log
