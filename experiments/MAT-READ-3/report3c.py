@@ -145,7 +145,7 @@ L = "| Stage | " + " | ".join(names) + " |\n|---|" + "---|" * len(names) + "\n"
 for s in stages: L += f"| {'lost at ' + s if s != 'kept' else 'kept (record or decided claim)'} | " + " | ".join(f"{mean(loss[a][r][s] for r in RUNS):.1f}" for a in names) + " |\n"
 # stage 4-5 losses by reason
 L2 = "| Stage 4-5 reason (mean of r1 r2) | " + " | ".join(names) + " |\n|---|" + "---|" * len(names) + "\n"
-for k in ("word not definable", "failed check", "no compile after 3 rounds", "no value stated", "duplicate of item"):
+for k in ("word not definable", "failed check", "no compile after 3 rounds", "no compile after repair", "no value stated", "duplicate of item"):
     L2 += f"| {k} | " + " | ".join(f"{mean(S[a][r]['st']['reason:' + k] for r in RUNS):.1f}" for a in names) + " |\n"
 
 # rescues
