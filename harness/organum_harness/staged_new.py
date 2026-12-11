@@ -62,6 +62,28 @@ P4N = staged.P4.replace("For each item below, reply with the records it yields."
                         "write one record per listed value that is a result about the item's subject, and skip a value that is only a "
                         "setting or parameter; `number` is the digits of the listed value as written.", 1)
 
+P1B = (P1N.replace("A candidate is a sentence, or a table cell, that holds a number with a unit;",
+                   "A candidate is a sentence that holds a number (with a unit or without) or a comparison, or a numeric table cell;")
+       .replace("states a value (a number with a unit) for a specific material", "states a value (a number, with or without a unit) for a specific material")
+       .replace("- out of scope: the number is not a result about a material:",
+                "- out of scope: the number or comparison is not a result about a material: a section, figure, equation, table or reference number, a year, a count of papers or authors,")
+       .replace("it holds a number with a unit but states neither", "it holds a number or comparison but states neither")
+       .replace("each with its id and the value(s) found in it", "each with its id and the number(s) found in it"))
+
+_ST = staged.P2.index('`status` is "ok" when')
+_EN = staged.P2.index("For a claim item give the words")
+P2B = (staged.P2[:_ST] + '`status` is always "ok": this stage only chooses words, and a later stage decides whether the item can be written. '
+       + staged.P2[_EN:])
+P2B = P2B.replace('{"item": "S12.1", "status": "ok", "words"', '{"item": "S12.1", "what": "<short plain description of what the item states>", "status": "ok", "words"')
+P2B = P2B.replace("For each item below, reply with an object.", "Each item is a sentence with a number or a comparison, or a numeric table cell, with the numbers code found in it. For each item below, reply with an object.", 1)
+# frozen library: no new words
+P2F = P2B.replace("REUSE FIRST: use an index word that means the same thing, whatever its name; propose a new word only when none fits.",
+                  'Use an index word that means the same thing, whatever its name. NO new word can be added to the library now: when no index word fits a slot, give that slot the word "none".')
+P2F = P2F.replace("or `custom` (state its SI dimension and power of ten).", "or `custom` (state its SI dimension and power of ten; a number with no unit is `custom` with no dimension and power of ten 0).")
+_i = P2F.index("`words` gives, per slot")
+_j = P2F.index("%s", _i)
+P2F = P2F[:_i] + '`words` gives, per slot, a qualified index name (for example "Hasnip2014.Crystal"), "PUnit" only if the paper says nothing about the slot, or "none". Give `new` as an empty list. ' + P2F[_j:]
+
 P3G = """You are grouping proposals for new words of a library of observations. Each proposal comes from one paper: it names a word
 the paper's items need that the library does not have, with the slot it fills (subject, property, conditions, method or other)
 and a description. Several papers may propose the same idea under different names, and one paper may propose the same idea twice.
@@ -145,10 +167,14 @@ def norm_label(x) -> str | None:
 
 
 class ReaderNew(staged.Reader):
-    def __init__(self, key, text, model, work, *, tag, lns):
+    def __init__(self, key, text, model, work, *, tag, lns, broad=False, frozen=False):
+        """broad: MAT-READ-3b candidates (any number or comparison) and a stage 2 that does not end items;
+        frozen (with broad): the layer is built, stage 2 may not add words."""
         super().__init__(key, text, model, work, tag=tag, numbered=True, verify=True)
-        self.lns = lns
-        self.cands = cand_mod.candidates(self.parsed)
+        self.lns, self.broad, self.frozen = lns, broad, frozen
+        self.cands = cand_mod.candidates_broad(self.parsed) if broad else cand_mod.candidates(self.parsed)
+        self.p1 = P1B if broad else P1N
+        self.p2 = (P2F if frozen else P2B) if broad else P2N
         self.proposals: dict[str, dict] = {}
         self.defined: set[str] = set()
 
@@ -162,7 +188,7 @@ class ReaderNew(staged.Reader):
                 lines.append(f"[{u['id']}] {u['text']}")
         for u in chunk:
             for c in cmap.get(u["id"], []):
-                cl.append(f"{c['id']}: " + "; ".join(v["text"] for v in c["values"]))
+                cl.append(f"{c['id']}: " + ("; ".join(v["text"] for v in c["values"]) or "(a comparison, no number)"))
         return "\n".join(lines), "\n".join(cl)
 
     def stage1(self):
@@ -175,7 +201,7 @@ class ReaderNew(staged.Reader):
         def one(job):
             ch, r = job
             units, cl = self._chunk_text(ch, byunit)
-            return ch, r, self.m.json("s1", HAIKU, P1N % (units, cl))
+            return ch, r, self.m.json("s1", HAIKU, self.p1 % (units, cl))
 
         with ThreadPoolExecutor(4) as ex:
             res = list(ex.map(one, jobs))
@@ -245,7 +271,7 @@ class ReaderNew(staged.Reader):
                 extra = ("\nNew words proposed so far for this paper (reuse these names instead of proposing the same thing again): "
                          + "; ".join(f"{n['name']} ({n['slot']}): {n['description']}"[:160] for n in seen_new.values())) if seen_new else ""
                 blk = "\n".join(self.item_block([it]) + self._table_header(it) for it in b)
-                out = self.m.json("s2", HAIKU, P2N % (extra, idx, blk))
+                out = self.m.json("s2", HAIKU, self.p2 % (extra, idx, blk))
                 if not isinstance(out, list):
                     continue
                 by = {it["id"]: it for it in b}
@@ -253,6 +279,10 @@ class ReaderNew(staged.Reader):
                     if not isinstance(o, dict) or o.get("item") not in by:
                         continue
                     it = by[o["item"]]
+                    if self.broad:       # stage 2 does not end items: its status is kept in a note, the words go on
+                        if o.get("status") != "ok":
+                            it.setdefault("notes", []).append(f"stage 2 said {str(o.get('status'))[:60]!r}, not applied")
+                        o["status"] = "ok"
                     it["s2"] = o
                     it["what"] = str(o.get("what") or "")[:300]
                     for n in o.get("new") or []:
@@ -311,6 +341,12 @@ class ReaderNew(staged.Reader):
             if not isinstance(w, dict):
                 o["words"] = w = {}
             for slot, x in list(w.items()):
+                if self.frozen:
+                    r = resolve(x)
+                    if r is None:
+                        search["unresolved"] = search.get("unresolved", 0) + 1
+                    w[slot] = r or "none"
+                    continue
                 if isinstance(x, str) and x.startswith("new:"):
                     nm = lean_name(x[4:])
                     if nm in rename:
@@ -382,6 +418,10 @@ class ReaderNew(staged.Reader):
         self.build_records()
 
     def make_record(self, it, r, n):
+        if isinstance(r, dict) and not isinstance(r.get("unit"), dict):      # a unit given as a bare word ("eV", "custom", "dimensionless")
+            u = r.get("unit")
+            r = {**r, "unit": {"kind": u.strip()} if isinstance(u, str) and u.strip() in ("eV", "eVPerAtom", "bohrPerFormulaUnit", "custom") else (
+                {"kind": "custom", "dim": {}, "si_exp10": 0} if isinstance(u, str) and "less" in u.lower() else {})}
         rec = super().make_record(it, r, n)
         if rec:
             rec["cand"] = it["cand"]

@@ -9,9 +9,20 @@ import json
 import re
 import threading
 
-HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-5"
+HAIKU, SONNET, OPUS = "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"
+# Opus 5.5 ($4 / $20 / $5 / $0.20 per MTok) and the other two as read on 2026-12-10 from
+# https://platform.claude.com/docs/en/about-claude/pricing (Haiku prices are for prompts up to 100,000 tokens).
 PRICE = {HAIKU: (0.10e-6, 0.50e-6, 0.125e-6, 0.010e-6),
-         SONNET: (2.0e-6, 10.0e-6, 2.5e-6, 0.10e-6)}
+         SONNET: (2.0e-6, 10.0e-6, 2.5e-6, 0.10e-6),
+         OPUS: (4.0e-6, 20.0e-6, 5.0e-6, 0.20e-6)}
+
+
+class BudgetExceeded(BaseException):
+    """Raised by a call that takes the round's imputed cost past the ceiling (a BaseException so no `except Exception` hides it)."""
+
+
+GUARD = {"limit": None, "spent": 0.0}
+_GLOCK = threading.Lock()
 KEYS = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens")
 
 
@@ -34,6 +45,11 @@ class LLM:
             t["cache_write_tokens"] += u.get("cache_creation_input_tokens", 0) or 0
             t["cache_read_tokens"] += u.get("cache_read_input_tokens", 0) or 0
             t["calls"] += 1
+        c = usd(model, {k: u.get(k2, 0) or 0 for k, k2 in zip(KEYS, ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))})
+        with _GLOCK:
+            GUARD["spent"] += c
+            if GUARD["limit"] is not None and GUARD["spent"] > GUARD["limit"]:
+                raise BudgetExceeded(f"imputed cost {GUARD['spent']:.2f} passed the ceiling {GUARD['limit']}")
 
     def call(self, stage: str, model: str, content, *, msgs=None, max_tokens: int | None = None) -> str:
         """One streamed call. `content` is the user text; `msgs` a full message list (repair loops). A reply cut at
