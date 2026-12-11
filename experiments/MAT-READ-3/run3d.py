@@ -33,7 +33,9 @@ NS = "W3n"
 CEILING = float(os.environ.get("ORG3D_CEILING", "4.0"))     # projected total at the stop check (imputed $)
 HARD = float(os.environ.get("ORG3D_HARD", "5.0"))           # the guard: no call past this
 PER_CONCEPT = 0.02                             # imputed $ per Sonnet definition call (3c: 0.0176 plus repairs)
-PER_ITEM = 0.003                               # imputed $ per number or claim for stages 4-6 (3c: $5.18 over about 1,560 items)
+REUSE = bool(os.environ.get("ORG3D_REUSE"))      # stage 2 and the definitions from the earlier run in D; outputs go to D/rerun
+OUT = D / "rerun" if REUSE else D
+PER_ITEM = float(os.environ.get("ORG3D_PER_ITEM", "0.003"))                              # imputed $ per number or claim for stages 4-6 (3c: $5.18 over about 1,560 items)
 
 
 def text(k):
@@ -82,7 +84,17 @@ def layer():
             ok, out = L.build(mod, src)
             if not ok:
                 sys.exit(f"3c word {c['concept']} does not compile again: {out[:300]}")
-    known = staged_3c.known_units([{"concepts": units["concepts"] + units_new["concepts"]}])
+    extra = []
+    if REUSE:                                       # the earlier run's own unit words and words, rebuilt (no model call)
+        ou = json.loads((D / "units.json").read_text())["concepts"] if (D / "units.json").exists() else []
+        ow = json.loads((D / "words.json").read_text())["concepts"] if (D / "words.json").exists() else []
+        for c, src in [(c, c.get("lean")) for c in ou] + [(c, c.get("src")) for c in ow]:
+            if c.get("ok"):
+                ok, out = L.build(c["module"], src)
+                if not ok:
+                    sys.exit(f"3d word {c['concept']} does not compile again: {out[:300]}")
+        extra = ou
+    known = staged_3c.known_units([{"concepts": units["concepts"] + units_new["concepts"] + extra}])
     return L, known
 
 
@@ -123,6 +135,8 @@ def run(keys, runs):
     L, known = layer()
     readers = make_readers(client, L, known, keys, runs)
     phase = "start"
+    if REUSE:
+        return rerun(readers, mpass)
     try:
         phase = "stage2"
         with ThreadPoolExecutor(4) as ex:
@@ -194,24 +208,51 @@ def run(keys, runs):
 
         # ---- stages 4-6 and the ledger, per read
         phase = "stages 4-6"
-
-        def finish(r):
-            r.stage4()
-            r.stage5()
-            r.stage6()
-            r.ledger()
-            (D / f"read_{r.run}").mkdir(exist_ok=True)
-            (D / f"read_{r.run}" / f"{r.key}.json").write_text(json.dumps(r.result(), indent=1, ensure_ascii=False) + "\n")
-            led = r.log["ledger"]
-            print("done", r.run, r.key, "numbers", led["numbers"], led["numbers_by_status"], f"${r.m.cost():.3f}", flush=True)
-
-        with ThreadPoolExecutor(4) as ex:
-            list(ex.map(finish, readers.values()))
+        finish_all(readers)
         phase = "done"
     finally:
         sp = {"total": round(llm.GUARD["spent"], 4), "pass": round(mpass.cost(), 4), "phase": phase}
         (D / "spend.json").write_text(json.dumps(sp) + "\n")
         (D / "pass_tokens.json").write_text(json.dumps({"tokens": mpass.snapshot(), "cost_usd": mpass.cost()}) + "\n")
+        print("phase reached:", phase, "spend:", sp, flush=True)
+        shutil.rmtree(D / "work", ignore_errors=True)
+
+
+def finish_all(readers):
+    def finish(r):
+        r.stage4()
+        r.stage5()
+        r.stage6()
+        r.ledger()
+        (OUT / f"read_{r.run}").mkdir(parents=True, exist_ok=True)
+        (OUT / f"read_{r.run}" / f"{r.key}.json").write_text(json.dumps(r.result(), indent=1, ensure_ascii=False) + "\n")
+        led = r.log["ledger"]
+        print("done", r.run, r.key, "numbers", led["numbers"], led["numbers_by_status"], f"${r.m.cost():.3f}", flush=True)
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(finish, readers.values()))
+
+
+def rerun(readers, mpass):
+    """Stages 4-6 again on the earlier run's stage 2 and words (ORG3D_REUSE): no stage-2 or definition call."""
+    phase = "stages 4-6 (reuse)"
+    try:
+        for r in readers.values():
+            prev = json.loads((D / f"read_{r.run}" / f"{r.key}.json").read_text())
+            r.load_s2(prev)
+            print("reused stage 2 for", r.key, r.run, r.log["s2_reused"], "numbers", flush=True)
+        live = sum(1 for r in readers.values() for it in r.items if it["status"] is None and it["kind"] in ("data", "claim"))
+        proj = {"live_items": live, "projected": round(live * PER_ITEM, 2), "ceiling": CEILING}
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "projection.json").write_text(json.dumps(proj, indent=1) + "\n")
+        print("PROJECTION", proj, flush=True)
+        if proj["projected"] > CEILING:
+            sys.exit("STOPPED: projected $%.2f passes the ceiling $%.2f" % (proj["projected"], CEILING))
+        finish_all(readers)
+        phase = "done"
+    finally:
+        sp = {"total": round(llm.GUARD["spent"], 4), "pass": 0.0, "phase": phase}
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "spend.json").write_text(json.dumps(sp) + "\n")
         print("phase reached:", phase, "spend:", sp, flush=True)
         shutil.rmtree(D / "work", ignore_errors=True)
 

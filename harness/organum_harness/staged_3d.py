@@ -23,7 +23,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from . import llm, paperparse, staged, staged_3c, staged_new
+from . import candidates, libindex, llm, paperparse, staged, staged_3c, staged_new
 from .llm import HAIKU, SONNET
 from .staged import MAX_ROUNDS, lean_name, num_parts, value_sig
 
@@ -116,8 +116,13 @@ Definitions of the words in use (Lean):
 </numbers>"""
 
 P4D_FIX = """The record you wrote for each number below did not compile. For each, here is the number, what you wrote and the compiler's
-messages. Reply with the corrected objects in the same JSON format, only for these numbers. If a record cannot be made to compile,
-give the number "status": "no compile" and say why in `why`.
+messages. Use only the names the definitions below declare, written in full. Reply with the corrected objects in the same JSON format,
+only for these numbers. If a record cannot be made to compile, give the number "status": "no compile" and say why in `why`.
+
+Definitions of the words in use (Lean):
+<definitions>
+%s
+</definitions>
 
 %s"""
 
@@ -140,6 +145,46 @@ def glued_cells(parsed: dict) -> list[str]:
     return [c["id"] for u in parsed["units"] if u["kind"] == "row" for c in u["cells"] if _GLUED.match(c["text"].strip())]
 
 
+def reference_count(text: str) -> int:
+    """Entries of the reference list (lines starting [n] or n.), 0 when none is found."""
+    t = paperparse.clean(text)
+    m = None
+    for m in paperparse._REFS.finditer(t):
+        if m.start() > len(t) * 0.4:
+            break
+    if m is None or m.start() <= len(t) * 0.4:
+        return 0
+    nums = [int(x) for x in re.findall(r"^\s*\[?(\d{1,4})[\].]\s", t[m.start():], re.M)]
+    return max(nums) if len(nums) >= 10 else 0
+
+
+def unglue(parsed: dict, cands: list[dict], nref: int) -> list[dict]:
+    """Split a citation number glued to a table value where code can show it: the table's numeric cells mostly (>= 60%) share d
+    decimals, the cell has 1 to 3 more digits, and those digits are a reference number of the paper (1..nref). Returns the splits."""
+    if nref <= 0:
+        return []
+    out = []
+    cell_t = {c["id"]: c["text"] for u in parsed["units"] if u["kind"] == "row" for c in u["cells"]}
+    by_table = collections.defaultdict(list)
+    for c in cands:
+        if c["kind"] == "cell":
+            by_table[re.sub(r"r\d+c\d+$", "", c["id"])].append(c)
+    for tid, cs in by_table.items():
+        decs = collections.Counter(len(m.group(1)) for c in cs for m in [re.match(r"^[-−–+]?\d+\.(\d+)", cell_t[c["id"]].strip())] if m)
+        if not decs:
+            continue
+        d, k = decs.most_common(1)[0]
+        if k < 0.6 * sum(decs.values()):
+            continue
+        for c in cs:
+            m = re.match(r"^([-−–+]?\d+\.\d{%d})(\d{1,3}),?$" % d, cell_t[c["id"]].strip())
+            if m and 1 <= int(m.group(2)) <= nref and c["values"]:
+                v = c["values"][0]
+                c["values"] = [{"text": m.group(1), "num": m.group(1), "sig": candidates._sig(m.group(1)), "glued": v["text"]}]
+                out.append({"cell": c["id"], "written": v["text"], "value": m.group(1), "reference": int(m.group(2))})
+    return out
+
+
 def digits_of(expr: str) -> set[str]:
     return staged.digits_in(expr or "")
 
@@ -151,7 +196,8 @@ class Reader3d(staged_3c.Reader3c):
         super().__init__(key, text, model, work, tag=tag, run=run, known=known)
         self.m.call = type(self.m).call.__get__(self.m)          # no missing-word line in stage 5 (3c's wrapper is not used)
         self.methods = methods_text(text)
-        self.glued = glued_cells(self.parsed)
+        self.glued = glued_cells(self.parsed)                   # cells the parser left out (a trailing comma): counted only
+        self.unglued = unglue(self.parsed, self.cands, reference_count(text))
         self.word_proposals: dict[str, dict] = {}
         self.unit_proposals = {}
         miss = 0
@@ -164,6 +210,7 @@ class Reader3d(staged_3c.Reader3c):
         self.log["labels_missing"] = miss
         self.log["methods_chars"] = len(self.methods)
         self.log["glued_cells"] = self.glued
+        self.log["unglued"] = self.unglued
         self.items = []
         for c in self.cands:
             base = {"unit": c["unit"], "quote": self.units[c["unit"]]["text"], "cand": c["id"], "cells": [c["id"]] if c["kind"] == "cell" else [],
@@ -262,6 +309,25 @@ class Reader3d(staged_3c.Reader3c):
             return ""
         t = next(t for t in self.parsed["tables"] if t["id"] == u["table"])
         return f"    (table caption: {t['caption'][:300]})\n" if t.get("caption") else ""
+
+    def load_s2(self, prev: dict):
+        """Stage 2, the unit choice and the definition pass taken from an earlier read of the same paper (no model call): each number's
+        words as they were resolved, its role, and the statuses decided before stage 4 (out of scope, a word that did not compile)."""
+        old = {it["id"]: it for it in prev["items"]}
+        n = 0
+        for it in self.items:
+            o = old.get(it["id"])
+            if it["kind"] != "data" or it["status"] is not None or not o or "s2" not in o:
+                continue
+            n += 1
+            for k in ("s2", "what", "condition_of", "qualified_by", "unit_word"):
+                if k in o:
+                    it[k] = o[k]
+            notes = " ".join(o.get("notes") or [])
+            if o["status"] in ("out of scope", "word not definable") and any(x in notes for x in ("not a value", "condition of", "did not compile")):
+                it["status"], it["notes"] = o["status"], list(o.get("notes") or [])
+        self.word_proposals, self.unit_proposals = prev.get("word_proposals") or {}, prev.get("unit_proposals") or {}
+        self.log["s2_reused"] = n
 
     def apply_roles(self):
         by = self.by_id()
@@ -381,6 +447,51 @@ class Reader3d(staged_3c.Reader3c):
                 it.setdefault("notes", []).append("the definition of its " + ", ".join(bad) + " word did not compile")
 
     # ------------------------------------------------------------------------------------------------ stage 4
+    def _def_table(self):
+        """qualified name -> (module, Lean text) of every declaration of the library and the layer (built once per stage 4)."""
+        if getattr(self, "_defs", None) is None:
+            tab = {}
+            for m in self.work.modules():
+                text = self.work.text(m)
+                lines = text.splitlines()
+                for d in libindex.merge.spans(text):
+                    tab.setdefault(d["name"], (m, "\n".join(lines[d["start"]:d["end"]]).rstrip()))
+            self._defs = tab
+        return self._defs
+
+    def defs_text(self, names, cap: int = 30000, depth: int = 2) -> str:
+        """The Lean text of the named words AND of the words their definitions mention (helper types, field types, enumerations),
+        each headed by its full name: a definition is shown without its `namespace` line, so without the header a model writes
+        `MonolayerCompound.MoSe2` for `W3b.MonolayerCompound.MoSe2`."""
+        tab = self._def_table()
+        by_short = collections.defaultdict(list)
+        for q in tab:
+            by_short[q.split(".")[-1]].append(q)
+
+        def find(tok, near):
+            if tok in tab:
+                return [tok]
+            hits = [q for q in by_short.get(tok.split(".")[-1], []) if q.endswith("." + tok)]
+            close = [q for q in hits if near and q.startswith(near.rsplit(".", 1)[0] + ".")]
+            return close or (hits if len(hits) <= 3 else [])
+
+        order, seen, frontier = [], set(), [q for n in names for q in find(n, "")]
+        for _ in range(depth + 1):
+            nxt = []
+            for q in frontier:
+                if q in seen:
+                    continue
+                seen.add(q); order.append(q)
+                for tok in set(re.findall(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*", tab[q][1])):
+                    if tok[0].isupper():
+                        nxt += [x for x in find(tok, q) if x not in seen]
+            frontier = nxt
+        out = []
+        for q in order:
+            m, body = tab[q]
+            out.append(f"-- {q}: write it in full as `{q}` (its constructors and fields as `{q}.<name>`, or `.<name>` where the type is known); import Reading.{m}\n{body}")
+        return "\n\n".join(out)[:cap]
+
     def _words_line(self, it):
         w = (it.get("s2") or {}).get("words") or {}
         q = ""
@@ -399,7 +510,7 @@ class Reader3d(staged_3c.Reader3c):
         slotmap = self.work.slot_map()
         for b in self.batches(cand, size=30):
             used = sorted({w for it in b for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"})
-            defs = self.work.definitions(used) + "\n\n" + "\n".join(f"-- {w} fills the {slotmap[w]} slot" for w in used if w in slotmap)
+            defs = self.defs_text(used) + "\n\n" + "\n".join(f"-- {w} fills the {slotmap[w]} slot" for w in used if w in slotmap)
             blk = "\n\n".join(f"[{uid}] {self.unit_context(uid)}\n" + self._caption_of(uid) + "numbers:\n" + "\n".join(self._words_line(it) for it in its)
                               for uid, its in self.blocks(b))
             out = self.m.json("s4", self.model45, P4D % (self.unit_block(), self.methods or "(none found)", defs, blk))
@@ -493,7 +604,9 @@ class Reader3d(staged_3c.Reader3c):
                 break
             fix = "\n\n".join(f"{self._words_line(it)}\nyou wrote: {json.dumps(it['s4'], ensure_ascii=False)}\ncompiler: "
                               + "\n".join(re.findall(r"error[^\n]*(?:\n(?!\S+\.lean:)[^\n]*){0,4}", out))[:1500] for it, r, out in failing)
-            out2 = self.m.json("s4", self.model45, P4D_FIX % fix)
+            fused = sorted({w for it, _, _ in failing for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"}
+                           | {t for it, r, _ in failing for t in r["types"].values()})
+            out2 = self.m.json("s4", self.model45, P4D_FIX % (self.defs_text(fused), fix))
             fixed = {}
             for o in (out2 if isinstance(out2, list) else []):
                 if isinstance(o, dict) and o.get("item") in {it["id"] for it, _, _ in failing}:
@@ -618,5 +731,5 @@ class Reader3d(staged_3c.Reader3c):
         r = staged.Reader.result(self)
         r["cands"] = [{k: c.get(k) for k in ("id", "unit", "kind", "values", "votes", "label")} for c in self.cands]
         r.update({"run": self.run, "word_proposals": self.word_proposals, "unit_proposals": self.unit_proposals, "methods": self.methods,
-                  "glued_cells": self.glued, "tokens": self.m.snapshot(), "cost_usd": self.m.cost()})
+                  "glued_cells": self.glued, "unglued": self.unglued, "tokens": self.m.snapshot(), "cost_usd": self.m.cost()})
         return r

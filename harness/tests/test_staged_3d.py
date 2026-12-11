@@ -29,6 +29,13 @@ class FakeWork:
     def __init__(self, d):
         self.work = Path(d); (self.work / "Reading").mkdir(parents=True, exist_ok=True); self.own = []; self.checks = 0
         self.entries = []
+    def modules(self): return ["Lib", "W3n"]
+    def text(self, m):
+        if m == "Lib":
+            return ("namespace Lib\n\n/-- a material -/\ninductive Mat where\n  | MoS2\n  | WS2\n  deriving DecidableEq, Repr\n\n"
+                    "/-- conditions -/\nstructure Cond where\n  phase : Mat\n  deriving DecidableEq, Repr\n\nend Lib\n")
+        return ("namespace W3n\n\n/-- a band gap -/\nstructure BandGapX where\n  src : BandGapX.Source\n  deriving DecidableEq, Repr\n\nend W3n\n\n"
+                "namespace W3n.BandGapX\n\n/-- where the gap comes from -/\ninductive Source where\n  | pbe\n  | hse\n  deriving DecidableEq, Repr\n\nend W3n.BandGapX\n")
     def index_lines(self): return "Reading.Lib | Lib.Mat | structure [fills subject] | Type | a material\nReading.Lib | Lib.Calc | structure [fills method] | Type | a calc"
     def words(self): return {"Lib.Mat": {"doc": "a material", "module": "Lib"}, "Lib.Calc": {"doc": "a calculation method", "module": "Lib"}, "Lib.Cond": {"doc": "conditions", "module": "Lib"}}
     def definitions(self, used, cap=30000): return "-- defs of " + ", ".join(used)
@@ -117,3 +124,21 @@ def test_reader3d_numbers_end_once(tmp_path):
     assert st["S6.v2"] == "failed check" and "unit" in " ".join(next(i for i in r.items if i["id"] == "S6.v2")["notes"])
     assert st["T1r3c3.v1"] == "record"                                            # failed once, repaired; others not removed
     assert st["T1r2c3.v1"] == "no compile after repair"
+
+
+def test_defs_text_full_names_and_helpers(tmp_path):
+    r = staged_3d.Reader3d("2104.10991", TEXT, FakeLLM(), FakeWork(tmp_path), tag="S3dr1", run="r1", known=dict(KNOWN), labels={})
+    t = r.defs_text(["W3n.BandGapX", "Lib.Cond"])
+    assert "-- W3n.BandGapX: write it in full as `W3n.BandGapX`" in t
+    assert "-- W3n.BandGapX.Source:" in t and "| hse" in t            # the helper type a field mentions
+    assert "-- Lib.Mat:" in t                                          # the field type of Lib.Cond
+
+
+def test_unglue_citation_in_table():
+    text = ("Results\n\nTable 1. Gaps (eV).\nMaterial | PBE | HSE\nMoS2 | 1.67 | 2.16\nWS2 | 1.81 | 1.55158\nMoSe2 | 1.44 | 1.80\n\n"
+            "References\n" + "".join(f"[{k}] A. Author, J. {k}.\n" for k in range(1, 200)))
+    text = "Intro\n\n" + "Some words here. " * 400 + "\n\n" + text
+    p = paperparse.parse(text)
+    cs = candidates.candidates_broad(p)
+    out = staged_3d.unglue(p, cs, staged_3d.reference_count(text))
+    assert [(x["written"], x["value"], x["reference"]) for x in out] == [("1.55158", "1.55", 158)]
