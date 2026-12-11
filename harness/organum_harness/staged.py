@@ -23,7 +23,7 @@ from . import libindex, llm, paperparse, reader
 from .llm import HAIKU, SONNET
 
 REASONS = ("no value stated", "figure only", "word not definable", "out of scope", "duplicate of item",
-           "no compile after 3 rounds", "failed check", "no majority")
+           "no compile after 3 rounds", "failed check", "no majority", "no compile after repair")
 SLOTS = {"S": "subject", "P": "property", "C": "conditions", "M": "method"}
 MAX_ROUNDS = 3
 
@@ -278,6 +278,7 @@ def toposort(needs: list[dict]) -> list[dict]:
 # ----------------------------------------------------------------------------------------------- the run
 class Reader:
     """One paper through the stages. `numbered` False and `verify` False give A1."""
+    FIX_WND_REASON = None     # a reason that replaces "word not definable" in a compile-repair answer (None: keep it)
     model45 = HAIKU          # the model of stages 4 and 5 (MAT-READ-3 sets Sonnet for two papers)
 
     def __init__(self, key, text, model: llm.LLM, work, *, tag: str, numbered=True, verify=True, public_lib: str | None = None):
@@ -578,6 +579,10 @@ class Reader:
             for o in (out2 if isinstance(out2, list) else []):
                 it = next((x for x in self.items4 if x["id"] == (o or {}).get("item")), None)
                 if it and iid_in(o, failing):
+                    hist = it.setdefault("s4_rounds", [{"round": "main", "answer": it["s4"]}])
+                    hist.append({"round": rnd + 1, "answer": o, "compiler": "\n".join(e[:400] for i in errs for e in errs[i] if self.records[i]["item"] == it["id"])})
+                    if self.FIX_WND_REASON and o.get("status") == "word not definable":
+                        o = dict(o, status=self.FIX_WND_REASON)
                     it["s4"] = o
             self.log.setdefault("record_repairs", 0)
             self.log["record_repairs"] += 1

@@ -358,6 +358,7 @@ def unit_error(rec: dict, span: str, header: str, known: dict) -> str:
 
 # ----------------------------------------------------------------------------------------------- the reader
 class Reader3c(staged_new.ReaderNew):
+    FIX_WND_REASON = "no compile after repair"   # a repair answer of "word not definable" is a compile failure, not a missing word
     def __init__(self, key, text, model, work, *, tag, run, known: dict):
         super().__init__(key, text, model, work, tag=tag, lns="W3b", broad=True, frozen=True)
         self.run, self.known = run, known
@@ -500,6 +501,7 @@ class Reader3c(staged_new.ReaderNew):
             for o in (out if isinstance(out, list) else []):
                 if isinstance(o, dict) and o.get("item") in by:
                     by[o["item"]]["s4"] = o
+                    by[o["item"]].setdefault("s4_rounds", []).append({"round": "main", "answer": o})
                     ms = o.get("missing") if o.get("status") == "word not definable" else None
                     if isinstance(ms, list):
                         self.missing[o["item"]] = [(str(x.get("slot", "")), lean_name(str(x.get("name", ""))), str(x.get("description", ""))[:240])
