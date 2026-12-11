@@ -1,0 +1,622 @@
+"""MAT-READ-3d: the staged reader of 3c with the number as the unit.
+
+ 1  every number of a candidate the stage-1 majority labels data or both is its own item (one per number, not per sentence);
+    3c's stage-1 labels are reused
+ 2  every number ends as exactly one of: a record; a condition of a record (a number that qualifies another number of the paper,
+    written into that record's conditions, checked by code); out of scope with a reason; or a loss reason. No number is skipped.
+    The ledger counts numbers
+ 3  stage 2 chooses the words of each number with the paragraph (or table) around it and the paper's methods section; where no
+    word fits it proposes one (no "none"); the proposals go to one synchronised definition pass; there is no second pass
+ 4  stage 4 sees, per number, its own slot words and unit word, the context, the methods section and the numbers that qualify it;
+    a number with a word that did not compile ends alone
+ 5  each record is compiled on its own; a failing record never removes another; repairs only the failing ones
+ 6  the stage-6 unit check flags a unit only when the text writes a different one; no unit written passes with a note
+ 7  table cells whose text looks like a value with citation numbers glued on are counted (not split)
+Models see text built here only.
+"""
+from __future__ import annotations
+
+import collections
+import json
+import os
+import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+from . import llm, paperparse, staged, staged_3c, staged_new
+from .llm import HAIKU, SONNET
+from .staged import MAX_ROUNDS, lean_name, num_parts, value_sig
+
+KEPT = ("record", "condition of record")
+# Lean processes at once, over all reads of the round (each loads Mathlib): ORG3D_JOBS, default 4
+_JOBS = threading.BoundedSemaphore(int(os.environ.get("ORG3D_JOBS", "4")))
+
+
+def check_one(work, src):
+    with _JOBS:
+        return work.check(src)
+STATUSES = ("record", "condition of record", "condition of lost record", "claim proved", "claim disproved", "claim open")
+
+P2D = """You are choosing the library words for every number of a materials-science paper, before each number is written as a Lean
+observation. Every number listed below must end in exactly one way; none is skipped.
+
+An observation has four typed slots: subject (what the value is about), property (which quantity), conditions (what the value
+depends on) and method (how it was obtained), plus a unit. A word is a type that fills a slot or a named value of such a type. The
+library index below has one line per word: module | name | kind [fills slot] | type | documentation.
+
+For each number give its `role`:
+- "observation": the number is a value of a property of a material or system (measured, computed, a summary statistic, or copied
+  from cited work). It will become a record.
+- "condition": the number is a setting or condition under which ANOTHER listed number holds (a temperature, pressure, field, cutoff,
+  threshold, composition or size of the system the other value is for). Give `of`: the id of the listed number it qualifies. It will be
+  written into that number's conditions.
+- "not a value": the number is a reference, figure, table, equation or section number, a year, a count of papers, or part of a name
+  or formula (the 2 of MoS2). Give `why`.
+For an observation give `words`: per slot, a qualified index name (for example "Hasnip2014.Crystal"), "PUnit" only if the paper says
+nothing about the slot, or "new:<CamelCaseName>" when no index word means the same thing. REUSE FIRST: an index word that means the
+same thing, whatever its name. Never give "none". For every new word give an entry in `new`: its name, slot
+(subject|property|conditions|method), a one-sentence description with the fields or constructors it needs, and `depends_on`, the
+names of other new words it is built from. Give the unit: an available unit word below when it is exactly the unit the text states
+for this number (in the sentence, or the table header or caption), else "new:<CamelCaseName>" with its `symbol` as written; a number
+with no unit takes "new:Dimensionless" unless a listed word fits. %s
+
+Unit words (name | symbols):
+%s
+
+The paper's methods section (first part):
+<methods>
+%s
+</methods>
+
+Reply with one JSON list in a single ```json block, one object per number, every number exactly once:
+{"item": "S12.v1", "role": "observation|condition|not a value", "of": "<id, for a condition>", "why": "<for not a value>",
+ "what": "<short plain description of what the number is>", "words": {"subject": "...", "property": "...", "conditions": "...", "method": "..."},
+ "unit": "<unit word or new:Name>", "symbol": "<unit as written, empty for a pure number>",
+ "new": [{"name": "...", "slot": "...", "description": "...", "depends_on": []}]}
+
+<index>
+%s
+</index>
+
+<numbers>
+%s
+</numbers>"""
+
+P4D = """You are writing observations of a materials-science paper into the fixed slots of the library: one record per number below.
+
+Each number comes with its own words (one per slot) and its unit word, chosen before. A record has: `types`, the Lean type of each
+slot as a qualified name (S subject, P property, C conditions, M method), normally the number's own words; `subject`, `conditions`,
+`method` and `property`, Lean expressions of those types (use `⟨⟩` for a type with no fields; a structure with fields is written
+`{ field := ... }` or `⟨...⟩` as its definition shows); `unit`: {"word": "<the number's unit word, or another from the unit words
+below if that one is wrong>"}; and `obs_kind`: measurement | simulation | summary | copy. Code copies the number itself. Where
+numbers qualify a number ("qualified by"), write them into its conditions. The context, the table header and caption and the methods
+section say what the sentence leaves open (the material, the method, the conditions). Give "status": "ok" with the record, or a
+reason only when no record can be written: "figure only" (the value is only read from a figure), "word not definable" (one of the
+number's words cannot express it: say why in `why`), "out of scope" (say why in `why`). Do not skip a number.
+
+Reply with one JSON list in a single ```json block, one object per number:
+{"item": "S12.v1", "status": "ok", "types": {"S": "...", "P": "...", "C": "...", "M": "..."}, "subject": "...", "property": "⟨⟩",
+ "conditions": "...", "method": "...", "unit": {"word": "..."}, "obs_kind": "simulation", "why": ""}
+
+Unit words (name | symbols):
+%s
+
+The paper's methods section (first part):
+<methods>
+%s
+</methods>
+
+Definitions of the words in use (Lean):
+<definitions>
+%s
+</definitions>
+
+<numbers>
+%s
+</numbers>"""
+
+P4D_FIX = """The record you wrote for each number below did not compile. For each, here is the number, what you wrote and the compiler's
+messages. Reply with the corrected objects in the same JSON format, only for these numbers. If a record cannot be made to compile,
+give the number "status": "no compile" and say why in `why`.
+
+%s"""
+
+_METHODS_HEAD = re.compile(r"method|computational|calculation|experimental|simulation|theory|details", re.I)
+_GLUED = re.compile(r"^[-−–+]?\d+\.\d+(?:\d+,)+\d*,?$|^[-−–+]?\d+\.\d{4,},$")
+
+
+def methods_text(text: str, cap: int = 1500) -> str:
+    """The first `cap` characters after the first heading that names the methods (method, computational, ...), else ''."""
+    lines = paperparse.clean(text).split("\n")
+    for i, ln in enumerate(lines):
+        if (paperparse._HEAD.match(ln) or paperparse._CAPS.match(ln)) and len(ln.strip()) < 80 and _METHODS_HEAD.search(ln):
+            body = " ".join(x.strip() for x in lines[i + 1:] if x.strip())
+            return body[:cap]
+    return ""
+
+
+def glued_cells(parsed: dict) -> list[str]:
+    """Cells whose text looks like a value with citation numbers glued on (1.10159,160, or 5.80151,): counted, never split."""
+    return [c["id"] for u in parsed["units"] if u["kind"] == "row" for c in u["cells"] if _GLUED.match(c["text"].strip())]
+
+
+def digits_of(expr: str) -> set[str]:
+    return staged.digits_in(expr or "")
+
+
+class Reader3d(staged_3c.Reader3c):
+    """One read of one paper. `labels`: {candidate id: {"label", "votes"}} from 3c's read of the same run."""
+
+    def __init__(self, key, text, model, work, *, tag, run, known: dict, labels: dict):
+        super().__init__(key, text, model, work, tag=tag, run=run, known=known)
+        self.m.call = type(self.m).call.__get__(self.m)          # no missing-word line in stage 5 (3c's wrapper is not used)
+        self.methods = methods_text(text)
+        self.glued = glued_cells(self.parsed)
+        self.word_proposals: dict[str, dict] = {}
+        self.unit_proposals = {}
+        miss = 0
+        for c in self.cands:
+            lab = labels.get(c["id"])
+            if lab is None:
+                miss += 1
+            c["label"] = (lab or {}).get("label")
+            c["votes"] = (lab or {}).get("votes")
+        self.log["labels_missing"] = miss
+        self.log["methods_chars"] = len(self.methods)
+        self.log["glued_cells"] = self.glued
+        self.items = []
+        for c in self.cands:
+            base = {"unit": c["unit"], "quote": self.units[c["unit"]]["text"], "cand": c["id"], "cells": [c["id"]] if c["kind"] == "cell" else [],
+                    "what": "", "status": None, "label": c["label"]}
+            if c["label"] in ("data", "both"):
+                for j, v in enumerate(c["values"], 1):
+                    self.items.append({**base, "id": f"{c['id']}.v{j}", "kind": "data", "values": [v], "vi": j})
+                if not c["values"]:
+                    self.items.append({**base, "id": f"{c['id']}.v0", "kind": "data", "values": [], "vi": 0, "status": "no value stated",
+                                       "notes": ["labelled data, no number in it"]})
+            if c["label"] in ("claim", "both"):
+                self.items.append({**base, "id": f"{c['id']}.c", "kind": "claim", "values": c["values"]})
+            if c["label"] not in ("data", "both", "claim"):
+                reason = "no majority" if c["label"] is None else "out of scope"
+                for j, v in enumerate(c["values"] or [None], 1):
+                    self.items.append({**base, "id": f"{c['id']}.v{j}", "kind": "none", "values": [v] if v else [], "vi": j, "status": reason,
+                                       "notes": ["label " + str(c["label"] or f"votes {c['votes']}")]})
+        self.log["counts"]["numbers"] = sum(1 for it in self.items if it["kind"] == "data")
+        self.log["counts"]["claims"] = sum(1 for it in self.items if it["kind"] == "claim")
+
+    # ------------------------------------------------------------------------------------------------ helpers
+    def by_id(self):
+        return {it["id"]: it for it in self.items}
+
+    def unit_context(self, uid: str) -> str:
+        u = self.units[uid]
+        ctx = self.context(uid, u["text"])
+        if u["kind"] == "row":
+            t = next(t for t in self.parsed["tables"] if t["id"] == u["table"])
+            if t.get("noheader"):
+                ctx += "\n    (the parser found no header row for this table)"
+        return ctx
+
+    def number_line(self, it) -> str:
+        v = it["values"][0]
+        where = f" (cell {it['cells'][0]})" if it["cells"] else ""
+        return f"  {it['id']}: \"{v['text']}\"{where}"
+
+    def blocks(self, items):
+        """Items grouped by their sentence or row, in reading order: [(unit id, [items])]."""
+        g = collections.OrderedDict()
+        for it in items:
+            g.setdefault(it["unit"], []).append(it)
+        return list(g.items())
+
+    def batches(self, items, size=40):
+        out, cur = [], []
+        for uid, its in self.blocks(items):
+            for k in range(0, len(its), size):
+                part = its[k:k + size]
+                if cur and len(cur) + len(part) > size:
+                    out.append(cur); cur = []
+                cur += part
+        if cur:
+            out.append(cur)
+        return out
+
+    # ------------------------------------------------------------------------------------------------ stage 2
+    def stage2(self):
+        idx = self.work.index_lines()
+        live = [it for it in self.items if it["kind"] == "data" and it["status"] is None]
+        seen_new: dict[str, dict] = {}
+        for rnd in range(2):
+            pending = [it for it in live if "s2" not in it]
+            for b in self.batches(pending):
+                extra = ("\nNew words proposed so far for this paper (reuse these names instead of proposing the same thing again): "
+                         + "; ".join(f"{n['name']} ({n['slot']}): {n['description']}"[:160] for n in seen_new.values())) if seen_new else ""
+                blk = "\n\n".join(f"[{uid}] {self.unit_context(uid)}\n" + self._caption_of(uid) + "numbers:\n" + "\n".join(self.number_line(it) for it in its)
+                                  for uid, its in self.blocks(b))
+                out = self.m.json("s2", HAIKU, P2D % (extra, self.unit_block(), self.methods or "(none found)", idx, blk))
+                by = {it["id"]: it for it in b}
+                for o in (out if isinstance(out, list) else []):
+                    if not isinstance(o, dict) or o.get("item") not in by:
+                        continue
+                    it = by[o["item"]]
+                    it["s2"] = o
+                    it["what"] = str(o.get("what") or "")[:300]
+                    for n in o.get("new") or []:
+                        if isinstance(n, dict) and n.get("name") and lean_name(str(n["name"])) not in seen_new:
+                            n = {k: n.get(k) for k in ("name", "slot", "description", "depends_on")}
+                            n["name"] = lean_name(str(n["name"]))
+                            n["depends_on"] = [lean_name(str(x)) for x in (n.get("depends_on") or [])]
+                            seen_new[n["name"]] = n
+            if all("s2" in it for it in live):
+                break
+        self.new_words = list(seen_new.values())
+        for it in live:
+            if "s2" not in it:
+                it["omitted"] = "stage 2"
+        self.log["counts"]["stage2_omitted"] = sum(1 for it in live if "s2" not in it)
+        self.apply_roles()
+
+    def _caption_of(self, uid):
+        u = self.units[uid]
+        if u["kind"] != "row":
+            return ""
+        t = next(t for t in self.parsed["tables"] if t["id"] == u["table"])
+        return f"    (table caption: {t['caption'][:300]})\n" if t.get("caption") else ""
+
+    def apply_roles(self):
+        by = self.by_id()
+        roles = collections.Counter()
+        for it in self.items:
+            o = it.get("s2")
+            if not o or it["status"] is not None:
+                continue
+            role = str(o.get("role") or "observation").strip().lower()
+            roles[role] += 1
+            if role == "not a value":
+                it["status"] = "out of scope"; it.setdefault("notes", []).append("not a value: " + str(o.get("why") or "")[:200])
+            elif role == "condition":
+                tgt = str(o.get("of") or "")
+                if tgt in by and by[tgt]["kind"] == "data" and tgt != it["id"]:
+                    it["condition_of"] = tgt
+                    by[tgt].setdefault("qualified_by", []).append(it["id"])
+                else:
+                    it["status"] = "out of scope"; it.setdefault("notes", []).append(f"condition of {tgt!r}, which is not a listed number")
+        self.log["roles"] = dict(roles)
+
+    def propose(self):
+        """Code: library names resolved, code search for new words, the rest become proposals (pid = paper/run|name)."""
+        words = self.work.words()
+        names = set(words)
+        short = {}
+        for q in words:
+            short.setdefault(q.split(".")[-1], []).append(q)
+
+        def resolve(w):
+            if not isinstance(w, str):
+                return None
+            if w == "PUnit" or w in names:
+                return w
+            return short[w][0] if len(short.get(w, [])) == 1 else None
+
+        meta = {n["name"]: n for n in self.new_words}
+        rename, search = {}, {"hits": 0, "unknown_names": 0, "none_given": 0}
+        for n in meta.values():
+            best, bs = None, 0.0
+            for q, d in words.items():
+                s = staged.similar(n["name"] + " " + (n["description"] or ""), q.split(".")[-1] + " " + d["doc"])
+                if s > bs:
+                    best, bs = q, s
+            if best and bs >= 0.55:
+                rename[n["name"]] = best; search["hits"] += 1
+        pap = f"{self.key}/{self.run}"
+
+        def need(nm, slot, desc, it):
+            pid = f"{pap}|{nm}"
+            m = meta.get(nm, {})
+            p = self.word_proposals.setdefault(pid, {"pid": pid, "paper": pap, "name": nm, "slot": m.get("slot") or slot,
+                                                     "description": m.get("description") or desc, "depends_on": list(m.get("depends_on") or []), "sites": []})
+            if it["id"] not in p["sites"]:
+                p["sites"].append(it["id"])
+            return "@" + pid
+
+        for it in self.items:
+            o = it.get("s2")
+            if it["status"] is not None or not o or it.get("condition_of"):
+                continue
+            w = o.get("words") if isinstance(o.get("words"), dict) else {}
+            o["words"] = w
+            for slot in ("subject", "property", "conditions", "method"):
+                x = w.get(slot)
+                if x is None or (isinstance(x, str) and x.strip().lower() in ("none", "")):
+                    search["none_given"] += 1
+                    w[slot] = need(f"{slot.title()}For{lean_name(it['id'])}", slot, f"the {slot} of: {it['what'] or it['quote'][:200]}", it)
+                    continue
+                if isinstance(x, str) and x.startswith("new:"):
+                    nm = lean_name(x[4:].strip())
+                    w[slot] = rename.get(nm) or need(nm, slot, it["what"], it)
+                    continue
+                r = resolve(x)
+                if r is None:
+                    search["unknown_names"] += 1
+                    nm = lean_name(str(x).split(".")[-1])
+                    w[slot] = need(nm, slot, f"{x}: " + it["what"], it)
+                else:
+                    w[slot] = r
+        self.log["search"] = search
+        # units
+        for it in self.items:
+            o = it.get("s2")
+            if it["status"] is not None or not o or it.get("condition_of"):
+                continue
+            u = str(o.get("unit") or "")
+            if u.startswith("new:"):
+                nm = lean_name(u[4:].strip())
+                pid = f"{pap}|u:{nm}"
+                p = self.unit_proposals.setdefault(pid, {"pid": pid, "paper": pap, "name": nm, "slot": "unit", "symbol": str(o.get("symbol") or ""),
+                                                         "description": str(o.get("what") or "")[:240], "depends_on": [], "sites": []})
+                p["sites"].append(it["id"])
+                it["unit_word"] = "@" + pid
+            elif u in self.known:
+                it["unit_word"] = u
+            else:
+                it["unit_word"] = None
+        self.reject_dimless()
+
+    def apply_words(self, cmap: dict):
+        """cmap: word proposal id -> qualified word, or None when its concept did not compile. A number whose word failed ends alone."""
+        for it in self.items:
+            o = it.get("s2")
+            if it["status"] is not None or not o or it.get("condition_of"):
+                continue
+            bad = []
+            for slot, x in list((o.get("words") or {}).items()):
+                if isinstance(x, str) and x.startswith("@"):
+                    q = cmap.get(x[1:])
+                    if q:
+                        o["words"][slot] = q
+                    else:
+                        bad.append(slot)
+            if bad:
+                it["status"] = "word not definable"
+                it.setdefault("notes", []).append("the definition of its " + ", ".join(bad) + " word did not compile")
+
+    # ------------------------------------------------------------------------------------------------ stage 4
+    def _words_line(self, it):
+        w = (it.get("s2") or {}).get("words") or {}
+        q = ""
+        if it.get("qualified_by"):
+            by = self.by_id()
+            q = "\n    qualified by: " + "; ".join(f"{x} = \"{by[x]['values'][0]['text']}\"" for x in it["qualified_by"])
+        return (f"  {it['id']}: \"{it['values'][0]['text']}\" -- {it['what']}\n    words: subject {w.get('subject')}; property {w.get('property')}; "
+                f"conditions {w.get('conditions')}; method {w.get('method')}; unit word {it.get('unit_word')}{q}")
+
+    def stage4(self, only=None):
+        cand = [it for it in self.items if it["kind"] == "data" and it["status"] is None and "s2" in it and not it.get("condition_of")
+                and (only is None or it["id"] in only)]
+        for it in cand:
+            if not it.get("unit_word"):
+                it.setdefault("notes", []).append("no unit word from stage 2")
+        slotmap = self.work.slot_map()
+        for b in self.batches(cand, size=30):
+            used = sorted({w for it in b for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"})
+            defs = self.work.definitions(used) + "\n\n" + "\n".join(f"-- {w} fills the {slotmap[w]} slot" for w in used if w in slotmap)
+            blk = "\n\n".join(f"[{uid}] {self.unit_context(uid)}\n" + self._caption_of(uid) + "numbers:\n" + "\n".join(self._words_line(it) for it in its)
+                              for uid, its in self.blocks(b))
+            out = self.m.json("s4", self.model45, P4D % (self.unit_block(), self.methods or "(none found)", defs, blk))
+            by = {it["id"]: it for it in b}
+            for o in (out if isinstance(out, list) else []):
+                if isinstance(o, dict) and o.get("item") in by:
+                    by[o["item"]]["s4"] = o
+                    by[o["item"]].setdefault("s4_rounds", []).append({"round": "main", "answer": o})
+        for it in cand:
+            if "s4" not in it:
+                it["omitted"] = "stage 4"
+        self.items4 = cand
+        self.build_records()
+
+    def make_record(self, it, r, n):
+        if not isinstance(r, dict) or not isinstance(r.get("types"), dict) or not it["values"]:
+            return None
+        parts = num_parts(str(it["values"][0]["num"]))
+        if not parts:
+            return None
+        v, dec = parts
+        u = r.get("unit")
+        word = u.get("word") if isinstance(u, dict) else (u if isinstance(u, str) else None)
+        if word not in self.known:
+            word = it.get("unit_word") if it.get("unit_word") in self.known else None
+        if not word or not all(isinstance(r["types"].get(s), str) for s in "SPCM"):
+            return None
+        kind = r.get("obs_kind") if r.get("obs_kind") in ("measurement", "simulation", "summary", "copy") else "simulation"
+        name = f"r{n}_{lean_name(it['id'])}"
+        return {"name": name, "item": it["id"], "unit": it["unit"], "quote": it["quote"], "number": str(it["values"][0]["num"]).strip(), "v": v,
+                "types": r["types"], "exprs": {k: str(r.get(k) or "⟨⟩") for k in ("subject", "property", "conditions", "method")},
+                "unit_expr": f"({word} ({-dec}))", "unit_word": word,
+                "unit_h": f"{self.known[word]['symbols'][0]}" if self.known[word]["symbols"] else "(a pure number)",
+                "obs_kind": kind, "id": n, "cand": it["cand"]}
+
+    def record_body(self, r) -> str:
+        q = r["quote"].replace("-/", "- /").replace("/-", "/ -")[:300]
+        t, e = r["types"], r["exprs"]
+        return (f"/-- [{r['unit']}] {q} -/\ndef {r['name']} : Organum.Obs {t['S']} {t['P']} {t['C']} {t['M']} {r['unit_expr']} :=\n"
+                f"  {{ id := ⟨{r['id']}⟩, subject := {e['subject']}, property := {e['property']}, conditions := {e['conditions']},\n"
+                f"    method := {e['method']}, value := ⟨{r['v']}⟩, source := {self.ns}Src, kind := .{r['obs_kind']}, derivedFrom := [] }}\n")
+
+    def record_src(self, r) -> str:
+        body = self.record_body(r)
+        return ("import Organum\n" + self.work.imports_for(body) + f"\n/-- the paper -/\ndef {self.ns}Src : Organum.Source := ⟨{self.src_id}⟩\n\n" + body)
+
+    def build_records(self):
+        """Each record compiled on its own (in parallel); failing ones repaired (<= 3 rounds); a failing record never removes another.
+        The records that compile are then built together as the paper's records module for stage 5."""
+        n = [0]
+        made: dict[str, dict] = {}
+
+        def make(it):
+            o = it.get("s4") or {}
+            st = str(o.get("status") or "ok")
+            if st != "ok":
+                if st == "no compile":
+                    it["status"] = "no compile after repair"
+                elif st in staged.REASONS:
+                    it["status"] = st
+                else:
+                    it["status"] = "failed check"; it.setdefault("notes", []).append(f"stage 4 gave {st[:60]!r}")
+                if o.get("why"):
+                    it.setdefault("notes", []).append("stage 4: " + str(o["why"])[:200])
+                return None
+            n[0] += 1
+            rec = self.make_record(it, o, n[0])
+            if rec is None:
+                it["status"] = "failed check"; it.setdefault("notes", []).append("no record could be written (number, unit word or types)")
+            return rec
+
+        todo = [it for it in self.items4 if it["status"] is None and "s4" in it]
+        for rnd in range(MAX_ROUNDS + 1):
+            recs = [(it, make(it)) for it in todo]
+            recs = [(it, r) for it, r in recs if r]
+            with ThreadPoolExecutor(6) as ex:
+                res = list(ex.map(lambda ir: check_one(self.work, self.record_src(ir[1])), recs))
+            failing = []
+            for (it, r), (ok, out) in zip(recs, res):
+                it.setdefault("compile_rounds", []).append({"round": rnd, "ok": ok, "out": "" if ok else out[-1500:]})
+                if ok:
+                    made[it["id"]] = r
+                else:
+                    failing.append((it, r, out))
+            self.log.setdefault("records_rounds", []).append({"round": rnd, "checked": len(recs), "failing": len(failing)})
+            if not failing:
+                break
+            if rnd == MAX_ROUNDS:
+                for it, r, out in failing:
+                    it["status"] = "no compile after 3 rounds"
+                break
+            fix = "\n\n".join(f"{self._words_line(it)}\nyou wrote: {json.dumps(it['s4'], ensure_ascii=False)}\ncompiler: "
+                              + "\n".join(re.findall(r"error[^\n]*(?:\n(?!\S+\.lean:)[^\n]*){0,4}", out))[:1500] for it, r, out in failing)
+            out2 = self.m.json("s4", self.model45, P4D_FIX % fix)
+            fixed = {}
+            for o in (out2 if isinstance(out2, list) else []):
+                if isinstance(o, dict) and o.get("item") in {it["id"] for it, _, _ in failing}:
+                    fixed[o["item"]] = o
+            todo = []
+            for it, r, out in failing:
+                o = fixed.get(it["id"])
+                if o is None:
+                    it["status"] = "no compile after 3 rounds" if rnd == MAX_ROUNDS else None
+                    if it["status"] is None:
+                        todo.append(it)          # asked again next round with the same answer
+                    continue
+                if o.get("status") in ("word not definable", "no compile"):
+                    o = dict(o, status="no compile")
+                it["s4_rounds"].append({"round": rnd + 1, "answer": o, "compiler": out[-1500:]})
+                it["s4"] = o
+                todo.append(it)
+            self.log["record_repairs"] = self.log.get("record_repairs", 0) + 1
+        self.records = [made[it["id"]] for it in self.items4 if it["id"] in made]
+        for it in self.items4:
+            if it["status"] is None and it["id"] not in made and "s4" in it:
+                it["status"] = "no compile after 3 rounds"
+        self.module_ok = True
+        if self.records:
+            ok, out = self.work.build(self.ns + "Records", self.records_lean())
+            self.module_ok = ok
+            self.log["records_module"] = {"ok": ok, "records": len(self.records), "out": "" if ok else out[:2000]}
+
+    def vocab_text(self):
+        return [w for r in self.records for w in r["types"].values()]
+
+    # ------------------------------------------------------------------------------------------------ stage 5
+    def stage5(self):
+        if not self.module_ok:
+            for it in self.items:
+                if it["kind"] == "claim" and it["status"] is None:
+                    it["status"] = "no compile after 3 rounds"; it["notes"] = ["the records module did not compile as a whole"]
+            return
+        for it in self.items:          # claims have no stage-2 answer in 3d; stage 5 states them over the records
+            if it["kind"] == "claim" and it["status"] is None:
+                it["s2"] = {"status": "ok"}
+                it["what"] = it["what"] or it["quote"][:300]
+        super().stage5()
+
+    # ------------------------------------------------------------------------------------------------ stage 6
+    def stage6(self):
+        """Digits (code copies them, so always present), the unit check (a written unit that differs), the Sonnet judge (no retry)."""
+        for r in self.records:
+            span, hdr = self.span_of(r)
+            r["digits_ok"] = value_sig(r["v"]) in staged.digits_in(span + " " + hdr + " " + r["quote"])
+            try:
+                verdict = staged_3c.unit_error(r, span, hdr, self.known)
+            except Exception:
+                verdict = "unchecked"
+            r["unit_check"] = verdict
+            r["unit_ok"] = verdict != "wrong"
+            r["fields"] = (f"subject {r['exprs']['subject']} : {r['types']['S']}; property {r['exprs']['property']} : {r['types']['P']}; "
+                           f"conditions {r['exprs']['conditions']}; method {r['exprs']['method']}; value {r['number']} {r['unit_h']}")
+        self.judge(self.records, lambda r: r["fields"], lambda r: self.quote_of(r["unit"], r["quote"]))
+        by = self.by_id()
+        solid = [c for c in self.claims if c.get("outcome")]
+        for c in solid:
+            c["quote"], c["unit"] = by[c["item"]]["quote"], by[c["item"]]["unit"]
+            c["vacuous_code"] = not re.search(r"\br\d+_", c["stmt"] or "")
+        self.judge(solid, lambda c: "Lean statement: " + (c["stmt"] or ""), lambda c: self.quote_of(c["unit"], c["quote"]))
+
+    # ------------------------------------------------------------------------------------------------ stage 7: ledger per number
+    def ledger(self):
+        by = self.by_id()
+        for it in self.items:
+            if it.get("omitted") and it["status"] is None:
+                it["status"] = "failed check"; it.setdefault("notes", []).append("omitted by " + it["omitted"])
+        rec_of = {r["item"]: r for r in self.records}
+        for iid, r in rec_of.items():
+            it = by[iid]
+            if self.flagged(r):
+                it["status"] = "failed check"
+                why = [k for k, bad in (("digits", r.get("digits_ok") is False), ("unit", r.get("unit_ok") is False),
+                                        ("judge", r.get("verdict") == "different"), ("vacuous", bool(r.get("vacuous")))) if bad]
+                it["notes"] = (it.get("notes") or []) + ["flagged by stage 6: " + ", ".join(why)]
+            else:
+                it["status"] = "record"
+        for c in self.claims:
+            if c.get("outcome"):
+                it = by[c["item"]]
+                it["status"] = "failed check" if self.flagged(c) else "claim " + c["outcome"]
+                if it["status"] == "failed check":
+                    it["notes"] = (it.get("notes") or []) + ["claim flagged by stage 6"]
+        for it in self.items:          # conditions: kept only if the target is a record and its conditions carry the digits
+            tgt = it.get("condition_of")
+            if not tgt or it["status"] is not None:
+                continue
+            t = by[tgt]
+            if t["status"] == "record":
+                parts = num_parts(it["values"][0]["num"])
+                if parts and value_sig(parts[0]) in digits_of(rec_of[tgt]["exprs"]["conditions"]):
+                    it["status"] = "condition of record"
+                else:
+                    it["status"] = "failed check"; it.setdefault("notes", []).append(f"condition of {tgt}, not written into its conditions")
+            else:
+                it["status"] = "condition of lost record"; it.setdefault("notes", []).append(f"condition of {tgt}, which ended {t['status']!r}")
+        for it in self.items:
+            s = it["status"]
+            if s and not (s in STATUSES or s in staged.REASONS or s.startswith("duplicate of")):
+                it["status"] = "failed check"; it.setdefault("notes", []).append(f"invalid status {s!r}")
+        out = {"items_in": len(self.items), "numbers": 0, "statuses": {}, "numbers_by_status": {}, "no_status": 0}
+        for it in self.items:
+            s = it["status"] or "NONE"
+            out["statuses"][s] = out["statuses"].get(s, 0) + 1
+            if it["kind"] == "data":
+                out["numbers"] += 1
+                out["numbers_by_status"][s] = out["numbers_by_status"].get(s, 0) + 1
+            if it["status"] is None:
+                out["no_status"] += 1
+        out["closes"] = out["no_status"] == 0 and sum(out["statuses"].values()) == len(self.items)
+        self.log["ledger"] = out
+        if not out["closes"]:
+            raise staged.LedgerError(f"{self.key}/{self.run}: a number has no status: {out}")
+        return out
+
+    def result(self) -> dict:
+        r = staged.Reader.result(self)
+        r["cands"] = [{k: c.get(k) for k in ("id", "unit", "kind", "values", "votes", "label")} for c in self.cands]
+        r.update({"run": self.run, "word_proposals": self.word_proposals, "unit_proposals": self.unit_proposals, "methods": self.methods,
+                  "glued_cells": self.glued, "tokens": self.m.snapshot(), "cost_usd": self.m.cost()})
+        return r
