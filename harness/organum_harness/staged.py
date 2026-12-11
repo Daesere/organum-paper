@@ -23,7 +23,7 @@ from . import libindex, llm, paperparse, reader
 from .llm import HAIKU, SONNET
 
 REASONS = ("no value stated", "figure only", "word not definable", "out of scope", "duplicate of item",
-           "no compile after 3 rounds", "failed check")
+           "no compile after 3 rounds", "failed check", "no majority")
 SLOTS = {"S": "subject", "P": "property", "C": "conditions", "M": "method"}
 MAX_ROUNDS = 3
 
@@ -278,6 +278,7 @@ def toposort(needs: list[dict]) -> list[dict]:
 # ----------------------------------------------------------------------------------------------- the run
 class Reader:
     """One paper through the stages. `numbered` False and `verify` False give A1."""
+    model45 = HAIKU          # the model of stages 4 and 5 (MAT-READ-3 sets Sonnet for two papers)
 
     def __init__(self, key, text, model: llm.LLM, work, *, tag: str, numbered=True, verify=True, public_lib: str | None = None):
         self.key, self.text, self.m, self.work = key, text, model, work
@@ -559,6 +560,7 @@ class Reader:
             src = self.records_lean()
             ok, out = self.work.build(self.ns + "Records", src)
             self.log["records_src"], self.log["records_compile_out"] = src, out[:3000]
+            self.log.setdefault("records_rounds", []).append({"round": rnd, "ok": ok, "out": out[:600]})
             if ok:
                 self.module_ok = True
                 self.log["records_compiled"] = {"repairs": rnd, "records": len(self.records)}
@@ -572,7 +574,7 @@ class Reader:
                 it = next(x for x in self.items4 if x["id"] == iid)
                 msgs = "\n".join(e[:400] for i in errs for e in errs[i] if self.records[i]["item"] == iid)
                 fix.append(f"item {iid}: {self.item_block([it])}\nyou wrote: {it['s4']}\ncompiler: {msgs}")
-            out2 = self.m.json("s4", HAIKU, P4_FIX % "\n\n".join(fix))
+            out2 = self.m.json("s4", self.model45, P4_FIX % "\n\n".join(fix))
             for o in (out2 if isinstance(out2, list) else []):
                 it = next((x for x in self.items4 if x["id"] == (o or {}).get("item")), None)
                 if it and iid_in(o, failing):
@@ -669,7 +671,7 @@ class Reader:
             prompt = P5 % (it["id"], it["quote"], it["what"], listing, imports)
             msgs = [{"role": "user", "content": prompt}]
             for rnd in range(MAX_ROUNDS + 1):
-                text = self.m.call("s5", HAIKU, None, msgs=msgs)
+                text = self.m.call("s5", self.model45, None, msgs=msgs)
                 reason = re.search(r"--\s*REASON:\s*([a-z ]+)", text)
                 if reason and not extract_lean(text):
                     r = reason.group(1).strip()

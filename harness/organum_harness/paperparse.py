@@ -57,14 +57,15 @@ def parse(text: str) -> dict:
             break
     lines = text.split("\n")
     units, tables, figures, sections = [], [], [], [[]]
-    sid, par = 0, []
+    sid, par, parn = 0, [], 0
 
     def flush():
-        nonlocal sid, par
+        nonlocal sid, par, parn
         if par:
+            parn += 1
             for s in split_sentences(" ".join(par)):
                 sid += 1
-                u = {"id": f"S{sid}", "kind": "sentence", "text": s, "section": len(sections) - 1}
+                u = {"id": f"S{sid}", "kind": "sentence", "text": s, "section": len(sections) - 1, "par": parn}
                 units.append(u); sections[-1].append(u["id"])
         par = []
 
