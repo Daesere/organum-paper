@@ -18,12 +18,15 @@ from organum_harness.llm import HAIKU  # noqa: E402
 H = Path.home() / "organum-data"
 D3 = H / "mat-read-3"
 B = D3 / "3b"
-D = D3 / "3c"
+D0 = D3 / "3c"
+D = Path(os.environ["ORG3C_D"]) if os.environ.get("ORG3C_D") else D0       # a smoke test writes elsewhere
 FROZEN = H / "mat-read-1d" / "frozen"
 TEXTS = H / "mat-read-1" / "papers"
 ORDER = json.loads((ROOT / "experiments/MAT-READ-0/order.json").read_text())
 PAPERS = [e["key"] for e in ORDER if e["kind"] == "paper" and 13 <= e["rank"] <= 32]
-CEILING = 6.0
+CEILING = 12.0                                   # the rerun's own spend (the stopped first attempt cost $6.04, in spend.json)
+PROJ_PER_CONCEPT = 0.02                          # imputed $ per Sonnet concept call, measured in the first attempt (3.75/213 calls = 0.0176, plus repairs)
+RESERVE = 1.6                                    # estimated cost of the rerun of stages 4-5, the judge, the retry and its judge
 RUNS = ("r1", "r2")
 
 
@@ -52,7 +55,7 @@ def parser():
 
 
 def spend_load():
-    f = D / "spend.json"
+    f = D / "spend2.json"
     return json.loads(f.read_text()) if f.exists() else {}
 
 
@@ -86,6 +89,13 @@ def run(keys_arg=None, runs_arg=None):
         if not link.exists():
             link.symlink_to(f)
     L.own = list(lj3b["modules"])
+    saved_units = json.loads((D0 / "units.json").read_text())         # the first attempt's unit pass, reused
+    for c in saved_units["concepts"]:
+        if c.get("ok"):
+            good, outp = L.build(c["module"], c["lean"])
+            if not good:
+                sys.exit(f"saved unit word {c['concept']} does not compile again: {outp[:300]}")
+    known0 = staged_3c.known_units([saved_units])
     mpass = llm.LLM(client)
     readers: dict = {}
     phase = "start"
@@ -95,12 +105,13 @@ def run(keys_arg=None, runs_arg=None):
             run_, k = arg
             pre = json.loads((B / f"read_{run_}_pre" / f"{k}.json").read_text())
             work = libindex.Work(FROZEN, D / "work" / run_ / k)
-            r = staged_3c.Reader3c(k, text(k), llm.LLM(client), work, tag=f"S3c{run_}", run=run_, known=staged_3c.known_units([]))
+            r = staged_3c.Reader3c(k, text(k), llm.LLM(client), work, tag=f"S3c{run_}", run=run_, known=dict(known0))
             adopt_all(r, L)
             r.load_pre(pre)
             r.read_new()
             r.propose()
             r.stage2_units()
+            r.reject_dimless()
             return (run_, k), r
 
         phase = "prep"
@@ -118,15 +129,19 @@ def run(keys_arg=None, runs_arg=None):
             return [(p["paper"], iid, items[(p["paper"], iid)]["quote"], items[(p["paper"], iid)]["what"]) for iid in p["sites"]]
 
         taken = {q.split(".")[-1] for q in L.words()}
-        ulog = staged_3c.define_units(uprops, usites, mpass, L, "W3c", taken)
-        (D / "units.json").write_text(json.dumps(ulog, indent=1, ensure_ascii=False) + "\n")
-        known = staged_3c.known_units([ulog])
+        ulog = staged_3c.define_units(uprops, usites, mpass, L, "W3d", taken) if uprops else {"proposals": 0, "concepts": []}
+        ulog["defined"] = sum(bool(c.get("ok")) for c in ulog["concepts"])
+        (D / "units_new.json").write_text(json.dumps(ulog, indent=1, ensure_ascii=False) + "\n")
+        allu = {"concepts": saved_units["concepts"] + ulog["concepts"]}
+        known = staged_3c.known_units([allu])
         cmap = {pid: c["qname"] for c in ulog["concepts"] if c.get("ok") for pid in c["members"]}
         for r in readers.values():
             r.known = known
             r.apply_units(cmap)
+            r.reject_dimless()
             adopt_all(r, L)
-        print("units:", ulog["proposals"], "proposals,", len(ulog["concepts"]), "concepts,", ulog.get("defined"), "defined,", len(ulog.get("rejections", [])), "rejections", flush=True)
+        print("units: saved", len(saved_units["concepts"]), "concepts reused; new proposals", ulog["proposals"], "new concepts", len(ulog["concepts"]),
+              "defined", ulog.get("defined"), "dimless rejections", sum(len(getattr(r, "dimless_rejected", [])) for r in readers.values()), flush=True)
 
         # ---- stages 4-5
         phase = "stage45"
@@ -139,6 +154,10 @@ def run(keys_arg=None, runs_arg=None):
             list(ex.map(s45, readers.values()))
         for r in readers.values():
             r.hist["after45"] = {it["id"]: it["status"] for it in r.items}
+        for r in readers.values():
+            (D / "work_ckpt").mkdir(exist_ok=True)
+            (D / "work_ckpt" / f"{r.run}_{r.key}.json").write_text(json.dumps({"after45": r.hist["after45"], "missing": r.missing, "claims_missing": r.claims_missing,
+                                                                               "dimless_rejected": getattr(r, "dimless_rejected", [])}, ensure_ascii=False))
         print("stage 4-5 done; missing reports:", sum(len(r.missing) + len(r.claims_missing) for r in readers.values()), flush=True)
 
         # ---- pass 2: the words stages 4 and 5 report missing
@@ -163,8 +182,18 @@ def run(keys_arg=None, runs_arg=None):
                 out.append((p["paper"], iid, it["quote"], it["what"], libw))
             return out
 
-        plog = staged_new.group_and_define(proposals, sites_of, mpass, L, "W3c", next(iter(readers.values())).core_text())
-        okm = [c["module"] for c in plog["concepts"] if c["ok"]] + [c["module"] for c in ulog["concepts"] if c.get("ok")]
+        def project(n_new, n_all):
+            spent = llm.GUARD["spent"]
+            proj = {"concepts_to_define": n_new, "concepts_total": n_all, "per_concept": PROJ_PER_CONCEPT, "pass2_projected": round(n_new * PROJ_PER_CONCEPT, 2),
+                    "spent_so_far": round(spent, 2), "reserve": RESERVE, "ceiling": CEILING}
+            proj["total_projected"] = round(spent + proj["pass2_projected"] + RESERVE, 2)
+            proj["go"] = proj["total_projected"] <= CEILING
+            (D / "projection.json").write_text(json.dumps(proj, indent=1) + "\n")
+            print("PROJECTION", proj, flush=True)
+            if not proj["go"]:
+                sys.exit("STOPPED BEFORE PASS 2: projected total $%.2f passes the ceiling $%.1f; no definition call made (see 3c/projection.json)" % (proj["total_projected"], CEILING))
+
+        plog = staged_new.group_and_define(proposals, sites_of, mpass, L, "W3c", next(iter(readers.values())).core_text(), state=D / "pass2_state.json", project=project)
         plog["probe_ok"], plog["probe_out"] = L.check("import Organum\n" + "".join(f"import Reading.{x}\n" for x in [m_ for m_ in L.own]))
         (D / "pass2.json").write_text(json.dumps(plog, indent=1, ensure_ascii=False) + "\n")
         if not plog["probe_ok"]:
@@ -232,6 +261,15 @@ def run(keys_arg=None, runs_arg=None):
                     its[iid]["status"] = None
                 r.stage4(only=set(diff), reasons=reasons)
                 r.stage6()
+            import collections
+            uc = collections.Counter()
+            for rec in r.records:
+                sp_, hd_ = r.span_of(rec)
+                try:
+                    uc[staged_3c.unit_error(rec, sp_, hd_, known)] += 1
+                except Exception:
+                    uc["unchecked"] += 1
+            r.hist["unit_check_records_written"] = dict(uc)
             r.ledger()
             res = r.result()
             res.update({"run": r.run, "hist": r.hist, "missing": r.missing, "claims_missing": r.claims_missing, "recovery": r.recovery,
@@ -247,7 +285,7 @@ def run(keys_arg=None, runs_arg=None):
     finally:
         sp = spend_load()
         sp["run"] = round(sp.get("run", 0) + llm.GUARD["spent"] - base, 4)
-        (D / "spend.json").write_text(json.dumps(sp) + "\n")
+        (D / "spend2.json").write_text(json.dumps(sp) + "\n")
         (D / "pass_tokens.json").write_text(json.dumps({"tokens": mpass.snapshot(), "cost_usd": mpass.cost()}) + "\n")
         print("phase reached:", phase, "spend:", sp, flush=True)
         shutil.rmtree(D / "work", ignore_errors=True)

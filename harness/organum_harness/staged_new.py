@@ -13,6 +13,7 @@ Models see text built here only. Never the repository.
 from __future__ import annotations
 
 import collections
+import json
 import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -491,16 +492,19 @@ class ReaderNew(staged.Reader):
 
 
 # ---------------------------------------------------------------------------------------------------- the layer
-def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libindex.Work, lns: str, core: str, workers: int = 6) -> dict:
+def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libindex.Work, lns: str, core: str, workers: int = 6,
+                     state=None, project=None) -> dict:
     """One Sonnet call groups the proposals into concepts; one Sonnet call per concept defines it (compiled, <= 3 repairs).
     `sites_of(pid)` -> [(paper, item id, quote, what, library words of the item)]. Returns the layer log."""
     log = {"proposals": len(proposals), "concepts": [], "grouping_fixes": []}
     if not proposals:
         return log
     byid = {p["pid"]: p for p in proposals}
+    saved = json.loads(state.read_text()) if state is not None and state.exists() else {}   # resume: groups and the concepts already defined
     listing = "\n".join(f"{p['pid']} | slot {p['slot']} | {p['name']} | {str(p['description'])[:240]} | uses {len(p['sites'])}"
                         for p in proposals)
-    out = m.json("s3g", SONNET, P3G % listing)
+    out = saved["grouping"] if "grouping" in saved else m.json("s3g", SONNET, P3G % listing)
+    saved["grouping"] = out
     groups, seen = [], set()
     for g in (out if isinstance(out, list) else []):
         mem = [x for x in (g.get("members") or []) if x in byid and x not in seen] if isinstance(g, dict) else []
@@ -540,9 +544,21 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         done |= {g["name"] for g in ready}
         left = [g for g in left if g not in ready]
     mods = {}
+    saved.setdefault("done", {})
+    if project is not None:
+        project(len([g for g in groups if g["name"] not in saved["done"]]), len(groups))     # may raise to stop before any definition call
+    import threading
+    slock = threading.Lock()
 
     def define(g, k):
         qn = f"{lns}.{g['name']}"
+        if g["name"] in saved["done"]:                    # checkpointed: rebuild the file, no model call
+            res = saved["done"][g["name"]]
+            if res.get("ok"):
+                ok, _ = layer.build(res["module"], res["src"])
+                if ok:
+                    return res
+            saved["done"].pop(g["name"], None)
         sites = []
         for pid in g["members"]:
             sites += sites_of(pid)
@@ -576,13 +592,23 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
                     ok, outp = False, f"the file declares {stray[:6]} outside `{qn}`; helpers must be inside `namespace {qn}` (other files of `{lns}` are imported together with this one)"
                 if ok:
                     res.update(ok=True, repairs=rnd)
+                    checkpoint(g, res)
                     return res
                 msg = "The compiler reported:\n\n" + outp[:6000]
             res["repairs"] = rnd
             msgs = msgs + [{"role": "assistant", "content": text}, {"role": "user", "content": msg + "\n\nFix the file. Reply with the whole corrected file in one ```lean code block."}]
         res["error"] = msg[:800]
+        checkpoint(g, res)
         return res
 
+    def checkpoint(g, res):
+        if state is not None:
+            with slock:
+                saved["done"][g["name"]] = res
+                state.write_text(json.dumps(saved, ensure_ascii=False))
+
+    if state is not None:
+        state.write_text(json.dumps(saved, ensure_ascii=False))
     k = 0
     for lv in levels:
         jobs = []

@@ -1,6 +1,113 @@
-## MAT-READ-3c: stopped at the $6 ceiling inside the second definition pass; no 3b-versus-3c table
+## MAT-READ-3c: parser recovery, unit words, second definition pass, judge retry, on the 5 papers of 3b's Sonnet comparison, read twice
 
-Written for: Thoma, deciding whether to raise the ceiling. **The round did not finish.** The guard stopped it at $6.04 imputed (rule 8) while the second definition pass was running. Nothing the question asks for (ledger loss per stage, wrong records, choice agreement, items rescued by changes 2-4, unit errors after) was produced for 3c. What follows is what was measured before the stop, and the 3b baseline for the same five papers.
+Written for: Thoma. Haiku 5.5 for stages 1-5, Sonnet for grouping, definitions and the judge. Same 5 papers (2008.08781, 2012.09314, 2012.10778, 2103.17110, 2104.10991), 3b's cached stage-1 labels reused, new labels only for the recovered tables' cells. Commit on mat-read-3, not pushed.
+
+**Result in one paragraph.** Records kept rise from 20.5 to 80 per read and coverage of the numbers a stage-1 majority labels data or both rises from 2.7% to 6.8%, but most of that gain comes from the recovered tables (new candidates), not from changes 2-4. On the candidates both arms have, coverage is 3.7% to 5.3%. Wrong units fall (checked-wrong records written: 59 and 20 in 3b, 0 and 2 in 3c) and the judge's 'different' rate falls from 52.6% to 2.4%, but 3c checks only 17% of its records for unit at all (the rest have no unit written in the text I can find), and a new stage-6 unit check throws away 184 records (136 from recovered tables) because the unit is not written in the table text. Stage 4-5 losses did not fall: word-not-definable is 371 against 225 and failed check 262 against 72, both on a larger item set (1,562 items against 1,110). The second definition pass defined all 181 concepts but rescued only 18 of 367 items; the judge retry rescued 1 of 63. Choice agreement rose, 0.11 to 0.16, on a very small base. So the prediction holds for wrong records and choice agreement, and not for stage 4-5 losses.
+
+### Table: 3b Haiku and 3c on the same 5 papers (means of r1 and r2 unless stated)
+
+| Measure | 3b Haiku | 3c |
+|---|---|---|
+| Papers done (r1/r2) | 5/5 | 5/5 |
+| Candidates (numbers) labelled data or both by the stage-1 majority, mean of r1 r2 | 295 (1276) | 708 (1354) |
+| Ledger items | 1110 | 1562 |
+| Records (kept after stage 6) | 20.5 | 80.0 |
+| Records written (before stage 6) | 86.5 | 187.5 |
+| Claim proveds | 6.0 | 1.0 |
+| Claim disproveds | 1.0 | 0.0 |
+| Claim opens | 1.0 | 0.5 |
+| Reason: duplicate of item | 2.0 | 3.0 |
+| Reason: failed check | 72.5 | 262.5 |
+| Reason: figure only | 1.5 | 1.5 |
+| Reason: no compile after 3 rounds | 36.5 | 81.0 |
+| Reason: no majority | 15.0 | 15.0 |
+| Reason: no value stated | 49.0 | 39.0 |
+| Reason: out of scope | 680.0 | 707.0 |
+| Reason: word not definable | 225.5 | 371.0 |
+| Items with no status | 0.0 | 0.0 |
+| Coverage per number (denominator: numbers a stage-1 majority labels data or both, each arm's own candidates), record or decided claim | 2.7%  (34 of 1276) | 6.8%  (92 of 1354) |
+| Coverage per number by a record | 2.3% | 6.8% |
+| Same, on the candidates both arms have (3b's set; recovered tables left out) | 3.7%  (34 of 938) | 5.3%  (50 of 938) |
+| Choice agreement r1 vs r2 (Jaccard over candidate ids used) | 0.11 (union 45) | 0.16 (union 139) |
+| Translation agreement on candidates both runs used | 0.25 (of 4) | 1.00 (of 22) |
+| Judge 'different' rate (records written) | 91/173 = 52.6% | 9/375 = 2.4% |
+| $ (imputed) of the reads only, both runs | 1.87 | 5.18 |
+
+
+3b Haiku's records written are 86.5 of which 20.5 were kept; 3c's are 187.5 of which 80 were kept. 'Kept' is a record after stage 6. The 3b column is scored on 3b's own candidates (the recovered tables are new in 3c; their sentence units are gone), so the two denominators differ; the line 'on the candidates both arms have' removes that.
+
+### Ledger loss per stage (mean of r1 and r2)
+
+| Stage | 3b Haiku | 3c |
+|---|---|---|
+| kept (record or decided claim) | 28.5 | 81.5 |
+| lost at 1 labels | 670.5 | 708.5 |
+| lost at 2 words | 0.0 | 0.0 |
+| lost at 4 records | 229.5 | 534.5 |
+| lost at 5 claims | 121.0 | 138.0 |
+| lost at 6 checks | 61.0 | 99.0 |
+
+
+| Stage 4-5 reason (mean of r1 r2) | 3b Haiku | 3c |
+|---|---|---|
+| word not definable | 225.5 | 371.0 |
+| failed check | 72.5 | 262.5 |
+| no compile after 3 rounds | 36.5 | 81.0 |
+| no value stated | 49.0 | 39.0 |
+| duplicate of item | 2.0 | 3.0 |
+
+
+Both ledgers close (every item has one status). The increase at stage 4 is partly the extra items: 3c has 452 more items than 3b, 371 of them from recovered tables in 2012.09314 (in 3c 116 of the 184 unit-flagged records come from that one paper's tables).
+
+### Items rescued by each change (r1 and r2 added together; counted separately)
+
+| Item count (r1 + r2 together) | Items |
+|---|---|
+| change 1 recovered table: kept items from new candidates | 83 |
+| change 2 new unit word: kept records using one | 115 |
+| change 2 new unit word: kept, and lost in 3b | 31 |
+| change 3 pass-2 word: ended kept | 18 |
+| change 3 pass-2 word: items sent back to stages 4-5 | 367 |
+| change 3 pass-2 word: kept, and lost in 3b | 12 |
+| change 4 judge retry: ended kept | 1 |
+| change 4 judge retry: items retried | 63 |
+| change 4 judge retry: kept with the judge no longer 'different' | 1 |
+| other: kept in 3c, lost in 3b, no change above applied | 15 |
+| kept in 3b, not a record in 3c | 20 |
+| record in both | 21 |
+
+
+How the counts are made. Change 3: items whose missing words were defined in pass 2 and sent back to stages 4-5 (367); 27 then wrote a record, 18 survived stage 6 as records, 290 are 'word not definable' again, 29 failed check. Change 4: 63 records judged 'different' went back to stage 4 with the judge's reason; 40 wrote a record again, 1 ended as a kept record, 42 ended 'failed check' and 20 'word not definable'. Change 2: kept records that use one of the 26 unit words (22 saved, 4 new) and are not in the lists above; 'lost in 3b' means the same item id was not a record in 3b. Change 1: kept items from the recovered tables' new candidates (83). 'Other' = kept in 3c, lost in 3b, none of the above applied (15). In the other direction, 20 items were records in 3b and are not in 3c, 21 are records in both. Unit rescues are counted by use, not caused: an item can use a new unit word and also have been rescued by luck of a different read.
+
+Two of these differ from what the brief predicted. (a) Pass 2 does not work as hoped: 181 concepts were defined and compiled (all 181 ok, 37 repairs), yet 290 of the 367 items are again 'word not definable'. I did not look at what the second report says is missing; I suspect the items need several words and one more is missing each time, or the new word's slot does not fit. (b) The retry mostly produced 'failed check': the new record failed the stage-6 unit check or the judge again.
+
+### Unit errors before and after
+
+| Records | 3b Haiku r1 | 3b Haiku r2 | 3c r1 | 3c r2 |
+|---|---|---|---|---|
+| Written: checked wrong | 59 | 20 | 0 | 2 |
+| Written: checked ok | 10 | 10 | 17 | 38 |
+| Written: unchecked | 17 | 57 | 156 | 162 |
+| Kept after stage 6: wrong | 0 | 6 | 0 | 2 |
+| Kept after stage 6: ok | 9 | 8 | 17 | 36 |
+| Kept after stage 6: unchecked | 14 | 21 | 80 | 47 |
+
+
+'Checked wrong' = the record's physical value (digits times the unit word) differs from the number as written times the unit the text writes next to it (or in the table header or caption), by pint, to 1e-4. 'Unchecked' = I find no unit in the text, or pint cannot parse it. **3c leaves 156 and 162 of its records unchecked (about 85%), 3b 17 and 57**, so the fall from 59 and 20 to 0 and 2 is real for the checked records only. I fixed two faults of the check after the first run and re-scored both columns with the same code: a unit read as the first word only (`eV` for `eV/Å²`) and per-atom units given a mole dimension. The hand-check of 10 of the 65 flags in 3b found 7 real errors and 3 false alarms of the check (Pt read as a unit, and 300 K read for 3 W/m·K); the first of these was fixed, the second is not. The 2 kept-wrong records left in 3c are eV/atom values of 2012.09314 (S155.1) that I did not look at.
+
+Rule on dimensionless factor-1 words (your item 2): applied per item. 22 items were rejected at unit choice because their source span writes a unit; the stage-6 version of the rule never fired (0), since stage 4 does not choose a dimensionless word for an item whose unit was rejected. The concept `Dimensionless` is kept (651 of its sites in the first attempt had no unit).
+
+### The stage-6 unit check, a loss of 3c's own making
+
+193 records written were not kept: 184 were flagged only by the new unit check (written unit not found in the item's span or its table header and caption) and 9 only by the judge; none by digits. By word: eV/atom 86, a pure number 46, eV 45, m_0 7. 136 of the 184 come from recovered tables, whose captions or header rows the recovery does not give to the check (`noheader` tables), and 48 from old items. I read 8 of them: all 8 had the right unit, written elsewhere in the paper (Table 4 of 2012.09314 has no unit in its text). So most of this loss is a false alarm of the check, not a unit error. This is the main reason 'failed check' rose from 72.5 to 262.5.
+
+### Cost
+
+Imputed. The rerun: reads (stages 1-2 of the new cells, unit choice, stages 4-6, retry) $5.18; definition passes (4 new unit words, grouping, 181 concepts) $4.55; plus the one-paper smoke test $1.44: **$11.17 of the $12 ceiling**. The projection before pass 2 said $3.62 for 181 concepts at $0.02 each and $8.75 in total; the pass cost $4.55 including grouping and the units, and the reads cost more than the $1.6 reserve. The stopped first attempt (the $6 ceiling) cost $6.17 more (spend.json), so the whole of 3c is **$17.34**. 3b Haiku's reads of these 5 papers cost $1.87 (not counting the shared layer). The session's own token use is not visible to the session.
+
+Pass 2 was checkpointed per concept (pass2_state.json: 181 of 181 saved) and projected before any definition call, as asked.
+
+### What changed 1 and 2 did (parts carried from the first report)
 
 ### Change 1, parser (code only, no model)
 
@@ -56,31 +163,10 @@ Unit errors **before** (3b Haiku records of the 5 papers, by the same pint check
 
 These are records written, before the ledger drops flagged ones. Examples of 'wrong': 37, 192, 151, 76 meV-scale values stored as 10^-22 J in 2012.10778 (a meV is 1.602e-22 J). Unit errors **after**: not measured, the round stopped before the records were written again.
 
-### Changes 3 and 4, not completed
 
-Stages 4-5 ran on the 10 paper-reads with unit words and named 399 items as missing words (3b, same papers: 188 and 263 items ended as 'word not definable' in r1 and r2; the two counts are not comparable because 3c adds the recovered tables' items and a different prompt). The second definition pass then started: the grouping call ran and Sonnet had written 285 concept modules when the guard fired. The definition calls of both passes cost $4.03 (22 units, 2 groupings, 191 pass-2 definitions up to the stop, repairs included); the Haiku stages and the smoke run before it cost about $2.0. The pass-2 results were held in memory and are lost: the run wrote its checkpoint only after the whole pass. The judge retry and the rerun of stages 4-6 on the affected items never ran.
-
-### 3b Haiku on the same five papers (baseline, from 3b's saved reads)
-
-| | r1 | r2 |
-|---|---|---|
-| Ledger items | 1,107 | 1,114 |
-| Records kept | 15 | 26 |
-| Word not definable | 188 | 263 |
-| Failed check | 76 | 69 |
-| No compile after 3 rounds | 70 | 3 |
-| Records written / judged 'different' | 86 / 63 | 87 / 28 |
-
-### Cost
-
-$6.04 imputed of the $6 ceiling: units pass and pass-2 definitions and grouping $4.03, Haiku stages (new cells' stage 1-2, unit choice, stages 4-5 of 10 reads) and the one-paper smoke run about $2.0. The session's own token use is not visible to the session.
-
-### Why it stopped, and what would finish it
-
-Pass 2 defines one concept per reported missing word. 399 items across 10 paper-reads named at least 285 distinct words, at about $0.02 each in Sonnet: more than the $6 ceiling on its own once the other steps are counted. I did not project this before starting and I did not checkpoint it; both are my errors. Options, none run:
-1. Raise the ceiling to about $12 and rerun the whole round (about $2 for the Haiku stages again, $5-6 for pass 2, about $1.5 for the rerun, retry and judge).
-2. Keep $6 and define the missing words of r1 only (the r2 reads then reuse r1's words, which also ends the two reads' separate definitions); about $3.
-3. Keep $6 and define only the missing words named by 2 or more items; fewer concepts, but the brief's 'every word' is then not met.
-
-Prediction (wrong records and stage 4-5 losses fall, choice agreement rises): untested.
-
+### Design questions for Thoma
+1. **Should the stage-6 unit check flag a unit that the item's text does not write?** It produced 184 of the 193 losses, nearly all false alarms. Options: flag only when the span writes a different unit (a mismatch), and let 'not written' pass with a note; or give recovered tables their captions. I would take the first.
+2. **Why do 290 of 367 pass-2 items stay 'word not definable'?** I did not read the second reports. A look at 20 of them before another round would show whether pass 2 needs a different design (all words of an item defined together, or the missing-word question put with the compiled definitions in view).
+3. **The judge retry rescued 1 of 63.** The reason the judge gives is mostly about a wrong unit or slot; stage 4 does not fix it. Drop it, or retry only where the reason names a field.
+4. **Unit coverage of the check:** 85% of 3c records cannot be checked. A check against the table header needs the header words the parser keeps; a recovered table without a header cannot be checked. Do you want the unit check done by the Sonnet judge for those?
+5. **Counting.** Coverage is 6.8% with the brief's denominator (1,354 numbers), against 2.7% in 3b; on the same candidates 5.3% against 3.7%. Both are small. The main limit is still the 'word not definable' loss of 371 items per read.

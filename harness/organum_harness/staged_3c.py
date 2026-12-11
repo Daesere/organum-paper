@@ -259,6 +259,10 @@ def define_units(proposals: list[dict], sites_of, m: llm.LLM, layer: libindex.Wo
     return log
 
 
+def is_dimless_one(k: dict) -> bool:
+    return not any(k["dim"].values()) and int(k["mant"]) == 1 and int(k["exp"]) == 0
+
+
 def known_units(unit_logs: list[dict]) -> dict:
     out = {k: dict(v) for k, v in LIB_UNITS.items()}
     for lg in unit_logs:
@@ -275,25 +279,34 @@ _SUB = [("Å", "angstrom"), ("˚A", "angstrom"), ("μ", "u"), ("µ", "u"), ("−
 
 def to_pint(sym: str) -> str | None:
     s = sym.strip().strip("()[]")
-    s = re.sub(r"\s*(?:/|per)\s*(?:atom|at\.?|f\.?u\.?|formula unit|unit cell|u\.c\.)\b", "*avogadro_number/mol", s)
+    s = re.sub(r"\s*(?:/|per)\s*(?:atom|at\.?|f\.?u\.?|formula unit|unit cell|u\.c\.)\b", "", s)      # per atom: a count, as the library's words treat it
     for a, b in _SUB:
         s = s.replace(a, b)
     s = re.sub(r"(?<=[A-Za-z])\s+(?=[A-Za-z])", "*", s)
     s = re.sub(r"\^\s*(-?\d)", r"**\1", s)
     s = re.sub(r"([A-Za-z])(-\d)\b", r"\1**\2", s)
+    s = re.sub(r"\b(angstrom|cm|nm|m)(\d)\b", r"\1**\2", s)
     return s if s and not re.search(r"[°]", s) else None
+
+
+_EXT = re.compile(r"(?:[/·⋅*]\s?[A-Za-zÅ˚μµ]+(?:\^?[-−]?\d+)?)+")
 
 
 def source_unit(span: str, header: str, number: str):
     """The unit the text writes for `number`: the unit right after the number in the span, else a parenthesised or bare unit in the header/caption."""
     from . import candidates
     sg = candidates._sig(number)
-    for mm in candidates.VALUE.finditer(span):
-        if candidates._sig(mm.group(1)) == sg:
-            u = mm.group(0)[len(mm.group(1)):].strip()
-            if u:
-                return u
-    for cand in re.findall(r"\(([^()]{1,25})\)", header) + re.findall(r"[\[,]\s*([A-Za-zμµÅ%][^\],;]{0,20})\]", header):
+    ms = list(candidates.VALUE.finditer(span))
+    # exact text of the number first (so 3 does not match 300), then the same significant digits
+    for test in (lambda g: g.replace(",", "") == number.replace(",", "").lstrip("-−"), lambda g: candidates._sig(g) == sg):
+        for mm in ms:
+            if test(mm.group(1).lstrip("-−")):
+                u = mm.group(0)[len(mm.group(1)):].strip()
+                if u:
+                    ext = _EXT.match(span, mm.end())          # the unit continues: eV/˚A2, meV/atom, W/m/K
+                    return u + (ext.group(0) if ext else "")
+    cands = re.findall(r"\(\s*in\s+([^()]{1,25})\)", header) + re.findall(r"\(([^()]{1,25})\)", header) + re.findall(r"[\[,]\s*([A-Za-zμµÅ%][^\],;]{0,20})\]", header)
+    for cand in cands:
         if to_pint(cand):
             try:
                 pint_si(to_pint(cand))
@@ -434,6 +447,28 @@ class Reader3c(staged_new.ReaderNew):
         t = next(t for t in self.parsed["tables"] if t["id"] == u["table"])
         return f"\n  (table caption: {t['caption'][:250]})" if t.get("caption") else ""
 
+    def site_has_unit(self, it) -> bool:
+        u = self.units.get(it["unit"] or "")
+        if u and u["kind"] == "row":
+            tb = next(x for x in self.parsed["tables"] if x["id"] == u["table"])
+            hdr = ("" if tb.get("noheader") else self.units[tb["rows"][0]]["text"]) + " " + (tb.get("caption") or "")
+        else:
+            hdr = ""
+        span = u["text"] if u else it["quote"]
+        nums = [v["text"] for v in (it.get("values") or [])] or [""]
+        return any(source_unit(span, hdr, n) for n in nums)
+
+    def reject_dimless(self) -> list:
+        """The pint rule for a dimensionless factor-1 word: it passes only for an item whose source span has no unit."""
+        out = []
+        for it in self.items:
+            w = it.get("unit_word")
+            if isinstance(w, str) and w in self.known and is_dimless_one(self.known[w]) and self.site_has_unit(it):
+                it["unit_word"] = None
+                out.append({"item": it["id"], "word": w, "reason": "a dimensionless factor-1 word, but the source span writes a unit"})
+        self.dimless_rejected = getattr(self, "dimless_rejected", []) + out
+        return out
+
     def apply_units(self, cmap: dict):
         for it in self.items:
             w = it.get("unit_word")
@@ -523,6 +558,12 @@ class Reader3c(staged_new.ReaderNew):
             r["digits_ok"] = value_sig(r["v"]) in staged.digits_in(span)
             sy = self.known[r["unit_word"]]["symbols"]
             r["unit_ok"] = unit_in_span(sy, span + " " + hdr)
+            r.pop("unit_reason", None)
+            if is_dimless_one(self.known[r["unit_word"]]):
+                su = source_unit(span, hdr, r["number"])
+                if su:
+                    r["unit_ok"] = False
+                    r["unit_reason"] = f"a dimensionless factor-1 word, but the source span writes the unit {su!r}"
             r["fields"] = (f"subject {r['exprs']['subject']} : {r['types']['S']}; property {r['exprs']['property']} : {r['types']['P']}; "
                            f"conditions {r['exprs']['conditions']}; method {r['exprs']['method']}; value {r['number']} {r['unit_h']}")
             if sp in self.verdicts:
