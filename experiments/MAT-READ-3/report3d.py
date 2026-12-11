@@ -7,6 +7,7 @@ A number is a value of a candidate the stage-1 majority labels data or both (the
 """
 import collections
 import json
+import os
 import random
 import sys
 from pathlib import Path
@@ -16,9 +17,10 @@ sys.path.insert(0, str(HERE.parents[1] / "harness"))
 from organum_harness import staged  # noqa: E402
 
 H = Path.home() / "organum-data" / "mat-read-3"
-C, D = H / "3c", H / "3d"
-RUNS = ("r1", "r2")
+C = H / "3c"
+D = Path(os.environ["ORG3D_D"]) if os.environ.get("ORG3D_D") else H / "3d"
 PAPERS = sys.argv[1].split(",") if len(sys.argv) > 1 else ["2104.10991", "2103.17110"]
+RUNS = tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else ("r1", "r2")
 KEPT = ("record", "condition of record")
 
 
@@ -100,7 +102,7 @@ row("Judge 'different' rate", lambda a, r: (lambda recs: f"{sum(1 for x in recs 
 row("$ of the read (imputed)", lambda a, r: f"{sum(A[a][r][k].get('cost_usd') or 0 for k in PAPERS):.2f}")
 
 agree = {}
-for a in ("3c", "3d"):
+for a in (("3c", "3d") if len(RUNS) == 2 else ()):
     k1 = set().union(*[{(k,) + x for x in kept_set(N[a]["r1"][k])} for k in PAPERS])
     k2 = set().union(*[{(k,) + x for x in kept_set(N[a]["r2"][k])} for k in PAPERS])
     same = both = 0
@@ -116,11 +118,12 @@ for a in ("3c", "3d"):
             both += 1; same += t1[key] == t2[key]
     agree[a] = (jacc(k1, k2), len(k1 | k2), same, both)
 
-out = ["## MAT-READ-3d tables (3c against 3d, same papers, same stage-1 labels)", "", "Papers: " + ", ".join(PAPERS), "",
-       "| Measure | 3c r1 | 3c r2 | 3d r1 | 3d r2 |", "|---|---|---|---|---|"] + rows + ["",
+hdr = "| Measure | " + " | ".join(f"{a} {r}" for a in ("3c", "3d") for r in RUNS) + " |"
+out = ["## MAT-READ-3d tables (3c against 3d, same papers, same stage-1 labels)", "", "Papers: " + ", ".join(PAPERS) + "; reads: " + ", ".join(RUNS), "",
+       hdr, "|---|" + "---|" * (2 * len(RUNS))] + rows + ([""] if not agree else ["",
        "| Agreement r1 vs r2 | 3c | 3d |", "|---|---|---|",
        f"| Choice (Jaccard over kept numbers) | {fx(agree['3c'][0])} (union {agree['3c'][1]}) | {fx(agree['3d'][0])} (union {agree['3d'][1]}) |",
-       f"| Translation (same property type, unit word and value, numbers kept by a record in both) | {agree['3c'][2]} of {agree['3c'][3]} | {agree['3d'][2]} of {agree['3d'][3]} |", ""]
+       f"| Translation (same property type, unit word and value, numbers kept by a record in both) | {agree['3c'][2]} of {agree['3c'][3]} | {agree['3d'][2]} of {agree['3d'][3]} |", ""])
 
 # 3d extras
 ext = ["| 3d, per read | " + " | ".join(f"{k} {r}" for r in RUNS for k in PAPERS) + " |", "|---|" + "---|" * (len(RUNS) * len(PAPERS))]

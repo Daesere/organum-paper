@@ -30,8 +30,8 @@ TEXTS = H / "mat-read-1" / "papers"
 PAPERS = ["2104.10991", "2103.17110"]          # the 2 papers of 3c's five with the most stage 4-5 losses
 RUNS = ("r1", "r2")
 NS = "W3n"
-CEILING = 4.0                                  # projected total at the stop check (imputed $)
-HARD = 5.0                                     # the guard: no call past this
+CEILING = float(os.environ.get("ORG3D_CEILING", "4.0"))     # projected total at the stop check (imputed $)
+HARD = float(os.environ.get("ORG3D_HARD", "5.0"))           # the guard: no call past this
 PER_CONCEPT = 0.02                             # imputed $ per Sonnet definition call (3c: 0.0176 plus repairs)
 PER_ITEM = 0.003                               # imputed $ per number or claim for stages 4-6 (3c: $5.18 over about 1,560 items)
 
