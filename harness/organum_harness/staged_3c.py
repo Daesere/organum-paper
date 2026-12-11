@@ -280,6 +280,7 @@ _SUB = [("Å", "angstrom"), ("˚A", "angstrom"), ("μ", "u"), ("µ", "u"), ("−
 def to_pint(sym: str) -> str | None:
     s = sym.strip().strip("()[]")
     s = re.sub(r"\s*(?:/|per)\s*(?:atom|at\.?|f\.?u\.?|formula unit|unit cell|u\.c\.)\b", "", s)      # per atom: a count, as the library's words treat it
+    s = re.sub(r"^W\s*/\s*\(?\s*m\s*[·*]?\s*K\s*\)?$", "W/(m*K)", s)      # W/mK is watt per metre kelvin, not per millikelvin
     for a, b in _SUB:
         s = s.replace(a, b)
     s = re.sub(r"(?<=[A-Za-z])\s+(?=[A-Za-z])", "*", s)

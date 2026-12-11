@@ -21,6 +21,10 @@ MoS2 | 1.67 | 2.16155,
 WS2 | 1.81 | 2.03
 """
 
+WMK = "W3n.WattPerMeterKelvin"
+KNOWN = {**staged_3c.known_units([]), WMK: {"symbols": ["W/mK"], "dim": {"mass": 1, "length": 1, "time": -3, "temperature": -1}, "mant": 1, "exp": 0, "lib": False}}
+
+
 class FakeWork:
     def __init__(self, d):
         self.work = Path(d); (self.work / "Reading").mkdir(parents=True, exist_ok=True); self.own = []; self.checks = 0
@@ -72,8 +76,11 @@ class FakeLLM(llm.LLM):
             for i in ids:
                 cond = "{ temperatureK := 300 }" if "qualified by" in p0.split(i + ":", 1)[1].split("\n  ", 1)[0] + p0.split(i + ":", 1)[1][:400] and "S" in i else "⟨⟩"
                 expr = "BADEXPR" if i.startswith("T1r") else "⟨⟩"
+                unit = WMK if i == "S4.v1" else "Organum.Materials.U.eV"
+                if i == "S6.v2":
+                    unit = WMK                          # a wrong unit: the text writes eV
                 out.append({"item": i, "status": "ok", "types": {"S": "Lib.Mat", "P": "W3n.BandGapX", "C": "Lib.Cond", "M": "Lib.Calc"},
-                            "subject": expr, "property": "⟨⟩", "conditions": cond, "method": "⟨⟩", "unit": {"word": "Organum.Materials.U.eV"}, "obs_kind": "simulation"})
+                            "subject": expr, "property": "⟨⟩", "conditions": cond, "method": "⟨⟩", "unit": {"word": unit}, "obs_kind": "simulation"})
             return "```json\n" + json.dumps(out) + "\n```"
         if stage == "s5":
             return "```lean\nimport Organum\ndef stmt : Prop := True\ntheorem proof : stmt := trivial\n-- OUTCOME: proved\n```"
@@ -94,10 +101,10 @@ def test_reader3d_numbers_end_once(tmp_path):
         u = next(x for x in q["units"] if x["id"] == c["unit"])
         lab = "claim" if "larger gap" in u["text"] else "data"
         labels[c["id"]] = {"label": lab, "votes": [lab] * 3}
-    r = staged_3d.Reader3d("2104.10991", TEXT, FakeLLM(), FakeWork(tmp_path), tag="S3dr1", run="r1", known=staged_3c.known_units([]), labels=labels)
+    r = staged_3d.Reader3d("2104.10991", TEXT, FakeLLM(), FakeWork(tmp_path), tag="S3dr1", run="r1", known=dict(KNOWN), labels=labels)
     assert r.methods.startswith("We used VASP")
     r.stage2(); r.propose()
-    r.apply_units({pid: "Organum.Materials.U.eV" for pid in r.unit_proposals})
+    r.apply_units({pid: WMK for pid in r.unit_proposals})
     r.apply_words({pid: ("W3n.BandGapX" if pid.endswith("BandGapX") else None) for pid in r.word_proposals})
     r.stage4(); r.stage5(); r.stage6()
     led = r.ledger()
@@ -106,6 +113,7 @@ def test_reader3d_numbers_end_once(tmp_path):
     assert st["S4.v1"] == "record" and st["S4.v2"] == "condition of record"      # 300 K written into the record's conditions
     assert st["S5.v1"] == "out of scope"                                          # a reference number
     assert st["S2.v1"] == "word not definable"                                    # its words did not compile; ends alone
-    assert st["S6.v1"] == st["S6.v2"] == "record"                                 # two numbers of one sentence, each a record
+    assert st["S6.v1"] == "record"                                                # two numbers of one sentence, each its own item
+    assert st["S6.v2"] == "failed check" and "unit" in " ".join(next(i for i in r.items if i["id"] == "S6.v2")["notes"])
     assert st["T1r3c3.v1"] == "record"                                            # failed once, repaired; others not removed
     assert st["T1r2c3.v1"] == "no compile after repair"
