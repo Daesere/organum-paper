@@ -134,7 +134,34 @@ Earlier new words this word may be built from (full Lean text, with their module
 %(earlier)s
 </earlier>
 
-Reply with the code block only."""
+%(nearest)sReply with the code block only%(or_reuse)s."""
+
+# MAT-READ-3j: the definer sees the library words nearest to the one it is asked for, and may answer with one of them
+NEAREST = 8
+NEAR = """The library words of the same slot nearest to this one (name: documentation):
+<nearest>
+%s
+</nearest>
+If one of these means the same thing and can serve all the use sites, do not write a file: reply with the single line
+`REUSE <full name of that word>`. Otherwise define the new word, and say in its doc comment how it differs from the nearest of these.
+
+"""
+SLOT_CLASS = {"subject": "Subject", "property": "Property", "conditions": "Conditions", "method": "ObsMethod"}
+
+
+def nearest_words(index, slot: str, query: str, n: int = NEAREST) -> list[str]:
+    """The `n` words of `index` that fill `slot` whose name and documentation share the most words with `query`."""
+    pool = [q for q, w in index.words.items() if SLOT_CLASS.get(slot) in w["slots"] and w["kind"] != "def"]
+    return sorted(pool, key=lambda q: (-staged.similar(query, q.split(".")[-1] + " " + index.words[q]["doc"]), q))[:n]
+
+
+def reuse_answer(text: str):
+    """The word of a `REUSE <word>` reply (a line of its own, no Lean block), else None."""
+    if "```lean" in text:
+        return None
+    m = re.search(r"^[\s`*]*REUSE\s+`?([\w.']+?)`?[.\s`*]*$", text, re.M)
+    return m.group(1) if m else None
+
 
 P6B_N = """Below, for each id, is a sentence (or a table row) from a paper, the paragraph or table around it, and a restatement of a
 record written from the sentence. Judge whether the restatement says what the sentence says. The surrounding text may settle what the
@@ -544,6 +571,7 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         done |= {g["name"] for g in ready}
         left = [g for g in left if g not in ready]
     mods = {}
+    library = duplicates.Index([(x, layer.text(x)) for x in layer.modules()])          # as it stands before this pass defines anything
     saved.setdefault("done", {})
     if project is not None:
         project(len([g for g in groups if g["name"] not in saved["done"]]), len(groups))     # may raise to stop before any definition call
@@ -554,6 +582,8 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         qn = f"{lns}.{g['name']}"
         if g["name"] in saved["done"]:                    # checkpointed: rebuild the file, no model call
             res = saved["done"][g["name"]]
+            if res.get("reuse"):
+                return res
             if res.get("ok"):
                 ok, _ = layer.build(res["module"], res["src"])
                 if ok:
@@ -568,16 +598,28 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
             stext += f"\n(and {len(sites) - 80} more use sites)"
         used = sorted({w for s in sites for w in s[4]})
         earlier = "\n\n".join(f"-- import Reading.{mods[d]['module']}\n{mods[d]['src']}" for d in g["deps"] if d in mods and mods[d].get("ok"))
-        prompt = P3C % {"name": g["name"], "ns": lns, "slot": g["slot"], "descs": descs, "sites": stext, "core": core,
+        near = nearest_words(library, g["slot"], g["name"] + " " + " ".join(str(byid[p]["description"]) for p in g["members"]))
+        listed = "\n".join(f"- {q}: {library.words[q]['doc'][:600] or '(no documentation)'}" for q in near)
+        prompt = P3C % {"nearest": NEAR % listed if near else "", "or_reuse": ", or with the `REUSE` line only" if near else "",
+                        "name": g["name"], "ns": lns, "slot": g["slot"], "descs": descs, "sites": stext, "core": core,
                         "words": layer.definitions(used, cap=24000), "earlier": earlier or "(none)"}
         mod = f"{lns}C{k}"
         msgs = [{"role": "user", "content": prompt}]
         res = {"concept": g["name"], "module": mod, "qname": qn, "members": g["members"], "slot": g["slot"], "deps": g["deps"],
-               "sites": len(sites), "ok": False, "repairs": 0}
+               "sites": len(sites), "ok": False, "repairs": 0, "nearest": near}
         for rnd in range(MAX_ROUNDS + 1):
             text = m.call("s3d", SONNET, None, msgs=msgs)
             src = extract_lean(text)
-            if src is None:
+            word = reuse_answer(text) if near else None
+            if word in near:                          # the concept's proposals use the library word; no file is written
+                w = library.words[word]
+                res.update(ok=True, reuse=word, qname=word, module=w["module"], src=w["text"], repairs=rnd)
+                checkpoint(g, res)
+                print("REUSE", g["name"], "->", word, flush=True)
+                return res
+            if word:
+                msg = f"`{word}` is not one of the listed nearest words. Reply `REUSE <name>` with one of them, or write the file."
+            elif src is None:
                 msg = "no ```lean block in the reply"
             elif re.search(r"\b(sorry|axiom|native_decide)\b", src):
                 msg = "forbidden word (sorry, axiom or native_decide)"
@@ -617,14 +659,16 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
             jobs.append((g, k))
         with ThreadPoolExecutor(workers) as ex:
             results = list(ex.map(lambda j: define(*j), jobs))
-        pending = {r["module"] for r in results if r.get("ok")}
+        pending = {r["module"] for r in results if r.get("ok") and not r.get("reuse")}
         for (g, kk), r in zip(jobs, results):
-            if r.get("ok") and not r.get("alias"):          # in job order, so a word can duplicate an earlier one of this level
-                duplicates.alias_duplicate(layer, r, lns, pending)
+            if r.get("ok") and not r.get("reuse"):      # in job order, so a word can duplicate an earlier one of this level
+                duplicates.record_duplicate(layer, r, pending)
                 checkpoint(g, r)
-            pending.discard(r["module"])
+                pending.discard(r["module"])
             mods[g["name"]] = r
             log["concepts"].append(r)
-    log["aliases"] = [{"new": c["alias"], "of": c["qname"]} for c in log["concepts"] if c.get("alias")]
-    log["defined"] = sum(r["ok"] for r in mods.values())
+    log["duplicates"] = [{"new": c["qname"], "of": c["duplicate_of"]} for c in log["concepts"] if c.get("duplicate_of")]
+    log["reuses"] = [{"concept": c["concept"], "slot": c["slot"], "word": c["reuse"], "members": c["members"], "sites": c["sites"],
+                      "nearest": c["nearest"]} for c in log["concepts"] if c.get("reuse")]
+    log["defined"] = sum(r["ok"] and not r.get("reuse") for r in mods.values())
     return log

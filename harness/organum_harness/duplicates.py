@@ -41,7 +41,10 @@ class Index:
                     continue
                 body = " ".join(_COMMENT.sub(" ", "\n".join(lines[d["start"]:d["end"]])).split())
                 body = re.split(r" (?=(?:instance|namespace|end|open|section)\b)", body)[0]
-                self.words.setdefault(d["name"], {"module": module, "kind": d["kind"], "body": body, "slots": set()})
+                text = "\n".join(lines[d["start"]:d["end"]]).rstrip()
+                doc = re.match(r"\s*/--(.*?)-/", text, re.S)
+                self.words.setdefault(d["name"], {"module": module, "kind": d["kind"], "body": body, "slots": set(), "text": text,
+                                                  "doc": " ".join(doc.group(1).split()) if doc else ""})
             ns = []
             for line in lines:
                 n = re.match(r"namespace\s+(\S+)", line)
@@ -92,9 +95,9 @@ class Index:
         return [x for x in g.values() if len(x) > 1]
 
 
-def alias_duplicate(layer: libindex.Work, res: dict, lns: str, pending: set) -> None:
-    """A newly built word (`res`: a concept of the definition pass) that duplicates a word outside the `pending` modules is rewritten
-    to `abbrev New := Old`; `res` then names Old (the word the records use), `res["alias"]` the new name."""
+def record_duplicate(layer: libindex.Work, res: dict, pending: set) -> None:
+    """Log only (MAT-READ-3j): a newly built word (`res`: a concept of the definition pass) that reads the same as a word outside the
+    `pending` modules gets `res["duplicate_of"]`. Nothing is replaced."""
     mods = [(m, layer.text(m)) for m in layer.modules() if m not in pending or m == res["module"]]
     index = Index(sorted(mods, key=lambda x: x[0] == res["module"]))
     new = res["qname"]
@@ -102,17 +105,6 @@ def alias_duplicate(layer: libindex.Work, res: dict, lns: str, pending: set) -> 
         return
     key = index.key(new)
     old = next((q for q, w in index.words.items() if w["module"] != res["module"] and index.key(q) == key), None)
-    if old is None:
-        return
-    text = layer.text(res["module"])
-    d = next(d for d in libindex.merge.spans(text) if d["name"] == new)
-    doc = re.match(r"\s*(/--.*?-/)", "\n".join(text.splitlines()[d["start"]:d["end"]]), re.S)
-    src = (f"import Organum\nimport Reading.{index.words[old]['module']}\n\nnamespace {lns}\n\n" + (doc.group(1) + "\n" if doc else "")
-           + f"abbrev {new[len(lns) + 1:]} := _root_.{old}\n\nend {lns}\n")
-    ok, out = layer.build(res["module"], src)
-    if not ok:                                          # the word stays as it was defined
-        layer.build(res["module"], text)
-        res["alias_failed"] = {"of": old, "out": out[:500]}
-        return
-    res.update(alias=new, qname=old, src=src)
-    print("ALIAS", new, ":=", old, flush=True)
+    if old is not None:
+        res["duplicate_of"] = old
+        print("DUPLICATE (logged only)", new, "reads the same as", old, flush=True)

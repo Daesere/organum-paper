@@ -83,10 +83,8 @@ class Work:
         return "\n".join(rows)
 
     def _rows(self, module, slots):
-        out, lines = [], self.text(module).splitlines()
+        out = []
         for d in merge.spans(self.text(module)):
-            if d["kind"] == "abbrev" and ":= _root_." in "\n".join(lines[d["start"]:d["end"]]):
-                continue                                                # an alias of a duplicate word: not offered a second time
             if d["kind"] in ("theorem", "lemma") or re.search(r"\bObs\b|SourceEntry", d["sig"]):
                 continue
             sig = d["sig"] if d["kind"] not in ("structure", "inductive", "class") else "Type"

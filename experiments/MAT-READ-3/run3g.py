@@ -4,6 +4,7 @@
                                           slot check, definition pass for NEW and slot-failed words, stages 4-6, ledger
   ORG_ROUTE=sub python3 -u run3g.py shared[-dry]   one definition pass over both reads (the picks of `run` reused); only the numbers
                                           with a missing word are rerun, every other number keeps 3e's result. Outputs in 3g-shared.
+  ORG_ROUTE=sub ORG3D_D=~/organum-data/mat-read-3/3j python3 -u run3g.py 3j[-dry]   `shared` with the 3j definer; outputs in ORG3D_D.
 Outputs in ~/organum-data/mat-read-3/3g (ORG3G_D)."""
 import collections
 import copy
@@ -337,9 +338,10 @@ def touched_items(r, prev):
     return t | {it["id"] for it in r.items if it.get("condition_of") in t}
 
 
-def shared(cmd):
-    """One definition pass over both reads (as 3e), with the lookup first; lookups are the ones run3g.py already made (same inputs)."""
-    out = D.parent / (D.name + "-shared")
+def shared(cmd, out=None, ns="W3gS"):
+    """One definition pass over both reads (as 3e), with the lookup first; lookups are the ones run3g.py already made (same inputs).
+    MAT-READ-3j passes its own `out` and namespace; a grouping already in out/words_state_0.json is used as it is."""
+    out = out or D.parent / (D.name + "-shared")
     out.mkdir(parents=True, exist_ok=True)
     llm.SUB_LOG["path"] = str(out / "sub_command.log")
     run3d.D = out
@@ -378,7 +380,7 @@ def shared(cmd):
     n_new, n_live = len(props) + len(uprops), sum(1 for r_ in st for i in touched[r_] if items_by[r_][i]["status"] is None)
     print(f"SHARED missing words to define: {len(props)} words, {len(uprops)} units; live numbers to rerun {n_live}; "
           f"projected imputed ${n_new * PER_CONCEPT + n_live * PER_ITEM:.2f}", flush=True)
-    if cmd != "shared":
+    if cmd.endswith("-dry"):
         return
     m = llm.LLM(None, route="sub")
     def sites(pid):
@@ -386,7 +388,7 @@ def shared(cmd):
         return sites_of(st[p["paper"].split("/")[1]], {**props, **uprops}, items_by[p["paper"].split("/")[1]])(pid)
     log = {"slot_checks": [], "definitions": []}
     try:
-        ulog = staged_3c.define_units(list(uprops.values()), lambda pid: [x[:4] for x in sites(pid)], m, L, "W3gS",
+        ulog = staged_3c.define_units(list(uprops.values()), lambda pid: [x[:4] for x in sites(pid)], m, L, ns,
                                       {q.split(".")[-1] for q in L.words()}) if uprops else {"proposals": 0, "concepts": []}
         log["units"] = ulog
         units = json.loads((run3d.C / "units.json").read_text())["concepts"]
@@ -397,7 +399,7 @@ def shared(cmd):
             r.known = allknown
             r.apply_units(ucmap)
         core = st["r1"].core_text()
-        for rnd, lns in enumerate(("W3gS", "W3gSs")):
+        for rnd, lns in enumerate((ns, ns + "s")):
             for r_, r in st.items():
                 run3d.adopt_all(r, L)
             have = instances(st["r1"].work)
@@ -410,7 +412,7 @@ def shared(cmd):
                                   "description": f"A word that fills the {slot} slot (instance Organum.{CLASS[slot]}) is needed. The existing word {w} "
                                                  f"(instances: {has}; \"{' '.join((words.get(w) or {}).get('doc', '').split())[:300]}\") cannot fill it."}
                     log["slot_checks"].append({"read": r_, "round": rnd, "word": w, "slot": slot, "has": has, "sites": len(sts),
-                                               "came_from": origin.get(w, "definition" if w.startswith("W3gS") else "stage 2")})
+                                               "came_from": origin.get(w, "definition" if w.startswith(ns) else "stage 2")})
                     for iid in sts:
                         items_by[r_][iid]["s2"]["words"][slot] = "@" + pid
             todo = {pid: p for pid, p in props.items()
@@ -505,6 +507,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd in ("shared", "shared-dry"):
         shared(cmd)
+    elif cmd in ("3j", "3j-dry"):                          # MAT-READ-3j: the same pass, the definer shown the nearest library words
+        shared(cmd, out=Path(os.environ["ORG3D_D"]), ns="W3j")
     elif cmd in ("dry", "run"):
         main(cmd)
     else:
