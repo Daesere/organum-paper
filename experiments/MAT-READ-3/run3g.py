@@ -8,6 +8,7 @@ Outputs in ~/organum-data/mat-read-3/3g (ORG3G_D)."""
 import collections
 import copy
 import json
+import math
 import os
 import re
 import shutil
@@ -164,29 +165,36 @@ def sites_of(r, props, items_by):
     return f
 
 
-def unit_dims(symbol):
-    """SI dimension of a written unit symbol by pint, or None when pint cannot read it."""
+def unit_si(symbol):
+    """(SI dimension, factor to coherent SI) of a written unit symbol by pint, or None when pint cannot read it."""
     x = staged_3c.to_pint(symbol or "")
     if not x:
         return None
     try:
-        return staged_3c.pint_si(x)[0]
+        return staged_3c.pint_si(x)
     except Exception:
         return None
 
 
 def check_unit_pick(rec, p, known):
-    """A picked unit word whose dimension differs from the missing symbol's is treated as NEW (a fact pint checks)."""
+    """A picked unit word whose dimension or scale differs from the missing symbol's is treated as NEW (a fact pint checks)."""
     if rec["pick"] == "NEW":
         return rec
-    want = unit_dims(p.get("symbol"))
-    have = {k: v for k, v in known[rec["pick"]]["dim"].items() if v}
+    want = unit_si(p.get("symbol"))
+    word = known[rec["pick"]]
+    have = {k: v for k, v in word["dim"].items() if v}
     if want is None:
         rec["dim_check"] = f"not checked: pint cannot read the symbol {p.get('symbol')!r}"
-    elif want != have:
-        rec.update(rejected=rec["pick"], pick="NEW", reason=f"picked {rec['pick']} has dimension {have}, the symbol {p.get('symbol')!r} has {want}")
+        return rec
+    scale = float(f"{word['mant']}e{word['exp']}")
+    if want[0] != have:
+        why = f"dimension {have}, the symbol {p.get('symbol')!r} has {want[0]}"
+    elif not math.isclose(float(want[1]), scale, rel_tol=1e-6):
+        why = f"SI scale {scale:g}, the symbol {p.get('symbol')!r} has {float(want[1]):g}"
     else:
         rec["dim_check"] = "ok"
+        return rec
+    rec.update(rejected=rec["pick"], pick="NEW", reason=f"picked {rec['pick']} has {why}")
     return rec
 
 
