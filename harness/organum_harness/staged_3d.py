@@ -126,6 +126,21 @@ Definitions of the words in use (Lean):
 
 %s"""
 
+P4D_FIX_OLD = """The record you wrote for each number below did not compile. For each, here is the number, what you wrote and the compiler's
+messages. Reply with the corrected objects in the same JSON format, only for these numbers. If a record cannot be made to compile,
+give the number "status": "no compile" and say why in `why`.
+
+%s"""
+
+
+# ORG3D_DEFS=old: the ablation arm, definitions shown as in a98e720 (the named words only, no helper types, no full-name header)
+# and none in the repair prompt. The default (anything else) is the new rendering.
+
+
+def old_defs() -> bool:
+    return os.environ.get("ORG3D_DEFS") == "old"
+
+
 _METHODS_HEAD = re.compile(r"method|computational|calculation|experimental|simulation|theory|details", re.I)
 _GLUED = re.compile(r"^[-−–+]?\d+\.\d+(?:\d+,)+\d*,?$|^[-−–+]?\d+\.\d{4,},$")
 
@@ -146,21 +161,27 @@ def glued_cells(parsed: dict) -> list[str]:
 
 
 def reference_count(text: str) -> int:
-    """Entries of the reference list (lines starting [n] or n.), 0 when none is found."""
+    """Entries of the reference list, 0 when none is found. Entries start [n], n. or (bare, as in these papers) n and an author
+    initial ("196 G. Kresse ..."). The list starts at a References heading in the last 60%; with no heading, the last 40% is scanned."""
     t = paperparse.clean(text)
-    m = None
+    start = None
     for m in paperparse._REFS.finditer(t):
-        if m.start() > len(t) * 0.4:
+        start = m.start()
+        if start > len(t) * 0.4:
             break
-    if m is None or m.start() <= len(t) * 0.4:
-        return 0
-    nums = [int(x) for x in re.findall(r"^\s*\[?(\d{1,4})[\].]\s", t[m.start():], re.M)]
-    return max(nums) if len(nums) >= 10 else 0
+    if start is None or start <= len(t) * 0.4:
+        start = int(len(t) * 0.6)
+    tail = t[start:]
+    for pat in (r"^\s*\[?(\d{1,4})[\].]\s", r"^\s*(\d{1,3})\s+[A-Z]\.\s"):
+        nums = [int(x) for x in re.findall(pat, tail, re.M)]
+        if len(nums) >= 10:
+            return max(nums)
+    return 0
 
 
 def unglue(parsed: dict, cands: list[dict], nref: int) -> list[dict]:
     """Split a citation number glued to a table value where code can show it: the table's numeric cells mostly (>= 60%) share d
-    decimals, the cell has 1 to 3 more digits, and those digits are a reference number of the paper (1..nref). Returns the splits."""
+    decimals, the cell has 2 or 3 more digits (one extra digit is kept: 0.275 in a 2-decimal table is a value as often as a glued 5), and those digits are a reference number of the paper (1..nref). Returns the splits."""
     if nref <= 0:
         return []
     out = []
@@ -177,7 +198,7 @@ def unglue(parsed: dict, cands: list[dict], nref: int) -> list[dict]:
         if k < 0.6 * sum(decs.values()):
             continue
         for c in cs:
-            m = re.match(r"^([-−–+]?\d+\.\d{%d})(\d{1,3}),?$" % d, cell_t[c["id"]].strip())
+            m = re.match(r"^([-−–+]?\d+\.\d{%d})(\d{2,3}),?$" % d, cell_t[c["id"]].strip())
             if m and 1 <= int(m.group(2)) <= nref and c["values"]:
                 v = c["values"][0]
                 c["values"] = [{"text": m.group(1), "num": m.group(1), "sig": candidates._sig(m.group(1)), "glued": v["text"]}]
@@ -510,7 +531,7 @@ class Reader3d(staged_3c.Reader3c):
         slotmap = self.work.slot_map()
         for b in self.batches(cand, size=30):
             used = sorted({w for it in b for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"})
-            defs = self.defs_text(used) + "\n\n" + "\n".join(f"-- {w} fills the {slotmap[w]} slot" for w in used if w in slotmap)
+            defs = (self.work.definitions(used) if old_defs() else self.defs_text(used)) + "\n\n" + "\n".join(f"-- {w} fills the {slotmap[w]} slot" for w in used if w in slotmap)
             blk = "\n\n".join(f"[{uid}] {self.unit_context(uid)}\n" + self._caption_of(uid) + "numbers:\n" + "\n".join(self._words_line(it) for it in its)
                               for uid, its in self.blocks(b))
             out = self.m.json("s4", self.model45, P4D % (self.unit_block(), self.methods or "(none found)", defs, blk))
@@ -606,7 +627,7 @@ class Reader3d(staged_3c.Reader3c):
                               + "\n".join(re.findall(r"error[^\n]*(?:\n(?!\S+\.lean:)[^\n]*){0,4}", out))[:1500] for it, r, out in failing)
             fused = sorted({w for it, _, _ in failing for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"}
                            | {t for it, r, _ in failing for t in r["types"].values()})
-            out2 = self.m.json("s4", self.model45, P4D_FIX % (self.defs_text(fused), fix))
+            out2 = self.m.json("s4", self.model45, P4D_FIX_OLD % fix if old_defs() else P4D_FIX % (self.defs_text(fused), fix))
             fixed = {}
             for o in (out2 if isinstance(out2, list) else []):
                 if isinstance(o, dict) and o.get("item") in {it["id"] for it, _, _ in failing}:

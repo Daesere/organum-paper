@@ -50,11 +50,12 @@ class FakeWork:
 
 class FakeLLM(llm.LLM):
     def __init__(self):
-        super().__init__(None); self.fixed = set()
+        super().__init__(None); self.fixed = set(); self.prompts = []
     def call(self, stage, model, content, *, msgs=None, max_tokens=None):
         p = (msgs or [{"content": content}])[-1]["content"] if msgs else content
         p0 = (msgs or [{"content": content}])[0]["content"] if msgs else content
         self._add(stage, model, {"input_tokens": 1000, "output_tokens": 100})
+        self.prompts.append((stage, p0))
         if stage == "s2":
             ids = re.findall(r"^  (\S+\.v\d+): \"([^\"]*)\"", p0, re.M)
             out = []
@@ -100,7 +101,17 @@ class FakeLLM(llm.LLM):
 
 
 
-def test_reader3d_numbers_end_once(tmp_path):
+def test_reader3d_numbers_end_once(tmp_path, monkeypatch):
+    monkeypatch.delenv("ORG3D_DEFS", raising=False)
+    _round(tmp_path, new=True)
+
+
+def test_reader3d_old_defs_arm(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORG3D_DEFS", "old")
+    _round(tmp_path, new=False)
+
+
+def _round(tmp_path, new):
     p = paperparse.parse(TEXT)
     q, _ = paperparse.recover(TEXT, p)
     labels = {}
@@ -108,7 +119,8 @@ def test_reader3d_numbers_end_once(tmp_path):
         u = next(x for x in q["units"] if x["id"] == c["unit"])
         lab = "claim" if "larger gap" in u["text"] else "data"
         labels[c["id"]] = {"label": lab, "votes": [lab] * 3}
-    r = staged_3d.Reader3d("2104.10991", TEXT, FakeLLM(), FakeWork(tmp_path), tag="S3dr1", run="r1", known=dict(KNOWN), labels=labels)
+    fl = FakeLLM()
+    r = staged_3d.Reader3d("2104.10991", TEXT, fl, FakeWork(tmp_path), tag="S3dr1", run="r1", known=dict(KNOWN), labels=labels)
     assert r.methods.startswith("We used VASP")
     r.stage2(); r.propose()
     r.apply_units({pid: WMK for pid in r.unit_proposals})
@@ -124,6 +136,13 @@ def test_reader3d_numbers_end_once(tmp_path):
     assert st["S6.v2"] == "failed check" and "unit" in " ".join(next(i for i in r.items if i["id"] == "S6.v2")["notes"])
     assert st["T1r3c3.v1"] == "record"                                            # failed once, repaired; others not removed
     assert st["T1r2c3.v1"] == "no compile after repair"
+    main = [p for s_, p in fl.prompts if s_ == "s4" and "did not compile" not in p.split("\n", 1)[0]]
+    fix = [p for s_, p in fl.prompts if s_ == "s4" and "did not compile" in p.split("\n", 1)[0]]
+    assert main and fix
+    if new:                                                   # full-name headers in the main prompt, definitions in the repair prompt
+        assert all("write it in full as" in p for p in main) and all("<definitions>" in p for p in fix)
+    else:                                                     # as in a98e720: the named words only, none in the repair prompt
+        assert all("-- defs of" in p and "write it in full as" not in p for p in main) and all("<definitions>" not in p for p in fix)
 
 
 def test_defs_text_full_names_and_helpers(tmp_path):
@@ -142,3 +161,15 @@ def test_unglue_citation_in_table():
     cs = candidates.candidates_broad(p)
     out = staged_3d.unglue(p, cs, staged_3d.reference_count(text))
     assert [(x["written"], x["value"], x["reference"]) for x in out] == [("1.55158", "1.55", 158)]
+
+
+def test_reference_count_bare_list_and_unglue():
+    body = "Results\n" + "text line\n" * 80 + "\n".join(f"{i} A. Author, J. Phys. {i} (2000)." for i in range(1, 41)) + "\n"
+    assert staged_3d.reference_count(body) == 40
+    parsed = {"units": [{"id": "T1r1", "kind": "row", "cells": [{"id": "T1r1c1", "text": "1.55158"}, {"id": "T1r1c2", "text": "0.275"}]},
+                        {"id": "T1r2", "kind": "row", "cells": [{"id": "T1r2c1", "text": "1.48"}, {"id": "T1r2c2", "text": "1.20"}]},
+                        {"id": "T1r3", "kind": "row", "cells": [{"id": "T1r3c1", "text": "1.51"}, {"id": "T1r3c2", "text": "1.22"}]}]}
+    cands = [{"id": c, "kind": "cell", "values": [{"text": t, "num": t, "sig": "x"}]} for c, t in
+             (("T1r1c1", "1.55158"), ("T1r1c2", "0.275"), ("T1r2c1", "1.48"), ("T1r2c2", "1.20"), ("T1r3c1", "1.51"), ("T1r3c2", "1.22"))]
+    out = staged_3d.unglue(parsed, cands, 200)
+    assert [(o["cell"], o["value"]) for o in out] == [("T1r1c1", "1.55")]        # 0.275: one extra digit is kept

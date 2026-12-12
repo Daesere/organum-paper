@@ -67,6 +67,11 @@ def kept_set(nums):
     return {(cid, sig) for (cid, j), (sig, s, _) in nums.items() if s in KEPT or s == "record"}
 
 
+def kept_n(nums):
+    """kept numbers, counted one by one (kept_set keys on (candidate, digits), which merges numbers of one sentence with the same digits, e.g. 51 and 0.51)"""
+    return sum(1 for (sig, s, _) in nums.values() if s in KEPT or s == "record")
+
+
 def fx(x):
     return "n/a" if x is None else f"{x:.2f}"
 
@@ -90,8 +95,8 @@ def tot(arm, r):
 
 
 row("Numbers (data or both)", lambda a, r: str(tot(a, r)))
-row("Kept (record or condition of record)", lambda a, r: str(sum(len(kept_set(N[a][r][k])) for k in PAPERS)))
-row("Coverage per number", lambda a, r: f"{sum(len(kept_set(N[a][r][k])) for k in PAPERS) / max(1, tot(a, r)):.1%}")
+row("Kept (record or condition of record)", lambda a, r: str(sum(kept_n(N[a][r][k]) for k in PAPERS)))
+row("Coverage per number", lambda a, r: f"{sum(kept_n(N[a][r][k]) for k in PAPERS) / max(1, tot(a, r)):.1%}")
 statuses = sorted({s for a in A for r in RUNS for k in PAPERS for (_, s, _) in N[a][r][k].values()})
 for s in statuses:
     row(f"status: {s}", lambda a, r, s=s: str(sum(1 for k in PAPERS for (_, x, _) in N[a][r][k].values() if x == s)))
