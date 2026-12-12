@@ -2,6 +2,8 @@
   ORG_ROUTE=sub python3 -u run3g.py dry   no model call: missing words and slot-check uses per read, projected cost
   ORG_ROUTE=sub python3 -u run3g.py run   per read: one Haiku lookup per missing word (pick a library word of that slot, or NEW),
                                           slot check, definition pass for NEW and slot-failed words, stages 4-6, ledger
+  ORG_ROUTE=sub python3 -u run3g.py shared[-dry]   one definition pass over both reads (the picks of `run` reused); only the numbers
+                                          with a missing word are rerun, every other number keeps 3e's result. Outputs in 3g-shared.
 Outputs in ~/organum-data/mat-read-3/3g (ORG3G_D)."""
 import collections
 import copy
@@ -162,6 +164,32 @@ def sites_of(r, props, items_by):
     return f
 
 
+def unit_dims(symbol):
+    """SI dimension of a written unit symbol by pint, or None when pint cannot read it."""
+    x = staged_3c.to_pint(symbol or "")
+    if not x:
+        return None
+    try:
+        return staged_3c.pint_si(x)[0]
+    except Exception:
+        return None
+
+
+def check_unit_pick(rec, p, known):
+    """A picked unit word whose dimension differs from the missing symbol's is treated as NEW (a fact pint checks)."""
+    if rec["pick"] == "NEW":
+        return rec
+    want = unit_dims(p.get("symbol"))
+    have = {k: v for k, v in known[rec["pick"]]["dim"].items() if v}
+    if want is None:
+        rec["dim_check"] = f"not checked: pint cannot read the symbol {p.get('symbol')!r}"
+    elif want != have:
+        rec.update(rejected=rec["pick"], pick="NEW", reason=f"picked {rec['pick']} has dimension {have}, the symbol {p.get('symbol')!r} has {want}")
+    else:
+        rec["dim_check"] = "ok"
+    return rec
+
+
 def lookup(r, m, p, slot, pool, items_by):
     """One Haiku call: the library word picked for proposal p, or NEW. `pool`: qualified name -> docstring."""
     q = p["name"] + " " + str(p["description"])
@@ -196,7 +224,7 @@ def word_step(r, L, known, m):
     for pid, p in r.unit_proposals.items():
         pool = {q: (words.get(q) or {}).get("doc") or ", ".join(d["symbols"]) for q, d in known.items()}
         pool = {q: f"{doc} [symbols: {', '.join(known[q]['symbols'])}]" for q, doc in pool.items()}
-        rec = lookup(r, m, p, "unit", pool, items_by)
+        rec = check_unit_pick(lookup(r, m, p, "unit", pool, items_by), p, known)
         log["lookups"].append(rec)
         if rec["pick"] != "NEW":
             upick[pid] = rec["pick"]
@@ -268,6 +296,149 @@ def finish(run_, r, log, m):
     print("done", run_, K, "numbers", led["numbers"], led["numbers_by_status"], f"read ${r.m.cost():.3f} word step ${m.cost():.3f}", flush=True)
 
 
+def touched_items(r, prev):
+    """Numbers whose stage 4-6 inputs the lookup can change: a missing word or unit, a condition of such a number, or a 3e record
+    that wrote one of 3e's new words. Every other number keeps 3e's result."""
+    t = set()
+    recs = {x["item"]: x for x in prev["records"]}
+    for it in r.items:
+        if it["kind"] != "data" or it.get("condition_of"):
+            continue
+        w = ((it.get("s2") or {}).get("words") or {}).values()
+        missing = it["status"] is None and (any(str(x).startswith("@") for x in w) or str(it.get("unit_word")).startswith("@"))
+        if missing or "W3n." in json.dumps(recs.get(it["id"], {}), ensure_ascii=False):
+            t.add(it["id"])
+    return t | {it["id"] for it in r.items if it.get("condition_of") in t}
+
+
+def shared(cmd):
+    """One definition pass over both reads (as 3e), with the lookup first; lookups are the ones run3g.py already made (same inputs)."""
+    out = D.parent / (D.name + "-shared")
+    out.mkdir(parents=True, exist_ok=True)
+    llm.SUB_LOG["path"] = str(out / "sub_command.log")
+    run3d.D = out
+    L, known = run3d.layer()
+    readers = run3d.make_readers(None, L, known, [K], list(RUNS))
+    st = {r_: readers[(r_, K)] for r_ in RUNS}
+    prevs, touched, props, uprops, items_by, origin = {}, {}, {}, {}, {}, {}
+    for r_, r in st.items():
+        prevs[r_] = json.loads((E / f"read_{r_}" / f"{K}.json").read_text())
+        load_saved(r, prevs[r_])
+        run3d.adopt_all(r, L)
+        touched[r_] = touched_items(r, prevs[r_])
+        items_by[r_] = {it["id"]: it for it in r.items}
+    lookups = {}
+    for r_, r in st.items():
+        saved = {x["pid"]: x for x in json.loads((D / r_ / "lookup.json").read_text())["lookups"]}
+        assert set(saved) == set(r.word_proposals) | set(r.unit_proposals), f"{r_}: saved lookups do not match the missing words"
+        for pid, p in r.unit_proposals.items():
+            saved[pid] = check_unit_pick(dict(saved[pid]), p, known)
+        lookups[r_] = list(saved.values())
+        for it in r.items:
+            w = (it.get("s2") or {}).get("words") or {}
+            for slot, x in list(w.items()):
+                if isinstance(x, str) and x.startswith("@") and saved[x[1:]]["pick"] != "NEW":
+                    w[slot] = saved[x[1:]]["pick"]
+                    origin[w[slot]] = "lookup"
+            u = it.get("unit_word")
+            if isinstance(u, str) and u.startswith("@") and saved[u[1:]]["pick"] != "NEW":
+                it["unit_word"] = saved[u[1:]]["pick"]
+        props.update({pid: p for pid, p in r.word_proposals.items() if saved[pid]["pick"] == "NEW"})
+        uprops.update({pid: p for pid, p in r.unit_proposals.items() if saved[pid]["pick"] == "NEW"})
+    for r_, r in st.items():
+        n = sum(1 for i in touched[r_] if items_by[r_][i]["kind"] == "data")
+        print(f"SHARED {r_}: {n} of {sum(1 for i in r.items if i['kind'] == 'data')} numbers rerun; rejected unit picks "
+              f"{[(x['name'], x['rejected']) for x in lookups[r_] if x.get('rejected')]}", flush=True)
+    n_new, n_live = len(props) + len(uprops), sum(1 for r_ in st for i in touched[r_] if items_by[r_][i]["status"] is None)
+    print(f"SHARED missing words to define: {len(props)} words, {len(uprops)} units; live numbers to rerun {n_live}; "
+          f"projected imputed ${n_new * PER_CONCEPT + n_live * PER_ITEM:.2f}", flush=True)
+    if cmd != "shared":
+        return
+    m = llm.LLM(None, route="sub")
+    def sites(pid):
+        p = (props.get(pid) or uprops.get(pid))
+        return sites_of(st[p["paper"].split("/")[1]], {**props, **uprops}, items_by[p["paper"].split("/")[1]])(pid)
+    log = {"slot_checks": [], "definitions": []}
+    try:
+        ulog = staged_3c.define_units(list(uprops.values()), lambda pid: [x[:4] for x in sites(pid)], m, L, "W3gS",
+                                      {q.split(".")[-1] for q in L.words()}) if uprops else {"proposals": 0, "concepts": []}
+        log["units"] = ulog
+        units = json.loads((run3d.C / "units.json").read_text())["concepts"]
+        units_new = json.loads((run3d.C / "units_new.json").read_text())["concepts"] if (run3d.C / "units_new.json").exists() else []
+        allknown = staged_3c.known_units([{"concepts": units + units_new + ulog["concepts"]}])
+        ucmap = {pid: c["qname"] for c in ulog["concepts"] if c.get("ok") for pid in c["members"]}
+        for r_, r in st.items():
+            r.known = allknown
+            r.apply_units(ucmap)
+        core = st["r1"].core_text()
+        for rnd, lns in enumerate(("W3gS", "W3gSs")):
+            for r_, r in st.items():
+                run3d.adopt_all(r, L)
+            have = instances(st["r1"].work)
+            words = st["r1"].work.words()
+            for r_, r in st.items():
+                for (w, slot), sts in slot_bad(r, have).items():
+                    pid = f"{K}/{r_}|{w.split('.')[-1]}As{slot.title()}{'' if rnd == 0 else rnd}"
+                    has = ", ".join(sorted(have.get(w, set()))) or "none"
+                    props[pid] = {"pid": pid, "paper": f"{K}/{r_}", "name": f"{w.split('.')[-1]}As{slot.title()}", "slot": slot, "depends_on": [], "sites": sts,
+                                  "description": f"A word that fills the {slot} slot (instance Organum.{CLASS[slot]}) is needed. The existing word {w} "
+                                                 f"(instances: {has}; \"{' '.join((words.get(w) or {}).get('doc', '').split())[:300]}\") cannot fill it."}
+                    log["slot_checks"].append({"read": r_, "round": rnd, "word": w, "slot": slot, "has": has, "sites": len(sts),
+                                               "came_from": origin.get(w, "definition" if w.startswith("W3gS") else "stage 2")})
+                    for iid in sts:
+                        items_by[r_][iid]["s2"]["words"][slot] = "@" + pid
+            todo = {pid: p for pid, p in props.items()
+                    if any(f"@{pid}" in ((items_by[p["paper"].split("/")[1]][i].get("s2") or {}).get("words") or {}).values() for i in p["sites"])}
+            if not todo:
+                break
+            wlog = staged_new.group_and_define(list(todo.values()), sites, m, L, lns, core, state=out / f"words_state_{rnd}.json")
+            wlog["probe_ok"], wlog["probe_out"] = L.check("import Organum\n" + "".join(f"import Reading.{x}\n" for x in L.own))
+            log["definitions"].append(wlog)
+            if not wlog["probe_ok"]:
+                sys.exit("PROBE FAILED after the definition pass: " + wlog["probe_out"][:600])
+            origin.update({c["qname"]: "definition" for c in wlog["concepts"] if c["ok"]})
+            for r_, r in st.items():
+                run3d.adopt_all(r, L)
+                r.apply_words({pid: (c["qname"] if c["ok"] else None) for c in wlog["concepts"] for pid in c["members"]})
+        for r_, r in st.items():
+            run3d.adopt_all(r, L)
+            r.reject_dimless()
+        log["slot_still_bad"] = [{"read": r_, "word": w, "slot": sl, "sites": len(x)} for r_, r in st.items() for (w, sl), x in slot_bad(r, instances(r.work)).items()]
+        (out / "lookup.json").write_text(json.dumps({"lookups": lookups, **log}, indent=1, ensure_ascii=False) + "\n")
+
+        def one(r_):
+            r, prev = st[r_], prevs[r_]
+            old = {it["id"]: it for it in prev["items"]}
+            reused = {it["id"] for it in r.items if it["id"] not in touched[r_]}
+            for it in r.items:
+                if it["id"] in reused:
+                    it["status"] = "reused"
+            r.stage4(); r.stage6()
+            for it in r.items:
+                if it["id"] in reused:
+                    it.clear(); it.update(copy.deepcopy(old[it["id"]]))
+            r.ledger()
+            res = r.result()
+            res["records"] = res["records"] + [x for x in prev["records"] if x["item"] in reused]
+            res["claims"] = prev["claims"]
+            res["rerun_items"] = sorted(touched[r_])
+            res["lookup"] = {"lookups": lookups[r_], "slot_checks": [x for x in log["slot_checks"] if x["read"] == r_],
+                             "slot_still_bad": [x for x in log["slot_still_bad"] if x["read"] == r_], "definitions": log["definitions"]}
+            res["word_step_cost_usd"] = m.cost()
+            (out / f"read_{r_}").mkdir(parents=True, exist_ok=True)
+            (out / f"read_{r_}" / f"{K}.json").write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")
+            led = r.log["ledger"]
+            print("done", r_, K, "numbers", led["numbers"], led["numbers_by_status"], f"read ${r.m.cost():.3f}", flush=True)
+        with ThreadPoolExecutor(2) as ex:
+            list(ex.map(one, list(st)))
+        print("phase reached: done; imputed", round(m.cost() + sum(r.m.cost() for r in st.values()), 3), flush=True)
+    except llm.UsageLimit as e:
+        (out / "STATUS.md").write_text(f"# MAT-READ-3g shared arm stopped at the usage limit\n\n{e}\n")
+        print("USAGE LIMIT: stopped; see", out / "STATUS.md", flush=True)
+    finally:
+        shutil.rmtree(out / "work", ignore_errors=True)
+
+
 def main(cmd):
     llm.SUB_LOG["path"] = str(D / "sub_command.log")
     st = setup(RUNS)
@@ -305,6 +476,9 @@ def main(cmd):
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("dry", "run"):
+    if cmd in ("shared", "shared-dry"):
+        shared(cmd)
+    elif cmd in ("dry", "run"):
+        main(cmd)
+    else:
         sys.exit(__doc__)
-    main(cmd)
