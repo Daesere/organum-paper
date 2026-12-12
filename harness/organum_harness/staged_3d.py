@@ -56,7 +56,11 @@ For an observation give `words`: per slot, a qualified index name (for example "
 nothing about the slot, or "new:<CamelCaseName>" when no index word means the same thing. REUSE FIRST: an index word that means the
 same thing, whatever its name. Never give "none". For every new word give an entry in `new`: its name, slot
 (subject|property|conditions|method), a one-sentence description with the fields or constructors it needs, and `depends_on`, the
-names of other new words it is built from. Give the unit: an available unit word below when it is exactly the unit the text states
+names of other new words it is built from.
+
+The property is the quantity the number is, as the paper reports it: what was measured or computed, not a quantity it is later used to estimate or compare with; how it was obtained goes in method. When several index words fit, take the most specific one whose documentation matches, and list the other fitting words in `alternatives`.
+
+Give the unit: an available unit word below when it is exactly the unit the text states
 for this number (in the sentence, or the table header or caption), else "new:<CamelCaseName>" with its `symbol` as written; a number
 with no unit takes "new:Dimensionless" unless a listed word fits. %s
 
@@ -72,7 +76,7 @@ Reply with one JSON list in a single ```json block, one object per number, every
 {"item": "S12.v1", "role": "observation|condition|not a value", "of": "<id, for a condition>", "why": "<for not a value>",
  "what": "<short plain description of what the number is>", "words": {"subject": "...", "property": "...", "conditions": "...", "method": "..."},
  "unit": "<unit word or new:Name>", "symbol": "<unit as written, empty for a pure number>",
- "new": [{"name": "...", "slot": "...", "description": "...", "depends_on": []}]}
+ "new": [{"name": "...", "slot": "...", "description": "...", "depends_on": []}], "alternatives": []}
 
 <index>
 %s
@@ -322,6 +326,7 @@ class Reader3d(staged_3c.Reader3c):
             if "s2" not in it:
                 it["omitted"] = "stage 2"
         self.log["counts"]["stage2_omitted"] = sum(1 for it in live if "s2" not in it)
+        self.log["counts"]["alternatives_listed"] = sum(1 for it in live if (it.get("s2") or {}).get("alternatives"))   # logged, not used
         self.apply_roles()
 
     def _caption_of(self, uid):

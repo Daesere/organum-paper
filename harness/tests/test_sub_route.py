@@ -41,7 +41,7 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{d}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.delenv("ORG_CLAUDE_EXE", raising=False)
     monkeypatch.setenv("FAKE_REC", str(rec))
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")            # present in the parent: must not reach the child
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)        # the sub route refuses to start with it (test_refuses_with_api_key)
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "tok-test")
     monkeypatch.setattr(llm, "SUB_LOG", {"path": str(tmp_path / "cmd.log"), "logged": False})
     llm.STOP.clear()
@@ -107,7 +107,14 @@ def test_env_check_refuses(fake):
         llm.LLM(None, route="sub", extra_env={"ANTHROPIC_API_KEY": "sk-x"})
     with pytest.raises(RuntimeError, match="ANTHROPIC_AUTH_TOKEN"):
         llm.child_env({"ANTHROPIC_AUTH_TOKEN": "t"})
-    assert "ANTHROPIC_API_KEY" not in llm.child_env()                      # parent's key is dropped, not refused
+    assert "ANTHROPIC_API_KEY" not in llm.child_env()
+
+
+def test_refuses_with_api_key(fake, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY is set"):
+        llm.LLM(None, route="sub")
+    llm.LLM(None, route="api")                                             # the API route is not affected
 
 
 def test_route_default_and_invalid():

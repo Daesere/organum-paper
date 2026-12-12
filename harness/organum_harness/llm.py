@@ -142,7 +142,10 @@ class LLM:
 
 
 def child_env(extra: dict | None = None) -> dict:
-    """The child's environment: ours without the API credentials (plus `extra`, for tests). Refuses to start if one is still set in it."""
+    """The child's environment: ours without the API credentials (plus `extra`, for tests). Refuses to start if ANTHROPIC_API_KEY is
+    set in our own environment (MAT-READ-3k), or if a credential is still in the child's."""
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        raise RuntimeError("refusing the subscription route: ANTHROPIC_API_KEY is set (unset it: env -u ANTHROPIC_API_KEY ...)")
     env = {k: v for k, v in os.environ.items() if k not in FORBIDDEN_ENV}
     env.update(extra or {})
     bad = [k for k in FORBIDDEN_ENV if env.get(k)]
