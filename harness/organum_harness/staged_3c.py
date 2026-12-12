@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal, InvalidOperation
 
-from . import libindex, llm, paperparse, staged, staged_new
+from . import duplicates, libindex, llm, paperparse, staged, staged_new
 from .llm import HAIKU, SONNET
 from .staged import lean_name, num_parts, value_sig
 
@@ -254,6 +254,14 @@ def define_units(proposals: list[dict], sites_of, m: llm.LLM, layer: libindex.Wo
     jobs = [(g, k) for k, g in enumerate(groups, 1)]
     with ThreadPoolExecutor(workers) as ex:
         log["concepts"] = list(ex.map(define, jobs))
+    pending = {c["module"] for c in log["concepts"] if c.get("ok")}
+    for c in log["concepts"]:                                # a unit word that reads the same as an earlier one becomes its alias
+        if c.get("ok"):
+            duplicates.alias_duplicate(layer, c, lns, pending)
+            if c.get("alias"):
+                c["lean"] = c.pop("src")
+            pending.discard(c["module"])
+    log["aliases"] = [{"new": c["alias"], "of": c["qname"]} for c in log["concepts"] if c.get("alias")]
     log["defined"] = sum(c["ok"] for c in log["concepts"])
     log["rejections"] = [{"concept": c["concept"], "reason": a["reason"]} for c in log["concepts"] for a in c["attempts"] if a.get("reason")]
     return log
@@ -268,7 +276,9 @@ def known_units(unit_logs: list[dict]) -> dict:
     for lg in unit_logs:
         for c in lg.get("concepts", []):
             if c.get("ok"):
-                out[c["qname"]] = {"symbols": c["symbols"], "dim": c["dim"], "mant": c["mant"], "exp": c["exp"], "lib": False}
+                syms = out.get(c["qname"], {}).get("symbols", [])          # an alias adds its symbols to the word it duplicates
+                out[c["qname"]] = {"symbols": syms + [x for x in c["symbols"] if x not in syms], "dim": c["dim"], "mant": c["mant"],
+                                   "exp": c["exp"], "lib": False}
     return out
 
 

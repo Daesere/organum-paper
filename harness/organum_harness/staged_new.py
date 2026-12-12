@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import candidates as cand_mod
-from . import libindex, llm, paperparse, staged
+from . import duplicates, libindex, llm, paperparse, staged
 from .llm import HAIKU, SONNET
 from .staged import MAX_ROUNDS, extract_lean, lean_name, value_sig
 
@@ -616,8 +616,15 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
             k += 1
             jobs.append((g, k))
         with ThreadPoolExecutor(workers) as ex:
-            for (g, kk), r in zip(jobs, ex.map(lambda j: define(*j), jobs)):
-                mods[g["name"]] = r
-                log["concepts"].append(r)
+            results = list(ex.map(lambda j: define(*j), jobs))
+        pending = {r["module"] for r in results if r.get("ok")}
+        for (g, kk), r in zip(jobs, results):
+            if r.get("ok") and not r.get("alias"):          # in job order, so a word can duplicate an earlier one of this level
+                duplicates.alias_duplicate(layer, r, lns, pending)
+                checkpoint(g, r)
+            pending.discard(r["module"])
+            mods[g["name"]] = r
+            log["concepts"].append(r)
+    log["aliases"] = [{"new": c["alias"], "of": c["qname"]} for c in log["concepts"] if c.get("alias")]
     log["defined"] = sum(r["ok"] for r in mods.values())
     return log

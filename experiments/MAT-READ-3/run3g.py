@@ -165,35 +165,53 @@ def sites_of(r, props, items_by):
     return f
 
 
+AVOGADRO = 6.02214076e23
+PER_ENTITY = re.compile(r"\s*(?:(?:/|\bper\b)\s*(?:atom|at\.?|f\.\s?u\.?|fu|formula[ -]unit)"
+                        r"|[\s·*]\s*(?:atom|f\.u\.)\s*(?:\^?\s*[-−]1|⁻¹))\s*$")      # per atom or formula unit, one entity either way
+BOHR = re.compile(r"(?:[μµu]_?B|mu_B)$")
+
+
 def unit_si(symbol):
-    """(SI dimension, factor to coherent SI) of a written unit symbol by pint, or None when pint cannot read it."""
-    x = staged_3c.to_pint(symbol or "")
+    """(plain, per mole): the (SI dimension, factor) readings of a written unit symbol, or None when it cannot be read. `plain` leaves
+    any "per atom" out; `per mole` is set for a symbol per atom or formula unit, and for μB (a moment per formula unit), else None."""
+    s = (symbol or "").strip().strip("()[]")
+    bare = PER_ENTITY.sub("", s).strip()
+    per = bare != s
+    if BOHR.match(bare):
+        bare, per = "bohr_magneton", True
+    x = staged_3c.to_pint(bare)
     if not x:
         return None
     try:
-        return staged_3c.pint_si(x)
+        dims, factor = staged_3c.pint_si(x)
     except Exception:
         return None
+    plain = (dims, float(factor))
+    return plain, ({**dims, "amount": dims.get("amount", 0) - 1}, float(factor) * AVOGADRO) if per else None
 
 
 def check_unit_pick(rec, p, known):
-    """A picked unit word whose dimension or scale differs from the missing symbol's is treated as NEW (a fact pint checks)."""
+    """A picked unit word whose dimension or scale differs from the missing symbol's is treated as NEW (a fact pint checks). A symbol
+    per atom (or μB) must pick a word per mole, or a word that lists that very symbol and counts the atom as no unit."""
     if rec["pick"] == "NEW":
         return rec
-    want = unit_si(p.get("symbol"))
+    symbol = p.get("symbol")
+    read = unit_si(symbol)
+    if read is None:
+        rec["dim_check"] = f"not checked: pint cannot read the symbol {symbol!r}"
+        return rec
+    plain, mole = read
     word = known[rec["pick"]]
     have = {k: v for k, v in word["dim"].items() if v}
-    if want is None:
-        rec["dim_check"] = f"not checked: pint cannot read the symbol {p.get('symbol')!r}"
-        return rec
     scale = float(f"{word['mant']}e{word['exp']}")
-    if want[0] != have:
-        why = f"dimension {have}, the symbol {p.get('symbol')!r} has {want[0]}"
-    elif not math.isclose(float(want[1]), scale, rel_tol=1e-6):
-        why = f"SI scale {scale:g}, the symbol {p.get('symbol')!r} has {float(want[1]):g}"
-    else:
+    mu = lambda t: t.strip().replace("µ", "μ")
+    listed = mu(symbol) in [mu(x) for x in word.get("symbols", [])]
+    wants = [plain] if mole is None else [mole] + ([plain] if listed else [])
+    if any(d == have and math.isclose(f, scale, rel_tol=1e-6) for d, f in wants):
         rec["dim_check"] = "ok"
         return rec
+    dims, factor = wants[0]
+    why = f"dimension {have}, the symbol {symbol!r} has {dims}" if dims != have else f"SI scale {scale:g}, the symbol {symbol!r} has {factor:g}"
     rec.update(rejected=rec["pick"], pick="NEW", reason=f"picked {rec['pick']} has {why}")
     return rec
 

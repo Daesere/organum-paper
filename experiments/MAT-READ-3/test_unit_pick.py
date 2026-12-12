@@ -19,4 +19,17 @@ for pick, symbol in ((EV, "meV"), (MEV, "eV")):
 r = check(EV, "J/m2")
 assert r["pick"] == "NEW" and "dimension" in r["reason"], r
 assert check(EV, "°C")["pick"] == EV and "not checked" in check(EV, "°C")["dim_check"]
+
+# per atom, per formula unit, μB
+ATOM, BOHR = "Organum.Materials.U.eVPerAtom", "Organum.Materials.U.bohrPerFormulaUnit"
+for symbol in ("eV/atom", "eV per atom", "eV atom-1", "eV/at", "eV/f.u.", "eV per formula unit"):
+    assert check(ATOM, symbol)["pick"] == ATOM, symbol
+    r = check(EV, symbol)
+    assert r["pick"] == "NEW" and r["rejected"] == EV, (symbol, r)
+for symbol in ("μB", "µB", "mu_B", "μB/f.u.", "µB/atom", "μB per formula unit"):
+    assert check(BOHR, symbol)["pick"] == BOHR, (symbol, check(BOHR, symbol))
+assert check(ATOM, "eV")["pick"] == "NEW" and check(ATOM, "meV/atom")["pick"] == "NEW" and check(EV, "μB")["pick"] == "NEW"
+# a defined word that counts the atom as no unit is taken only for a symbol it lists
+KNOWN["T.meVPerAtom"] = dict(KNOWN[MEV], symbols=["meV/atom"])
+assert check("T.meVPerAtom", "meV/atom")["pick"] == "T.meVPerAtom" and check(MEV, "meV/atom")["pick"] == "NEW"
 print("ok")

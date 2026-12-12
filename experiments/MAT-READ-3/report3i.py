@@ -1,0 +1,116 @@
+"""MAT-READ-3i (code only): exact-duplicate words in the existing library, and 3g-shared r1 vs r2 with each duplicate group read as
+one word. Writes dups3i.md. "Literal": the rule as written. "Fields only": fieldless structures are never merged with one another."""
+import collections
+import copy
+import itertools
+import json
+import re
+from pathlib import Path
+
+import report3f as f  # also puts the harness on sys.path
+from organum_harness import duplicates
+
+H = Path.home() / "organum-data" / "mat-read-3"
+S = H / "3g-shared"
+LIB = H / "3e" / "layer_work" / "Reading"      # the frozen sources and papers, W3b, W3c, W3d units, W3n
+K = "2104.10991"
+HERE = Path(__file__).resolve().parent
+f.load_defs(H / "3e" / "layer_work", S / "layer_work")
+
+natural = lambda p: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", p.stem)]
+frozen = [e["module"] for e in json.loads((f.FROZEN / "order.json").read_text())]
+mods = [LIB / f"{m}.lean" for m in frozen] + sorted(LIB.glob("W3*.lean"), key=natural)
+index = duplicates.Index([(p.stem, p.read_text()) for p in mods])
+shared = duplicates.Index([(p.stem, p.read_text()) for p in mods + sorted((S / "layer_work" / "Reading").glob("W3gS*.lean"), key=natural)])
+
+res = {r: json.loads((S / f"read_{r}" / f"{K}.json").read_text()) for r in ("r1", "r2")}
+MODES = {"literal": True, "fields only": False}
+groups = {m: index.groups(x) for m, x in MODES.items()}
+
+
+def mapped(groups_, literal):
+    canon = {q: g[0] for g in groups_ for q in g}
+    out = {}
+    for r, d in res.items():
+        d = copy.deepcopy(d)
+        for x in d["records"]:
+            for letter, field in zip(("S", "P", "C", "M"), ("subject", "property", "conditions", "method")):
+                q = x["types"].get(letter)
+                if literal and q in shared.words and shared.fieldless(q) and field in x["exprs"]:
+                    x["exprs"][field] = "⟨⟩"                          # a fieldless type has one value, however it is written
+                x["types"][letter] = canon.get(q, q)
+            w = x.get("unit_word")
+            if w in canon:
+                x["unit_word"] = canon[w]
+                x["unit_expr"] = x["unit_expr"].replace(w, canon[w])
+        out[r] = {K: d}
+    return out
+
+
+arms = {"before": {r: {K: d} for r, d in res.items()}, **{m: mapped(groups[m], x) for m, x in MODES.items()},
+        "one pair": mapped([["Capelle2006.FundamentalGap", "W3c.BandGap"]], True)}        # 3h's pair 1 alone, for attribution
+
+
+def pairs_in_both(arm):
+    a, b = f.kept(arm["r1"][K]), f.kept(arm["r2"][K])
+    for key in sorted(set(a) & set(b)):
+        x, y = min(itertools.product(a[key], b[key]), key=lambda p: len(f.differing(*p)))
+        yield key, f.measure(a[key]) == f.measure(b[key]), f.differing(x, y)
+
+
+score, causes = {}, {}
+for name, arm in arms.items():
+    k1, k2 = ({(i["cand"], i["values"][0]["sig"]) for i in arm[r][K]["items"] if i["kind"] == "data" and i["values"]
+               and i["status"] in ("record", "condition of record")} for r in ("r1", "r2"))
+    tab, _, _, totals = f.compare(arm, [K])
+    bad, both = totals[K]
+    p = list(pairs_in_both(arm))
+    causes[name] = {tuple(c.strip() for c in line.split("|")[1:3]): int(line.split("|")[3]) for line in tab[2:-1]}
+    score[name] = {"Choice (Jaccard over kept numbers)": f"{len(k1 & k2) / len(k1 | k2):.2f} (union {len(k1 | k2)})",
+                   "Translation (property type, unit word, value)": f"{both - bad} of {both} ({(both - bad) / both:.0%})",
+                   "Disagreements": str(bad)}
+    causes[name]["_fields"] = sum(bool(d) for _, _, d in p)
+    causes[name]["_subject_left"] = sum(same and "subject" in d for _, same, d in p)
+assert score["before"]["Disagreements"] == "38" and score["before"]["Translation (property type, unit word, value)"].startswith("53 of 91")
+
+cols = list(arms)
+table = ["| 3g-shared r1 vs r2 | " + " | ".join({"before": "before", "literal": "mapped, literal rule", "fields only": "mapped, fieldless kept apart",
+                                            "one pair": "only FundamentalGap = BandGap"}[c] for c in cols) + " |",
+         "|---|" + "---|" * len(cols)]
+for name in score["before"]:
+    table.append(f"| {name} | " + " | ".join(score[c][name] for c in cols) + " |")
+for key in sorted({k for c in cols for k in causes[c] if isinstance(k, tuple)}, key=lambda t: (f.FIELDS.index(t[0]), t[1])):
+    table.append(f"| First difference: {key[0]}, {key[1]} | " + " | ".join(str(causes[c].get(key, 0)) for c in cols) + " |")
+table.append("| Numbers in both with any of the six fields different | " + " | ".join(str(causes[c]["_fields"]) for c in cols) + " |")
+table.append("| Of the numbers that agree in translation, subject differs | " + " | ".join(str(causes[c]["_subject_left"]) for c in cols) + " |")
+
+
+def size(g):
+    return sum(len(x) for x in g)
+
+
+out = [f"# MAT-READ-3i: exact-duplicate words, and 3g-shared rescored (paper {K})", "", "Generated by report3i.py. The library is not changed.",
+       "", "A duplicate: the same declaration once comments are dropped, whitespace is collapsed and the word's own name is blanked, in the same slot.",
+       "A structure with no fields has no text but its name, so the literal rule makes every fieldless word of a slot one word. The second",
+       "column of groups keeps those apart; it is what the definition pass now does.", ""] + table + ["",
+       "Literal rule beyond the one pair: the 14 further agreements are numbers r1 gives `Capelle2006.KohnShamGap` and r2 `W3c.BandGap`,",
+       "merged only because neither has a field. Choice (Jaccard) cannot move: which numbers are kept does not depend on word names.", ""]
+out += [f"Words compared: {len(index.words)}.", "", "| rule | groups | words in them | words that would go |", "|---|---|---|---|"]
+for m, g in groups.items():
+    out.append(f"| {m} | {len(g)} | {size(g)} | {size(g) - len(g)} |")
+strict = {tuple(g) for g in groups["fields only"]}
+for m, title in (("fields only", "Groups with fieldless words kept apart"), ("literal", "Further or larger groups under the literal rule")):
+    out += ["", f"## {title}", "", "| n | slot | words (oldest first) | declaration (§ = the word's name) |", "|---|---|---|---|"]
+    show = [g for g in groups[m] if m == "fields only" or tuple(g) not in strict]
+    for g in sorted(show, key=lambda g: (-len(g), g[0])):
+        slot = ", ".join(sorted(index.words[g[0]]["slots"])) or ("unit" if re.search(r": Organum\.U :=", index.words[g[0]]["body"]) else "none (helper or constant)")
+        out.append(f"| {len(g)} | {slot} | " + ", ".join(f"`{q}`" for q in g) + f" | `{index.blanked(g[0])[:160].replace('|', chr(92) + '|')}` |")
+new = []
+for m, x in MODES.items():
+    for g in shared.groups(x):
+        n = [q for q in g if q.startswith("W3gS")]
+        if n and len(n) < len(g):
+            new.append(f"| {m} | " + ", ".join(f"`{q}`" for q in n) + f" | `{g[0]}` |" )
+out += ["", "## 3g-shared's own new words that duplicate a library word (not mapped above)", "", "| rule | new words | library word |", "|---|---|---|"] + (new or ["| | none | |"])
+(HERE / "dups3i.md").write_text("\n".join(out) + "\n")
+print("\n".join(out))
