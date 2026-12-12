@@ -416,7 +416,8 @@ def shared(cmd):
             r.stage4(); r.stage6()
             for it in r.items:
                 if it["id"] in reused:
-                    it.clear(); it.update(copy.deepcopy(old[it["id"]]))
+                    theirs = copy.deepcopy(old[it["id"]])
+                    it.clear(); it.update(theirs)
             r.ledger()
             res = r.result()
             res["records"] = res["records"] + [x for x in prev["records"] if x["item"] in reused]
