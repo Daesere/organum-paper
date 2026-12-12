@@ -42,7 +42,7 @@ Imputed cost of 3g: $2.80 (stages 4-6 $1.85, lookup and definitions $0.95), over
 
 - 9 of 49 missing words were picked from the library, 40 answered NEW. All definitions compiled (10 of 10, 32 of 32).
 - One unit pick is wrong on its face: r1's `JoulePerSquareMetre` (J/m2) was given `Organum.Materials.U.eV`, a different dimension (3 numbers). The prompt asks for "the same thing" and the code does not check a unit pick against pint. `JoulePerSquareMeter` in r2 was answered NEW.
-- Some picks look loose to me and are yours to judge: the barrier-height and difference-energy test sets `Htbh38`, `Nhtbh38`, `Di6` and two band-gap sets all went to `W3b.BandGapDataset` (r2); `AtomAndIonBenchmark` went to it in r1. r1's 25-atoms-and-ions numbers then carry `BandGapDataset` while r2 names them by a functional (3 of the subject disagreements).
+- Some picks look loose to me and are yours to judge: the barrier-height and difference-energy test sets `Htbh38`, `Nhtbh38` and `Di6` went to `W3b.BandGapDataset` (r2); `AtomAndIonBenchmark` went to it in r1. r1's 25-atoms-and-ions numbers then carry `BandGapDataset` while r2 names them by a functional (3 of the subject disagreements).
 - The slot check sent back three words, all words the definition pass had just written (none from stage 2 or a lookup); none still failed afterwards.
 
 ## Design choices I made, for you to confirm or change
