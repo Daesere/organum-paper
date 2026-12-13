@@ -46,8 +46,19 @@ KEYS = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_token
 API_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")      # the reply's names for KEYS
 
 
+# A call whose prompt is over 100,000 tokens costs Haiku 5.5 five times more (MAT-READ-4a; Anthropic pricing as cached 2026-11-03:
+# $0.50 / $2.50 per MTok; cache write and read scaled the same way). Sonnet and Opus have one tier.
+LONG_PROMPT = 100_000
+PRICE_LONG = {HAIKU: (0.50e-6, 2.50e-6, 0.625e-6, 0.05e-6)}
+
+
 def usd(model: str, u: dict) -> float:
-    p = PRICE[model]
+    """$ of one call, or of a tally of calls (`calls`): the tier is read from the average prompt, exact for a single call and for a
+    tally whose calls are all on the same side of LONG_PROMPT. A tally that priced its calls one by one carries `usd`."""
+    if "usd" in u:
+        return u["usd"]
+    prompt = (u["input_tokens"] + u["cache_write_tokens"] + u["cache_read_tokens"]) / max(1, u.get("calls", 1))
+    p = PRICE_LONG.get(model, PRICE[model]) if prompt > LONG_PROMPT else PRICE[model]
     return sum(u[k] * c for k, c in zip(KEYS, p))
 
 
@@ -70,6 +81,8 @@ class LLM:
             t["cache_write_tokens"] += u.get("cache_creation_input_tokens", 0) or 0
             t["cache_read_tokens"] += u.get("cache_read_input_tokens", 0) or 0
             t["calls"] += 1
+            one = {k: u.get(k2, 0) or 0 for k, k2 in zip(KEYS, API_KEYS)}
+            t["usd"] = t.get("usd", 0.0) + usd(model, one)
             if CALL_LOG["path"]:
                 with open(CALL_LOG["path"], "a") as f:
                     f.write(json.dumps({"stage": stage, "model": model, **{k: u.get(k2, 0) or 0 for k, k2 in zip(KEYS, API_KEYS)}}) + "\n")
@@ -239,7 +252,9 @@ def merge_snapshots(snaps) -> dict:
     for s in snaps:
         for k, t in s.items():
             o = out.setdefault(k, {**{x: 0 for x in KEYS}, "calls": 0})
-            for x in o:
+            if "usd" in t:
+                o["usd"] = o.get("usd", 0.0) + t["usd"]
+            for x in [*KEYS, "calls"]:
                 o[x] += t.get(x, 0)
     return out
 

@@ -37,7 +37,7 @@ def check_one(work, src):
     with _JOBS:
         return work.check(src)
 NO_UNIT = "no unit stated"                          # stage 2 gave the unit "unstated": the number is not written
-STATUSES = ("record", "condition of record", "condition of lost record", "claim proved", "claim disproved", "claim open", NO_UNIT)
+STATUSES = ("record", "condition of record", "condition of lost record", "end of range of record", "end of range of lost record", "claim proved", "claim disproved", "claim open", NO_UNIT)
 
 P2D = """You are choosing the library words for every number of a materials-science paper, before each number is written as a Lean
 observation. Every number listed below must end in exactly one way; none is skipped.
@@ -910,15 +910,14 @@ class Reader3d(staged_3c.Reader3c):
         """Digits (code copies them, so always present), the unit check (a written unit that differs), the Sonnet judge (no retry)."""
         for r in self.records:
             span, hdr = self.span_of(r)
-            r["digits_ok"] = value_sig(r["v"]) in staged.digits_in(span + " " + hdr + " " + r["quote"])
+            r["digits_ok"] = self.digits_ok(r, span + " " + hdr + " " + r["quote"])
             try:
                 verdict = staged_3c.unit_error(r, span, hdr, self.known, cell=self.named_cell(r["cand"]))
             except Exception:
                 verdict = "unchecked"
             r["unit_check"] = verdict
             r["unit_ok"] = verdict != "wrong"
-            r["fields"] = (f"subject {r['exprs']['subject']} : {r['types']['S']}; property {r['exprs']['property']} : {r['types']['P']}; "
-                           f"conditions {r['exprs']['conditions']}; method {r['exprs']['method']}; value {r['number']} {r['unit_h']}")
+            r["fields"] = self.fields_of(r)
         self.judge(self.records, lambda r: r["fields"], lambda r: self.quote_of(r["unit"], r["quote"]))
         by = self.by_id()
         solid = [c for c in self.claims if c.get("outcome")]
@@ -926,6 +925,14 @@ class Reader3d(staged_3c.Reader3c):
             c["quote"], c["unit"] = by[c["item"]]["quote"], by[c["item"]]["unit"]
             c["vacuous_code"] = not re.search(r"\br\d+_", c["stmt"] or "")
         self.judge(solid, lambda c: "Lean statement: " + (c["stmt"] or ""), lambda c: self.quote_of(c["unit"], c["quote"]))
+
+    def digits_ok(self, r: dict, span: str) -> bool:
+        return value_sig(r["v"]) in staged.digits_in(span)
+
+    def fields_of(self, r: dict) -> str:
+        """The record as the restating model reads it."""
+        return (f"subject {r['exprs']['subject']} : {r['types']['S']}; property {r['exprs']['property']} : {r['types']['P']}; "
+                f"conditions {r['exprs']['conditions']}; method {r['exprs']['method']}; value {r['number']} {r['unit_h']}")
 
     # ------------------------------------------------------------------------------------------------ stage 7: ledger per number
     def ledger(self):
@@ -954,6 +961,9 @@ class Reader3d(staged_3c.Reader3c):
             if not tgt or it["status"] is not None:
                 continue
             t = by[tgt]
+            if it.get("range_end"):
+                it["status"] = "end of range of record" if t["status"] == "record" else "end of range of lost record"
+                continue
             if t["status"] == "record":
                 parts = num_parts(it["values"][0]["num"])
                 if parts and value_sig(parts[0]) in digits_of(rec_of[tgt]["exprs"]["conditions"]):

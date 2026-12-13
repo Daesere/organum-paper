@@ -17,6 +17,7 @@ proved, or named as an assumption.
 * `Organum.Kind`: measurement, simulation, summary or copy.
 * `Organum.Subject`, `Organum.Property`, `Organum.Conditions`, `Organum.ObsMethod`: the classes that
   type the slots of an observation. A type fills a slot by having an instance of its class.
+* `Organum.Extent`: whether a reported number is a value, the lower end of a range or a bound.
 * `Organum.Obs`: the observation record, with the slots subject, property, conditions, method and
   source.
 * `Organum.Obs.WellFormed`: the kind agrees with what the observation was derived from. Nothing
@@ -43,6 +44,19 @@ inductive Kind where
   | summary
   /-- repeated from one other observation -/
   | copy
+  deriving DecidableEq, Repr
+
+/-- What the reported number says about the quantity: it is the value, the lower end of a range, or
+a bound. -/
+inductive Extent (u : U) where
+  /-- the number is the reported value -/
+  | exact
+  /-- the number is the lower end of a reported range, whose upper end is `hi` -/
+  | range (hi : Qty u)
+  /-- the quantity is reported to lie below the number -/
+  | below
+  /-- the quantity is reported to lie above the number -/
+  | above
   deriving DecidableEq, Repr
 
 /-- A source, named by its number in the store. -/
@@ -107,6 +121,8 @@ structure Obs (σ π γ μ : Type) [Subject σ] [Property π] [Conditions γ] [O
   kind : Kind
   /-- the observations this one was derived from -/
   derivedFrom : List ObsId
+  /-- whether `value` is the value itself, the lower end of a range, or a bound -/
+  extent : Extent u := .exact
   deriving Repr
 
 namespace Obs

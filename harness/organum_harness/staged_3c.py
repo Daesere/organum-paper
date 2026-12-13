@@ -345,6 +345,10 @@ def source_unit(span: str, header: str, number: str):
     return None
 
 
+PER_ATOM = re.compile(r"(?:/|per)\s*(?:atom|at\b|f\.?u\.?|formula unit)")
+AVOGADRO = Decimal("6.02214076e23")
+
+
 def record_physical(rec: dict, known: dict):
     """(dims, physical value of the record as Decimal) from the unit expression: `(Word (k))`, or the 3b forms."""
     ue = rec.get("unit_expr") or ""
@@ -382,6 +386,9 @@ def unit_error(rec: dict, span: str, header: str, known: dict, cell: tuple[dict,
     num = num_parts(rec["number"])
     if num is None:
         return "unchecked"
+    if dims.get("amount") == -1 and "amount" not in sd and PER_ATOM.search(su):     # the library's eV/atom is per mole (times N_A)
+        dims = {k: v for k, v in dims.items() if k != "amount"}
+        phys /= AVOGADRO
     want = Decimal(rec["number"].replace(",", "").replace("−", "-").rstrip("*†‡abcdefghijklmnopqrstuvwxyz")) * sf
     if {k: v for k, v in dims.items() if v} != sd:
         return "wrong"

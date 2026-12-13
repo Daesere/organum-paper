@@ -667,7 +667,7 @@ class Reader:
                 it["status"] = "word not definable"; it["notes"] = ["no records to state the claim over"]
             return
         listing = "\n".join(f"{r['name']} : value {r['v']} ({r['number']}), unit {r['unit_expr']}, about {r['exprs']['subject']}, "
-                            f"{r['types']['P']}; from [{r['unit']}]" for r in self.records)[:60000]
+                            f"{r['types']['P']}; from [{r['unit']}]" + r.get("extent_note", "") for r in self.records)[:60000]
         imports = f"import Reading.{self.ns}Records\n" + (f"import Reading.{self.ns}Words\n" if self.defined else "")
         base = "import Organum\n" + "".join(l + "\n" for l in dict.fromkeys((self.work.imports_for(listing) + imports).splitlines()))
 
