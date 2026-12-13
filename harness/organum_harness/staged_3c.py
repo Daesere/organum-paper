@@ -454,7 +454,7 @@ class Reader3c(staged_new.ReaderNew):
 
     # -- units
     def unit_block(self):
-        return "\n".join(f"{w} | {' ; '.join(i['symbols'])}" for w, i in self.known.items())
+        return "\n".join(f"{w} | {' ; '.join(i['symbols'])}" for w, i in self.known.items() if w not in libindex.RETIRED)
 
     def stage2_units(self):
         todo = [it for it in self.items if it["kind"] == "data" and it["status"] is None and (it.get("s2") or {}).get("status") == "ok"]

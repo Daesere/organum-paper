@@ -22,6 +22,8 @@ D = Path(os.environ["ORG3D_D"]) if os.environ.get("ORG3D_D") else H / "3d"
 PAPERS = sys.argv[1].split(",") if len(sys.argv) > 1 else ["2104.10991", "2103.17110"]
 RUNS = tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else ("r1", "r2")
 KEPT = ("record", "condition of record")
+# MAT-READ-4d: ORG3D_RETIRED = a json file {retired word: earliest word}; a retired word is counted as its earliest word
+RETIRED = json.loads(Path(os.environ["ORG3D_RETIRED"]).read_text()) if os.environ.get("ORG3D_RETIRED") else {}
 
 
 def load(arm, run_, k):
@@ -116,7 +118,7 @@ for a in (("3c", "3d") if len(RUNS) == 2 else ()):
             m = collections.defaultdict(set)
             for (cid, j), (sig, s, rec) in nums.items():
                 if rec:
-                    m[(cid, sig)].add((rec["types"]["P"], rec.get("unit_word"), rec["v"]))
+                    m[(cid, sig)].add((RETIRED.get(rec["types"]["P"], rec["types"]["P"]), RETIRED.get(rec.get("unit_word"), rec.get("unit_word")), rec["v"]))
             return m
         t1, t2 = tr(N[a]["r1"][k]), tr(N[a]["r2"][k])
         for key in set(t1) & set(t2):

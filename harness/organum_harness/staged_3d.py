@@ -626,6 +626,8 @@ class Reader3d(staged_3c.Reader3c):
         for n in meta.values():
             best, bs = None, 0.0
             for q, d in words.items():
+                if q in libindex.RETIRED:
+                    continue
                 s = staged.similar(n["name"] + " " + (n["description"] or ""), q.split(".")[-1] + " " + d["doc"])
                 if s > bs:
                     best, bs = q, s

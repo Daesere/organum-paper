@@ -142,6 +142,14 @@ Earlier new words this word may be built from (full Lean text, with their module
 
 %(nearest)sReply with the code block only%(or_reuse)s."""
 
+COLLIDE = """A word of the name you are asked for already exists:
+<same_name>
+%s
+</same_name>
+Reply `REUSE <its full name>` unless your new word differs from it; then your new word's doc comment must name it in full and say how it differs.
+
+"""
+
 # MAT-READ-3j: the definer sees the library words nearest to the one it is asked for, and may answer with one of them
 NEAREST = 8
 NEAR = """The library words of the same slot nearest to this one (name: documentation):
@@ -170,18 +178,33 @@ def site_lines(sites, limit: int = 80) -> str:
     return text + (f"\n(and {len(sites) - limit} more use sites)" if len(sites) > limit else "")
 
 
-def define_word(m: llm.LLM, layer: libindex.Work, mod: str, lns: str, name: str, prompt: str, near=(), library=None) -> dict:
+def doc_of(src: str, name: str) -> str:
+    """The doc comment on the declaration of `name` in a Lean file, else ""."""
+    hit = re.search(r"/--((?:(?!-/).)*)-/\s*(?:@\[[^\]]*\]\s*)?(?:structure|inductive|def|abbrev)\s+" + re.escape(name) + r"(?![\w.'])", src, re.S)
+    return " ".join(hit.group(1).split()) if hit else ""
+
+
+def define_word(m: llm.LLM, layer: libindex.Work, mod: str, lns: str, name: str, prompt: str, near=(), library=None, differs=()) -> dict:
     """One Sonnet definition call for the word `lns.name`, compiled as module `mod`, with <= MAX_ROUNDS repairs.
-    -> {ok, repairs, src | error}; with `near`, the reply may be `REUSE <word>` ({reuse, qname, module, src})."""
+    -> {ok, repairs, src | error}; with `near`, the reply may be `REUSE <word>` ({reuse, qname, module, src}); with `differs`
+    (words of the same name), a new word's doc comment must name one of them in full."""
     qn = f"{lns}.{name}"
     res = {"ok": False, "repairs": 0}
     msgs = [{"role": "user", "content": prompt}]
+
+    def drop():                                   # a file that compiled but was not accepted leaves the layer
+        if mod in getattr(layer, "own", []) and not res["ok"]:
+            layer.own.remove(mod)
+            for ext in (".lean", ".olean"):
+                (layer.work / "Reading" / f"{mod}{ext}").unlink(missing_ok=True)
+
     for rnd in range(MAX_ROUNDS + 1):
         text = m.call("s3d", SONNET, None, msgs=msgs)
         src = extract_lean(text)
         word = reuse_answer(text) if near else None
         if word in near:                          # the concept's proposals use the library word; no file is written
             w = library.words[word]
+            drop()
             res.update(ok=True, reuse=word, qname=word, module=w["module"], src=w["text"], repairs=rnd)
             return res
         if word:
@@ -199,19 +222,23 @@ def define_word(m: llm.LLM, layer: libindex.Work, mod: str, lns: str, name: str,
                 ok, outp = False, f"the file compiles but does not define `{qn}` (the word must be `{name}` inside `namespace {lns}`)"
             elif ok and stray:
                 ok, outp = False, f"the file declares {stray[:6]} outside `{qn}`; helpers must be inside `namespace {qn}` (other files of `{lns}` are imported together with this one)"
+            elif ok and differs and not any(q in doc_of(src, name) for q in differs):
+                ok, outp = False, (f"the doc comment of `{name}` does not say how it differs from {', '.join(f'`{q}`' for q in differs)}: "
+                                   "name that word in full and state the difference, or reply `REUSE <name>`")
             if ok:
                 res.update(ok=True, repairs=rnd)
                 return res
             msg = "The compiler reported:\n\n" + outp[:6000]
         res["repairs"] = rnd
         msgs = msgs + [{"role": "assistant", "content": text}, {"role": "user", "content": msg + "\n\nFix the file. Reply with the whole corrected file in one ```lean code block."}]
+    drop()
     res["error"] = msg[:800]
     return res
 
 
 def nearest_words(index, slot: str, query: str, n: int = NEAREST) -> list[str]:
     """The `n` words of `index` that fill `slot` whose name and documentation share the most words with `query`."""
-    pool = [q for q, w in index.words.items() if SLOT_CLASS.get(slot) in w["slots"] and w["kind"] != "def"]
+    pool = [q for q, w in index.words.items() if SLOT_CLASS.get(slot) in w["slots"] and w["kind"] != "def" and q not in libindex.RETIRED]
     return sorted(pool, key=lambda q: (-staged.similar(query, q.split(".")[-1] + " " + index.words[q]["doc"]), q))[:n]
 
 
@@ -671,8 +698,10 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         if pid not in seen:
             groups.append({"name": byid[pid]["name"], "members": [pid]})
             log["grouping_fixes"].append(pid)
-    taken = {q.split(".")[-1] for q in layer.words()}
+    have = layer.words()
+    taken = {q.split(".")[-1] for q in have}
     for g in groups:                                  # unique names, never a library word's
+        g["same_name"] = [q for q in have if libindex.stem(q) == libindex.stem(g["name"]) and q not in libindex.RETIRED]
         base, k = g["name"], 1
         while g["name"] in taken:
             k += 1; g["name"] = f"{base}{k}"
@@ -727,15 +756,23 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         used = sorted({w for s in sites for w in s[4]})
         earlier = "\n\n".join(f"-- import Reading.{mods[d]['module']}\n{mods[d]['src']}" for d in g["deps"] if d in mods and mods[d].get("ok"))
         query = g["name"] + " " + " ".join(str(byid[p]["description"]) for p in g["members"])
-        near = nearest_words(library, g["slot"], query)
+        # MAT-READ-4d: an existing word of the same name (and slot) is shown, and reused unless the new word says how it differs
+        same = [q for q in g.get("same_name", []) if q in library.words and SLOT_CLASS.get(g["slot"]) in library.words[q]["slots"]]
+        near = list(dict.fromkeys(same + nearest_words(library, g["slot"], query)))
         listed = "\n".join(f"- {q}: {library.words[q]['doc'][:600] or '(no documentation)'}" for q in near)
-        prompt = P3C % {"nearest": NEAR % listed if near else "", "or_reuse": ", or with the `REUSE` line only" if near else "",
+        clash = COLLIDE % "\n".join(f"- {q}: {library.words[q]['doc'][:600] or '(no documentation)'}" for q in same) if same else ""
+        prompt = P3C % {"nearest": (NEAR % listed if near else "") + clash, "or_reuse": ", or with the `REUSE` line only" if near else "",
                         "name": g["name"], "ns": lns, "slot": g["slot"], "descs": descs, "sites": stext, "core": core, "index": nearest_index(index, library, g["slot"], query),
                         "words": layer.definitions(used, cap=24000), "earlier": earlier or "(none)"}
         mod = f"{lns}C{k}"
         res = {"concept": g["name"], "module": mod, "qname": qn, "members": g["members"], "slot": g["slot"], "deps": g["deps"],
                "sites": len(sites), "ok": False, "repairs": 0, "nearest": near}
-        res.update(define_word(m, layer, mod, lns, g["name"], prompt, near, library))
+        res.update(define_word(m, layer, mod, lns, g["name"], prompt, near, library, differs=same))
+        if g.get("same_name"):
+            res["collision"] = {"with": same or g["same_name"], "shown": bool(same),
+                                "outcome": "reuse" if res.get("reuse") else "not defined" if not res["ok"] else "differs" if same else "other slot: renamed",
+                                "answer": res.get("reuse") or (doc_of(res.get("src") or "", g["name"]) if res["ok"] else "")}
+            print("COLLISION", g["name"], "with", ", ".join(res["collision"]["with"]), "->", res["collision"]["outcome"], flush=True)
         checkpoint(g, res)
         if res.get("reuse"):
             print("REUSE", g["name"], "->", res["reuse"], flush=True)
@@ -769,4 +806,5 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
     log["reuses"] = [{"concept": c["concept"], "slot": c["slot"], "word": c["reuse"], "members": c["members"], "sites": c["sites"],
                       "nearest": c["nearest"]} for c in log["concepts"] if c.get("reuse")]
     log["defined"] = sum(r["ok"] and not r.get("reuse") for r in mods.values())
+    log["collisions"] = [{"concept": c["concept"], **c["collision"]} for c in log["concepts"] if c.get("collision")]
     return log

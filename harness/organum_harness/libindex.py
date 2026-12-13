@@ -20,6 +20,15 @@ import merge  # noqa: E402  (spans/decls of a Lean file; written in MAT-READ-1d)
 
 MEMBERS_CAP = 200
 
+# MAT-READ-4d: retired duplicate words, {qualified name: the word it repeats}. A retired word stays in the library (it compiles and
+# old records keep it) but the index no longer lists it.
+RETIRED: dict[str, str] = {}
+
+
+def stem(q: str) -> str:
+    """A word's last name without a digit suffix (`W3c.ExperimentalConditions2` -> `ExperimentalConditions`)."""
+    return re.sub(r"\d+$", "", q.split(".")[-1])
+
 
 def members(body: str, kind: str, cap: int = MEMBERS_CAP) -> str:
     """The fields of a structure (or class) as `name : type`, or the constructors of an inductive, from the declaration's text,
@@ -118,7 +127,7 @@ class Work:
         text = self.text(module)
         lines = text.splitlines()
         for d in merge.spans(text):
-            if d["kind"] in ("theorem", "lemma") or re.search(r"\bObs\b|SourceEntry", d["sig"]):
+            if d["kind"] in ("theorem", "lemma") or re.search(r"\bObs\b|SourceEntry", d["sig"]) or d["name"] in RETIRED:
                 continue
             sig = d["sig"] if d["kind"] not in ("structure", "inductive", "class") else "Type"
             slot = slots.get(d["name"])
