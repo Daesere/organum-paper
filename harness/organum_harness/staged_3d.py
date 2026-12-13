@@ -330,12 +330,15 @@ class Reader3d(staged_3c.Reader3c):
 
     members = True          # stage 2's index lines show each word's fields or constructors (False: 3k's lines, for MAT-READ-3m)
 
-    def __init__(self, key, text, model, work, *, tag, run, known: dict, labels: dict):
+    def __init__(self, key, text, model, work, *, tag, run, known: dict, labels: dict, latex: dict | None = None):
+        """`latex`: latexparse's parsed paper (MAT-READ-3p), read in place of the PDF text; None keeps the PDF path."""
         super().__init__(key, text, model, work, tag=tag, run=run, known=known)
+        if latex is not None:
+            self.use_latex(latex)
         self.m.call = type(self.m).call.__get__(self.m)          # no missing-word line in stage 5 (3c's wrapper is not used)
-        self.methods = methods_text(text)
+        self.methods = methods_text(text) if latex is None else latex["methods"]
         self.glued = glued_cells(self.parsed)                   # cells the parser left out (a trailing comma): counted only
-        self.unglued = unglue(self.parsed, self.cands, reference_count(text))
+        self.unglued = unglue(self.parsed, self.cands, reference_count(text)) if latex is None else []
         self.word_proposals: dict[str, dict] = {}
         self.unit_proposals = {}
         miss = 0
@@ -368,6 +371,11 @@ class Reader3d(staged_3c.Reader3c):
                                        "notes": ["label " + str(c["label"] or f"votes {c['votes']}")]})
         self.log["counts"]["numbers"] = sum(1 for it in self.items if it["kind"] == "data")
         self.log["counts"]["claims"] = sum(1 for it in self.items if it["kind"] == "claim")
+
+    def use_latex(self, latex: dict):
+        self.parsed = latex
+        self.units = {u["id"]: u for u in latex["units"]}
+        self.cands = candidates.candidates_broad(latex)
 
     # ------------------------------------------------------------------------------------------------ helpers
     def by_id(self):
@@ -413,7 +421,8 @@ class Reader3d(staged_3c.Reader3c):
     def number_line(self, it) -> str:
         v = it["values"][0]
         where = f" (cell {it['cells'][0]})" if it["cells"] else ""
-        return f"  {it['id']}: \"{v['text']}\"{where}"
+        name = self.cell_name(it["cells"][0]) if it["cells"] else ""
+        return f"  {it['id']}: \"{v['text']}\"{where}" + (f" -- {name}" if name else "")
 
     def blocks(self, items):
         """Items grouped by their sentence or row, in reading order: [(unit id, [items])]."""
@@ -665,7 +674,9 @@ class Reader3d(staged_3c.Reader3c):
         if it.get("qualified_by"):
             by = self.by_id()
             q = "\n    qualified by: " + "; ".join(f"{x} = \"{by[x]['values'][0]['text']}\"" for x in it["qualified_by"])
-        return (f"  {it['id']}: \"{it['values'][0]['text']}\" -- {it['what']}\n    words: subject {w.get('subject')}; property {w.get('property')}; "
+        name = self.cell_name(it["cells"][0]) if it["cells"] else ""
+        cell = f"\n    {name}" if name else ""
+        return (f"  {it['id']}: \"{it['values'][0]['text']}\" -- {it['what']}{cell}\n    words: subject {w.get('subject')}; property {w.get('property')}; "
                 f"conditions {w.get('conditions')}; method {w.get('method')}; unit word {it.get('unit_word')}{q}")
 
     def stage4(self):

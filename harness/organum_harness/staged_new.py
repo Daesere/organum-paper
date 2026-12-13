@@ -311,6 +311,19 @@ class ReaderNew(staged.Reader):
         self.proposals: dict[str, dict] = {}
         self.defined: set[str] = set()
 
+    # ------------------------------------------------------------------------------------------------ cell names (MAT-READ-3p)
+    def cell_name(self, cid: str, caption: bool = False) -> str:
+        """For a cell of a LaTeX table: `row: ... | column: ... | cell: "..."`, after the caption when asked; "" otherwise."""
+        u = self.units.get(cid.rsplit("c", 1)[0])
+        c = next((c for c in (u or {}).get("cells", []) if c["id"] == cid and "row" in c), None)
+        if c is None:
+            return ""
+        name = f"row: {c['row']} | column: {c['column']} | cell: \"{c['text']}\""
+        if caption:
+            cap = next(t for t in self.parsed["tables"] if t["id"] == u["table"])["caption"]
+            name = f"caption: {cap[:300] or '(none)'}; {name}"
+        return name
+
     # ------------------------------------------------------------------------------------------------ stage 1
     def _chunk_text(self, chunk, cmap):
         lines, cl = [], []
@@ -321,7 +334,9 @@ class ReaderNew(staged.Reader):
                 lines.append(f"[{u['id']}] {u['text']}")
         for u in chunk:
             for c in cmap.get(u["id"], []):
-                cl.append(f"{c['id']}: " + ("; ".join(v["text"] for v in c["values"]) or "(a comparison, no number)"))
+                name = self.cell_name(c["id"], caption=True) if c["kind"] == "cell" else ""
+                cl.append(f"{c['id']}: " + ("; ".join(v["text"] for v in c["values"]) or "(a comparison, no number)")
+                          + (f" -- {name}" if name else ""))
         return "\n".join(lines), "\n".join(cl)
 
     def stage1(self):
@@ -387,7 +402,9 @@ class ReaderNew(staged.Reader):
         for it in items:
             cells = ""
             if it["cells"]:
-                cells = " cells: " + ", ".join(f"{c}={self._cell_text(c)!r}" for c in it["cells"])
+                named = [self.cell_name(c, caption=True) for c in it["cells"]]
+                cells = (" table cell " + "; ".join(named)) if all(named) else \
+                    " cells: " + ", ".join(f"{c}={self._cell_text(c)!r}" for c in it["cells"])
             vals = " values: " + "; ".join(v["text"] for v in it["values"]) if it.get("values") else ""
             what = f" -- {it['what']}" if it.get("what") else ""
             rows.append(f"{it['id']} ({it['kind']}) [{it['unit']}] \"{it['quote'][:600]}\"{vals}{what}{cells}")

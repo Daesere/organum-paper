@@ -98,6 +98,10 @@ def candidates_broad(parsed: dict) -> list[dict]:
         if u["id"] == t["rows"][0] and not t.get("noheader"):
             continue
         for c in u["cells"]:
+            if "values" in c:                  # latexparse: every number of a data cell, none of its source markers
+                if c["values"]:
+                    out.append({"id": c["id"], "unit": u["id"], "kind": "cell", "values": [dict(v) for v in c["values"]]})
+                continue
             if c["numeric"]:
                 sg = _sig(c["text"])
                 if sg is not None:
