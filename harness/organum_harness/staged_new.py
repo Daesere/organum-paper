@@ -312,16 +312,23 @@ class ReaderNew(staged.Reader):
         self.defined: set[str] = set()
 
     # ------------------------------------------------------------------------------------------------ cell names (MAT-READ-3p)
-    def cell_name(self, cid: str, caption: bool = False) -> str:
-        """For a cell of a LaTeX table: `row: ... | column: ... | cell: "..."`, after the caption when asked; "" otherwise."""
+    def named_cell(self, cid: str) -> tuple[dict, str] | None:
+        """(cell, table caption) for a cell of a LaTeX table, else None."""
         u = self.units.get(cid.rsplit("c", 1)[0])
         c = next((c for c in (u or {}).get("cells", []) if c["id"] == cid and "row" in c), None)
         if c is None:
+            return None
+        return c, next(t for t in self.parsed["tables"] if t["id"] == u["table"])["caption"]
+
+    def cell_name(self, cid: str, caption: bool = False) -> str:
+        """For a cell of a LaTeX table: `row: ... | column: ... | cell: "..."`, after the caption when asked; "" otherwise."""
+        found = self.named_cell(cid)
+        if found is None:
             return ""
+        c, table_caption = found
         name = f"row: {c['row']} | column: {c['column']} | cell: \"{c['text']}\""
         if caption:
-            cap = next(t for t in self.parsed["tables"] if t["id"] == u["table"])["caption"]
-            name = f"caption: {cap[:300] or '(none)'}; {name}"
+            name = f"caption: {table_caption[:300] or '(none)'}; {name}"
         return name
 
     # ------------------------------------------------------------------------------------------------ stage 1

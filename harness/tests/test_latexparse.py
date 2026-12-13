@@ -1,5 +1,5 @@
 """latexparse (MAT-READ-3p) on small LaTeX snippets. No model call, no Lean."""
-from organum_harness import candidates, latexparse as L
+from organum_harness import candidates, latexparse as L, staged_3c
 
 DOC = r"""\documentclass{revtex4-1}
 \newcommand{\Tab}[1]{Table \ref{#1}}
@@ -98,3 +98,23 @@ def test_reader_names_cells_and_leaves_the_pdf_path_alone(tmp_path):
     cell = next(c for c in old.cands if c["kind"] == "cell")
     item.update(id=cell["id"] + ".v1", unit=cell["unit"], cells=[cell["id"]], values=cell["values"])
     assert "row:" not in old.number_line(item) + old._words_line(item) and " cells: " in old.item_block([item])
+
+
+def test_cell_unit_comes_from_row_then_column_then_caption():
+    cap = "Error statistics (mean absolute error (MAE)) of the energy per electron (Ec/N in mHa) for 25 atoms."
+    assert staged_3c.label_unit(cap) == "mHa"
+    assert staged_3c.label_unit("Errors (111) of the SBG31 test (PBE)") is None
+    assert staged_3c.cell_label_unit({"row": "Bulk moduli: MAE (GPa)", "column": "SCAN (eV)"}, cap) == "GPa"
+    assert staged_3c.cell_label_unit({"row": "MoS2", "column": "Gap (eV)"}, cap) == "eV"
+    assert staged_3c.cell_label_unit({"row": "MAE", "column": "SCAN"}, cap) == "mHa"
+    assert staged_3c.cell_label_unit({"row": "MoS2", "column": "SCAN"}, "Band gaps.") is None
+
+
+def test_unit_check_of_a_cell_reads_its_row_before_the_caption():
+    known = staged_3c.known_units([])
+    known["U.GPa"] = {"symbols": ["GPa"], "dim": {"mass": 1, "length": -1, "time": -2}, "mant": 1, "exp": 9, "lib": False}
+    rec = {"number": "7.5", "v": 75, "unit_expr": "(U.GPa (-1))"}
+    cell = {"row": "MAE (GPa)", "column": "SCAN", "text": "7.5"}
+    caption = "Surface energies (in J/m²)."
+    assert staged_3c.unit_error(rec, "MAE (GPa) | 7.5", caption, known) == "wrong"               # without the cell: the caption's
+    assert staged_3c.unit_error(rec, "MAE (GPa) | 7.5", caption, known, cell=(cell, caption)) == "ok"

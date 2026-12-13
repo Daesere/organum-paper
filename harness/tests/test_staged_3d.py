@@ -301,3 +301,36 @@ def test_majority_vote():
     assert vote.majority([s("@p/r1|New"), s("@p/r2|New"), s("A.a")], "n", "property") == "new:New"
     assert vote.majority([{}, s("A.q"), {}], "n", "property") == "A.q"
     assert vote.majority([{}, {}], "n", "property") is None
+
+
+# ------------------------------------------------------------------------------------------------ MAT-READ-3q
+def test_unstated_unit_is_not_written_and_dimensionless_is_a_pure_number(tmp_path):
+    class Units(FakeLLM):
+        def call(self, stage, model, content, *, msgs=None, max_tokens=None):
+            out = super().call(stage, model, content, msgs=msgs)
+            if stage != "s2":
+                return out
+            got = json.loads(out.split("```json\n")[1].split("\n```")[0])
+            for o in got:
+                if o["item"] == "S6.v1":
+                    o["unit"] = "unstated"
+                if o["item"] == "S6.v2":
+                    o["unit"] = "Dimensionless"
+            return "```json\n" + json.dumps(got) + "\n```"
+    q, _ = paperparse.recover(TEXT, paperparse.parse(TEXT))
+    labels = {c["id"]: {"label": "data", "votes": ["data"] * 3} for c in candidates.candidates_broad(q)}
+    fl = Units()
+    known = dict(KNOWN, **{"W3c.Dimensionless": {"symbols": ["1"], "dim": {}, "mant": 1, "exp": 0, "lib": False}})
+    r = staged_3d.Reader3d("2104.10991", TEXT, fl, FakeWork(tmp_path), tag="S3dr1", run="r1", known=known, labels=labels)
+    r.stage2(); r.propose()
+    prompt = next(p for s_, p in fl.prompts if s_ == "s2")
+    assert 'if no unit is stated anywhere, give unit\n"unstated"' in prompt and "a number\nwith no unit takes" not in prompt
+    st = r.by_id()
+    assert st["S6.v1"]["status"] == staged_3d.NO_UNIT and "no unit stated" in st["S6.v1"]["notes"]
+    # the bare word is read as the known pure-number word (and then rejected, as before, because this sentence writes eV)
+    assert [(x["item"], x["word"]) for x in r.dimless_rejected] == [("S6.v2", "W3c.Dimensionless")]
+    assert all("S6.v1" not in p["sites"] for p in list(r.word_proposals.values()) + list(r.unit_proposals.values()))
+    r.apply_words({pid: "W3n.BandGapX" for pid in r.word_proposals}); r.apply_units({pid: WMK for pid in r.unit_proposals})
+    r.stage4(); r.stage5(); r.stage6()
+    led = r.ledger()
+    assert led["closes"] and led["numbers_by_status"][staged_3d.NO_UNIT] == 1

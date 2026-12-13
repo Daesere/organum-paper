@@ -299,6 +299,28 @@ def to_pint(sym: str) -> str | None:
 _EXT = re.compile(r"(?:[/·⋅*]\s?[A-Za-zÅ˚μµ]+(?:\^?[-−]?\d+)?)+")
 
 
+def label_unit(label: str):
+    """The unit a row label, column header or caption writes, in parentheses or brackets ("(eV)", "(in GPa)", "(Ec/N in mHa)"), else None.
+    A bare number in parentheses is not a unit."""
+    found = (re.findall(r"\(\s*in\s+([^()]{1,25})\)", label) + re.findall(r"\(([^()]{1,25})\)", label)
+             + re.findall(r"[\[,]\s*([A-Za-zμµÅ%][^\],;]{0,20})\]", label))
+    for cand in found:
+        cand = re.split(r"(?:^|\s)in\s+", cand)[-1].strip()
+        if re.fullmatch(r"[\d\s.,+-]*", cand) or not to_pint(cand):
+            continue
+        try:
+            pint_si(to_pint(cand))
+            return cand
+        except Exception:
+            continue
+    return None
+
+
+def cell_label_unit(cell: dict, caption: str) -> str | None:
+    """The unit of a named table cell (LaTeX input): its row label's, else its column header's, else the caption's."""
+    return label_unit(cell["row"]) or label_unit(cell["column"]) or label_unit(caption)
+
+
 def source_unit(span: str, header: str, number: str):
     """The unit the text writes for `number`: the unit right after the number in the span, else a parenthesised or bare unit in the header/caption."""
     from . import candidates
@@ -341,12 +363,15 @@ def record_physical(rec: dict, known: dict):
     return None, None
 
 
-def unit_error(rec: dict, span: str, header: str, known: dict) -> str:
+def unit_error(rec: dict, span: str, header: str, known: dict, cell: tuple[dict, str] | None = None) -> str:
     """'ok', 'wrong' or 'unchecked' for one record: its physical value against the number as written times the unit the text writes."""
     dims, phys = record_physical(rec, known)
     if dims is None:
         return "unchecked"
-    su = source_unit(span, header, rec["number"])
+    if cell:                              # (named cell, caption): the unit after the number in the cell, else row, column, caption
+        su = source_unit(cell[0]["text"], "", rec["number"]) or cell_label_unit(*cell)
+    else:
+        su = source_unit(span, header, rec["number"])
     if su is None:
         return "unchecked"
     expr = to_pint(su)

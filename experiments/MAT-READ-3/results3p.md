@@ -9,7 +9,7 @@ Written for: Thomas. Both papers, r1 and r2, from stage 1, one shared definition
 - **2103.17110 has no LaTeX source.** arXiv serves only a PDF for v1 and v2, so it kept the PDF path. Its input is identical to 3l's; its columns are a rerun, not a test.
 - **2104.10991: kept fell (193 / 148 to 126 / 115) and "different" rose (31 / 79 to 58 / 68).** Two things account for much of it, neither of them the reading of the source:
   - **The unit check raises false alarms on LaTeX tables.** It takes the first parenthesised unit in the caption ("J/m²" for Table III, "mHa" for Table I) even where the row states its own. 39 and 45 table records that the judge did not reject failed only for this. Without those flags, kept would be 165 / 160. On the PDF path these tables arrived as sentences, so the check never fired.
-  - **Stage 2 gave band gaps the unit "1".** It did so for both the bulk and monolayer blocks of the band-gap table in r1 and the monolayer block in r2; 3l chose eV throughout. The LaTeX caption does not say eV (nor does the PDF's). This gives 60 of the 126 "different" verdicts. The judge passed others with the same unit, so **41 and 9 kept records have the wrong unit**.
+  - **Stage 2 gave band gaps the unit "1".** It did so for both the bulk and monolayer blocks of the band-gap table in r1 and the monolayer block in r2; 3l chose eV throughout. The LaTeX caption does not say eV (nor does the PDF's). This gives 60 of the 126 "different" verdicts. *Correction (3q): this said 41 and 9 kept records have the wrong unit. They do not: the record writer replaced stage 2's "1" with eV for those, and every record written with "1" was judged different.*
 
 I changed neither: the unit check is part of 3l's setup, and one run cannot say why stage 2 picked "1".
 

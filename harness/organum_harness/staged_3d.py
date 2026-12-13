@@ -36,7 +36,8 @@ _JOBS = threading.BoundedSemaphore(int(os.environ.get("ORG3D_JOBS", "4")))
 def check_one(work, src):
     with _JOBS:
         return work.check(src)
-STATUSES = ("record", "condition of record", "condition of lost record", "claim proved", "claim disproved", "claim open")
+NO_UNIT = "no unit stated"                          # stage 2 gave the unit "unstated": the number is not written
+STATUSES = ("record", "condition of record", "condition of lost record", "claim proved", "claim disproved", "claim open", NO_UNIT)
 
 P2D = """You are choosing the library words for every number of a materials-science paper, before each number is written as a Lean
 observation. Every number listed below must end in exactly one way; none is skipped.
@@ -63,7 +64,8 @@ The property is the quantity the number is, as the paper reports it: what was me
 
 Give the unit: an available unit word below when it is exactly the unit the text states
 for this number (in the sentence, or the table header or caption), else "new:<CamelCaseName>" with its `symbol` as written; a number
-with no unit takes "new:Dimensionless" unless a listed word fits. %s
+takes Dimensionless only when the text says it is a ratio, count or other pure number; if no unit is stated anywhere, give unit
+"unstated". %s
 
 Unit words (name | symbols):
 %s
@@ -421,8 +423,17 @@ class Reader3d(staged_3c.Reader3c):
     def number_line(self, it) -> str:
         v = it["values"][0]
         where = f" (cell {it['cells'][0]})" if it["cells"] else ""
-        name = self.cell_name(it["cells"][0]) if it["cells"] else ""
+        name = self.table_name(it)
         return f"  {it['id']}: \"{v['text']}\"{where}" + (f" -- {name}" if name else "")
+
+    def table_name(self, it) -> str:
+        """A LaTeX table item's cell name with the unit its row label, column header or caption writes (empty if none); else ""."""
+        if not it["cells"]:
+            return ""
+        name = self.cell_name(it["cells"][0])
+        if not name:
+            return ""
+        return f"{name} | unit: {staged_3c.cell_label_unit(*self.named_cell(it['cells'][0])) or ''}"
 
     def blocks(self, items):
         """Items grouped by their sentence or row, in reading order: [(unit id, [items])]."""
@@ -561,6 +572,10 @@ class Reader3d(staged_3c.Reader3c):
                 p["sites"].append(it["id"])
             return "@" + pid
 
+        for it in self.items:                  # no unit stated: not written, and no word of its own is defined for it
+            o = it.get("s2")
+            if it["status"] is None and o and not it.get("condition_of") and str(o.get("unit") or "").removeprefix("new:").strip().lower() == "unstated":
+                it["status"] = NO_UNIT; it.setdefault("notes", []).append(NO_UNIT)
         for it in self.items:
             o = it.get("s2")
             if it["status"] is not None or not o or it.get("condition_of"):
@@ -591,6 +606,8 @@ class Reader3d(staged_3c.Reader3c):
             if it["status"] is not None or not o or it.get("condition_of"):
                 continue
             u = str(o.get("unit") or "")
+            if u == "Dimensionless":           # the prompt's word for a pure number, written without "new:"
+                u = next((w for w in self.known if w.endswith(".Dimensionless")), "new:Dimensionless")
             if u.startswith("new:"):
                 nm = lean_name(u[4:].strip())
                 pid = f"{pap}|u:{nm}"
@@ -674,7 +691,7 @@ class Reader3d(staged_3c.Reader3c):
         if it.get("qualified_by"):
             by = self.by_id()
             q = "\n    qualified by: " + "; ".join(f"{x} = \"{by[x]['values'][0]['text']}\"" for x in it["qualified_by"])
-        name = self.cell_name(it["cells"][0]) if it["cells"] else ""
+        name = self.table_name(it)
         cell = f"\n    {name}" if name else ""
         return (f"  {it['id']}: \"{it['values'][0]['text']}\" -- {it['what']}{cell}\n    words: subject {w.get('subject')}; property {w.get('property')}; "
                 f"conditions {w.get('conditions')}; method {w.get('method')}; unit word {it.get('unit_word')}{q}")
@@ -841,7 +858,7 @@ class Reader3d(staged_3c.Reader3c):
             span, hdr = self.span_of(r)
             r["digits_ok"] = value_sig(r["v"]) in staged.digits_in(span + " " + hdr + " " + r["quote"])
             try:
-                verdict = staged_3c.unit_error(r, span, hdr, self.known)
+                verdict = staged_3c.unit_error(r, span, hdr, self.known, cell=self.named_cell(r["cand"]))
             except Exception:
                 verdict = "unchecked"
             r["unit_check"] = verdict
