@@ -12,7 +12,7 @@ def test_the_mggac_record_is_shown_by_its_words_name(tmp_path):
               "exprs": {"subject": '{ name := "41 solids" }', "property": "⟨⟩", "conditions": "PUnit.unit", "method": "⟨⟩"}}
     said = reader(tmp_path).fields_of(record)
     assert "method W3c.MGGACFunctional;" in said and "⟨⟩" not in said
-    assert 'subject W3n.BenchmarkSystemSet { name := "41 solids" }; property W3n.ErrorStatistic2; conditions PUnit;' in said
+    assert 'subject W3n.BenchmarkSystemSet { name := "41 solids" }; property W3n.ErrorStatistic2; conditions none;' in said
 
 
 def test_shown():

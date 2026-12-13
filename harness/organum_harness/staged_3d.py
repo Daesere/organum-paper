@@ -329,6 +329,8 @@ def shown(expr: str, word: str) -> str:
     A field-less word's value is written `⟨⟩`, which hid the word (W3c.MGGACFunctional read as "no method")."""
     e = re.sub(r"(?<=\{)\s*[\w']+ := ⟨⟩,|,\s*[\w']+ := ⟨⟩(?=\s*[,}])", "", str(expr).strip())
     e = re.sub(r"\{\s*[\w']+ := ⟨⟩\s*\}", "{}", e).strip()
+    if word == "PUnit":                      # MAT-READ-4c: no word for the slot
+        return "none"
     if e in ("", "⟨⟩", "{}", "{ }", "()", "PUnit.unit"):
         return word
     if e == word or e.startswith((word + " ", word + ".")):
