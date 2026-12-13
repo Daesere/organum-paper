@@ -215,6 +215,51 @@ def nearest_words(index, slot: str, query: str, n: int = NEAREST) -> list[str]:
     return sorted(pool, key=lambda q: (-staged.similar(query, q.split(".")[-1] + " " + index.words[q]["doc"]), q))[:n]
 
 
+# MAT-READ-3m: the definer sees the index lines nearest to the word it is asked for, not the whole index
+INDEX_LINES = 40
+
+
+def nearest_index(lines: str, library, slot: str, query: str, n: int = INDEX_LINES) -> str:
+    """At most `n` lines of the index `lines`: the words that fill `slot` (constants by their type's slots), nearest first by the
+    3j similarity, each bringing the helper types (words that fill no slot) its definition mentions; a word whose line and helpers
+    no longer fit is passed over. The slot's words are listed first, then the helper types, each part nearest first."""
+    line = {x.split(" | ")[1]: x for x in lines.splitlines()}
+    words, cls = library.words, SLOT_CLASS.get(slot)
+    score = lambda q: (-staged.similar(query, q.split(".")[-1] + " " + words[q]["doc"]), q)
+
+    def mentioned(q):
+        found = (duplicates.resolve(q, t, words) for t in duplicates._IDENT.findall(words[q]["body"]))
+        return [x for x in dict.fromkeys(found) if x and x != q]
+
+    def fills(q):
+        if words[q]["slots"]:
+            return words[q]["slots"]
+        if words[q]["kind"] in ("def", "abbrev"):                   # a constant (`def gapP : T := ...`) fills its type's slots
+            t = re.search(r":\s*([\w.']+)\s*:=", words[q]["body"])
+            x = t and duplicates.resolve(q, t.group(1), words)
+            return words[x]["slots"] if x else set()
+        return set()
+
+    def helpers(q):
+        out, todo = [], [q]
+        while todo:
+            for x in mentioned(todo.pop(0)):
+                if x != q and x not in out and not words[x]["slots"] and words[x]["kind"] in ("structure", "inductive", "class", "abbrev"):
+                    out.append(x); todo.append(x)
+        return out
+
+    own, extra = [], []
+    for q in sorted((q for q in words if q in line and cls in fills(q)), key=score):
+        need = [x for x in helpers(q) if x in line and x not in extra]
+        if len(own) + len(extra) + 1 + len(need) > n:
+            continue
+        own.append(q)
+        extra += need
+        if len(own) + len(extra) == n:
+            break
+    return "\n".join(line[q] for q in own + sorted(extra, key=score))
+
+
 def reuse_answer(text: str):
     """The word of a `REUSE <word>` reply (a line of its own, no Lean block), else None."""
     if "```lean" in text:
@@ -657,10 +702,11 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         stext = site_lines(sites)
         used = sorted({w for s in sites for w in s[4]})
         earlier = "\n\n".join(f"-- import Reading.{mods[d]['module']}\n{mods[d]['src']}" for d in g["deps"] if d in mods and mods[d].get("ok"))
-        near = nearest_words(library, g["slot"], g["name"] + " " + " ".join(str(byid[p]["description"]) for p in g["members"]))
+        query = g["name"] + " " + " ".join(str(byid[p]["description"]) for p in g["members"])
+        near = nearest_words(library, g["slot"], query)
         listed = "\n".join(f"- {q}: {library.words[q]['doc'][:600] or '(no documentation)'}" for q in near)
         prompt = P3C % {"nearest": NEAR % listed if near else "", "or_reuse": ", or with the `REUSE` line only" if near else "",
-                        "name": g["name"], "ns": lns, "slot": g["slot"], "descs": descs, "sites": stext, "core": core, "index": index,
+                        "name": g["name"], "ns": lns, "slot": g["slot"], "descs": descs, "sites": stext, "core": core, "index": nearest_index(index, library, g["slot"], query),
                         "words": layer.definitions(used, cap=24000), "earlier": earlier or "(none)"}
         mod = f"{lns}C{k}"
         res = {"concept": g["name"], "module": mod, "qname": qn, "members": g["members"], "slot": g["slot"], "deps": g["deps"],

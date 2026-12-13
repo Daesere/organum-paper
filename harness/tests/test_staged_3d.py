@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from organum_harness import staged_3d, staged_3c, staged_new, paperparse, candidates, llm, libindex, staged
+from organum_harness import staged_3d, staged_3c, staged_new, paperparse, candidates, llm, libindex, staged, duplicates, vote
 
 TEXT = """Phonons in AMM'Q3 compounds
 
@@ -219,7 +219,7 @@ def test_definer_sees_context_index_and_open_fields(tmp_path):
     p = next(p for s_, p in fl.prompts if s_ == "s3d")
     assert ("Other papers will reuse this word. Give it open fields (a name, formula or number) unless the concept is a closed set; "
             "list constructors only for a closed set.") in p
-    assert "<index>\nReading.Lib | Lib.Mat" in p
+    assert "<index>\n" in p and "</index>" in p
     assert p.count("header: h") == 1 and "as under [p/r1 S1]" in p
 
 
@@ -275,3 +275,29 @@ def test_widen_rewrites_only_the_given_up(tmp_path, monkeypatch):
     it = r.by_id()["S6.v1"]
     assert st["S6.v2"] == "word not definable" and it["widened"]["new"] == "W3n.BandGapXWide" and it["status"] is None
     assert it["s4_first"]["why"].startswith("W3n.BandGapX has") and any(x["item"] == "S6.v1" for x in r.records)
+
+
+# ------------------------------------------------------------------------------------------------ MAT-READ-3m
+def test_nearest_index_same_slot_then_helpers():
+    text = ("namespace A\n\n/-- band gap of a solid -/\nstructure Gap where\n  src : Gap.Source\n  deriving DecidableEq\n"
+            "instance : Organum.Property Gap := ⟨⟩\n\nnamespace Gap\n\n/-- where from -/\ninductive Source where\n  | pbe\nend Gap\n\n"
+            + "".join(f"/-- unrelated number {i} -/\nstructure P{i} where\ninstance : Organum.Property P{i} := ⟨⟩\n\n" for i in range(60))
+            + "/-- band gap of a solid, the subject -/\nstructure Solid where\ninstance : Organum.Subject Solid := ⟨⟩\n\n"
+            "/-- the band gap constant -/\ndef gapK : Gap := ⟨.pbe⟩\n\nend A\n")
+    lib = duplicates.Index([("M", text)])
+    lines = "\n".join(f"Reading.M | {q} | {w['kind']} | Type | {w['doc']}" for q, w in lib.words.items())
+    got = [x.split(" | ")[1] for x in staged_new.nearest_index(lines, lib, "property", "band gap of a solid").splitlines()]
+    assert len(got) == 40 and got[0] == "A.Gap" and got[-1] == "A.Gap.Source"      # same slot first, then the helper type
+    assert "A.gapK" in got and "A.Solid" not in got
+    assert staged_new.nearest_index(lines, lib, "property", "band gap", n=1).split(" | ")[1] == "A.gapK"      # Gap and its helper need 2
+
+
+def test_majority_vote():
+    def s(word, alts=None):
+        return {"n": {"words": {"property": word}, "alternatives": alts}}
+    assert vote.majority([s("A.x"), s("A.y"), s("A.y")], "n", "property") == "A.y"
+    assert vote.majority([s("A.z"), s("A.y", ["A.z"]), s("A.x", {"property": ["z"], "method": ["A.x"]})], "n", "property") == "A.z"
+    assert vote.majority([s("A.z"), s("A.y"), s("A.x")], "n", "property") == "A.x"                       # by name
+    assert vote.majority([s("@p/r1|New"), s("@p/r2|New"), s("A.a")], "n", "property") == "new:New"
+    assert vote.majority([{}, s("A.q"), {}], "n", "property") == "A.q"
+    assert vote.majority([{}, {}], "n", "property") is None

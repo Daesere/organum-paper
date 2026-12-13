@@ -23,7 +23,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from . import candidates, libindex, llm, paperparse, staged, staged_3c, staged_new
+from . import candidates, duplicates, libindex, llm, paperparse, staged, staged_3c, staged_new
 from .llm import HAIKU, SONNET
 from .staged import MAX_ROUNDS, lean_name, num_parts, value_sig
 
@@ -190,6 +190,7 @@ def widen(readers, m: llm.LLM, layer: libindex.Work, lns: str, core: str, adopt,
     for r in readers:
         adopt(r, layer)
     table._defs = None
+    library = duplicates.Index([(x, layer.text(x)) for x in layer.modules()])
     taken = {q.split(".")[-1] for q in layer.words()}
     jobs = []
     for k, (word, g) in enumerate(sorted(groups.items()), 1):
@@ -209,7 +210,9 @@ def widen(readers, m: llm.LLM, layer: libindex.Work, lns: str, core: str, adopt,
             return old
         sites = [(f"{r.key}/{r.run}", it["id"], it["quote"], it["what"], [], r.site_context(it["unit"])) for r, it, _, _ in g["sites"]]
         whys = "\n".join(f"- [{r.key}/{r.run} {it['id']}] {why}" for r, it, _, why in g["sites"][:80])
-        prompt = staged_new.P3C % {"nearest": "", "or_reuse": "", "name": name, "ns": lns, "slot": g["slot"], "core": core, "index": index,
+        prompt = staged_new.P3C % {"nearest": "", "or_reuse": "", "name": name, "ns": lns, "slot": g["slot"], "core": core,
+                                   "index": staged_new.nearest_index(index, library, g["slot"],
+                                                                     word.split(".")[-1] + " " + " ".join(why for _, _, _, why in g["sites"])),
                                    "descs": WIDEN % {"word": word, "slot": g["slot"], "whys": whys}, "sites": staged_new.site_lines(sites),
                                    "words": text, "earlier": "(none)"}
         res.update(staged_new.define_word(m, layer, mod, lns, name, prompt))
@@ -325,6 +328,8 @@ def digits_of(expr: str) -> set[str]:
 class Reader3d(staged_3c.Reader3c):
     """One read of one paper. `labels`: {candidate id: {"label", "votes"}} from 3c's read of the same run."""
 
+    members = True          # stage 2's index lines show each word's fields or constructors (False: 3k's lines, for MAT-READ-3m)
+
     def __init__(self, key, text, model, work, *, tag, run, known: dict, labels: dict):
         super().__init__(key, text, model, work, tag=tag, run=run, known=known)
         self.m.call = type(self.m).call.__get__(self.m)          # no missing-word line in stage 5 (3c's wrapper is not used)
@@ -431,7 +436,7 @@ class Reader3d(staged_3c.Reader3c):
 
     # ------------------------------------------------------------------------------------------------ stage 2
     def stage2(self):
-        idx = self.work.index_lines(members=True)
+        idx = self.work.index_lines(members=self.members)
         live = [it for it in self.items if it["kind"] == "data" and it["status"] is None]
         seen_new: dict[str, dict] = {}
         for rnd in range(2):
