@@ -17,6 +17,7 @@ Models see text built here only.
 from __future__ import annotations
 
 import collections
+import hashlib
 import json
 import os
 import re
@@ -323,6 +324,18 @@ def unglue(parsed: dict, cands: list[dict], nref: int) -> list[dict]:
     return out
 
 
+def shown(expr: str, word: str) -> str:
+    """MAT-READ-4b2: a slot's value as the restating model reads it: the word's qualified name, then its fields where it has any.
+    A field-less word's value is written `⟨⟩`, which hid the word (W3c.MGGACFunctional read as "no method")."""
+    e = re.sub(r"(?<=\{)\s*[\w']+ := ⟨⟩,|,\s*[\w']+ := ⟨⟩(?=\s*[,}])", "", str(expr).strip())
+    e = re.sub(r"\{\s*[\w']+ := ⟨⟩\s*\}", "{}", e).strip()
+    if e in ("", "⟨⟩", "{}", "{ }", "()", "PUnit.unit"):
+        return word
+    if e == word or e.startswith((word + " ", word + ".")):
+        return e
+    return word + e if e.startswith(".") else f"{word} {e}"
+
+
 def digits_of(expr: str) -> set[str]:
     return staged.digits_in(expr or "")
 
@@ -334,6 +347,7 @@ class Reader3d(staged_3c.Reader3c):
     # MAT-READ-3r: with index_n, a call shows only the union of the index_n index lines nearest each of its numbers in each slot,
     # and takes numbers while the prompt stays under batch_tokens (estimated) and batch_items; None: the whole index, 40 numbers
     index_n: int | None = None
+    judge_path = None           # MAT-READ-4b2: a pathlib.Path where the restatements and verdicts are saved after every call
     batch_tokens: int | None = None
     batch_items = 40
     CHARS_PER_TOKEN = 3.0
@@ -931,8 +945,47 @@ class Reader3d(staged_3c.Reader3c):
 
     def fields_of(self, r: dict) -> str:
         """The record as the restating model reads it."""
-        return (f"subject {r['exprs']['subject']} : {r['types']['S']}; property {r['exprs']['property']} : {r['types']['P']}; "
-                f"conditions {r['exprs']['conditions']}; method {r['exprs']['method']}; value {r['number']} {r['unit_h']}")
+        said = [f"{slot} {shown(r['exprs'][slot], r['types'][t])}"
+                for slot, t in (("subject", "S"), ("property", "P"), ("conditions", "C"), ("method", "M"))]
+        return "; ".join(said) + f"; value {r['number']} {r['unit_h']}"
+
+    def judge(self, objs, show, quote, size=25):
+        """MAT-READ-4b2: staged_new's restatement and judge, with every reply saved to `judge_path` as it comes, so that a stopped
+        run asks only for what is not saved. A saved entry is found by the object's own prompt text, so a changed one is asked again."""
+        path = self.judge_path
+        saved = json.loads(path.read_text()) if path and path.exists() else {}
+        keys = [hashlib.sha256(f"{show(o)}\n{quote(o)}".encode()).hexdigest() for o in objs]
+
+        def save():
+            if path:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(saved, ensure_ascii=False, indent=1))
+                tmp.replace(path)
+
+        def replies(out):
+            return {x.get("id"): x for x in (out if isinstance(out, list) else []) if isinstance(x, dict)}
+
+        todo = [(k, o) for k, o in zip(keys, objs) if "verdict" not in saved.get(k, {})]
+        for i in range(0, len(todo), size):
+            b = {f"X{n}": x for n, x in enumerate(todo[i:i + size])}
+            unsaid = {x: (k, o) for x, (k, o) in b.items() if "says" not in saved.get(k, {})}
+            if unsaid:
+                a = replies(self.m.json("s6", HAIKU, staged.P6A % "\n".join(f"{x}: {show(o)}" for x, (_, o) in unsaid.items())))
+                for x, (k, _) in unsaid.items():
+                    if x in a:
+                        saved[k] = {"says": a[x].get("says", "")}
+                save()
+            ver = replies(self.m.json("s6", SONNET, staged_new.P6B_N % "\n".join(
+                f"{x}: {quote(o)}\n    restatement: \"{saved.get(k, {}).get('says', '')}\"" for x, (k, o) in b.items())))
+            for x, (k, _) in b.items():
+                if x in ver:
+                    saved.setdefault(k, {"says": ""}).update(verdict=ver[x].get("verdict", "unclear"), vacuous=bool(ver[x].get("vacuous")),
+                                                             why=ver[x].get("why", ""))
+            save()
+        for k, o in zip(keys, objs):
+            v = saved.get(k, {})
+            o["says"], o["verdict"], o["vacuous"], o["why"] = v.get("says", ""), v.get("verdict", "unclear"), bool(v.get("vacuous")), v.get("why", "")
 
     # ------------------------------------------------------------------------------------------------ stage 7: ledger per number
     def ledger(self):
