@@ -29,6 +29,7 @@ The classes are my reading. 4a also has the eV/atom fix, which the 3p rescoring 
 
 - **The band-gap table decides kept.** r1 took eV from the paper's text and kept all 71. r2 called the same table "unstated" and dropped all 71. Leaving that table out, the reads agree at about 0.53 (3p: not computed).
 - **A block's shared method hid a column's own method (r1, 32 records).** The block said "meta-GGA functional" and the MGGAC column gave nothing different, so the record lost "MGGAC".
+  - *Correction (4b): this cause is wrong. The records carried `W3c.MGGACFunctional`; its value prints as `method ⟨⟩`, so the restatement never saw the name. See results4b.md, finding 1.*
 - **One property word covered unlike test sets (r2, 25 records).** Barrier heights and non-covalent interactions were written as reaction-energy errors.
 - **The reference-80 error is gone.** No verdict is about "[80]" read as a value or as the error's reference. r2 marked the SCAN and MGGAC columns of the last table as copied from reference 80.
 - **Ranges and bounds had nothing to act on.** A code search before the run found none among this paper's numbers; inequalities appear only in the method text. The code and a Lean check cover all four forms, but no paper has tested them.

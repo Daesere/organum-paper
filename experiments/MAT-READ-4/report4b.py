@@ -1,0 +1,109 @@
+"""MAT-READ-4b report, code only (no model call). The run stopped before the judge, so every arm is read at the same point:
+its before_judge.json, with stage 6's code checks and the ledger applied and the judge left out. Arms: 4a (2104.10991) and
+3l (2103.17110) against 4b. Writes results4b_tables.md, ranges4b.md."""
+import collections
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "MAT-READ-3"))
+import report3q as q  # noqa: E402  (also puts the harness on sys.path)
+import run3p  # noqa: E402
+from organum_harness import libindex, llm, staged_3d, staged_4a, staged_4b  # noqa: E402
+
+H, RUNS, run3d = q.H, q.RUNS, run3p.run3d
+KEPT = ("record", "condition of record", "end of range of record")
+D4B = H.parent / "mat-read-4" / "4b"
+PAPERS = {"2104.10991": [("4a", H / "4a", staged_4a.Reader4a), ("4b", D4B, staged_4b.Reader4b)],
+          "2103.17110": [("3l", H / "3l", staged_3d.Reader3d), ("4b", D4B, staged_4b.Reader4b)]}
+
+
+def replay(k, run_, d, cls, L, known):
+    """The saved read, taken through stage 6 (no judge) and the ledger."""
+    res = json.loads((d / f"read_{run_}" / f"{k}.before_judge.json").read_text())
+    staged_3d.Reader3d = cls
+    r = run3p.reader(k, run_, libindex.Work(run3d.FROZEN, Path(run3p.D) / "work" / run_ / k), {}, known=known)
+    units = json.loads((d / "units.json").read_text())["concepts"]
+    r.known.update(q.staged_3c.known_units([{"concepts": units}]))
+    r.items, r.records, r.claims, r.log = res["items"], res["records"], res["claims"], res["log"]
+    r.methods = res.get("methods", r.methods)
+    r.judge = lambda *a, **kw: None
+    r.stage6()
+    r.ledger()
+    return res
+
+
+def column(k, arm, d, reads) -> dict:
+    two = lambda fn: f"{fn('r1')} / {fn('r2')}"
+    nums = {r: [i for i in reads[r]["items"] if i["kind"] == "data" and i["values"]] for r in RUNS}
+    count = lambda *s: two(lambda r: sum(i["status"] in s for i in nums[r]))
+    x, y = ({(i["cand"], i["values"][0]["sig"]) for i in nums[r] if i["status"] in KEPT} for r in RUNS)
+    q.f.DEFS.clear()
+    q.f.load_defs(d / "layer_work")
+    bad, both = q.f.compare({r: {k: reads[r]} for r in RUNS}, [k])[3][k]
+    q.KNOWN.update(q.staged_3c.known_units([{"concepts": json.loads((d / "units.json").read_text())["concepts"]}]))
+
+    def wrong(r):
+        kept = {i["id"] for i in reads[r]["items"] if i["status"] == "record"}
+        pairs = [(z, q.expected_of("3q", z)) for z in reads[r]["records"] if z["item"] in kept]
+        return sum(bool(e) and not q.same_unit(z["unit_word"], e) for z, e in pairs) if k == q.K else "-"
+
+    why = lambda r, key: sum(z.get(key) is False for z in reads[r]["records"])
+    form = lambda r: {e: sum(z.get("extent") == e for z in reads[r]["records"]) for e in ("range", "below", "above")}
+    out = {
+        "Numbers": two(lambda r: len(nums[r])),
+        "Records written": two(lambda r: len(reads[r]["records"])),
+        "Kept, before the judge": count(*KEPT),
+        "... of which records": count("record"),
+        "... in the band-gap table": two(lambda r: sum(i["status"] in KEPT and i["cand"].startswith("T3r") for i in nums[r])) if k == q.K else "- / -",
+        "Records of a wrong unit among kept": two(wrong),
+        "Failed check by code": count("failed check"),
+        "... records failing the unit check": two(lambda r: why(r, "unit_ok")),
+        "No unit stated": count("no unit stated"),
+        "Word not definable": count("word not definable"),
+        "No compile": count("no compile after repair", "no compile after 3 rounds"),
+        "Not a value": count("not a value"),
+        "Ranges and bounds written": two(lambda r: f"{form(r)['range']} and {form(r)['below'] + form(r)['above']}"),
+        "Choice (Jaccard over kept numbers)": f"{len(x & y) / len(x | y):.2f} (union {len(x | y)})",
+        "Translation": f"{both - bad} of {both} ({(both - bad) / both:.0%})" if both else "0 of 0",
+        "Blocks not unanimous": two(lambda r: f"{sum(not v['unanimous'] for v in reads[r]['log'].get('block_votes', {}).values())} of {len(reads[r]['log']['block_votes'])}"
+                                    if reads[r]["log"].get("block_votes") else "not voted"),
+        "Imputed $ of the two reads, stages 2-5": f"{sum(llm.usd(s.split('|')[1], u) for r in RUNS for s, u in reads[r]['tokens'].items()):.2f}",
+        "Imputed $ of the run's shared calls": f"{json.loads((d / 'pass_tokens.json').read_text())['cost_usd']:.2f}",
+    }
+    final = [d / f"read_{r}" / f"{k}.json" for r in RUNS]
+    if all(f.exists() for f in final):
+        f = {r: json.loads(p.read_text()) for r, p in zip(RUNS, final)}
+        out["Judged different (the judge ran)"] = two(lambda r: sum(z.get("verdict") == "different" for z in f[r]["records"]))
+    else:
+        out["Judged different (the judge ran)"] = "not run"
+    return out
+
+
+def main():
+    L, known = run3d.layer()
+    out = ["# MAT-READ-4b tables, before the judge (generated by report4b.py)", ""]
+    ranges = ["# MAT-READ-4b: every range and bound written (generated by report4b.py)", ""]
+    for k, arms in PAPERS.items():
+        cols = {}
+        for arm, d, cls in arms:
+            reads = {r: replay(k, r, d, cls, L, dict(known)) for r in RUNS}
+            cols[arm] = column(k, arm, d, reads)
+            if arm == "4b":
+                for r in RUNS:
+                    for z in reads[r]["records"]:
+                        if z.get("extent") in ("range", "below", "above"):
+                            status = next(i["status"] for i in reads[r]["items"] if i["id"] == z["item"])
+                            ranges += [f"- **{k}/{r}/{z['item']}** {z['extent']} {z['number']} {z.get('unit_h', '')} [{status}]", f"  - {z['quote'][:500]}",
+                                       f"  - {z['exprs']['property']}"]
+        out += [f"## {k}", "", "| r1 / r2 | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+        out += [f"| {n} | " + " | ".join(c[n] for c in cols.values()) + " |" for n in cols["4b"]] + [""]
+    (HERE / "results4b_tables.md").write_text("\n".join(out) + "\n")
+    (HERE / "ranges4b.md").write_text("\n".join(ranges) + "\n")
+    print("\n".join(out))
+    print("\n".join(ranges))
+
+
+if __name__ == "__main__":
+    main()
