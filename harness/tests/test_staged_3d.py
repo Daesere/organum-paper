@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from organum_harness import staged_3d, staged_3c, paperparse, candidates, llm, staged
+from organum_harness import staged_3d, staged_3c, staged_new, paperparse, candidates, llm, libindex, staged
 
 TEXT = """Phonons in AMM'Q3 compounds
 
@@ -36,7 +36,7 @@ class FakeWork:
                     "/-- conditions -/\nstructure Cond where\n  phase : Mat\n  deriving DecidableEq, Repr\n\nend Lib\n")
         return ("namespace W3n\n\n/-- a band gap -/\nstructure BandGapX where\n  src : BandGapX.Source\n  deriving DecidableEq, Repr\n\nend W3n\n\n"
                 "namespace W3n.BandGapX\n\n/-- where the gap comes from -/\ninductive Source where\n  | pbe\n  | hse\n  deriving DecidableEq, Repr\n\nend W3n.BandGapX\n")
-    def index_lines(self): return "Reading.Lib | Lib.Mat | structure [fills subject] | Type | a material\nReading.Lib | Lib.Calc | structure [fills method] | Type | a calc"
+    def index_lines(self, members=False): return "Reading.Lib | Lib.Mat | structure [fills subject] | Type | a material\nReading.Lib | Lib.Calc | structure [fills method] | Type | a calc"
     def words(self): return {"Lib.Mat": {"doc": "a material", "module": "Lib"}, "Lib.Calc": {"doc": "a calculation method", "module": "Lib"}, "Lib.Cond": {"doc": "conditions", "module": "Lib"}}
     def definitions(self, used, cap=30000): return "-- defs of " + ", ".join(used)
     def slot_map(self): return {"Lib.Mat": "subject"}
@@ -173,3 +173,105 @@ def test_reference_count_bare_list_and_unglue():
              (("T1r1c1", "1.55158"), ("T1r1c2", "0.275"), ("T1r2c1", "1.48"), ("T1r2c2", "1.20"), ("T1r3c1", "1.51"), ("T1r3c2", "1.22"))]
     out = staged_3d.unglue(parsed, cands, 200)
     assert [(o["cell"], o["value"]) for o in out] == [("T1r1c1", "1.55")]        # 0.275: one extra digit is kept
+
+
+# ------------------------------------------------------------------------------------------------ MAT-READ-3l
+def test_members_and_index_lines(tmp_path):
+    frozen = tmp_path / "frozen"
+    (frozen / "Reading").mkdir(parents=True)
+    (frozen / "order.json").write_text('[{"module": "A", "slots": {}}]')
+    (frozen / "Reading" / "A.lean").write_text(
+        "namespace A\n\n/-- a gap -/\nstructure Gap extends A.Base where\n  /-- the name -/\n  name : String\n  k : Nat := 0  -- count\n"
+        "  deriving DecidableEq, Repr\n\n/-- a xc -/\ninductive Xc where\n  | scan | mggac\n  | other (n : Nat)\n  deriving DecidableEq, Repr\n\n"
+        "/-- big -/\ninductive Big where\n" + "".join(f"  | constructor{i}\n" for i in range(40)) + "\ndef one : Nat := 1\nend A\n")
+    w = libindex.Work(frozen, tmp_path / "work")
+    rows = {x.split(" | ")[1]: x for x in w.index_lines(members=True).splitlines()}
+    assert rows["A.Gap"].endswith("| fields: extends A.Base; name : String; k : Nat")
+    assert rows["A.Xc"].endswith("| constructors: scan; mggac; other (n : Nat)")
+    big = rows["A.Big"].split(" | ")[-1]
+    assert len(big) <= libindex.MEMBERS_CAP and big.endswith("…")
+    assert "constructors" not in rows["A.one"] and "fields" not in rows["A.one"]
+    assert "constructors" not in w.index_lines()                       # the old callers see the old lines
+
+
+def test_site_context_table_and_cap(tmp_path):
+    r = staged_3d.Reader3d("2104.10991", TEXT, FakeLLM(), FakeWork(tmp_path), tag="S3dr1", run="r1", known=dict(KNOWN), labels={})
+    row = r.site_context("T1r3")
+    assert row.startswith("table 1: ") and "header: " in row and "MoS2" in row and "WS2" in row
+    u = next(x for x in r.parsed["units"] if "lattice thermal" in x.get("text", ""))
+    assert "larger gap" in r.site_context(u["id"])                     # the whole paragraph
+    small = r.site_context(u["id"], cap=110)
+    assert len(small) <= 110 and "lattice thermal" in small and "larger gap" not in small
+
+
+def test_definer_sees_context_index_and_open_fields(tmp_path):
+    class Definer(FakeLLM):
+        def call(self, stage, model, content, *, msgs=None, max_tokens=None):
+            p = msgs[0]["content"] if msgs else content
+            self.prompts.append((stage, p))
+            if stage == "s3g":
+                return "```json\n[]\n```"
+            return "```lean\nimport Organum\nnamespace W3n\nstructure Gap where\n  name : String\nend W3n\n```"
+    fl = Definer()
+    props = [{"pid": "p/r1|Gap", "paper": "p/r1", "name": "Gap", "slot": "property", "description": "a gap", "depends_on": [], "sites": ["S1", "S2"]}]
+    sites = lambda pid: [("p/r1", "S1", "gap 1", "w1", [], "table 1: c\nheader: h\nrow"), ("p/r1", "S2", "gap 2", "w2", [], "table 1: c\nheader: h\nrow")]
+    staged_new.group_and_define(props, sites, fl, FakeWork(tmp_path), "W3n", "core")
+    p = next(p for s_, p in fl.prompts if s_ == "s3d")
+    assert ("Other papers will reuse this word. Give it open fields (a name, formula or number) unless the concept is a closed set; "
+            "list constructors only for a closed set.") in p
+    assert "<index>\nReading.Lib | Lib.Mat" in p
+    assert p.count("header: h") == 1 and "as under [p/r1 S1]" in p
+
+
+def test_why_word():
+    words = {"subject": "W3b.FunctionalSubject", "property": "W3b.ErrorStatistic", "conditions": "PUnit", "method": "Hasnip2014.Method"}
+    assert staged_3d.why_word("PBE is not a constructor of Jana2021.MetaXc2021. FunctionalSubject takes that type", words) == ("subject", "W3b.FunctionalSubject")
+    assert staged_3d.why_word("Hasnip2014.Method names only computed routes", words) == ("method", "Hasnip2014.Method")
+    assert staged_3d.why_word("W3b.ErrorStatistic has no field; FunctionalSubject neither", words) == ("property", "W3b.ErrorStatistic")
+    assert staged_3d.why_word("The Method is not stated", words) is None
+    assert staged_3d.why_word("FunctionalSubjectWide is missing", words) is None
+
+
+def test_widen_rewrites_only_the_given_up(tmp_path, monkeypatch):
+    monkeypatch.delenv("ORG3D_DEFS", raising=False)
+
+    class Writer(FakeLLM):
+        def call(self, stage, model, content, *, msgs=None, max_tokens=None):
+            p = msgs[0]["content"] if msgs else content
+            if stage == "s3d":
+                self.prompts.append((stage, p))
+                name = re.search(r"exactly the word `(\w+)`", p).group(1)
+                return f"```lean\nimport Organum\nnamespace W3n\nstructure {name} where\n  name : String\nend W3n\n```"
+            out = super().call(stage, model, content, msgs=msgs)
+            if stage == "s4" and "did not compile" not in p.split("\n", 1)[0]:
+                got = json.loads(out.split("```json\n")[1].split("\n```")[0])
+                for o in got:
+                    wide = "BandGapXWide" in p
+                    if o["item"] == "S6.v1" and not wide:
+                        o.update(status="word not definable", why="W3n.BandGapX has no constructor for this gap")
+                    if o["item"] == "S6.v2" and not wide:
+                        o.update(status="word not definable", why="no unit fits")
+                return "```json\n" + json.dumps(got) + "\n```"
+            return out
+    p = paperparse.parse(TEXT)
+    q, _ = paperparse.recover(TEXT, p)
+    labels = {c["id"]: {"label": "data", "votes": ["data"] * 3} for c in candidates.candidates_broad(q)}
+    fl, work = Writer(), FakeWork(tmp_path)
+    r = staged_3d.Reader3d("2104.10991", TEXT, fl, work, tag="S3dr1", run="r1", known=dict(KNOWN), labels=labels)
+    r.stage2(); r.propose()
+    r.apply_units({pid: WMK for pid in r.unit_proposals})
+    r.apply_words({pid: ("W3n.BandGapX" if pid.endswith("BandGapX") else None) for pid in r.word_proposals})
+    r.write_records()
+    calls = len([1 for s_, _ in fl.prompts if s_ == "s4"])
+    log = staged_3d.widen([r], fl, work, "W3n", "core", lambda a, b: None, state=tmp_path / "widen_state.json")
+    assert log["writer_gave_up"] == 2 and [x["item"] for x in log["no_word_named"]] == ["S6.v2"]
+    assert [(x["word"], x["new"], x["ok"], x["numbers"]) for x in log["words"]] == [("W3n.BandGapX", "W3n.BandGapXWide", True, ["2104.10991/r1 S6.v1"])]
+    again = [p for s_, p in fl.prompts if s_ == "s4"][calls:]
+    assert len(again) == 1 and re.findall(r"^  (\S+\.v\d+): ", again[0], re.M) == ["S6.v1"] and "W3n.BandGapXWide" in again[0]
+    wide = next(p for s_, p in fl.prompts if s_ == "s3d")
+    assert "has no constructor for this gap" in wide and "paragraph:" in wide
+    r.build_records()
+    st = {it["id"]: it["status"] for it in r.items}
+    it = r.by_id()["S6.v1"]
+    assert st["S6.v2"] == "word not definable" and it["widened"]["new"] == "W3n.BandGapXWide" and it["status"] is None
+    assert it["s4_first"]["why"].startswith("W3n.BandGapX has") and any(x["item"] == "S6.v1" for x in r.records)

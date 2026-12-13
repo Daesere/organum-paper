@@ -218,7 +218,7 @@ def run(keys, runs):
             for iid in p["sites"]:
                 it = items[(p["paper"], iid)]
                 libw = [w for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit" and not w.startswith("@")]
-                out.append((p["paper"], iid, it["quote"], it["what"], libw))
+                out.append((p["paper"], iid, it["quote"], it["what"], libw, readers[(p["paper"].split("/")[1], p["paper"].split("/")[0])].site_context(it["unit"])))
             return out
 
         def project(n_new, n_all):
@@ -244,8 +244,20 @@ def run(keys, runs):
             r.apply_words(wcmap)
 
         # ---- stages 4-6 and the ledger, per read
+        phase = "stage 4 (writing)"
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(lambda r: r.write_records(), readers.values()))
+        phase = "widening"
+        spent = lambda: mpass.cost() + sum(r.m.cost() for r in readers.values())
+        before = spent()
+        wide = staged_3d.widen(list(readers.values()), mpass, L, NS, core, adopt_all, state=D / "widen_state.json")
+        wide["probe_ok"], wide["probe_out"] = L.check("import Organum\n" + "".join(f"import Reading.{x}\n" for x in L.own))
+        wide["cost_usd"] = round(spent() - before, 4)
+        (D / "widen.json").write_text(json.dumps(wide, indent=1, ensure_ascii=False) + "\n")
+        if not wide["probe_ok"]:
+            sys.exit("PROBE FAILED after widening: " + wide["probe_out"][:600])
         phase = "stages 4-6"
-        finish_all(readers)
+        finish_all(readers, written=True)
         phase = "done"
     except llm.UsageLimit as e:
         pause(phase, keys, runs, str(e))
@@ -259,9 +271,9 @@ def run(keys, runs):
         shutil.rmtree(D / "work", ignore_errors=True)
 
 
-def finish_all(readers):
+def finish_all(readers, written=False):
     def finish(r):
-        r.stage4()
+        r.build_records() if written else r.stage4()
         r.stage5()
         (OUT / f"read_{r.run}").mkdir(parents=True, exist_ok=True)       # checkpoint before the judge (Sonnet, the costly part)
         (OUT / f"read_{r.run}" / f"{r.key}.before_judge.json").write_text(json.dumps(r.result(), indent=1, ensure_ascii=False) + "\n")

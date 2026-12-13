@@ -18,6 +18,36 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "experiments" / "MAT-READ-1d"))
 import merge  # noqa: E402  (spans/decls of a Lean file; written in MAT-READ-1d)
 
+MEMBERS_CAP = 200
+
+
+def members(body: str, kind: str, cap: int = MEMBERS_CAP) -> str:
+    """The fields of a structure (or class) as `name : type`, or the constructors of an inductive, from the declaration's text,
+    in one line of at most `cap` characters; "" for anything else."""
+    if kind not in ("structure", "class", "inductive"):
+        return ""
+    code = re.sub(r"--[^\n]*", "", re.sub(r"/-.*?-/", "", body, flags=re.S))       # without comments
+    code = re.split(r"^\s*deriving\b|\bderiving\b", code, flags=re.M)[0]
+    if kind == "inductive":
+        parts = code.split("|")[1:]
+        names = [" ".join(p.split()) for p in parts]
+        label = "constructors: "
+    else:
+        m = re.search(r"\bwhere\b", code)
+        names = []
+        for line in (code[m.end():] if m else "").splitlines():
+            f = re.match(r"\s+\(?([^\s:(){}]+(?:\s+[^\s:(){}]+)*)\s*:(?!=)\s*(.+?)\)?\s*(?::=.*)?$", line)
+            if f:
+                names.append(f"{f.group(1)} : {' '.join(f.group(2).split())}")
+        ext = re.search(r"\bextends\s+(.+?)\s+where\b", code, flags=re.S)
+        if ext:
+            names.insert(0, "extends " + " ".join(ext.group(1).split()))
+        label = "fields: "
+    if not names:
+        return "no " + label.split(":")[0]
+    out = label + "; ".join(names)
+    return out if len(out) <= cap else out[:cap - 2] + " …"
+
 
 class Work:
     def __init__(self, frozen: Path, work: Path, package: Path = ROOT):
@@ -73,23 +103,27 @@ class Work:
         return p.returncode == 0, (p.stdout + p.stderr).replace(str(f), "Check.lean")
 
     # -- what the model sees
-    def index_lines(self) -> str:
-        """module | name | kind [fills slot] | type | one-line doc, for every word of the frozen library and this arm's files."""
+    def index_lines(self, members: bool = False) -> str:
+        """module | name | kind [fills slot] | type | one-line doc, for every word of the frozen library and this arm's files;
+        with `members`, the word's fields or constructors after it."""
         rows = []
         for e in self.entries:
-            rows += self._rows(e["module"], (e.get("slots") or {}))
+            rows += self._rows(e["module"], (e.get("slots") or {}), members)
         for m in self.own:
-            rows += self._rows(m, {})
+            rows += self._rows(m, {}, members)
         return "\n".join(rows)
 
-    def _rows(self, module, slots):
+    def _rows(self, module, slots, with_members=False):
         out = []
-        for d in merge.spans(self.text(module)):
+        text = self.text(module)
+        lines = text.splitlines()
+        for d in merge.spans(text):
             if d["kind"] in ("theorem", "lemma") or re.search(r"\bObs\b|SourceEntry", d["sig"]):
                 continue
             sig = d["sig"] if d["kind"] not in ("structure", "inductive", "class") else "Type"
             slot = slots.get(d["name"])
-            out.append(f"Reading.{module} | {d['name']} | {d['kind']}{f' [fills {slot}]' if slot else ''} | {sig} | {d['doc']}")
+            mem = members("\n".join(lines[d["start"]:d["end"]]), d["kind"]) if with_members else ""
+            out.append(f"Reading.{module} | {d['name']} | {d['kind']}{f' [fills {slot}]' if slot else ''} | {sig} | {d['doc']}" + (f" | {mem}" if mem else ""))
         return out
 
     def words(self) -> dict[str, dict]:

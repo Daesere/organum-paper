@@ -112,6 +112,7 @@ defines exactly the word `%(name)s` inside `namespace %(ns)s` (any helper type o
 fields or constructors as the descriptions say, its slot instance (slot: %(slot)s), and a doc comment saying in plain language what
 it is. Where the word is made of library words, use them (extend or wrap), do not redefine them. Write no observation records and
 no values for specific materials. Do not use `sorry`, `axiom` or `native_decide`.
+Other papers will reuse this word. Give it open fields (a name, formula or number) unless the concept is a closed set; list constructors only for a closed set.
 
 The word must serve ALL the use sites below. Papers described it differently; the descriptions are:
 %(descs)s
@@ -123,6 +124,11 @@ The core file that defines the observation record and the slot classes:
 <core>
 %(core)s
 </core>
+
+The library index below has one line per word: module | name | kind [fills slot] | type | documentation.
+<index>
+%(index)s
+</index>
 
 Library words these use sites mention (full Lean text; import their modules if you use them):
 <words>
@@ -147,6 +153,60 @@ If one of these means the same thing and can serve all the use sites, do not wri
 
 """
 SLOT_CLASS = {"subject": "Subject", "property": "Property", "conditions": "Conditions", "method": "ObsMethod"}
+
+
+def site_lines(sites, limit: int = 80) -> str:
+    """The use sites as the definer sees them. A site is (paper, item, quote, what, library words[, paragraph or table]); a paragraph
+    or table already shown under an earlier site is named, not repeated."""
+    out, shown = [], {}
+    for s in sites[:limit]:
+        line = f"- [{s[0]} {s[1]}] \"{s[2][:350]}\" -- {s[3]}"
+        ctx = s[5] if len(s) > 5 else ""
+        if ctx:
+            first = shown.setdefault(ctx, f"[{s[0]} {s[1]}]")
+            line += "\n  " + (ctx.replace("\n", "\n  ") if first == f"[{s[0]} {s[1]}]" else f"(paragraph or table as under {first})")
+        out.append(line)
+    text = "\n".join(out)
+    return text + (f"\n(and {len(sites) - limit} more use sites)" if len(sites) > limit else "")
+
+
+def define_word(m: llm.LLM, layer: libindex.Work, mod: str, lns: str, name: str, prompt: str, near=(), library=None) -> dict:
+    """One Sonnet definition call for the word `lns.name`, compiled as module `mod`, with <= MAX_ROUNDS repairs.
+    -> {ok, repairs, src | error}; with `near`, the reply may be `REUSE <word>` ({reuse, qname, module, src})."""
+    qn = f"{lns}.{name}"
+    res = {"ok": False, "repairs": 0}
+    msgs = [{"role": "user", "content": prompt}]
+    for rnd in range(MAX_ROUNDS + 1):
+        text = m.call("s3d", SONNET, None, msgs=msgs)
+        src = extract_lean(text)
+        word = reuse_answer(text) if near else None
+        if word in near:                          # the concept's proposals use the library word; no file is written
+            w = library.words[word]
+            res.update(ok=True, reuse=word, qname=word, module=w["module"], src=w["text"], repairs=rnd)
+            return res
+        if word:
+            msg = f"`{word}` is not one of the listed nearest words. Reply `REUSE <name>` with one of them, or write the file."
+        elif src is None:
+            msg = "no ```lean block in the reply"
+        elif re.search(r"\b(sorry|axiom|native_decide)\b", src):
+            msg = "forbidden word (sorry, axiom or native_decide)"
+        else:
+            res["src"] = src
+            ok, outp = layer.build(mod, src)
+            declared = {n for n, _ in libindex.merge.decls(src)}
+            stray = sorted(n for n in declared if n != qn and not n.startswith(qn + "."))
+            if ok and qn not in declared:
+                ok, outp = False, f"the file compiles but does not define `{qn}` (the word must be `{name}` inside `namespace {lns}`)"
+            elif ok and stray:
+                ok, outp = False, f"the file declares {stray[:6]} outside `{qn}`; helpers must be inside `namespace {qn}` (other files of `{lns}` are imported together with this one)"
+            if ok:
+                res.update(ok=True, repairs=rnd)
+                return res
+            msg = "The compiler reported:\n\n" + outp[:6000]
+        res["repairs"] = rnd
+        msgs = msgs + [{"role": "assistant", "content": text}, {"role": "user", "content": msg + "\n\nFix the file. Reply with the whole corrected file in one ```lean code block."}]
+    res["error"] = msg[:800]
+    return res
 
 
 def nearest_words(index, slot: str, query: str, n: int = NEAREST) -> list[str]:
@@ -571,6 +631,7 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         done |= {g["name"] for g in ready}
         left = [g for g in left if g not in ready]
     mods = {}
+    index = layer.index_lines(members=True)                                           # as it stands before this pass defines anything
     library = duplicates.Index([(x, layer.text(x)) for x in layer.modules()])          # as it stands before this pass defines anything
     saved.setdefault("done", {})
     if project is not None:
@@ -593,54 +654,21 @@ def group_and_define(proposals: list[dict], sites_of, m: llm.LLM, layer: libinde
         for pid in g["members"]:
             sites += sites_of(pid)
         descs = "\n".join(f"- ({byid[p]['paper']}, as {byid[p]['name']}) {byid[p]['description']}" for p in g["members"])
-        stext = "\n".join(f"- [{s[0]} {s[1]}] \"{s[2][:350]}\" -- {s[3]}" for s in sites[:80])
-        if len(sites) > 80:
-            stext += f"\n(and {len(sites) - 80} more use sites)"
+        stext = site_lines(sites)
         used = sorted({w for s in sites for w in s[4]})
         earlier = "\n\n".join(f"-- import Reading.{mods[d]['module']}\n{mods[d]['src']}" for d in g["deps"] if d in mods and mods[d].get("ok"))
         near = nearest_words(library, g["slot"], g["name"] + " " + " ".join(str(byid[p]["description"]) for p in g["members"]))
         listed = "\n".join(f"- {q}: {library.words[q]['doc'][:600] or '(no documentation)'}" for q in near)
         prompt = P3C % {"nearest": NEAR % listed if near else "", "or_reuse": ", or with the `REUSE` line only" if near else "",
-                        "name": g["name"], "ns": lns, "slot": g["slot"], "descs": descs, "sites": stext, "core": core,
+                        "name": g["name"], "ns": lns, "slot": g["slot"], "descs": descs, "sites": stext, "core": core, "index": index,
                         "words": layer.definitions(used, cap=24000), "earlier": earlier or "(none)"}
         mod = f"{lns}C{k}"
-        msgs = [{"role": "user", "content": prompt}]
         res = {"concept": g["name"], "module": mod, "qname": qn, "members": g["members"], "slot": g["slot"], "deps": g["deps"],
                "sites": len(sites), "ok": False, "repairs": 0, "nearest": near}
-        for rnd in range(MAX_ROUNDS + 1):
-            text = m.call("s3d", SONNET, None, msgs=msgs)
-            src = extract_lean(text)
-            word = reuse_answer(text) if near else None
-            if word in near:                          # the concept's proposals use the library word; no file is written
-                w = library.words[word]
-                res.update(ok=True, reuse=word, qname=word, module=w["module"], src=w["text"], repairs=rnd)
-                checkpoint(g, res)
-                print("REUSE", g["name"], "->", word, flush=True)
-                return res
-            if word:
-                msg = f"`{word}` is not one of the listed nearest words. Reply `REUSE <name>` with one of them, or write the file."
-            elif src is None:
-                msg = "no ```lean block in the reply"
-            elif re.search(r"\b(sorry|axiom|native_decide)\b", src):
-                msg = "forbidden word (sorry, axiom or native_decide)"
-            else:
-                res["src"] = src
-                ok, outp = layer.build(mod, src)
-                declared = {n for n, _ in libindex.merge.decls(src)}
-                stray = sorted(n for n in declared if n != qn and not n.startswith(qn + "."))
-                if ok and qn not in declared:
-                    ok, outp = False, f"the file compiles but does not define `{qn}` (the word must be `{g['name']}` inside `namespace {lns}`)"
-                elif ok and stray:
-                    ok, outp = False, f"the file declares {stray[:6]} outside `{qn}`; helpers must be inside `namespace {qn}` (other files of `{lns}` are imported together with this one)"
-                if ok:
-                    res.update(ok=True, repairs=rnd)
-                    checkpoint(g, res)
-                    return res
-                msg = "The compiler reported:\n\n" + outp[:6000]
-            res["repairs"] = rnd
-            msgs = msgs + [{"role": "assistant", "content": text}, {"role": "user", "content": msg + "\n\nFix the file. Reply with the whole corrected file in one ```lean code block."}]
-        res["error"] = msg[:800]
+        res.update(define_word(m, layer, mod, lns, g["name"], prompt, near, library))
         checkpoint(g, res)
+        if res.get("reuse"):
+            print("REUSE", g["name"], "->", res["reuse"], flush=True)
         return res
 
     def checkpoint(g, res):

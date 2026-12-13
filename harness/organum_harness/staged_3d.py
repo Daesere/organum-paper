@@ -28,6 +28,7 @@ from .llm import HAIKU, SONNET
 from .staged import MAX_ROUNDS, lean_name, num_parts, value_sig
 
 KEPT = ("record", "condition of record")
+SITE_CAP = 1500                # characters of a use site's paragraph or table shown to the definer
 # Lean processes at once, over all reads of the round (each loads Mathlib): ORG3D_JOBS, default 4
 _JOBS = threading.BoundedSemaphore(int(os.environ.get("ORG3D_JOBS", "4")))
 
@@ -135,6 +136,113 @@ messages. Reply with the corrected objects in the same JSON format, only for the
 give the number "status": "no compile" and say why in `why`.
 
 %s"""
+
+
+# ------------------------------------------------------------------------------------------------ widening (MAT-READ-3l)
+_GENERIC = {"Subject", "Property", "Conditions", "Method"}
+
+
+def why_word(why: str, words: dict) -> tuple | None:
+    """(slot, word) of the number's own slot word that the writer's `why` names first (its full name, or its last component), else None."""
+    best = None
+    for slot in ("subject", "property", "conditions", "method"):
+        w = words.get(slot)
+        if not isinstance(w, str) or w == "PUnit" or w.startswith("@"):
+            continue
+        short = w.split(".")[-1]
+        pat = re.escape(w) + r"(?![\w'])" + ("" if short in _GENERIC else r"|(?<![\w.'])" + re.escape(short) + r"(?![\w'])")
+        m = re.search(pat, why or "")
+        if m and (best is None or m.start() < best[0]):
+            best = (m.start(), slot, w)
+    return best[1:] if best else None
+
+
+WIDEN = ("Define a widened word of `%(word)s` (the %(slot)s slot): a new name, the same slot; build it on `%(word)s` where it can be. "
+         "Its records could not be written; the writer said why:\n%(whys)s")
+
+
+def writer_gave_up(it) -> bool:
+    return it["status"] is None and (it.get("s4") or {}).get("status") == "word not definable"
+
+
+def widen(readers, m: llm.LLM, layer: libindex.Work, lns: str, core: str, adopt, workers: int = 6, state=None) -> dict:
+    """Once per run, after the records are written and before they are compiled: the numbers the writer gave up as "word not
+    definable" with a `why` naming one of their words are grouped by word; one definer call per word defines a widened word; those
+    numbers are written once more with it. `readers`: all reads of the run; `adopt(reader, layer)` links the new files."""
+    log = {"writer_gave_up": 0, "no_word_named": [], "words": []}
+    groups: dict[str, dict] = {}
+    for r in readers:
+        for it in r.items4:
+            if not writer_gave_up(it):
+                continue
+            log["writer_gave_up"] += 1
+            why = str(it["s4"].get("why") or "")
+            hit = why_word(why, it["s2"].get("words") or {})
+            if not hit:
+                log["no_word_named"].append({"read": f"{r.key}/{r.run}", "item": it["id"], "why": why})
+                continue
+            g = groups.setdefault(hit[1], {"slot": hit[0], "sites": []})
+            g["sites"].append((r, it, hit[0], why))
+    if not groups:
+        return log
+    saved = json.loads(state.read_text()) if state is not None and state.exists() else {}
+    index, table = layer.index_lines(members=True), readers[0]
+    for r in readers:
+        adopt(r, layer)
+    table._defs = None
+    taken = {q.split(".")[-1] for q in layer.words()}
+    jobs = []
+    for k, (word, g) in enumerate(sorted(groups.items()), 1):
+        name, n = word.split(".")[-1] + "Wide", 1
+        while name in taken:
+            n += 1; name = word.split(".")[-1] + f"Wide{n}"
+        taken.add(name)
+        jobs.append((k, word, g, name, table.defs_text([word], cap=24000)))
+    lock = threading.Lock()
+
+    def one(job):
+        k, word, g, name, text = job
+        mod = f"{lns}W{k}"
+        res = {"word": word, "slot": g["slot"], "new": f"{lns}.{name}", "module": mod, "numbers": [f"{r.key}/{r.run} {it['id']}" for r, it, _, _ in g["sites"]]}
+        old = saved.get(word)
+        if old and old.get("ok") and old.get("new") == res["new"] and layer.build(mod, old["src"])[0]:
+            return old
+        sites = [(f"{r.key}/{r.run}", it["id"], it["quote"], it["what"], [], r.site_context(it["unit"])) for r, it, _, _ in g["sites"]]
+        whys = "\n".join(f"- [{r.key}/{r.run} {it['id']}] {why}" for r, it, _, why in g["sites"][:80])
+        prompt = staged_new.P3C % {"nearest": "", "or_reuse": "", "name": name, "ns": lns, "slot": g["slot"], "core": core, "index": index,
+                                   "descs": WIDEN % {"word": word, "slot": g["slot"], "whys": whys}, "sites": staged_new.site_lines(sites),
+                                   "words": text, "earlier": "(none)"}
+        res.update(staged_new.define_word(m, layer, mod, lns, name, prompt))
+        if state is not None:
+            with lock:
+                saved[word] = res
+                state.write_text(json.dumps(saved, ensure_ascii=False))
+        print("WIDEN", word, "->", res["new"] if res["ok"] else "did not compile", f"({len(g['sites'])} numbers)", flush=True)
+        return res
+
+    with ThreadPoolExecutor(workers) as ex:
+        log["words"] = list(ex.map(one, jobs))
+    newof = {x["word"]: x["new"] for x in log["words"] if x["ok"]}
+    again = collections.defaultdict(set)
+    for word, g in groups.items():
+        for r, it, slot, why in g["sites"]:
+            if word not in newof:
+                continue
+            it["s4_first"] = dict(it.pop("s4"), why=why)
+            it["widened"] = {"slot": slot, "old": word, "new": newof[word]}
+            it["s2"]["words"][slot] = newof[word]
+            again[id(r)].add(it["id"])
+    for r in readers:
+        adopt(r, layer)
+        r._defs = None
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(lambda r: r.write_records(only=again[id(r)]), [r for r in readers if again[id(r)]]))
+    for word, g in groups.items():            # a number the rewrite left out keeps the writer's first answer
+        for r, it, slot, _ in g["sites"]:
+            if "s4_first" in it and "s4" not in it:
+                it["s4"] = it["s4_first"]
+                it.pop("omitted", None)
+    return log
 
 
 # ORG3D_DEFS=old: the ablation arm, definitions shown as in a98e720 (the named words only, no helper types, no full-name header)
@@ -269,6 +377,34 @@ class Reader3d(staged_3c.Reader3c):
                 ctx += "\n    (the parser found no header row for this table)"
         return ctx
 
+    def site_context(self, uid: str, cap: int = SITE_CAP) -> str:
+        """The paragraph, or the table (caption, header, rows), of a use site, at most `cap` characters; a longer one is cut to the
+        part around the site's own sentence or row."""
+        u = self.units.get(uid)
+        if not u:
+            return ""
+        if u["kind"] == "row":
+            t = next(t for t in self.parsed["tables"] if t["id"] == u["table"])
+            head = f"table {t['label']}: {(t.get('caption') or '')[:300]}\nheader: {self.units[t['rows'][0]]['text']}"[:cap]
+            parts, own = [self.units[r]["text"] for r in t["rows"][1:]], max(0, t["rows"].index(u["id"]) - 1)
+            join = "\n"
+        else:
+            head = "paragraph:"
+            sib = [x for x in self.parsed["units"] if x["kind"] == "sentence" and u.get("par") and x.get("par") == u["par"]] or [u]
+            parts, own = [x["text"] for x in sib], next(i for i, x in enumerate(sib) if x["id"] == u["id"])
+            join = " "
+        lo = hi = own
+        size = len(head) + 1 + (len(parts[own]) if parts else 0)
+        while parts and (lo > 0 or hi < len(parts) - 1):              # grow both ways while the next part fits
+            grown = False
+            if lo > 0 and size + len(parts[lo - 1]) + 1 <= cap:
+                lo -= 1; size += len(parts[lo]) + 1; grown = True
+            if hi < len(parts) - 1 and size + len(parts[hi + 1]) + 1 <= cap:
+                hi += 1; size += len(parts[hi]) + 1; grown = True
+            if not grown:
+                break
+        return (head + "\n" + join.join(parts[lo:hi + 1]))[:cap]
+
     def number_line(self, it) -> str:
         v = it["values"][0]
         where = f" (cell {it['cells'][0]})" if it["cells"] else ""
@@ -295,7 +431,7 @@ class Reader3d(staged_3c.Reader3c):
 
     # ------------------------------------------------------------------------------------------------ stage 2
     def stage2(self):
-        idx = self.work.index_lines()
+        idx = self.work.index_lines(members=True)
         live = [it for it in self.items if it["kind"] == "data" and it["status"] is None]
         seen_new: dict[str, dict] = {}
         for rnd in range(2):
@@ -527,7 +663,12 @@ class Reader3d(staged_3c.Reader3c):
         return (f"  {it['id']}: \"{it['values'][0]['text']}\" -- {it['what']}\n    words: subject {w.get('subject')}; property {w.get('property')}; "
                 f"conditions {w.get('conditions')}; method {w.get('method')}; unit word {it.get('unit_word')}{q}")
 
-    def stage4(self, only=None):
+    def stage4(self):
+        self.write_records()
+        self.build_records()
+
+    def write_records(self, only=None):
+        """The model's records, not yet compiled. `only`: ids of numbers to write again (after widening)."""
         cand = [it for it in self.items if it["kind"] == "data" and it["status"] is None and "s2" in it and not it.get("condition_of")
                 and (only is None or it["id"] in only)]
         for it in cand:
@@ -548,8 +689,8 @@ class Reader3d(staged_3c.Reader3c):
         for it in cand:
             if "s4" not in it:
                 it["omitted"] = "stage 4"
-        self.items4 = cand
-        self.build_records()
+        if only is None:
+            self.items4 = cand
 
     def make_record(self, it, r, n):
         if not isinstance(r, dict) or not isinstance(r.get("types"), dict) or not it["values"]:
