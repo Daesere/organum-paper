@@ -4,4 +4,4 @@ Source: github.com/wenkaining/Bandgap-Extraction-Comparison at 0478a987a7fdbb268
 
 Overlap with our corpus (arXiv ids and DOIs found in this repo and in the mat-read paper and source folders): none.
 
-**The dev draw (seed 0, 5 papers with gaps and 5 without) is not made.** Which papers have gaps is only in the hand-labelled files (`manual_pub.xlsx`, `manual_arxiv.xlsx`), and no gold file has been opened.
+Dev set (MAT-READ-4b, approved by Thomas): [ning_dev.tsv](ning_dev.tsv), 5 papers with a gap and 5 without, seed 0, drawn by [ning_draw.py](ning_draw.py) from the arXiv annotation. The file lists the 10 ids without saying which group each is in. The other 190 papers' gold stays unopened.
