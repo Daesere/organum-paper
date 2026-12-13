@@ -42,7 +42,7 @@ Imputed $ for the whole run: 4.91 in 3k, **24.48** in 3l. Shared calls were 19.9
 
 Mostly not from widening. The writer gave up on 49 numbers in 3l before widening, against 169 in 3k. `W3c.BenchmarkConditions`, which stage 2 chose for 86 and 40 numbers of 2104.10991 in 3k, was chosen for none in 3l, where the index line shows its two required fields.
 
-Widening: 16 words, all compiled with no repair. 40 numbers were rewritten and 14 ended kept; 9 were still "word not definable", and the other 17 failed the check. 9 of the 49 whys named none of the number's words and were left alone (8 of them say "the method word needs the number of the cited reference").
+Widening: 16 words, all compiled with no repair. 40 numbers were rewritten and 14 ended kept; 9 were still "word not definable", and the other 17 failed the check. 9 of the 49 whys named none of the number's words and were left alone (5 of them say "the method word needs the number of the cited reference").
 
 ## Why translation fell
 
