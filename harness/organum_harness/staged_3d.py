@@ -65,7 +65,7 @@ The property is the quantity the number is, as the paper reports it: what was me
 Give the unit: an available unit word below when it is exactly the unit the text states
 for this number (in the sentence, or the table header or caption), else "new:<CamelCaseName>" with its `symbol` as written; a number
 takes Dimensionless only when the text says it is a ratio, count or other pure number; if no unit is stated anywhere, give unit
-"unstated". %s
+"unstated".
 
 Unit words (name | symbols):
 %s
@@ -80,6 +80,7 @@ Reply with one JSON list in a single ```json block, one object per number, every
  "what": "<short plain description of what the number is>", "words": {"subject": "...", "property": "...", "conditions": "...", "method": "..."},
  "unit": "<unit word or new:Name>", "symbol": "<unit as written, empty for a pure number>",
  "new": [{"name": "...", "slot": "...", "description": "...", "depends_on": []}], "alternatives": []}
+""" + llm.CUT + """%s
 
 <index>
 %s
@@ -112,8 +113,7 @@ The paper's methods section (first part):
 <methods>
 %s
 </methods>
-
-Definitions of the words in use (Lean):
+""" + llm.CUT + """Definitions of the words in use (Lean):
 <definitions>
 %s
 </definitions>
@@ -331,6 +331,12 @@ class Reader3d(staged_3c.Reader3c):
     """One read of one paper. `labels`: {candidate id: {"label", "votes"}} from 3c's read of the same run."""
 
     members = True          # stage 2's index lines show each word's fields or constructors (False: 3k's lines, for MAT-READ-3m)
+    # MAT-READ-3r: with index_n, a call shows only the union of the index_n index lines nearest each of its numbers in each slot,
+    # and takes numbers while the prompt stays under batch_tokens (estimated) and batch_items; None: the whole index, 40 numbers
+    index_n: int | None = None
+    batch_tokens: int | None = None
+    batch_items = 40
+    CHARS_PER_TOKEN = 3.0
 
     def __init__(self, key, text, model, work, *, tag, run, known: dict, labels: dict, latex: dict | None = None):
         """`latex`: latexparse's parsed paper (MAT-READ-3p), read in place of the PDF text; None keeps the PDF path."""
@@ -455,18 +461,66 @@ class Reader3d(staged_3c.Reader3c):
         return out
 
     # ------------------------------------------------------------------------------------------------ stage 2
+    def slot_query(self, it, slot: str) -> str:
+        """What a number's index lines are chosen by, before stage 2 has described it: its cell name, its sentence or row, the
+        table caption; for the method slot the methods section too."""
+        u = self.units[it["unit"]]
+        parts = [self.table_name(it), it["quote"], self._caption_of(it["unit"])]
+        if u["kind"] != "row" and u.get("par"):
+            parts.append(self.site_context(it["unit"], cap=600))
+        if slot == "method":
+            parts.append(self.methods)
+        return " ".join(parts)
+
+    def index_for(self, items, idx: str) -> str:
+        """The index shown to one stage-2 call: the whole of `idx`, or with index_n the union of the numbers' nearest lines, in the
+        index's own order (3m's similarity; a slot's words bring the helper types their definitions use, inside the same index_n)."""
+        if not self.index_n:
+            return idx
+        if getattr(self, "_library", None) is None:
+            self._library = duplicates.Index([(x, self.work.text(x)) for x in self.work.modules()])
+            self._near: dict[tuple, str] = {}
+        keep = set()
+        for it in items:
+            for slot in ("subject", "property", "conditions", "method"):
+                key = (slot, self.slot_query(it, slot))
+                if key not in self._near:
+                    self._near[key] = staged_new.nearest_index(idx, self._library, slot, key[1], n=self.index_n)
+                keep.update(self._near[key].splitlines())
+        return "\n".join(x for x in idx.splitlines() if x in keep)
+
+    def stage2_prompt(self, extra: str, b: list, idx: str) -> str:
+        blk = "\n\n".join(f"[{uid}] {self.unit_context(uid)}\n" + self._caption_of(uid) + "numbers:\n" + "\n".join(self.number_line(it) for it in its)
+                          for uid, its in self.blocks(b))
+        return P2D % (self.unit_block(), self.methods or "(none found)", extra, self.index_for(b, idx), blk)
+
+    def next_batch(self, pending: list, extra: str, idx: str) -> list:
+        """The next numbers for one stage-2 call, whole sentences or rows where they fit."""
+        if not self.batch_tokens:
+            return self.batches(pending, size=self.batch_items)[0]
+        out: list = []
+        for _, its in self.blocks(pending):
+            for k in range(0, len(its), self.batch_items):
+                part = its[k:k + self.batch_items]
+                full = len(out) + len(part) > self.batch_items or len(self.stage2_prompt(extra, out + part, idx)) > self.batch_tokens * self.CHARS_PER_TOKEN
+                if out and full:
+                    return out
+                out += part
+        return out
+
     def stage2(self):
         idx = self.work.index_lines(members=self.members)
         live = [it for it in self.items if it["kind"] == "data" and it["status"] is None]
         seen_new: dict[str, dict] = {}
         for rnd in range(2):
             pending = [it for it in live if "s2" not in it]
-            for b in self.batches(pending):
+            while pending:
                 extra = ("\nNew words proposed so far for this paper (reuse these names instead of proposing the same thing again): "
                          + "; ".join(f"{n['name']} ({n['slot']}): {n['description']}"[:160] for n in seen_new.values())) if seen_new else ""
-                blk = "\n\n".join(f"[{uid}] {self.unit_context(uid)}\n" + self._caption_of(uid) + "numbers:\n" + "\n".join(self.number_line(it) for it in its)
-                                  for uid, its in self.blocks(b))
-                out = self.m.json("s2", HAIKU, P2D % (extra, self.unit_block(), self.methods or "(none found)", idx, blk))
+                b = self.next_batch(pending, extra, idx)
+                taken = {id(it) for it in b}
+                pending = [it for it in pending if id(it) not in taken]
+                out = self.m.json("s2", HAIKU, self.stage2_prompt(extra, b, idx))
                 by = {it["id"]: it for it in b}
                 for o in (out if isinstance(out, list) else []):
                     if not isinstance(o, dict) or o.get("item") not in by:
@@ -806,7 +860,7 @@ class Reader3d(staged_3c.Reader3c):
                               + "\n".join(re.findall(r"error[^\n]*(?:\n(?!\S+\.lean:)[^\n]*){0,4}", out))[:1500] for it, r, out in failing)
             fused = sorted({w for it, _, _ in failing for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"}
                            | {t for it, r, _ in failing for t in r["types"].values()})
-            out2 = self.m.json("s4", self.model45, P4D_FIX_OLD % fix if old_defs() else P4D_FIX % (self.defs_text(fused), fix))
+            out2 = self.m.json("s4fix", self.model45, P4D_FIX_OLD % fix if old_defs() else P4D_FIX % (self.defs_text(fused), fix))
             fixed = {}
             for o in (out2 if isinstance(out2, list) else []):
                 if isinstance(o, dict) and o.get("item") in {it["id"] for it, _, _ in failing}:

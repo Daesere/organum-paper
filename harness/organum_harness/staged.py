@@ -161,8 +161,6 @@ the corrected objects, in the same JSON format and only for these items; if a re
 
 P5 = """You are writing one claim of a paper as a Lean statement about the paper's records, and trying to prove or disprove it.
 
-Claim (item %s, from the sentence "%s"): %s
-
 The paper's records are `Organum.Obs` definitions in the module imported below; `r.value.v : Int` is a record's value (an
 integer count of its unit, so only compare records of the same unit and property family; values written with the same number of decimals are
 comparable directly). The records:
@@ -181,7 +179,8 @@ records to be stated over, or is not a claim about values, instead reply with th
 `native_decide`. Open the namespace of nothing: write names in full.
 
 Lean text of the imports' definitions you may need:
-%s"""
+%s
+""" + llm.CUT + """Claim (item %s, from the sentence "%s"): %s"""
 
 P6A = """Below are observation records of a paper, each as Lean fields. For each, write ONE plain English sentence that says what
 the record states: what it is about, which quantity, under what conditions and by what method, and the value with its unit.
@@ -673,7 +672,7 @@ class Reader:
         base = "import Organum\n" + "".join(l + "\n" for l in dict.fromkeys((self.work.imports_for(listing) + imports).splitlines()))
 
         def one(it):
-            prompt = P5 % (it["id"], it["quote"], it["what"], listing, imports)
+            prompt = P5 % (listing, imports, it["id"], it["quote"], it["what"])
             msgs = [{"role": "user", "content": prompt}]
             for rnd in range(MAX_ROUNDS + 1):
                 text = self.m.call("s5", self.model45, None, msgs=msgs)
@@ -713,8 +712,9 @@ class Reader:
                 msgs = msgs + [{"role": "assistant", "content": text}, {"role": "user", "content": msg + "\n\nFix the file. Reply with the whole corrected file in one ```lean code block."}]
             return {"item": it["id"], "outcome": None, "reason": "no compile after 3 rounds", "rounds": MAX_ROUNDS}
 
+        first = one(claims[0])                  # alone, so that the calls after it find the records in the cache
         with ThreadPoolExecutor(4) as ex:
-            self.claims = list(ex.map(one, claims))
+            self.claims = [first] + list(ex.map(one, claims[1:]))
         by = {it["id"]: it for it in claims}
         for c in self.claims:
             if c.get("reason"):

@@ -73,7 +73,7 @@ class FakeLLM(llm.LLM):
                                 "unit": "Organum.Materials.U.eV" if txt != "0.82" else "new:WattPerMeterKelvin", "symbol": "W/mK",
                                 "new": [{"name": "BandGapX", "slot": "property", "description": "a band gap", "depends_on": []}]})
             return "```json\n" + json.dumps(out) + "\n```"
-        if stage == "s4":
+        if stage in ("s4", "s4fix"):
             if "did not compile" in p0:
                 ids = re.findall(r"^  (\S+\.v\d+): ", p0, re.M)
                 return "```json\n" + json.dumps([{"item": i, "status": "ok", "types": {"S": "Lib.Mat", "P": "W3n.BandGapX", "C": "Lib.Cond", "M": "Lib.Calc"},
@@ -137,7 +137,7 @@ def _round(tmp_path, new):
     assert st["T1r3c3.v1"] == "record"                                            # failed once, repaired; others not removed
     assert st["T1r2c3.v1"] == "no compile after repair"
     main = [p for s_, p in fl.prompts if s_ == "s4" and "did not compile" not in p.split("\n", 1)[0]]
-    fix = [p for s_, p in fl.prompts if s_ == "s4" and "did not compile" in p.split("\n", 1)[0]]
+    fix = [p for s_, p in fl.prompts if s_ == "s4fix" and "did not compile" in p.split("\n", 1)[0]]
     assert main and fix
     if new:                                                   # full-name headers in the main prompt, definitions in the repair prompt
         assert all("write it in full as" in p for p in main) and all("<definitions>" in p for p in fix)
@@ -334,3 +334,54 @@ def test_unstated_unit_is_not_written_and_dimensionless_is_a_pure_number(tmp_pat
     r.stage4(); r.stage5(); r.stage6()
     led = r.ledger()
     assert led["closes"] and led["numbers_by_status"][staged_3d.NO_UNIT] == 1
+
+
+class IndexWork(FakeWork):
+    """A library of 30 property words and 30 method words, as index lines and as Lean text."""
+    NAMES = {"Property": [f"Lib.P{i}" for i in range(30)], "ObsMethod": [f"Lib.M{i}" for i in range(30)]}
+    DOCS = {"Lib.P7": "band gap of a monolayer", "Lib.M3": "plane wave calculation"}
+
+    def modules(self): return ["Lib"]
+
+    def text(self, m):
+        return "namespace Lib\n" + "".join(
+            f"/-- {self.DOCS.get(q, 'unrelated thing')} -/\nstructure {q[4:]} where\ninstance : Organum.{cls} {q[4:]} := ⟨⟩\n\n"
+            for cls, qs in self.NAMES.items() for q in qs) + "end Lib\n"
+
+    def index_lines(self, members=False):
+        return "\n".join(f"Reading.Lib | {q} | structure | Type | {self.DOCS.get(q, 'unrelated thing')}" for qs in self.NAMES.values() for q in qs)
+
+
+def numbered(r, n):
+    return [{"id": f"S1.v{i}", "unit": r.parsed["units"][0]["id"], "quote": "the monolayer band gap from a plane wave calculation", "cells": [],
+             "values": [{"text": str(i)}], "kind": "data", "status": None} for i in range(1, n + 1)]
+
+
+def reader_with_index(tmp_path):
+    return staged_3d.Reader3d("2104.10991", TEXT, FakeLLM(), IndexWork(tmp_path), tag="S3dr1", run="r1", known=dict(KNOWN), labels={})
+
+
+def test_index_keeps_the_nearest_lines_per_slot(tmp_path):
+    r = reader_with_index(tmp_path)
+    idx = r.work.index_lines()
+    assert r.index_for(numbered(r, 2), idx) == idx                     # index_n None: the whole index, as before
+    r.index_n = 3
+    shown = r.index_for(numbered(r, 2), idx).splitlines()
+    assert len(shown) == 6 and any("| Lib.P7 |" in x for x in shown) and any("| Lib.M3 |" in x for x in shown)
+    assert shown == [x for x in idx.splitlines() if x in shown]        # the index's own order
+
+
+def test_batches_stop_at_the_item_and_token_caps(tmp_path):
+    r = reader_with_index(tmp_path)
+    idx = r.work.index_lines()
+    r.batch_tokens, r.batch_items = 30000, 5
+    assert len(r.next_batch(numbered(r, 12), "", idx)) == 5
+    r.batch_tokens = 1                                                  # nothing fits: still one part, never an empty call
+    assert len(r.next_batch(numbered(r, 12), "", idx)) == 5
+
+
+def test_stage2_prompt_has_the_constant_part_first(tmp_path):
+    r = reader_with_index(tmp_path)
+    head, tail = r.stage2_prompt("\nNew words proposed: X", numbered(r, 1), r.work.index_lines()).split(llm.CUT)
+    assert "Unit words" in head and "<methods>" in head and "<numbers>" not in head and "Lib.P7" not in head
+    assert tail.startswith("\nNew words proposed: X") and "Lib.P7" in tail and "S1.v1" in tail

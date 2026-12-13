@@ -17,6 +17,7 @@ n = len(open(rec).read().splitlines()) if os.path.exists(rec) else 0
 prompt = sys.stdin.read()
 with open(rec, "a") as f:
     f.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "listing": os.listdir("."), "prompt": prompt,
+                        "system_file": open(sys.argv[sys.argv.index("--system-prompt-file") + 1]).read() if "--system-prompt-file" in sys.argv else None,
                         "has_key": [k for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN") if k in os.environ]}) + "\n")
 mode = os.environ.get("FAKE_MODE", "ok")
 usage = {"input_tokens": 100, "output_tokens": 50, "cache_creation_input_tokens": 10, "cache_read_input_tokens": 20}
@@ -137,3 +138,22 @@ def test_run3d_pause_writes_status_and_resume(tmp_path, monkeypatch):
     st, rs = (mod.OUT / "STATUS.md").read_text(), (mod.OUT / "RESUME.md").read_text()
     assert "phase: stage2" in st and "read_r1/2104.10991.json" in st and "route: sub" in st
     assert "ORG_ROUTE=sub ORG3D_RESUME=1" in rs and "run 2104.10991 r1,r2" in rs
+
+
+def test_constant_part_goes_to_the_system_prompt(fake, tmp_path, monkeypatch):
+    monkeypatch.setattr(llm, "CALL_LOG", {"path": str(tmp_path / "calls.jsonl")})
+    m = llm.LLM(None, route="sub")
+    m.call("s2", llm.HAIKU, "rules" + llm.CUT + "item 1")
+    (rec,) = fake()
+    assert rec["system_file"] == llm.SUB_SYSTEM + "\n\nrules" and rec["prompt"] == "item 1"
+    assert "--system-prompt" not in rec["argv"] and rec["listing"] == []
+    (line,) = (tmp_path / "calls.jsonl").read_text().splitlines()
+    assert json.loads(line)["cache_read_tokens"] == 20 and json.loads(line)["stage"] == "s2"
+
+
+def test_api_route_marks_the_constant_part():
+    msgs = [{"role": "user", "content": "rules" + llm.CUT + "item"}, {"role": "assistant", "content": "a"}]
+    first, second = llm.api_blocks(msgs)
+    assert first["content"][0] == {"type": "text", "text": "rules", "cache_control": {"type": "ephemeral"}}
+    assert first["content"][1]["text"] == "item" and second == msgs[1]
+    assert llm.api_blocks([{"role": "user", "content": "plain"}]) == [{"role": "user", "content": "plain"}]

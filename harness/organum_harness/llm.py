@@ -35,10 +35,15 @@ LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?res
 STOP = threading.Event()          # set by the first UsageLimit: every later sub call raises at once, no further spawn
 SUB_LOG = {"path": None, "logged": False}       # the exact command line is written once per process (and appended to path)
 SUB_SYSTEM = "Answer the user's message."       # the most minimal system prompt (replaces the CLI's default one)
+# MAT-READ-3r: a prompt is written "constant part CUT per-item part". The constant part goes where a later call can read it from
+# the cache: the system prompt on the sub route, its own cached block on the API route. One block holding both is never read back.
+CUT = "\x1e"
+CALL_LOG = {"path": None}       # when set, one JSON line of token counts per call
 FORBIDDEN_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 GUARD = {"limit": None, "spent": 0.0}
 _GLOCK = threading.Lock()
 KEYS = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens")
+API_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")      # the reply's names for KEYS
 
 
 def usd(model: str, u: dict) -> float:
@@ -65,9 +70,12 @@ class LLM:
             t["cache_write_tokens"] += u.get("cache_creation_input_tokens", 0) or 0
             t["cache_read_tokens"] += u.get("cache_read_input_tokens", 0) or 0
             t["calls"] += 1
+            if CALL_LOG["path"]:
+                with open(CALL_LOG["path"], "a") as f:
+                    f.write(json.dumps({"stage": stage, "model": model, **{k: u.get(k2, 0) or 0 for k, k2 in zip(KEYS, API_KEYS)}}) + "\n")
         if self.route == "sub":              # imputed subscription cost: in the tally, never in GUARD (API spend)
             return
-        c = usd(model, {k: u.get(k2, 0) or 0 for k, k2 in zip(KEYS, ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))})
+        c = usd(model, {k: u.get(k2, 0) or 0 for k, k2 in zip(KEYS, API_KEYS)})
         with _GLOCK:
             GUARD["spent"] += c
             if GUARD["limit"] is not None and GUARD["spent"] > GUARD["limit"]:
@@ -79,6 +87,7 @@ class LLM:
         msgs = msgs or [{"role": "user", "content": content}]
         if self.route == "sub":
             return self._call_sub(stage, model, msgs)
+        msgs = api_blocks(msgs)
         for attempt in range(2):
             with self.client.messages.stream(model=model, max_tokens=max_tokens or self.max_tokens, messages=msgs,
                                              cache_control={"type": "ephemeral"}) as st:
@@ -95,10 +104,16 @@ class LLM:
         no MCP. A reply cut at max_tokens is not detectable and not re-asked; max_tokens is not passed (the CLI has no flag)."""
         if STOP.is_set():
             raise UsageLimit("usage limit already reached in this run; no call made")
-        cmd = sub_command(model)
-        _log_command_once(cmd)
+        head, msgs = split_prompt(msgs)
         prompt = sub_prompt(msgs)
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as sd:
+            system = None
+            if head is not None:                        # a file outside the (empty) working dir: too long for an argument
+                system = os.path.join(sd, "system.txt")
+                with open(system, "w") as f:
+                    f.write(SUB_SYSTEM + "\n\n" + head)
+            cmd = sub_command(model, system)
+            _log_command_once(cmd)
             r = subprocess.run(cmd, input=prompt, cwd=d, env=self.sub_env, capture_output=True, text=True, timeout=1800)
         try:
             j = json.loads(r.stdout)
@@ -161,9 +176,26 @@ def claude_exe() -> str:
     return exe
 
 
-def sub_command(model: str) -> list:
+def split_prompt(msgs):
+    """(constant part or None, messages without it)."""
+    first = msgs[0]["content"]
+    if CUT not in first:
+        return None, msgs
+    head, tail = first.split(CUT, 1)
+    return head, [dict(msgs[0], content=tail)] + msgs[1:]
+
+
+def api_blocks(msgs):
+    head, rest = split_prompt(msgs)
+    if head is None:
+        return msgs
+    blocks = [{"type": "text", "text": head, "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": rest[0]["content"]}]
+    return [dict(rest[0], content=blocks)] + rest[1:]
+
+
+def sub_command(model: str, system_file: str | None = None) -> list:
     """Same flags as the strictverif form/routes.py call (no --bare: that bills the API key)."""
-    return [claude_exe(), "-p", "--model", model, "--tools", "", "--system-prompt", SUB_SYSTEM, "--output-format", "json",
+    return [claude_exe(), "-p", "--model", model, "--tools", "", *(["--system-prompt-file", system_file] if system_file else ["--system-prompt", SUB_SYSTEM]), "--output-format", "json",
             "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"]
 
 

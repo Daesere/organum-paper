@@ -106,7 +106,12 @@ An observation `Organum.Obs σ π γ μ u` has five slots: subject, property, co
 are typed by library classes: a type fills a slot because it has an instance (`instance : Organum.Subject T := ⟨⟩`, and
 likewise `Organum.Property`, `Organum.Conditions`, `Organum.ObsMethod`). A word is such a type, or a named value of one.
 
-Write ONE Lean file in a single ```lean code block that starts with `import Organum`, then `import Reading.<module>` for each
+The core file that defines the observation record and the slot classes:
+<core>
+%(core)s
+</core>
+
+""" + llm.CUT + """Write ONE Lean file in a single ```lean code block that starts with `import Organum`, then `import Reading.<module>` for each
 library module whose words you use and for each earlier new word it is built from (their modules are given below), and then
 defines exactly the word `%(name)s` inside `namespace %(ns)s` (any helper type or definition it needs goes inside `namespace %(ns)s.%(name)s`, so that no other name is declared in `%(ns)s`; other files declare words of the same namespace and all are imported together): a `structure` or `inductive` with `deriving DecidableEq, Repr`,
 fields or constructors as the descriptions say, its slot instance (slot: %(slot)s), and a doc comment saying in plain language what
@@ -119,11 +124,6 @@ The word must serve ALL the use sites below. Papers described it differently; th
 
 The use sites (paper, item, sentence or row, what the item states) where a paper's item uses this word:
 %(sites)s
-
-The core file that defines the observation record and the slot classes:
-<core>
-%(core)s
-</core>
 
 The library index below has one line per word: module | name | kind [fills slot] | type | documentation.
 <index>
