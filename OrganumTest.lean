@@ -5,3 +5,4 @@ Authors: Thomas Lewis
 -/
 import OrganumTest.Axioms
 import OrganumTest.Quantity
+import OrganumTest.Entity

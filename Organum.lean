@@ -13,6 +13,7 @@ import Organum.Core.Likelihood
 import Organum.Core.Band
 import Organum.Core.Quantity
 import Organum.Core.Conditions
+import Organum.Core.Entity
 import Organum.Materials.Units
 import Organum.Materials.Words
 
@@ -25,5 +26,6 @@ table, the error sum with the block lemma, the record of a draw, the finite cove
 for the split-conformal interval, the same theorem at any level and for any score, the likelihood
 statement an accepted band must have, the conformal band that is its first proved route,
 quantities in any unit with proved conversions, and the kinds of condition: numbers, labels and
-finite sets of labels.
+finite sets of labels; and the entities of a paper, the shapes a reported value can take and the
+kinds of relation between observations.
 -/
