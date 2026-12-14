@@ -1,6 +1,6 @@
 """MAT-READ-5b: the fill rules are in the prompt word for word, a paragraph naming two methods gives no block method, and the cut index
 is what both stage-2 prompts carry. No model call."""
-from organum_harness import staged_4c, staged_5b
+from organum_harness import staged_4b, staged_4c, staged_5b
 from test_staged_4b import META, block, item, reader
 
 TWO = "The SCAN gap is 1.1 eV and the MGGAC gap is 1.3 eV."
@@ -10,6 +10,7 @@ ONE = "The MGGAC gap is 1.3 eV."
 def arm(tmp_path, **on):
     r = reader(tmp_path)
     r.__class__ = staged_5b.Reader5b
+    r.trim = False
     for k, v in on.items():
         setattr(r, k, v)
     return r
@@ -40,6 +41,14 @@ def test_a_paragraph_naming_two_methods_sets_no_block_method(tmp_path):
     off = arm(tmp_path, own_method=False)
     off.paragraph = r.paragraph
     assert off.without_method(block("P1"))["method"] == META
+
+
+def test_the_defaults(tmp_path):
+    r = reader(tmp_path)
+    r.__class__ = staged_5b.Reader5b
+    assert r.trim and not r.cut and r.fill and r.own_method and r.s2_model == staged_5b.SONNET
+    assert staged_5b.ALTERNATIVES[0] not in r.head("IDX") and staged_4c.Reader4c.s2_model != staged_5b.SONNET
+    assert staged_4b.VOTES == 3
 
 
 def test_the_cut_index_is_in_both_prompts(tmp_path):

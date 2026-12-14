@@ -58,6 +58,20 @@ NEW = {
 }
 
 
+# MAT-READ-5e: accepted on Thomas's brief after 5d's reading (cond5d.md): the 7 "key wrong" answers, and both answers for
+# SpectralConditions and Arcudia2020.Conditions, on every band-gap table number
+FIELD = "W3c.RydbergStateEnergyVsField.FieldSpec"
+ALSO = {**{(P1, n): ["new"] for n in ("T4r8c5.v1", "T4r9c4.v1", "T4r6c5.v1", "T4r6c4.v1")},
+        **{(P2, n): [FIELD] for n in ("S464.v2", "S402.v4", "S465.v2")}}
+BAND_GAP = ["W3b.SpectralConditions", "Arcudia2020.Conditions"]
+
+
+def accept_5e(n: dict) -> dict:
+    more = ALSO.get((n["paper"], n["id"]), []) + (BAND_GAP if n["stratum"] == "band-gap table" else [])
+    acc = n["acceptable"]
+    return dict(n, acceptable=dict(acc, conditions=acc["conditions"] + [x for x in more if x not in acc["conditions"]]))
+
+
 def drawn() -> dict:
     """The pool in its seed-2 order, per paper."""
     pool: dict[str, list] = {}
@@ -98,6 +112,7 @@ def main():
         papers[k] = dict(old["papers"][k], blocks=blocks)
     numbers = [dict(n, set="old") for n in old["numbers"]]
     numbers += [{"paper": k, "id": n, "stratum": stratum(k, n), "set": "new", "acceptable": s} for (k, n), s in NEW.items()]
+    numbers = [accept_5e(n) for n in numbers]
     bench = dict(old, about="MAT-READ-5c: bench5a's 60 numbers and 20 with a stated condition. See bench5c.py.", numbers=numbers, papers=papers)
     res = resolver(data["words"], data["retired"])
     assert all(res(x) == x or x == "new" for n in numbers[60:] for s in n["acceptable"].values() for x in s)

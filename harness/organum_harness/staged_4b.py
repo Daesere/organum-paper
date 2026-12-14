@@ -129,6 +129,8 @@ def vote(samples: list[dict], base: str) -> tuple[list[dict], dict]:
 
 
 class Reader4b(staged_4a.Reader4a):
+    s2_model = HAIKU          # the model of the block samples and of the numbers call
+
     def numbers_text(self, b: list) -> str:
         parts = []
         for one in self.block_batches_of(b):
@@ -163,7 +165,7 @@ class Reader4b(staged_4a.Reader4a):
                     seen_new[n["name"]] = n
 
         def ask(prompt):
-            out = self.m.json("s2", HAIKU, prompt)
+            out = self.m.json("s2", self.s2_model, prompt)
             return out if isinstance(out, dict) else {}
 
         for rnd in range(2):

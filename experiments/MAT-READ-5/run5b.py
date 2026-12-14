@@ -38,6 +38,7 @@ def reader(arm, k, L, known, tag):
     work = libindex.Work(run3d.FROZEN, Path(os.environ["ORG3D_D"]) / tag / k)
     r = run3p.reader(k, "r1", work, BENCH["papers"][k]["stage1_labels"], known=known)
     run3d.adopt_all(r, L)
+    r.trim = False                                            # the reader's default since 5e; 5b-5d's arms set it themselves
     for name, on in switches.items():
         setattr(r, name, on)
     ids = {n["id"] for n in BENCH["numbers"] if n["paper"] == k}

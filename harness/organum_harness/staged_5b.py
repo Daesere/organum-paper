@@ -3,10 +3,12 @@ is left here is the index cut and 5d's trimmed reply.
 
  cut         the index of a call is the union of its numbers' nearest lines per slot (3r's `index_n`, 3j's similarity)
  trim        the reply is not asked for `alternatives` (counted in the log, read by no stage), for empty keys or for unlisted ones
-The model of stage 2 is set by the runner."""
+The block reader's defaults since MAT-READ-5e: the fill rules and the prose-method rule (Reader3d's), Sonnet for stage 2 with the
+whole index, the trimmed reply, and 4b's 3 voted block samples."""
 from __future__ import annotations
 
 from . import staged_4b, staged_4c
+from .llm import SONNET
 from .staged_3d import FILL, NAMED, methods_named  # noqa: F401
 
 ALTERNATIVES = (", and list the other fitting words in `alternatives`", ', "alternatives": []')     # in the head, in the reply shape
@@ -22,7 +24,8 @@ def without(text: str, part: str) -> str:
 
 class Reader5b(staged_4c.Reader4c):
     cut = False
-    trim = False
+    trim = True               # MAT-READ-5e
+    s2_model = SONNET         # MAT-READ-5e: stage 2 and the block decisions, on the whole index (5c's A3)
     NEAR = 40
 
     def near(self, b: list, idx: str) -> str:
