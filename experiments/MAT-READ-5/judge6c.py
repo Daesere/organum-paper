@@ -2,8 +2,10 @@
 
   python3 -u judge6c.py prep       code only: the sample and each record's judge input (6c/items.json)
   env -u ANTHROPIC_API_KEY ORG_ROUTE=sub python3 -u judge6c.py step2      judge the drawn numbers of 6a, compare with the bench key
-Step 2 ended below the brief's 85% bar, so steps 3-4 were not run and have no code here; PAIR_PROMPT is written and unused.
+  env -u ANTHROPIC_API_KEY ORG_ROUTE=sub python3 -u judge6c.py step4      the whole sample, and every differing R1/R2 word pair
+Step 2 ended below the brief's 85% bar; planted6c.py (step 2') replaced it and passed, and step 4 followed.
 Models are plain callers (llm.sub_command: no tools, empty temp dir). A saved call is never made again."""
+import collections
 import hashlib
 import json
 import os
@@ -13,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from pathlib import Path
 
 import compare6a
@@ -196,8 +199,9 @@ def prep():
     print("input chars", sum(len(v["text"]) for v in items.values()))
 
 
-def call(system: str, user: str) -> dict:
-    f = REPLIES / (hashlib.sha1((system + "\0" + user).encode()).hexdigest()[:20] + ".json")
+def call(system: str, user: str, run: str = "") -> dict:
+    """`run` names a separate asking of the same text: its reply is saved apart, so it is a fresh call."""
+    f = REPLIES / (hashlib.sha1(((run + "\0" if run else "") + system + "\0" + user).encode()).hexdigest()[:20] + ".json")
     if f.exists():
         return json.loads(f.read_text())
     if llm.STOP.is_set():
@@ -268,12 +272,116 @@ def step2():
             print(f"{c['id']:11} {c['slot']:10} key {'yes' if c['key accepts'] else 'no '} judge {c['judge']:16} {c['word']} :: {c['why']}")
 
 
+CORE = ("subject", "property", "value", "unit")
+AGREE = ("subject", "property", "conditions", "method", "value", "unit", "source")
+
+
+def is_empty(t: str) -> bool:
+    return t.startswith("PUnit") or t in ("Unit", "")
+
+
+def definitions(type_text: str, defs: dict) -> str:
+    """The definitions of every word named in a slot's type, and of the words those definitions name."""
+    seen, todo = [], re.findall(r"[\w']+(?:\.[\w']+)+", type_text)
+    while todo:
+        n = todo.pop(0)
+        if n in defs and n not in seen:
+            seen.append(n)
+            code = re.sub(r"/-.*?-/", " ", defs[n], flags=re.S)
+            todo += re.findall(r"[\w']+(?:\.[\w']+)+", code)
+    return "\n\n".join(defs[n] for n in seen)
+
+
+def quantity(r: dict) -> tuple:
+    """((dimension, mantissa), the number in SI) of a record: the unit apart from its power of ten, and the value with it."""
+    si = " ".join(r["si"].split())
+    m = re.search(r"mantissa := (\d+)", si)
+    e = re.search(r"exp10 := Int\.(ofNat|negSucc) (\d+)", si)
+    exp = (int(e[2]) if e[1] == "ofNat" else -(int(e[2]) + 1)) if e else 0
+    v = re.search(r"Int\.(ofNat|negSucc) (\d+)", r["value"])
+    n = int(v[2]) if v[1] == "ofNat" else -(int(v[2]) + 1)
+    mantissa = int(m[1]) if m else 1
+    return (re.search(r"dim := \{(.*?)\}", si)[1], mantissa), Decimal(n * mantissa).scaleb(exp)
+
+
+def pair_text(type_a, type_b, defs_a, defs_b) -> str:
+    one = lambda name, t, d: f"## Word {name}: `{t}`\n\n```lean\n{definitions(t, d)}\n```\n"
+    return one("A", type_a, defs_a) + "\n" + one("B", type_b, defs_b)
+
+
+def agreement(obs, defs, a, b) -> list:
+    """For each paired observation of two reads, each field: True/False for code-decided ones, a verdict for judged words."""
+    rows, asks = [], {}
+    for key in score6b.KEYS:
+        for x, y in score6b.pairs(obs[a][key], obs[b][key]):
+            row = {"section": key, "a": x["r"]["name"], "b": y["r"]["name"]}
+            for slot in score6b.SLOTS:
+                s, t = x["r"][score6b.TYPES[slot]], y["r"][score6b.TYPES[slot]]
+                if is_empty(s) or is_empty(t):
+                    row[slot] = "same" if is_empty(s) and is_empty(t) else "different"
+                elif s == t and definitions(s, defs[a]) == definitions(t, defs[b]):
+                    row[slot] = "same"
+                else:
+                    text = pair_text(s, t, defs[a], defs[b])
+                    asks[text] = None
+                    row[slot] = ("ask", text, s, t)
+            (ux, vx), (uy, vy) = quantity(x["r"]), quantity(y["r"])
+            row["unit"], row["value"] = ux == uy, vx == vy
+            row["source"] = score6b.fields_of(x, a, {})["source key"] == score6b.fields_of(y, b, {})["source key"]
+            rows.append(row)
+    texts = list(asks)
+    with ThreadPoolExecutor(8) as ex:
+        replies = list(ex.map(lambda t: call(PAIR_PROMPT, t)["parsed"], texts))
+    said = dict(zip(texts, replies))
+    pairs_out = []
+    for row in rows:
+        for slot in score6b.SLOTS:
+            if isinstance(row[slot], tuple):
+                _, text, s, t = row[slot]
+                p = said[text]
+                assert p["verdict"] in ("same", "one more specific", "different"), p
+                pairs_out.append({"slot": slot, "a": s, "b": t, "verdict": p["verdict"], "why": p["why"]})
+                row[slot] = p["verdict"]
+    return rows, list({(p["slot"], p["a"], p["b"], p["verdict"], p["why"]): p for p in pairs_out}.values()), len(texts)
+
+
+def accuracy(got: dict, ids: list) -> dict:
+    n = len(ids)
+    out = {"records": n}
+    for f in FIELDS:
+        c = collections.Counter(got[i][f]["verdict"] for i in ids)
+        out[f] = {v: c[v] for v in VERDICTS}
+    out["core record"] = sum(all(got[i][f]["verdict"] in ("right", "empty-ok") for f in CORE) for i in ids)
+    out["all fields"] = sum(all(got[i][f]["verdict"] in ("right", "empty-ok") for f in FIELDS) for i in ids)
+    return out
+
+
+def step4():
+    items = json.loads((OUT / "items.json").read_text())
+    got = field_judge(list(items))
+    by = {t: [i for i, v in items.items() if v["tag"] == t] for t in ARMS}
+    common = set.intersection(*[{items[i]["sid"] for i in by[t]} for t in ARMS])
+    res = {"verdicts": got, "accuracy": {t: accuracy(got, by[t]) for t in ARMS},
+           "common": {t: accuracy(got, [i for i in by[t] if items[i]["sid"] in common]) for t in ARMS}, "agreement": {}}
+    obs, defs = load(), json.loads((OUT / "words.json").read_text())
+    for arm in "OS":
+        rows, judged, asked = agreement(obs, defs, f"{arm}1", f"{arm}2")
+        res["agreement"][arm] = {"pairs": rows, "judged words": judged, "asked": asked}
+    (OUT / "step4.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    for t in ARMS:
+        a = res["accuracy"][t]
+        print(t, a["records"], "core", a["core record"], {f: a[f] for f in FIELDS})
+    for arm, x in res["agreement"].items():
+        rows = x["pairs"]
+        print(arm, len(rows), "asked", x["asked"], {f: collections.Counter(r[f] for r in rows) for f in AGREE})
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) == 2 else ""
-    if mode not in ("prep", "step2"):
+    if mode not in ("prep", "step2", "step4"):
         sys.exit(__doc__)
     if mode != "prep" and os.environ.get("ORG_ROUTE") != "sub":
         sys.exit("6c runs on the subscription route only (ORG_ROUTE=sub)")
     REPLIES.mkdir(parents=True, exist_ok=True)
     llm.SUB_LOG["path"] = str(OUT / "sub_command.log")
-    {"prep": prep, "step2": step2}[mode]()
+    {"prep": prep, "step2": step2, "step4": step4}[mode]()

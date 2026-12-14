@@ -1,12 +1,105 @@
-# MAT-READ-6c: a field judge that sees the word definitions, stopped at validation
+# MAT-READ-6c: a field judge that sees the word definitions
 
-2026-12-14. Subscription route, Sonnet. Script: judge6c.py (records and definitions: records6c.py). Items, replies and cell tables: `~/organum-data/mat-read-5/6c/`.
+2026-12-14. Subscription route, Sonnet. Scripts: records6c.py (records and definitions, code only), judge6c.py (judge, steps 2 to 4), planted6c.py and planted6c.json (step 2'). Items, replies and tables: `~/organum-data/mat-read-5/6c/`.
 
 ## Result
 
-**The judge agrees with the bench key on 72 of 96 cells (75.0%), under the 85% bar. Steps 3 and 4 were not run**, so there are no per-arm accuracies, no R1-R2 agreement, and the three predictions are untested.
+- **The judge passed validation by planted errors** (step 2'): 40 of 40 caught, 0 of 40 originals flagged.
+- **All five reads are right on the core fields 93% to 96% of the time.** Sonnet is level with Opus. On the 66 observations that all five reads recorded, core accuracy is 94% to 97%.
+- **The arms differ in coverage and in empty fields, not in accuracy.** Sonnet R2 recorded 71 of the sampled observations (6a: 99) and left method empty though stated in 15%.
+- **Read-to-read, Opus agrees on the core fields 60% of the time if a narrower word counts as agreement, 19% if not.** The subject word is the weak field.
 
-## Step 2: field judge against the bench key (6a, 24 drawn numbers; S157.v1 has no record)
+## Accuracy by arm
+
+Sample: the 25 drawn numbers and 75 observations of 6a drawn with seed 0, and each other read's record of the same observation where it has one. Every percentage is of records judged.
+
+| Measure | 6a Opus | Opus R1 | Opus R2 | Sonnet R1 | Sonnet R2 |
+|---|---|---|---|---|---|
+| Records judged | 99 | 87 | 83 | 82 | 71 |
+| **Core record right** (subject, property, value, unit) | **93%** | **95%** | **95%** | **96%** | **94%** |
+| subject: right | 97% | 98% | 100% | 100% | 100% |
+| property: right | 99% | 100% | 100% | 100% | 100% |
+| value: right | 98% | 100% | 98% | 99% | 97% |
+| unit: right | 99% | 97% | 98% | 98% | 97% |
+| method: right | 89% (+10% empty-ok) | 61% (+37% empty-ok) | 88% (+11% empty-ok) | 94% | 76% (+8% empty-ok) |
+| conditions: right | 95% (+4% empty-ok) | 86% (+11% empty-ok) | 84% (+13% empty-ok) | 60% (+39% empty-ok) | 70% (+28% empty-ok) |
+| source: right | 96% | 100% | 100% | 100% | 99% |
+| Core fields pooled: right | 98% | 99% | 99% | 99% | 99% |
+| method: empty-but-stated | 1% | 1% | 0% | 4% | 15% |
+| conditions: empty-but-stated | 0% | 0% | 0% | 0% | 1% |
+| All fields: empty-but-stated | 0.1% | 0.2% | 0.0% | 0.5% | 2.4% |
+| Record right on all seven | 87% | 91% | 92% | 90% | 76% |
+
+The same, on the observations all five reads recorded:
+
+| Measure | 6a Opus | Opus R1 | Opus R2 | Sonnet R1 | Sonnet R2 |
+|---|---|---|---|---|---|
+| Records judged | 66 | 66 | 66 | 66 | 66 |
+| **Core record right** (subject, property, value, unit) | **94%** | **94%** | **94%** | **97%** | **95%** |
+| subject: right | 97% | 98% | 100% | 100% | 100% |
+| property: right | 100% | 100% | 100% | 100% | 100% |
+| value: right | 98% | 100% | 97% | 100% | 98% |
+| unit: right | 98% | 95% | 97% | 97% | 97% |
+| method: right | 91% (+8% empty-ok) | 68% (+30% empty-ok) | 91% (+9% empty-ok) | 92% | 79% (+9% empty-ok) |
+| conditions: right | 95% (+3% empty-ok) | 85% (+12% empty-ok) | 83% (+15% empty-ok) | 64% (+35% empty-ok) | 73% (+26% empty-ok) |
+| source: right | 98% | 100% | 100% | 100% | 98% |
+| Core fields pooled: right | 98% | 98% | 98% | 99% | 99% |
+| method: empty-but-stated | 2% | 0% | 0% | 5% | 12% |
+| conditions: empty-but-stated | 0% | 0% | 0% | 0% | 2% |
+| All fields: empty-but-stated | 0.2% | 0.0% | 0.0% | 0.6% | 1.9% |
+| Record right on all seven | 89% | 89% | 92% | 89% | 80% |
+
+## Agreement between the two reads
+
+All paired observations, not the sample. Word fields: judged "same" / judged "same" or "one more specific". Value, unit and source are compared by code. 54 Opus and 34 Sonnet word pairs were judged; identical words with identical definitions count as same without a call.
+
+| Field, read 1 against read 2 | Opus | Sonnet |
+|---|---|---|
+| subject | 35% / 63% | 24% / 89% |
+| property | 37% / 99% | 51% / 86% |
+| conditions | 36% / 46% | 12% / 37% |
+| method | 42% / 58% | 10% / 36% |
+| value | 96% | 95% |
+| unit | 98% | 99% |
+| source | 98% | 95% |
+| **Core** (all four) | **19% / 60%** | **14% / 71%** |
+| Paired observations | 364 | 290 |
+
+## What limits these numbers
+
+- **Accuracy means nothing written is false. It does not mean the word is precise.** A broad word passes if its definition covers the case. This may be why Sonnet's home-made words score level with Opus's.
+- **The planted errors were easy ones.** Each contradicts the quote or its table directly. Omissions and half-right conditions were not planted, so the 40 of 40 says nothing about them.
+- **The originals were records the same judge had already passed.** 0 of 40 shows it repeats itself, not how often it flags a good record at first sight (7 of the 47 drawn were flagged).
+- **Empty method is judged leniently.** "empty-ok" on method is given to records whose number another read filled in, often with "DFT, Kohn-Sham" for a computed value. Read method's "right" figure, not right plus empty-ok.
+- **Many "wrong" verdicts are the paper's own faults.** All 10 "wrong" unit verdicts come from two error-table rows whose J/m² and eV labels are swapped in the paper. Several "value" verdicts are negative g factors whose minus sign the PDF text does not show.
+
+## Predictions
+
+| Predicted | Outcome |
+|---|---|
+| Opus core accuracy above 90% | Yes: 95% and 95% (6a 93%) |
+| Sonnet 10 to 20 points lower | No: 96% and 94% |
+| Opus read-to-read core agreement above 85% | No: 19% / 60% |
+
+## Step 2': validation by planted errors
+
+40 records of 6a that the judge had marked right or empty-ok on every field (the first 40 such in seed-0 order: 47 records judged). One error planted by hand in a copy of each. The 80 were judged blind, in shuffled order, by fresh calls, with the prompt unchanged.
+
+| Planted error | Caught in the right field |
+|---|---|
+| subject | 6 of 6 |
+| property | 6 of 6 |
+| functional or method | 6 of 6 |
+| unit or scale | 6 of 6 |
+| condition | 6 of 6 |
+| source key | 5 of 5 |
+| value digit | 5 of 5 |
+| **All** | **40 of 40** |
+| Originals flagged | 0 of 40 |
+
+## Step 2: field judge (failed at 75%)
+
+Replaced by step 2'. against the bench key against the bench key (6a, 24 drawn numbers; S157.v1 has no record)
 
 The judge accepts a cell if it says `right` or `empty-ok`. The key accepts it if Opus's word is in the number's acceptable set.
 
@@ -32,18 +125,19 @@ The judge accepts a cell if it says `right` or `empty-ok`. The key accepts it if
 
 | What | Why, and what it touches |
 |---|---|
-| Step 2 run twice | My code gave the judge the wrong table for rows that stand in two tables (T2r15c3). Fixed to prefer the record's own section; prompt unchanged. First run 73/96, second 72/96. 3 of the 24 inputs changed (35 of 422 in the whole sample) |
-| "Paragraph" for 2103.17110 | The PDF text has no paragraph marks, so a window of lines is used, starting at a table caption if one is near. 2 of 422 inputs hold less than 80% of the quote's tokens |
+| Step 2 replaced by step 2' | Thomas's decision after step 2 failed |
+| Which fields count as catching a planted error, fixed before the run | The functional is held in `conditions`; a scale error may be flagged under unit or value |
+| Step 2 run twice | My code first gave the judge the wrong table for rows that stand in two tables. Fixed to prefer the record's own section; prompt unchanged. 73/96, then 72/96 |
+| "Paragraph" for 2103.17110 | The PDF text has no paragraph marks, so a window of lines is used. 2 of 422 inputs hold less than 80% of the quote's tokens |
 | Source shown as the reply's own source statement | The Lean `Source` id alone says nothing |
-| Verdicts on the four slots only | The bench key has no value, unit or source, so those three judged fields are not validated |
+| The sample is drawn from 6a's observations | So observations that 6a did not record are not judged in any arm |
+| 3 unreadable replies were asked again | Cost included below |
 
 ## Cost
 
-27 Sonnet calls, 158,435 input and 26,513 output tokens, $0.86 imputed (CLI). Nothing billed to the API. Listing the records and definitions made no model call.
+632 Sonnet calls for the whole round, 3,629,028 input and 587,199 output tokens, $19.25 imputed (CLI). Nothing billed to the API. This is over the $10 default ceiling; the brief set it as soft.
 
-This session (Sonnet 5.5), up to writing this report: about 31k output, 124k cache write, 1.57M cache read, about $0.8 at the harness's price table.
-
-Steps 3 and 4 would be about 398 more field calls plus the word pairs: roughly $15 at this run's rate per call ($0.032).
+This session (Sonnet 5.5), both parts, up to writing this report: about 63k output, 190k cache write, 3.69M cache read, about $1.8 at the harness's price table with one-hour cache writes.
 
 ## Listing: the disagreements
 
@@ -247,6 +341,202 @@ Steps 3 and 4 would be about 398 more field calls plus the word pairs: roughly $
 | T1r3c4.v1 | conditions | right | 11.0 is in the rMGGAC column, matching xc = rmggac. |
 | T1r3c4.v1 | source | right | The number is in this paper's own error-statistics table. The supplementary reference is cited only for the full results. |
 
+## Listing: the planted errors
+
+| Planted in | Kind | Change | Judge's reason |
+|---|---|---|---|
+| P1-solids:59 | source key | source : this paper → source : Patra 2019 (cited) | The rMGGAC error is this paper's own result ("improved performance from rMGGAC"), with no citation to Patra 2019 for it. |
+| P1-results:19 | unit or scale | eVPerAtom (-2) → eVPerAtom (-5) | 27 with a unit of 10^-5 eV/atom gives 0.00027 eV/atom, but the paper gives 0.27 eV/atom (27 × 10^-2). |
+| P1-thermo:20 | functional or method | xc := Jana2021.MetaXc2021.scan → xc := Jana2021.MetaXc2021.mggac | The record gives the functional as MGGAC, but 3.73 is in the SCAN column (MGGAC's value for this set is 4.38). |
+| P1-thermo:32 | source key | source : Patra et al. 2019 → source : Mejia-Rodriguez 2020 (cited) | The caption says the SCAN values are taken from patra2019relevance (Patra, Jana, Constantin and Samal, PRB 100, 155140, 2019), not Mejia-Rodriguez 2020. |
+| P1-pt:25 | property | phase := "anatase" → phase := "rutile" | The record names rutile as the lowest-energy polymorph, but the paper says SCAN predicts anatase as most stable over rutile and calls this a wrong ground state. |
+| P2-2.4:11 | condition | onSubstrate "SiO2" → onSubstrate "Al2O3" | Bulk is correct, but the paper gives the substrate as SiO2, not Al2O3 (Al2O3 belongs to the bulk WSe2 row above). |
+| P1-results:16 | property | Benchmarked.bulkModulus → Benchmarked.cohesiveEnergy | 8.8 is the rMGGAC MARE in the 'Bulk moduli' block, not cohesive energies (whose rMGGAC MARE is 8.11), so it should be a relative error in bulk modulus. |
+| P2-2.1.1:28 | subject | Host.material "MoSe2" → Host.material "WS2" | The trion kind matches the charged exciton, but the host is monolayer MoSe2 (Figure 3, Li et al.), not WS2. |
+| P1-pt:31 | unit or scale | gigapascal (-1) → gigapascal (-4) | 138 with gigapascal(-4) means 138 × 10^-4 = 0.0138 GPa, but the paper gives 13.8 GPa (138 × 10^-1 GPa). |
+| P2-2.3:46 | property | property : Arora2021S23.ExcitonReducedMass → property : Arora2021.ExcitonBindingEnergy | 0.20 (ref 131) is in the reduced A exciton mass column (m0), not the binding energy column, where ref 131 gives 168.6 meV. |
+| P1-thermo:39 | functional or method | xc := Jana2021.MetaXc2021.scan → xc := Jana2021.MetaXc2021.rmggac | 1.41 is in the SCAN column, but the record says rMGGAC, whose PA8 value is 2.74. |
+| P1-thermo:43 | subject | name := "PPS5" → name := "PA8"; Option.some 5 → Option.some 8 | The quoted 0.72 is in the PPS5 row (5 π-π system dissociation energies), but the record names PA8 (8 proton affinities, SCAN MAE 1.41) with size 8. |
+| P1-thermo:13 | value digit | Int.ofNat 61  → Int.ofNat 67  | The record gives 0.67, but the DI6 rMGGAC entry is 0.61 (0.67 is the PPS5 MGGAC entry). |
+| P1-corr:6 | subject | name := "25 atoms and ions, H atom excluded", kind := W3b.BandGapDataset.MemberKind.atomsAndIons → name := "40 bulk semiconductors", kind := W3b.BandGapDataset.MemberKind.compounds | The table's statistics are over 25 atoms and ions (MARE computed without H), not a set of 40 bulk semiconductor compounds. |
+| P1-solids:46 | property | property : W3c.ExperimentalBandGap → property : Borlido2020.GeneralizedKohnShamGap | The number is the experimental band gap, but GeneralizedKohnShamGap is defined as a gap from generalized Kohn-Sham eigenvalues, a theoretical quantity that a measurement does not give. |
+| P2-2.4:24 | unit or scale | Nanometer (-2) → Nanometer (-1) | 116 in units of 10^-1 nm is 11.6 nm, but the table gives 1.16 nm. |
+| P1-thermo:4 | functional or method | xc := Jana2021.MetaXc2021.rmggac → xc := Jana2021.MetaXc2021.scan | The record names SCAN, but 2.63 is the rMGGAC value; SCAN's BH76RC entry is 2.32. |
+| P1-solids:144 | functional or method | xc := Jana2021.MetaXc2021.rmggac → xc := Jana2021.MetaXc2021.mggac | 12.2 is in the rMGGAC column, but the record says MGGAC (whose value is 10.5); it should be rmggac. |
+| P2-2.1.1:22 | condition | W3b.Thickness.layers 1 → W3b.Thickness.bulk | The thickness is given as bulk, but the paper states these lines are observed in WS2 and WSe2 monolayers (one layer). |
+| P1-solids:43 | subject | "ZrS2" → "HfS2" | The quoted 1.12 (SCAN) is in the bulk ZrS2 row, but the record names HfS2, whose SCAN gap is 1.29. Bulk (monolayer false) is correct. |
+| P1-solids:7 | functional or method | xc := Jana2021.MetaXc2021.rmggac → xc := Jana2021.MetaXc2021.mggac | 24.3 is in the rMGGAC column, but the record gives xc = mggac (the MGGAC value is 23.7). |
+| P1-solids:115 | condition | LatticeOrigin.pbeOptimized → LatticeOrigin.experimental | SCAN and the SOC correction fit, but footnote b says monolayers were calculated at PBE-optimized lattice constants, not experimental ones. |
+| P2-2.3:41 | unit or scale | W3c.MilliElectronVolt (-1) → Organum.Materials.U.eV (-1) | 1670 × 10^-1 eV is 167 eV, but the paper gives 167 meV (1670 × 10^-4 eV), so it is 1000 times too large. |
+| P1-solids:95 | subject | "MoSe2" → "MoS2" | The quoted 1.48 is in the monolayer MoSe2 row, but the record says MoS2, whose monolayer MGGAC gap is 1.78. |
+| P1-thermo:50 | subject | "MGT+BH+NCI (16 sets of tabthermo)", kind := W3b.BandGapDataset.MemberKind.mixed → "BH (barrier height sets of tabthermo)", kind := W3b.BandGapDataset.MemberKind.reactions; Option.some 16 → Option.some 2 | TMAE is the total over all 16 sets (MGT, BH and NCI; the SCAN entries average to 65.28/16 = 4.08), not the 2 barrier-height sets. |
+| P1-results:20 | source key | source : Mejia-Rodriguez 2020 → source : Patra 2019 | The caption says the SCAN values are taken from Mejía-Rodríguez and Trickey 2020 (mejia2020metagga); Patra 2019 supplies the MGGAC COH20 results and the SCAN surface and adsorption energies. |
+| P1-results:45 | property | SurfaceQuantity.surfaceEnergy → SurfaceQuantity.coAdsorptionEnergy | 0.21 is the MGGAC MAE in the 'Surface energies' block, so the quantity is surfaceEnergy, not coAdsorptionEnergy. The MAE kind is correct. |
+| P1-solids:54 | value digit | Int.ofNat 25  → Int.ofNat 28  | The record gives 0.28 eV/atom, but the paper gives 0.25 eV/atom for PBEsol; 0.28 is the TM meta-GGA's MAE. |
+| P1-solids:63 | source key | source : Mejia-Rodriguez 2020 (cited) → source : Patra 2019 (cited) | The caption says SCAN values come from Mejía-Rodríguez and Trickey 2020 (mejia2020metagga). Patra 2019 is cited for MGGAC test-set results and for surface and adsorption energies, not for this number. |
+| P1-thermo:17 | unit or scale | W3c.KilocaloriePerMole (-2) → Organum.Materials.U.eV (-2) | The caption gives the MAEs in kcal/mol, but the record uses eV. |
+| P1-solids:22 | unit or scale | eV (-2) → eV (-5) | 92 with eV (-5) means 0.00092 eV, but the paper gives 0.92 eV, which needs 92 at eV (-2). |
+| P2-2.4:34 | property | principal := 3 → principal := 1 | 14.3 (ref 129) is in the 3s column of Table 2, so the principal quantum number should be 3, not 1. |
+| P1-solids:8 | value digit | Int.ofNat 4210  → Int.ofNat 4310  | The SCAN adsorption MARE is 42.1%, which should be 4210 at 10^-2; the record's 4310 means 43.10%. |
+| P2-2.3:40 | condition | SampleEnvironment.hBNEncapsulated → SampleEnvironment.unencapsulated | The record says unencapsulated, but the sample is hBN/WS2/hBN, a monolayer encapsulated in hBN. |
+| P2-2.1.1:6 | condition | Temperature.liquidHelium → Temperature.room | The paper says liquid He temperatures, but the record says room temperature; the out-of-plane field and monolayer thickness are correct. |
+| P1-thermo:5 | value digit | Int.ofNat 232  → Int.ofNat 262  | The record gives 262 × 10^-2 = 2.62, but the SCAN entry for BH76RC is 2.32 (2.63 is the rMGGAC column). |
+| P1-solids:126 | source key | source : Ruppert et al. 2014 (cited) → source : Dixit et al. 2018 (cited) | The paper cites Ruppert et al. 2014 and Lezama et al. 2015 for 1.10; Dixit et al. 2018 is the citation for WTe2's 1.44. |
+| P1-solids:24 | condition | socCorrected := Option.some Bool.true → socCorrected := Option.some Bool.false | MGGAC and the RPA lattice constants are correct, but socCorrected = false is not: the caption says PBE SOC corrections are subtracted from each method for bulk TMDCs, so a correction was applied. |
+| P1-results:21 | functional or method | xc := Jana2021.MetaXc2021.mggac → xc := Jana2021.MetaXc2021.rmggac | The columns are SCAN, MGGAC, rMGGAC, so 0.36 belongs to MGGAC; the rMGGAC value is 0.30. |
+| P1-solids:143 | value digit | Int.ofNat 1050  → Int.ofNat 1080  | 1080 × 10^-2 % is 10.80%, but the MGGAC surface-energy MARE in the table is 10.5%. |
+
+## Listing: every "wrong" and "empty-but-stated" verdict in the sample
+
+| Read | Item | Field | Verdict | Reason |
+|---|---|---|---|---|
+| Sonnet R2 | drawn:T3r11c2.v2 `Jana2021.Assess.mos2ExpJena` | method | empty-but-stated | The number is in the 'Exp.' column, so the paper states it is experimental, but the method is none. |
+| Sonnet R2 | drawn:T3r16c2.v1 `Jana2021.Assess.wte2ExpDixit` | method | empty-but-stated | The number is in the 'Exp.' column, so the paper says it was obtained experimentally, yet the method is none (the Obtained type has no experimental case). |
+| Sonnet R2 | drawn:T2r1c41.v1 `Arora2021.S23.muWSe2_202.obs` | method | empty-but-stated | The caption says the values were determined from a combined analysis of ground- and excited-exciton-state energies in the low- and high-field limits, but the record says notStated. |
+| 6a Opus | drawn:S123.v1 `Jana2021Solids.cohMae_scan` | source | wrong | The supplied paragraph attributes the SCAN figure to no reference and never mentions Mejia-Rodriguez (its citations are for PBEsol and TM); a table or note elsewhere in the paper was not available to check. |
+| Sonnet R2 | drawn:S123.v1 `Jana2021.Assess.coh41.scan` | source | wrong | The quoted paragraph does not attribute the SCAN value to mejia2020metagga and cites only other works, for PBEsol and TM. An attribution elsewhere in the paper cannot be checked from this excerpt. |
+| 6a Opus | drawn:S179.v7 `Arora2021Sec211.wse2Lines` | subject | wrong | The host WSe2 is right, but the g factors belong to dark excitons, dark trions and their phonon replicas. 'otherQuasiparticle' (such as a biexciton or higher complex) says they are some other species and loses the dark character. |
+| Sonnet R1 | drawn:S128.v3 `Arora2021.gLowerCbMoSe2` | method | empty-but-stated | The paragraph cites Ref. 146 among the "recent experiments 146,189" on conduction and valence band g factors, so the value is experimental. |
+| Sonnet R2 | drawn:S128.v3 `Arora2021.condBandMoSe2.obs` | method | empty-but-stated | The record says notStated, but the paragraph counts Ref. 146 among the 'recent experiments' on conduction and valence band g factors, so the value is experimental. |
+| 6a Opus | rand:P1-pt:4 `Jana2021PT.expt_Pb` | method | empty-but-stated | The number is in the 'Expt.' column, so the paper states it was obtained experimentally, but the method is empty. |
+| Sonnet R2 | rand:P1-pt:4 `Jana2021.Transition.pbExpt` | method | empty-but-stated | The number is in the "Expt." column, so the paper states it is experimental, but the method is left empty. |
+| 6a Opus | rand:P1-solids:80 `Jana2021Solids.insb_rmggac` | conditions | wrong | rMGGAC is right, but the quoted paragraph does not support experimental lattice constants; InSb appears to belong to the Borlido benchmark, which I recall uses PBE-optimised structures (not verifiable from the excerpt). |
+| Opus R1 | rand:P1-solids:80 `Jana2021.Assess.insb_rMGGAC` | conditions | wrong | rMGGAC and the unstated spin-orbit treatment fit, but nothing in the quote or paragraph supports experimental lattice constants. This rests on the excerpt only; other sections of the paper were not checked. |
+| Opus R2 | rand:P2-2.1.1:24 `Arora2021MO.obs17` | value | wrong | The record gives -170 × 10^-2 = -1.70, but the quote and paragraph write 1.7 (against a value of 4) with no minus sign. |
+| Sonnet R1 | rand:P2-2.1.1:24 `Arora2021.gMoS2Low.options[0]` | method | empty-but-stated | The paragraph presents this as a value found on actual samples, with sample quality and linewidth discussed, so it is experimental (technique unspecified), yet the record says notStated. |
+| Opus R1 | rand:P2-2.4:16 `Arora2021.S24.ratio4s` | method | empty-but-stated | The paper gives the factor as a theoretical expectation ("are expected to be") for 2D Coulomb-bound excitons, citing a theory reference, but the method is left empty. |
+| 6a Opus | rand:P1-thermo:48 `Jana2021Thermo.tmae_mggac` | subject | wrong | The 16 sets match the table, but size 16 counts test sets, while size means the number of members and the members (kind mixed: compounds, atoms, ions) are far more numerous. |
+| Sonnet R2 | rand:P1-thermo:48 `Jana2021.Thermo.tmae.mggac` | conditions | empty-but-stated | The table states that the total is over the main-group thermochemistry, barrier height and non-covalent interaction test sets (the 16 MGGAC entries average to 3.66), and no other field records this. |
+| Sonnet R2 | rand:P2-2.3:38 `Arora2021.S23.ebWS2_202.obs` | method | empty-but-stated | The record says notStated, but the caption says the value comes from a combined analysis of measured ground- and excited-exciton-state energies in the low- and high-field limits. |
+| 6a Opus | rand:P2-2.1.1:34 `Arora2021Sec211.valWS2N` | subject | wrong | WS2 is one of the two stated materials, but the paper gives this g factor for the valley term of the conduction and valence band states (electrons and holes), not for the exciton. |
+| Sonnet R2 | rand:P2-2.3:27 `Arora2021.S23.ebMoS2_202.obs` | method | empty-but-stated | The record says notStated, but the caption says the values come from a combined analysis of ground- and excited-exciton-state energies in the low- and high-field limits. |
+| 6a Opus | rand:P2-2.1.1:12 `Arora2021Sec211.darkAt0` | value | wrong | The paper gives no number for this statement, so the stored 1 is unsupported; the non-detection is carried entirely by the property's outcome. |
+| Opus R1 | rand:P1-results:45 `Jana2021.Results.surfMaeMggacEV` | unit | wrong | The caption gives surface energies in J/m^2; the row label 'eV' is evidently swapped with the adsorption row's 'J/m^2', and a surface energy is an energy per area, not eV. |
+| Opus R2 | rand:P1-results:45 `Jana2021.Sec3.o26` | unit | wrong | The caption gives surface energies in J/m^2 and adsorption energies in eV, so the row label 'MAE (eV)' is evidently swapped with the adsorption row's 'J/m^2', and this surface-energy error is in J/m^2. |
+| Sonnet R1 | rand:P1-results:45 `Jana2021.Results.surfMaeM.rowLabel` | unit | wrong | The caption gives surface energies in J/m^2 (adsorption energies in eV); the row labels 'eV' and 'J/m^2' are evidently swapped, so 0.21 is in J/m^2. |
+| Sonnet R2 | rand:P1-results:45 `Jana2021.Tabab1.surfMAE.mggac.rowLabel` | unit | wrong | The caption gives surface energies in J/m^2; the row's 'eV' label is evidently swapped with the adsorption row's 'J/m^2', and an energy unit cannot express a surface energy. |
+| Opus R1 | rand:P1-pt:31 `Jana2021.TP.ptSiScan` | conditions | wrong | SCAN is correct, but thermal = notStated is not: the caption says uncorrected values for all functionals are reported elsewhere and SCAN temperature corrections are used, so this tabulated SCAN value is temperature-corrected. |
+| Opus R2 | rand:P1-pt:31 `Jana2021.Sec3d.rows[0].snd.fst` | conditions | wrong | SCAN and meta-GGA are right, but 'notStated' misses that the table values are temperature-corrected: the caption sends the uncorrected values for all functionals, SCAN included, to the supplement. |
+| Sonnet R1 | rand:P1-pt:31 `Jana2021.Phase.rows[0].snd.fst` | conditions | wrong | SCAN and the symmetric phases are correct, but the temperature correction is missing: the caption says uncorrected values for all functionals are reported elsewhere, which implies this tabulated SCAN value is temperature-corrected (an inference, as the explicit 'added' sentence names only MGGAC and rMGGAC). |
+| Opus R1 | rand:P1-solids:109 `Jana2021.Assess.mScan_BP` | subject | wrong | The paper writes "BP", but the record gives formula "P" (the word asks for the paper's formula). The quoted table never says BP is elemental phosphorus rather than boron phosphide, and even if it means black phosphorus, "P" drops the allotrope, which changes the gap. |
+| Sonnet R1 | rand:P2-2.1.1:38 `Arora2021.gBottomCbWSe2.obs` | method | empty-but-stated | The record says not stated, but the paragraph refers to 'the band g factors measured in 146 and 189', so the value is experimental. |
+| Sonnet R2 | rand:P2-2.1.1:38 `Arora2021.bottomC.obs` | method | empty-but-stated | The record says notStated, but the paragraph says the band g factors were measured in refs 146 and 189. |
+| Sonnet R2 | rand:P2-2.1.1:7 `Arora2021.surveyB.minusDropped.obs` | value | wrong | The record gives -4.00, but the paper says 'close to 4' and states no negative sign. |
+| 6a Opus | rand:P2-2.1.1:5 `Arora2021Sec211.bAtomP` | source | wrong | The review presents this as a previously proposed explanation cited to refs 100 and 146, not as its own result. |
+| Sonnet R1 | rand:P2-2.1.1:5 `Arora2021.gAtomic.options[0].obs` | value | wrong | The record gives -400 × 10^-2 = -4, but the quoted text states a g factor of 4 with no minus sign. |
+| 6a Opus | rand:P1-results:1 `Jana2021R.adsMaeMggacB` | unit | wrong | The row label says J/m^2, but the caption states that CO adsorption energies are in eV and surface energies in J/m^2, so the two row labels are evidently swapped and the unit should be eV. |
+| Opus R1 | rand:P1-results:1 `Jana2021.Results.adsMaeMggacJ` | unit | wrong | The caption gives adsorption energies in eV and surface energies in J/m^2. The 'J/m^2' row label is evidently swapped with the surface-energy row's 'eV', since an adsorption energy is not an energy per area. |
+| Sonnet R2 | rand:P2-2.3:45 `Arora2021.S23.muWSe2_130.obs` | method | empty-but-stated | The caption says the values come from a combined analysis of ground- and excited-exciton-state energies in the low- and high-field limits, but the record says notStated. |
+| Sonnet R2 | rand:P2-2.3:40 `Arora2021.S23.muWS2_202.obs` | method | empty-but-stated | The caption says the values come from a combined analysis of ground- and excited-exciton-state energies in the low- and high-field limits. |
+| 6a Opus | rand:P2-2.1.1:46 `Arora2021Sec211.wse2DarkN` | value | wrong | The record gives -9.4 (-940 × 10^-2), but the paper states 9.4 with no minus sign. The remark about negative g factors concerns the A exciton, not this dark exciton value. |
+| Opus R1 | rand:P2-2.1.1:46 `Arora2021.rDark` | method | wrong | The excerpt does not state Faraday geometry, and as I recall Ref. 170 collects the emission in-plane with the field normal to the layer, which is not Faraday geometry. |
+| Opus R2 | rand:P2-2.1.1:46 `Arora2021MO.obs23` | value | wrong | The record gives -940 × 10^-2 = -9.40, but the quoted text states a g factor of 9.4 with no minus sign. |
+| Sonnet R2 | rand:P2-2.1.1:46 `Arora2021.fig5DarkG.minusDropped.obs` | value | wrong | negSucc 939 is -940, giving -9.40, but the paper states 9.4 with no negative sign; the remark about staying negative concerns the A exciton. |
+| Sonnet R1 | rand:P1-corr:0 `Jana2021.fxAlpha0` | method | wrong | The number is printed explicitly in the running text (F_x^{MGGAC}=1.174), so it is stated, not read from a figure. |
+| Sonnet R2 | rand:P2-2.3:37 `Arora2021.S23.ebWS2_130.obs` | method | empty-but-stated | The caption says the values were determined from a combined analysis of ground- and excited-exciton-state energies in the low- and high-field limits, but the record says notStated. |
+| 6a Opus | rand:P2-2.1.1:16 `Arora2021Sec211.eInP` | source | wrong | The sentence cites refs 182,185 for this g factor, so the number comes from those works, not from this review, although the record lists the refs in parentheses. |
+| Opus R2 | rand:P2-2.1.1:16 `Arora2021MO.obs25` | method | wrong | The passage says only that the bright–dark splitting is used and does not state magneto-PL, let alone helicity-resolved; the magneto-PL mentioned in the next paragraph concerns other work. |
+| 6a Opus | rand:P1-solids:70 `Jana2021Solids.cs_rmggac` | property | wrong | It says only 'signed prediction error' and never that the error is in the lattice constant. No other field says so either, so the number's meaning is lost. |
+| 6a Opus | rand:P1-solids:13 `Jana2021Solids.bm20Mae_scan` | source | wrong | Nothing in the quote, paragraph or listed references attributes this SCAN value to Mejia-Rodriguez 2020; the table's footnotes are not shown, so this rests only on the supplied text. |
+| Opus R2 | rand:P1-thermo:25 `Jana2021.Sec3E.mgt[6].snd.snd` | conditions | wrong | HC7, size 7, the MGT group and per-member averaging fit, but the set's kind is given as molecules. The footnote says '7 hydrocarbon chemistry' data, not 7 molecules, and HC7 is a set of hydrocarbon reaction energies (the latter from background knowledge of the benchmark). |
+| Opus R1 | rand:P1-results:49 `Jana2021.Results.surfMaeScanEV` | unit | wrong | The caption gives surface energies in J/m^2. The row's 'eV' label is evidently swapped with the adsorption row's 'J/m^2', so an energy unit is wrong for a surface-energy error. |
+| Opus R2 | rand:P1-results:49 `Jana2021.Sec3.o25` | unit | wrong | The caption gives surface energies in J/m². The row label 'eV' is evidently swapped with the adsorption-energy row's 'J/m^2', so this number is in J/m², not eV. |
+| Sonnet R1 | rand:P1-results:49 `Jana2021.Results.surfMaeS.specificSentence.rowLabel` | unit | wrong | The caption gives surface energies in J/m^2 and adsorption energies in eV, so the row labels '(eV)' and '(J/m^2)' are evidently swapped and 0.48 is in J/m^2, not eV. |
+| Sonnet R2 | rand:P1-results:49 `Jana2021.Tabab1.surfMAE.scan.rowLabel` | unit | wrong | The caption gives surface energies in J/m^2; the row label 'eV' is evidently swapped with the adsorption row's 'J/m^2', and eV is not a unit of surface energy. |
+
+## Listing: the judged word pairs
+
+| Arm | Slot | Read 1 word | Read 2 word | Verdict | Reason |
+|---|---|---|---|---|---|
+| Opus | subject | `Jana2021.NamedFunctional` | `Jana2021.Xc` | one more specific | Both identify the functional a value belongs to or was produced by, but B (Xc) is a closed list of whole functionals, while A (NamedFunctional) is free text that can name any of them and also exchange-only or correlation-only parts. |
+| Opus | property | `Jana2021.EnhancementFactor` | `Jana2021.XcEnhancementFactor` | one more specific | Both mean a functional's enhancement factor (F_x or F_xc); B additionally fixes the evaluation point (α, ζ, r_s, s) and encodes exchange-only as r_s = 0, while A records only which part is meant. |
+| Opus | property | `Jana2021.FunctionalParameter` | `Jana2021.FunctionalParameter` | same | Both are the reported value of a named parameter in a density functional's formula (e.g. b1c, β), keyed by the paper's symbol or name; the unit and subject notes don't change the content. |
+| Opus | property | `Jana2021.ErrorStatistic` | `Jana2021.MeanAbsoluteRelativeError` | one more specific | B is the single case of A with summary = meanAbsolute and relative = true; A also covers other summaries and absolute errors, and records the quantity's name, which B leaves unstated. |
+| Opus | conditions | `Jana2021.BenchmarkConditions` | `Jana2021.XcConditions` | different | Both name the functional, but A also records members excluded from a benchmark statistic, while B instead requires the functional's rung and cannot record exclusions, so neither's content covers the other's. |
+| Opus | property | `Jana2021.ErrorStatistic` | `W3b.PredictionError` | one more specific | Both are summarised errors of computed or predicted values against references with the same summary options; A also names the quantity and marks relative versus absolute, which B leaves unstated (though B's doc does not clearly cover relative errors). |
+| Opus | subject | `W3b.BandGapDataset` | `Jana2021.Xc` | different | A describes a dataset of compounds, molecules or reactions (the subject an observation covers), while B names an exchange-correlation functional (the computational method), so neither can stand in for the other. |
+| Opus | conditions | `Jana2021.BenchmarkConditions` | `Jana2021.BenchmarkConditions` | different | A records the functional that produced the values and the members excluded from the statistic, while B records the test set and the quantity scored on it, so they capture different benchmark conditions. |
+| Opus | subject | `Jana2021.Solid` | `Jana2021.SolidForm` | same | Both are records of a formula string as the paper writes it plus a bulk/monolayer form using the same Form type; only the names and doc wording differ. |
+| Opus | property | `W3c.BandGap` | `Borlido2020.GeneralizedKohnShamGap` | one more specific | A is any band gap, with functional or method left as conditions, while B is only the gap from generalized Kohn-Sham eigenvalues (hybrid and meta-GGA), which is one kind of A. |
+| Opus | conditions | `Jana2021.GapConditions` | `Jana2021.GapConditions` | same | Both record a band gap's conditions as functional, lattice-constant source and spin-orbit correction; B's optional functional (for experimental values), added rung and closed functional list are encoding differences rather than a different kind of content, though they are not strictly interchangeable in edge cases. |
+| Opus | property | `Jana2021.ErrorStatistic` | `Jana2021.RelativeError` | one more specific | B (signed relative error of one value, for a fixed list of quantities) is the case of A with summary = signed and relative = true; A also covers absolute errors, set summaries and any named quantity. |
+| Opus | subject | `Jana2021.Solid` | `Jana2021.Xc` | different | A names a material (chemical formula plus monolayer or bulk form), while B names an exchange-correlation functional used in a calculation. |
+| Opus | property | `Jana2021.ErrorRank` | `W3b.CandidateRank` | one more specific | Both are a 1-based place in a sorted list; A narrows it to functionals ranked by a stated error statistic (smallest first), while B covers any candidates sorted by any quantity, specified elsewhere in the observation. |
+| Opus | conditions | `Jana2021.BenchmarkConditions` | `Jana2021.SolidRankingConditions` | different | A records which functional produced a benchmark statistic and which set members were excluded, whereas B records the solid and quantity whose error orders a ranking of functionals, so neither's content is contained in the other's. |
+| Opus | property | `Jana2021.PhaseTransitionPressure` | `Jana2021.PhaseTransitionPressure` | same | Both define the pressure P_t at which a solid passes from one phase to another; the extra remarks (the source's symmetric phase, computed or measured, where phases are recorded) are context and do not narrow the meaning. |
+| Opus | conditions | `Jana2021.TransitionConditions` | `Jana2021.PressureConditions` | same | Both record a transition pressure's functional (none for experiment) and the same SCAN-or-not-stated temperature correction; B's typed functional and rung encode what A names by string, with the rung following from the functional. |
+| Opus | method | `Hasnip2014.Method` | `Jana2021.ValueMethod` | one more specific | B contains every method in A (as `computed m`) and adds `experiment`, so A is the narrower, computation-only version of B. |
+| Opus | property | `Jana2021.MostStablePhase` | `Jana2021.PredictedGroundStatePhase` | same | Both record a polymorph named by the source as the computed lowest-energy phase of a compound; B's explicit 0 (not the ground state) is only a value of the same yes/no property, since A's doc defines the meaning of 1 without excluding other values. |
+| Opus | conditions | `Jana2021.NamedFunctional` | `Jana2021.XcConditions` | one more specific | Both identify the XC functional behind a value, but B is limited to whole functionals from a closed list (plus their rung, largely implied by the name), while A's free-form name covers any of these and also exchange or correlation parts. |
+| Opus | property | `Jana2021.EnergyOrderingAgreement` | `Jana2021.CorrectEnergyOrdering` | same | Both are a binary 1/0 flag for whether a calculation's energy ordering of a compound's polymorphs matches the experimental ordering. |
+| Opus | conditions | `Jana2021.BenchmarkConditions` | `Jana2021.ThermoConditions` | different | A records which functional produced the values and which members were excluded, while B records the test sets, group, molecular quantity and aggregation; neither covers the other's content. |
+| Opus | subject | `Jana2021.Solid` | `Arora2021MO.Specimen` | one more specific | A names a single solid by formula and bulk/monolayer form, which is exactly B's `solid` case, while B also covers jointly reported groups, monolayer TMDCs as a class, and quantum wells, so A is narrower. |
+| Opus | property | `Arora2021.GFactor` | `Arora2021MO.GFactor` | same | Both are the dimensionless effective g factor (ΔE = g μB B) of an exciton, band, carrier or valley term; they differ only in how the target and field direction are enumerated (A has a separate optional component and neutral-exciton/unassigned-line cases, B folds in-plane into the electron target and adds d orbitals), not in the kind of quantity. |
+| Opus | conditions | `Arora2021.MagnetoConditions` | `Arora2021MO.MagnetoConditions` | one more specific | Both record field geometry, dielectric environment and temperature regime, but B is narrower: its closed environment and temperature choices and lack of a tilted geometry can all be expressed in A, while A also allows any stated environment or temperature and tilted fields. |
+| Opus | method | `W3b.ExperimentalMeasurement` | `Arora2021MO.MagnetoMethod` | different | A records an experimental measurement (general technique plus cited reference), while B records how a g factor or splitting was obtained, limited to magneto-optical techniques but also including a theoretical atomic-picture model that A excludes, so neither contains the other. |
+| Opus | property | `Arora2021.GFactorUncertainty` | `Arora2021MO.GFactorUncertainty` | same | Both are the ± figure quoted with a g factor, indexed by what it belongs to; they differ only in how the target is encoded (entity plus optional component versus one flat list with slightly different entries), not in the kind of quantity. |
+| Opus | subject | `W3b.MonolayerClass` | `Arora2021MO.Specimen` | different | They only overlap: B also covers single solids, named groups and quantum wells, while its only monolayer class is TMDCs, so it cannot express A's unrestricted monolayer family without adding a restriction. |
+| Opus | property | `Arora2021.OrbitalMagneticMoment` | `Arora2021MO.OrbitalMagneticMoment` | same | Both are the magnitude of a magnetic moment carried by a specified set of orbitals; they differ mainly in how the orbitals are identified (free string vs. a fixed target list) and in B's note that a model assigns the value. |
+| Opus | method | `Arora2021.AdditiveMomentModel` | `Arora2021MO.MagnetoMethod` | one more specific | A denotes only the atomic-picture additive-moment model, while B is a broader method enumeration that includes it (`atomicPicture`) alongside experimental techniques and `notStated`. |
+| Opus | property | `Arora2021.ExcitonExchangeSplitting` | `Arora2021MO.DarkGrayExchangeSplitting` | one more specific | A covers the exchange splitting of any exciton doublet (dark/gray only as an example), while B is restricted to the dark–gray doublet splitting δ. |
+| Opus | subject | `Xin2021.Compound` | `Arora2021MO.Specimen` | one more specific | Both identify the material a value is about. Compound covers only a single formula-named material, while Specimen also covers groups, monolayer TMDCs as a class and quantum wells, though its single-solid case additionally requires a bulk or monolayer form. |
+| Opus | property | `Arora2021.CoherenceDecayTime` | `Arora2021MO.ValleyCoherenceDecayTime` | same | Both are the T2* coherence decay time of the K+/K− valley superposition as seen in emission; B's mention of linear polarization only says how that same coherent emission is read. |
+| Opus | conditions | `Arora2021.FieldConditions` | `Arora2021MO.FieldConditions` | same | Both record the conditions of a magneto-optical value (field geometry, dielectric surroundings, temperature and applied field); they differ in encoding (B has a min/max window in whole tesla, a free-standing flag and fixed enums; A has tenths of tesla with an up-to flag, tilted geometry and free text), so swapping them could lose some fine detail. |
+| Opus | method | `Arora2021.MagnetoMethod` | `Arora2021MO.SpectroMethod` | same | Both record the measurement technique and the value-extraction analysis behind a magneto-optical number; they differ mainly in encoding (free-string vs. enum technique, A's list of fitted states, slightly different fallbacks for theory, direct reading and unstated), not in the kind of content. |
+| Opus | property | `Arora2021.ExcitonReducedMass` | `Arora2021MO.ExcitonReducedMass` | one more specific | Both are the electron–hole reduced mass in units of m₀ tagged by exciton series, but B requires the series while A also allows it to be unstated, so B is narrower. |
+| Opus | property | `Arora2021.ExcitonStateBindingEnergy` | `Arora2021MO.RydbergStateBindingEnergy` | one more specific | Both are exciton binding energies by series and n, but A makes both optional (covering excitons in general with no named state or series), while B requires a specific series and ns state. |
+| Opus | property | `Arora2021.HighestObservedRydbergState` | `Arora2021MO.HighestRydbergState` | same | Both denote the largest principal quantum number n of an exciton ns Rydberg state resolved in a spectrum, as a dimensionless bare number; only the justification notes differ. |
+| Opus | property | `Arora2021.HighFieldCrossoverField` | `Arora2021MO.LinearShift` | different | A is a magnetic flux density (the field where the ns state's shift turns from quadratic to linear), while B is a 0/1 flag for whether the shift is linear over a given field window, so neither value can replace the other. |
+| Opus | property | `Arora2021.LandauQuantizationEnergy` | `Arora2021MO.LandauQuantizationEnergy` | one more specific | Both are the Landau-level spacing ħω_c at a given field, but B restricts it to a carrier pair, while A's ħeB/m* leaves open which carrier or effective mass is meant. |
+| Opus | property | `Arora2021.ExcitonStateBindingEnergy` | `Hong2021.ExcitonBindingEnergy` | one more specific | B covers only the A-exciton binding energy of a monolayer, while A covers that case and also other series, excited states, bulk crystals and excitons in general. |
+| Opus | property | `Arora2021.KeldyshParameter` | `Arora2021MO.MeanDielectricConstant` | one more specific | A covers either Rytova–Keldysh parameter (the average dielectric constant κ or the screening length r0), while B names only the mean surrounding κ, so B is narrower. |
+| Opus | property | `Arora2021.KeldyshParameter` | `Arora2021MO.ScreeningLength` | one more specific | A covers any Rytova–Keldysh parameter (dielectric constant κ or screening length r0), while B is only the screening length r0 = 2πχ, matching A's screeningLength case. |
+| Opus | property | `Arora2021.ExcitonRmsRadius` | `Arora2021MO.ExcitonRmsRadius` | same | Both denote the root-mean-square electron-hole radius √⟨r²⟩ of an exciton's ns state; they differ only in how the exciton and n are labelled (B can name quantum-well kinds explicitly, A allows these to be left unstated), not in the kind of quantity. |
+| Opus | conditions | `Arora2021.MagnetoConditions` | `Arora2021MO.DiamagConditions` | different | Both record the substrate or encapsulation, but A also records field geometry and temperature while B records the field strength in tesla, so each can say things the other cannot. |
+| Opus | method | `Arora2021.DiamagneticFit` | `Arora2021MO.DiamagMethod` | one more specific | A covers only low-field diamagnetic-shift analysis (with an optional technique name), while B is a broader method choice that includes that case as one option alongside ab initio, model, comparison and not stated. |
+| Opus | property | `Arora2021.DielectricConstant` | `Arora2021MO.DielectricConstantKappa` | one more specific | Both are the material's own dielectric constant κ (not the surroundings' mean), but B fixes it to the out-of-plane value for layered materials, as used in Eq. 6, while A allows in-plane, out-of-plane or unstated. |
+| Opus | method | `Arora2021.MagnetoMethod` | `Arora2021MO.DiamagMethod` | different | Both record how a value was obtained, but neither contains the other: A adds the technique and Landau-fan, high-field and polarization analyses but cannot express B's low-field diamagnetic-shift analysis or review comparison, so swapping them loses information. |
+| Opus | property | `Arora2021.DiamagneticShift` | `Arora2021MO.DiamagneticShift` | same | Both denote the magnetic-field-induced (diamagnetic) energy shift of an exciton's ns state, with the field held as a condition; they differ only in how the exciton and n are labelled (B can name quantum-well excitons, A can leave n unstated), not in the kind of quantity. |
+| Opus | conditions | `Arora2021.FieldConditions` | `Arora2021MO.DiamagConditions` | one more specific | Both record the measurement conditions (surroundings and applied field); everything B can say fits in A, which also records geometry, temperature, sweep maxima and fields in tenths of a tesla, while B is limited to surroundings and a single whole-tesla field. |
+| Opus | property | `Arora2021.RelativeDeviationFromTheory` | `Arora2021MO.ReducedMassDiscrepancy` | one more specific | Both are percent relative deviations of experimental from ab initio values; B narrows A's arbitrary named quantity to exciton reduced mass (and also records whether the figure is a maximum or typical value, which A leaves open). |
+| Opus | subject | `Arora2021.QuantumWell` | `Arora2021MO.Specimen` | one more specific | A is only a quantum well named by its well material, which matches B's `quantumWell` case exactly, while B can also mean a solid, a jointly reported group, or monolayer TMDCs as a class. |
+| Opus | property | `Arora2021.ExcitonReducedMass` | `Arora2021MO.PairReducedMass` | one more specific | Both are the exciton electron-hole reduced mass in units of m0, but A can only key it by an optional A/B/higher series, while B also covers quantum-well and unstated-kind excitons, so A is the narrower one. |
+| Opus | property | `Arora2021.ExcitonRatio` | `Arora2021MO.DiamagneticShiftRatio` | one more specific | A is a ratio of any named exciton quantity between any two states or cases, while B is only the diamagnetic shift of the ns state over that of the 1s state. |
+| Sonnet | subject | `Jana2021.Subj` | `Jana2021.Model` | one more specific | Both name what a value is about, but B covers only a piece of a named functional, while A covers that plus correlation terms, density systems and solids (B's local-correlation piece has only a loose counterpart in A's terms). |
+| Sonnet | property | `Jana2021.Quant` | `Jana2021.Measured` | one more specific | Both name which quantity a number reports, and each of B's cases (MAE/MARE of correlation energy per electron, exchange enhancement, the matching parameters) has a counterpart in A, while A also covers constraints, densities, comparisons and other attributes, so B is narrower. |
+| Sonnet | conditions | `Jana2021.Cond` | `Jana2021.Cond` | same | Both record the conditions under which a value holds (fixed α, ζ, r_s and the kind or region of density); they differ in encoding and coverage (only A has `excluded` and only B allows rational values, so swapping is not lossless in those edge cases). |
+| Sonnet | method | `Jana2021.Meth` | `Jana2021.Obtained` | different | Both record provenance, but neither covers the other: A has takenFromCited, which B lacks, while B adds construction, parameterChoice, analyticLimit and attributes as well as values, so swapping either way loses distinctions. |
+| Sonnet | conditions | `Jana2021.Cond` | `Jana2021.BenchmarkSet` | different | A records the conditions of a value (fixed alpha, zeta, rs, and which system or density kind is covered or excluded), while B describes a benchmark set by its size and named excluded members, which A cannot express, and B cannot express A's fixed parameters or regimes. |
+| Sonnet | property | `Jana2021.Results.BenchmarkError` | `Jana2021.ErrorStat` | one more specific | Both name a property plus MAE or MARE, but A also fixes the benchmark set (and narrows adsorption to CO adsorption), while B leaves the set unspecified. |
+| Sonnet | conditions | `Jana2021.Cond` | `Jana2021.ErrorConditions` | different | A records fixed parameters (alpha, zeta, rs) and included or excluded density regimes, while B records a named test set with size, surface face and adsorbate, which A cannot express beyond a generic solid test set. |
+| Sonnet | subject | `Jana2021.Results.TestSet` | `Jana2021.Model` | different | A names which benchmark dataset an assessment uses (solids41, LC20, etc.), while B names which part of which density functional a value is about, so neither covers the other. |
+| Sonnet | property | `Jana2021.Quant` | `Jana2021.ErrorStat` | different | A is a broad list of parameters, constraints and functional attributes whose only error option is correlation energy per electron, while B is an error statistic over material properties (lattice constant, band gap, etc.) that A cannot express, so neither contains the other. |
+| Sonnet | subject | `Jana2021.Subj` | `Jana2021.Assess.SolidForm` | one more specific | A's subject can be a functional, term, system or solid, while B covers only solids, further pinned to bulk or monolayer (a detail A's `solid` case cannot record). |
+| Sonnet | conditions | `Jana2021.Solids.SysState` | `Jana2021.Assess.GapConditions` | one more specific | Both record the functional, spin-orbit treatment and lattice-constant origin behind a value; B is essentially the narrower band-gap subset (fewer functionals, no bulk/monolayer, vdW or approximate flag), with its lattice source citations (`latticeFrom`) the only minor thing A cannot express. |
+| Sonnet | method | `Jana2021.Meth` | `Option Jana2021.Obtained` | different | Both record how a value was obtained, but neither covers the other: A has takenFromCited, which B lacks, while B has construction, parameterChoice and analyticLimit (plus `none`), so swapping them loses information either way. |
+| Sonnet | subject | `Jana2021.Subj` | `Borlido2020.Xc` | one more specific | B names only an exchange-correlation functional, which A can express via `functional (named x) p`, while A also covers a functional's parts, other functionals, correlation terms, systems and solids. |
+| Sonnet | conditions | `Jana2021.Solids.SysState` | `Jana2021.ErrorConditions` | different | A records how a value was computed (approximation flag, functional, bulk/monolayer, lattice source, spin-orbit, vdW), while B records the test set an error statistic is taken over (set name, size, face, adsorbate). |
+| Sonnet | subject | `Jana2021.Subj` | `Xin2021.Compound` | different | Word A is a tagged subject that can be a functional with its part, a correlation term, a system or a solid; word B is only a material named by formula, which covers just A's `solid` case. So B's content is narrower, but A's values are wrappers that say more than a compound, and B cannot replace A without loss. |
+| Sonnet | property | `Jana2021.Phase.TransitionPressure` | `Jana2021.Transition.PhaseTransitionPressure` | same | Both denote the pressure at which a solid goes from one phase to another; A's optional `phases` field only annotates which phases and does not narrow the kind of quantity, though swapping in B would drop that annotation. |
+| Sonnet | conditions | `Jana2021.Phase.PtState` | `Jana2021.Transition.TransitionConditions` | same | Both record a transition pressure's functional, whether a SCAN temperature correction was added, and the symmetry of the phases; they differ only in encoding and value range (A has more functionals, including a PBE-form class, while B allows free-text phases). |
+| Sonnet | property | `Jana2021.Thermo.SetError` | `W3b.PredictionError` | different | Both cover a mean absolute error, but A also allows mean absolute relative error (which B cannot express) and records a molecular set or TMAE row, while B also allows signed, single absolute, median and RMS errors, so neither contains the other. |
+| Sonnet | conditions | `Jana2021.Thermo.MolCond` | `Jana2021.MoleculeSetConditions` | different | Word A records numerical settings of a molecular calculation (basis set, software, integration grid), while Word B records which benchmark test set an error is averaged over. |
+| Sonnet | property | `Jana2021.Thermo.SetError` | `Jana2021.TotalMae` | one more specific | B names only the paper's undefined TMAE, while A is a general molecular-set error (MAE or MARE, over a named set or the TMAE row) that can express B's content as scope `tmae` with metric `mae`. |
+| Sonnet | subject | `Arora2021.Sample` | `Arora2021.Sample` | same | Both describe a sample by material, layer thickness and surroundings; they differ in encoding and granularity (B splits multilayer from bulk and takes free-text surroundings or sample group, A types material groups and two surroundings), not in the kind of thing meant. |
+| Sonnet | property | `Arora2021.Observed` | `Arora2021.Measured` | one more specific | Both name the reported quantity (g factor or gray/dark exchange splitting), but A also covers smallest /g/, applied fields and oxide thickness, so B is narrower in kind, although their g-factor target lists are split at different granularity. |
+| Sonnet | conditions | `Arora2021.OptState` | `Arora2021.Cond` | different | Both record field geometry and worded temperature, but A adds an 'approximate' flag B cannot express, while B adds a field range and Faraday/Voigt orientations A cannot, so neither contains the other. |
+| Sonnet | method | `Arora2021.Meth` | `Arora2021.Method` | same | Both offer the same six cases (measured with the same technique list, atomic picture, k·p, ab initio, unspecified theory/prediction, not stated), differing only in constructor names and doc wording. |
+| Sonnet | property | `Arora2021.Observed` | `W3b.FilmThickness` | different | A is a union of g factors, applied fields, oxide thickness and exciton splitting, while B is only area-averaged film thickness; they overlap on oxide-film thickness, but neither contains the other. |
+| Sonnet | property | `Arora2021.Landau.Quant` | `Arora2021.LandauQuantity` | same | Both are the same vocabulary of magneto-exciton quantities from the paper, matching nearly one to one; B only adds finer detail (state indices on onset fields, a separate A-exciton reduced mass) without changing which quantities are covered. |
+| Sonnet | conditions | `Arora2021.Landau.FieldState` | `Arora2021.Cond` | different | A records Rydberg states, field regime, a single field strength and sample treatment, while B records field orientation, temperature and field range; they overlap only on field strength, and neither contains the other. |
+| Sonnet | method | `Arora2021.Landau.Meth` | `Arora2021.Method` | one more specific | A's base matches B's cases one for one (experiment/measured, predictionNotSpecified/theoryUnspecified), and A adds an analysis field (defaulting to notStated) that records finer detail about how the same value was obtained, which B cannot express. |
+| Sonnet | property | `Arora2021.Observed` | `Arora2021.LandauQuantity` | different | A lists g factors, applied fields, oxide thickness and dark-gray exchange splitting, while B lists reduced masses, binding energies, Rydberg/onset fields, decay time, screening quantities and hole diameter, so neither contains the other. |
+| Sonnet | subject | `Arora2021.Diamag.About` | `Arora2021.Sample` | one more specific | A describes either a sample (material, layering, surroundings) or a material-free model exciton, while B describes only a sample, so B is narrower in kind despite differences in how finely each encodes the sample fields. |
+| Sonnet | property | `Arora2021.Diamag.Quant` | `Arora2021.DiaQuantity` | different | Both list diamagnetic-shift quantities and overlap, but neither contains the other: A adds reduced exciton mass and several model ratios, while B adds exciton series and state indices and an out-of-plane dielectric constant. |
+| Sonnet | conditions | `Arora2021.Diamag.State` | `Arora2021.Cond` | different | A records the sample and exciton state (Rydberg states, series, substrate, doping, dimensionality, field regime or strength), while B records measurement conditions (field orientation, temperature, field range); they overlap only loosely on field information, and neither contains the other. |
+| Sonnet | method | `Arora2021.Diamag.Meth` | `Arora2021.Method` | one more specific | The base methods correspond one-to-one (experiment/measured, predictionNotSpecified/theoryUnspecified), but A also records whether the value was extracted from a diamagnetic shift, a finer detail that B cannot express. |
+| Sonnet | property | `Arora2021.Diamag.Quant` | `Arora2021.LandauQuantity` | different | Both are quantity lists that overlap on reduced mass and dielectric constant, but A also covers radii, diamagnetic shifts and ratios, while B covers binding energies, onset fields and screening lengths, so neither contains the other. |
+
 ## The field judge prompt
 
 ```
@@ -276,7 +566,7 @@ Reply with one JSON object and nothing else:
 {"subject": {"verdict": "...", "why": "one line"}, "property": {...}, "value": {...}, "unit": {...}, "method": {...}, "conditions": {...}, "source": {...}}
 ```
 
-## The same-meaning prompt (not run)
+## The same-meaning prompt
 
 ```
 Two readers of the same paper each chose a word (a Lean type, with its doc) to fill the same slot of a record about the same number. Below are word A and word B with their definitions.
