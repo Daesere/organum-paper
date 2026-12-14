@@ -2,7 +2,8 @@
 
  labels   a block says which slot its rows and its columns stand for, and that slot's word for each label; a number takes the word
           of its own row or column label, and the block's value for the slot is only the default where it has no label
- votes    three stage-2 samples of the block decisions; each field takes the majority, ties keep the first sample. The per-number
+ votes    three stage-2 samples of the block decisions; each field takes the majority, ties keep the first sample (the unit: the
+          majority of the samples that give one, since 5f). The per-number
           answers come from one sample made after the vote, given the voted blocks. All three samples and the vote are logged
 The index is in the prompt's constant part, so the calls of a paper read it from the cache.
 """
@@ -106,7 +107,9 @@ def vote(samples: list[dict], base: str) -> tuple[list[dict], dict]:
         d = {"block": have[0]["block"]}
         for f in FIELDS:
             vals = [x.get(f) for x in have]
-            win = have[majority(vals)]
+            # MAT-READ-5f: "unstated" only when no sample gives a unit, else the majority of those that do
+            pool_f = [x for x in have if norm(x.get(f)) not in ("", "unstated")] or have if f == "unit" else have
+            win = pool_f[majority([x.get(f) for x in pool_f])]
             d[f] = win.get(f)
             if len({norm(v) for v in vals}) > 1:
                 differ.add(f)

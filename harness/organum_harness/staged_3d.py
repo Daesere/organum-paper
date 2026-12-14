@@ -383,6 +383,7 @@ class Reader3d(staged_3c.Reader3c):
     batch_tokens: int | None = None
     batch_items = 40
     CHARS_PER_TOKEN = 3.0
+    defs_limit = 30000          # MAT-READ-5f: a stage-4 call whose definitions are longer is split; nothing is cut
 
     def __init__(self, key, text, model, work, *, tag, run, known: dict, labels: dict, latex: dict | None = None):
         """`latex`: latexparse's parsed paper (MAT-READ-3p), read in place of the PDF text; None keeps the PDF path."""
@@ -777,10 +778,10 @@ class Reader3d(staged_3c.Reader3c):
             self._defs = tab
         return self._defs
 
-    def defs_text(self, names, cap: int = 30000, depth: int = 2) -> str:
+    def defs_text(self, names, cap: int | None = None, depth: int = 2) -> str:
         """The Lean text of the named words AND of the words their definitions mention (helper types, field types, enumerations),
         each headed by its full name: a definition is shown without its `namespace` line, so without the header a model writes
-        `MonolayerCompound.MoSe2` for `W3b.MonolayerCompound.MoSe2`."""
+        `MonolayerCompound.MoSe2` for `W3b.MonolayerCompound.MoSe2`. Stage 4 takes it whole (MAT-READ-5f: `by_definitions`)."""
         tab = self._def_table()
         by_short = collections.defaultdict(list)
         for q in tab:
@@ -825,6 +826,22 @@ class Reader3d(staged_3c.Reader3c):
         self.write_records()
         self.build_records()
 
+    def by_definitions(self, items: list, words) -> list[list]:
+        """`items` in order, in as few parts as keep each part's definitions (of its own words only: `words(item)`) within
+        defs_limit; a number whose definitions alone are longer is a part of its own, with all of them."""
+        out, have = [], set()
+        for it in items:
+            more = have | words(it)
+            if out and len(self.defs_text(sorted(more))) <= self.defs_limit:
+                out[-1].append(it); have = more
+            else:
+                out.append([it]); have = words(it)
+        return out
+
+    @staticmethod
+    def slot_words(it) -> set:
+        return {w for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"}
+
     def write_records(self, only=None):
         """The model's records, not yet compiled. `only`: ids of numbers to write again (after widening)."""
         cand = [it for it in self.items if it["kind"] == "data" and it["status"] is None and "s2" in it and not it.get("condition_of")
@@ -833,8 +850,8 @@ class Reader3d(staged_3c.Reader3c):
             if not it.get("unit_word"):
                 it.setdefault("notes", []).append("no unit word from stage 2")
         slotmap = self.work.slot_map()
-        for b in self.batches(cand, size=30):
-            used = sorted({w for it in b for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"})
+        for b in [p for batch in self.batches(cand, size=30) for p in ([batch] if old_defs() else self.by_definitions(batch, self.slot_words))]:
+            used = sorted({w for it in b for w in self.slot_words(it)})
             defs = (self.work.definitions(used) if old_defs() else self.defs_text(used)) + "\n\n" + "\n".join(f"-- {w} fills the {slotmap[w]} slot" for w in used if w in slotmap)
             blk = "\n\n".join(f"[{uid}] {self.unit_context(uid)}\n" + self._caption_of(uid) + "numbers:\n" + "\n".join(self._words_line(it) for it in its)
                               for uid, its in self.blocks(b))
@@ -927,15 +944,18 @@ class Reader3d(staged_3c.Reader3c):
                 for it, r, out in failing:
                     it["status"] = "no compile after 3 rounds"
                 break
-            fix = "\n\n".join(f"{self._words_line(it)}\nyou wrote: {json.dumps(it['s4'], ensure_ascii=False)}\ncompiler: "
-                              + "\n".join(re.findall(r"error[^\n]*(?:\n(?!\S+\.lean:)[^\n]*){0,4}", out))[:1500] for it, r, out in failing)
-            fused = sorted({w for it, _, _ in failing for w in ((it.get("s2") or {}).get("words") or {}).values() if isinstance(w, str) and w != "PUnit"}
-                           | {t for it, r, _ in failing for t in r["types"].values()})
-            out2 = self.m.json("s4fix", self.model45, P4D_FIX_OLD % fix if old_defs() else P4D_FIX % (self.defs_text(fused), fix))
+            by_id = {it["id"]: (it, r, out) for it, r, out in failing}
+            words = lambda it: self.slot_words(it) | set(by_id[it["id"]][1]["types"].values())
+            every = [it for it, _, _ in failing]
             fixed = {}
-            for o in (out2 if isinstance(out2, list) else []):
-                if isinstance(o, dict) and o.get("item") in {it["id"] for it, _, _ in failing}:
-                    fixed[o["item"]] = o
+            for part in [every] if old_defs() else self.by_definitions(every, words):
+                fix = "\n\n".join(f"{self._words_line(it)}\nyou wrote: {json.dumps(it['s4'], ensure_ascii=False)}\ncompiler: "
+                                  + "\n".join(re.findall(r"error[^\n]*(?:\n(?!\S+\.lean:)[^\n]*){0,4}", by_id[it["id"]][2]))[:1500] for it in part)
+                fused = sorted({w for it in part for w in words(it)})
+                out2 = self.m.json("s4fix", self.model45, P4D_FIX_OLD % fix if old_defs() else P4D_FIX % (self.defs_text(fused), fix))
+                for o in (out2 if isinstance(out2, list) else []):
+                    if isinstance(o, dict) and o.get("item") in {it["id"] for it in part}:
+                        fixed[o["item"]] = o
             todo = []
             for it, r, out in failing:
                 o = fixed.get(it["id"])
