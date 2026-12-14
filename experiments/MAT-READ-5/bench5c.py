@@ -9,7 +9,7 @@ added"); that paper states no other condition of these kinds, so it gives 6 and 
 
 The acceptable words follow bench5a.py's rules, written before any 5c model call and without reading 4d's answers for these numbers.
 As they fall out for a stated condition:
- - "none" is not accepted;
+ - "none" is not accepted, except for the temperature-corrected table values (5d);
  - a field's size is recorded by no conditions word, so "new" is accepted beside ExperimentalConditions;
  - ExperimentalConditions2 has no field, so it records no stated field or temperature and is not accepted;
  - for a temperature-corrected table value, Jana2021.Conditions2021 is accepted as in bench5a's rows (it names the functional, which is
@@ -19,7 +19,7 @@ import random
 import re
 
 import bench5a
-from bench5a import COMPOUND, COPY, HERE, MGGAC, P1, P2, PT, RMGGAC, STATE, TECH, row, stratum
+from bench5a import COMPOUND, COPY, HERE, MGGAC, P1, P2, PT, RMGGAC, STATE, TECH, row, stratum, w
 from words5a import answers, load, resolver
 
 COND = re.compile(r"(?i)temperature|cryogenic|\bpressure|\bphase\b|composition|doping|doped|thickness|layers?\b|\bsize\b|magnetic field|\bfield of\b")
@@ -27,7 +27,7 @@ UNIT = re.compile(r"\d\s?~?(K|T|GPa|kbar)\b|\\,\{?\\rm K|x\s?=\s?0\.")
 
 EC, FIELD = "b.ExperimentalConditions", "b.ExperimentalConditions new"
 WIDTH = "b.Thickness"
-TCOND = "Capelle2006.Temperature Jana2021.Conditions2021 new"
+TCOND = "none Capelle2006.Temperature Jana2021.Conditions2021 new"
 HBN = f"c.HBNEncapsulatedHost {STATE}"
 GAASE = "c.GaAsWellElectronGFactor b.CarrierState new"
 MONOWS = f"b.MonolayerCompound {COMPOUND} c.AExciton b.CarrierState"
@@ -79,7 +79,7 @@ def main():
     order = drawn()
     for key, slots in NEW.items():
         assert key in order[key[0]] and key not in bench5a.BENCH, key
-        assert "none" not in slots["conditions"], key
+        assert ("none" in slots["conditions"]) == (slots["conditions"] == w(TCOND)), key
         for s, acc in slots.items():
             bad = [x for x in acc if x not in index_words and x not in ("none", "new")]
             assert not bad, (key, s, bad)

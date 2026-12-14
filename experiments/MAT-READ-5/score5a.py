@@ -2,11 +2,12 @@
 
   python3 score5a.py [answers.json]      {"<name>": [sample, ...]}; a sample is {"<paper>/<number id>": {slot: word}}
 Per slot: the share of answers in the acceptable set, the agreement between samples (the share of sample pairs, per number, that
-give the same word) and the share of answers that are "none". A word is resolved first (a constructor cut off, a retired word
-counted as its earliest); "new:<any name>" is acceptable where the bench says "new", but two different new names disagree.
+give the same word) and the share of answers that are "none". A word is resolved first (the module its index line names cut off
+the front, a constructor cut off, a retired word counted as its earliest); "new:<any name>" is acceptable where the bench says "new", but two different new names disagree.
 A number a sample does not answer counts in none of the three, and is reported."""
 import itertools
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -15,15 +16,27 @@ from words5a import SLOTS, resolver
 HERE = Path(__file__).resolve().parent
 
 
+def unqualified(index: str):
+    """A raw answer without the index line's module before its word ("Reading.W3bC118.W3b.X", or the same without "Reading.")."""
+    mods = {ln.split(" | ")[0] for ln in index.splitlines() if " | " in ln}
+    mods |= {m.removeprefix("Reading.") for m in mods}
+    if not mods:
+        return lambda x: x
+    alt = "|".join(map(re.escape, sorted(mods, key=len, reverse=True)))
+    pat = re.compile(rf"^(?:new:)?(?:{alt})\.(?=\w)")
+    return lambda x: x if x is None else pat.sub("", str(x).strip())
+
+
 def score(bench: dict, samples: list[dict], slots=SLOTS, stratum: str | None = None) -> dict:
     res = resolver({q: {} for q in bench["words"]}, bench["retired"])
+    bare = unqualified(bench.get("index", ""))
     nums = [n for n in bench["numbers"] if stratum in (None, n["stratum"])]
     out = {}
     for s in slots:
         hit = total = none = same = pairs = missing = 0
         for n in nums:
             key = f"{n['paper']}/{n['id']}"
-            got = [res(a[key].get(s)) for a in samples if key in a]
+            got = [res(bare(a[key].get(s))) for a in samples if key in a]
             missing += len(samples) - len(got)
             for x in got:
                 total += 1
