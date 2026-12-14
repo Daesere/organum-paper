@@ -25,9 +25,10 @@ import bench5a  # noqa: E402
 from words5a import SLOTS, resolver  # noqa: E402
 
 PAPERS, SAMPLES = run3d.PAPERS, (1, 2, 3)
-A1 = dict(fill=True)
+A0 = dict(fill=False, own_method=False)            # both rules are the reader's default since 5c
+A1 = dict(A0, fill=True)
 A2 = dict(A1, own_method=True)
-ARMS = {"A0": ({}, llm.HAIKU), "A1": (A1, llm.HAIKU), "A2": (A2, llm.HAIKU), "A3": (A2, llm.SONNET), "A4": (dict(A2, cut=True), llm.HAIKU)}
+ARMS = {"A0": (A0, llm.HAIKU), "A1": (A1, llm.HAIKU), "A2": (A2, llm.HAIKU), "A3": (A2, llm.SONNET), "A4": (dict(A2, cut=True), llm.HAIKU)}
 BENCH = json.loads((HERE / "bench5a.json").read_text())
 
 
@@ -84,12 +85,17 @@ def one(job, L, known, lock):
     r = reader(arm, k, L, known, f"{arm}_{i}")
     call = r.m.call
 
+    def prompt_tokens():
+        return sum(v[k] for v in r.m.snapshot().values() for k in ("input_tokens", "cache_write_tokens", "cache_read_tokens"))
+
     def saved(stage, model, content, *, msgs=None, **kw):
+        before = prompt_tokens()
         text = call(stage, model, content, msgs=msgs, **kw)
         prompt = msgs[0]["content"] if msgs else content
         with lock, (OUT / "replies.jsonl").open("a") as f:
             f.write(json.dumps({"arm": arm, "sample": i, "paper": k, "model": model,
-                                "prompt_sha": hashlib.sha256(str(prompt).encode()).hexdigest()[:16], "reply": text}, ensure_ascii=False) + "\n")
+                                "prompt_sha": hashlib.sha256(str(prompt).encode()).hexdigest()[:16],
+                                "prompt_tokens": prompt_tokens() - before, "reply": text}, ensure_ascii=False) + "\n")
         return text
 
     r.m.call = saved

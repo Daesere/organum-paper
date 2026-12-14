@@ -138,14 +138,14 @@ class Reader4b(staged_4a.Reader4a):
         return "\n\n".join(parts)
 
     def head(self, idx: str) -> str:
-        return P2H % (self.unit_block(), self.methods or "(none found)", idx)
+        return self.filled(P2H % (self.unit_block(), self.methods or "(none found)", idx))
 
     def block_prompt(self, extra: str, b: list, idx: str) -> str:
         """The prompt of one block sample."""
         return self.head(idx) + llm.CUT + P2TAIL % (extra, self.numbers_text(b)) + ASK_BLOCKS
 
     def numbers_prompt(self, extra: str, b: list, idx: str, blocks: list[dict]) -> str:
-        return self.head(idx) + llm.CUT + P2TAIL % (extra, self.numbers_text(b)) + ASK_NUMBERS % json.dumps(blocks, ensure_ascii=False)
+        return self.head(idx) + llm.CUT + P2TAIL % (extra, self.numbers_text(b)) + ASK_NUMBERS % json.dumps([self.without_method(x) for x in blocks], ensure_ascii=False)
 
     def stage2(self):
         idx = self.work.index_lines(members=self.members)
@@ -211,7 +211,7 @@ class Reader4b(staged_4a.Reader4a):
 
     def merge_block(self, it: dict, o: dict, blocks: dict):
         """4a's merge, then: a source or obtained the number gives itself, and the words of its row and column labels."""
-        super().merge_block(it, o, blocks)
+        super().merge_block(it, o, {k: self.without_method(v) for k, v in blocks.items()})
         for k in ("source", "obtained"):
             if o.get(k):
                 it["block"][k] = str(o[k])

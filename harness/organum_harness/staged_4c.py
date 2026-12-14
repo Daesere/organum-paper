@@ -22,4 +22,4 @@ P2H = _head()
 
 class Reader4c(staged_4b.Reader4b):
     def head(self, idx: str) -> str:
-        return P2H % (self.unit_block(), self.methods or "(none found)", idx)
+        return self.filled(P2H % (self.unit_block(), self.methods or "(none found)", idx))

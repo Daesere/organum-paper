@@ -342,6 +342,34 @@ def digits_of(expr: str) -> set[str]:
     return staged.digits_in(expr or "")
 
 
+# MAT-READ-5b's two rules for the block reader's stage 2 (4b on), on by default since 5c; 3d's own per-number stage 2 (P2D) has neither
+FILL = ("Subject is required: every value is about something; give the most specific word the text supports. Conditions: give only "
+        "conditions the text states for this value; never infer defaults; if none are stated, none. Method: give how the value was "
+        "obtained whenever the text or its block says it; for a value copied from cited work, the method word for 'as reported in the "
+        "source'; none only if the paper says nothing about how it was obtained.")
+FILL_ANCHOR = "\nThe property is the quantity the number is, as the paper reports it:"
+
+# the method names code looks for in a paragraph: one entry per method. Generic words (DFT, ab initio, meta-GGA) are not names.
+NAMED = [r"LDA|LSDA", r"PBE", r"PBEsol", r"TPSS", r"revTPSS", r"TM", r"SCAN", r"MGGAC", r"rMGGAC", r"BLOC", r"HSE(?:06)?", r"PBE0",
+         r"GW", r"mBJ", r"OEPx?",
+         r"(?i:(?:magneto[- ]?)?reflectance)", r"(?i:(?:magneto[- ]?)?transmi(?:ssion|ttance))",
+         r"(?i:(?:magneto[- ]?)?photoluminescence)|(?:magneto[- ]?)?PL", r"(?i:Kerr)", r"(?i:Faraday rotation)", r"MCD|(?i:circular dichroism)",
+         r"MOKE", r"(?i:pump[- ]probe)", r"(?i:quantum beats)", r"(?i:Raman)", r"(?i:hole burning)",
+         r"(?i:perturbation theory)", r"k ?[·.⋅] ?p", r"(?i:atomic picture)", r"(?i:Wannier)"]
+MEASURED = r"(?i:\b(?:experiments?|experimental|experimentally|measured)\b)"       # counts only beside a computed method's name
+N_COMPUTED = 15                                                                    # the first entries of NAMED are computed methods
+
+
+def methods_named(text: str) -> list[str]:
+    """The distinct methods a paragraph names (the matched text of each)."""
+    hits = [(i, m.group(0)) for i, p in enumerate(NAMED) for m in [re.search(r"(?<![\w-])(?:" + p + r")(?![\w])", text)] if m]
+    out = [h for _, h in hits]
+    measured = re.search(MEASURED, text)
+    if measured and any(i < N_COMPUTED for i, _ in hits):
+        out.append(measured.group(0))
+    return out
+
+
 class Reader3d(staged_3c.Reader3c):
     """One read of one paper. `labels`: {candidate id: {"label", "votes"}} from 3c's read of the same run."""
 
@@ -349,6 +377,8 @@ class Reader3d(staged_3c.Reader3c):
     # MAT-READ-3r: with index_n, a call shows only the union of the index_n index lines nearest each of its numbers in each slot,
     # and takes numbers while the prompt stays under batch_tokens (estimated) and batch_items; None: the whole index, 40 numbers
     index_n: int | None = None
+    fill = True             # MAT-READ-5c: the block prompt carries FILL
+    own_method = True       # MAT-READ-5c: a prose block whose paragraph names more than one method sets no block method
     judge_path = None           # MAT-READ-4b2: a pathlib.Path where the restatements and verdicts are saved after every call
     batch_tokens: int | None = None
     batch_items = 40
@@ -475,6 +505,29 @@ class Reader3d(staged_3c.Reader3c):
         if cur:
             out.append(cur)
         return out
+
+    # ------------------------------------------------------------------------------------------------ the block run's two rules
+    def filled(self, head: str) -> str:
+        """A block prompt's constant part, with the fill rules when on."""
+        if not self.fill:
+            return head
+        assert head.count(FILL_ANCHOR) == 1
+        return head.replace(FILL_ANCHOR, "\n" + FILL + "\n" + FILL_ANCHOR)
+
+    def paragraph(self, base: str) -> str:
+        """The text of a prose block's paragraph ("" for a table). block_id is the block reader's (4a)."""
+        return " ".join(u["text"] for u in self.parsed["units"] if u["kind"] != "row" and self.block_id(u["id"]) == base)
+
+    def several_methods(self, bid: str) -> list[str]:
+        """The methods a block's paragraph names, when more than one (a sub-block's id starts with its paragraph's)."""
+        base = re.sub(r"(?<=\d)(\.\w+|[a-z])$", "", str(bid))
+        found = methods_named(self.paragraph(base))
+        return found if len(found) > 1 else []
+
+    def without_method(self, block: dict) -> dict:
+        if not self.own_method or not self.several_methods(block.get("block")):
+            return block
+        return {k: v for k, v in block.items() if k != "method"}
 
     # ------------------------------------------------------------------------------------------------ stage 2
     def slot_query(self, it, slot: str) -> str:

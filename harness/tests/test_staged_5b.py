@@ -15,8 +15,9 @@ def arm(tmp_path, **on):
     return r
 
 
-def test_the_fill_rules_are_added_word_for_word_and_only_when_on(tmp_path):
-    off, on = arm(tmp_path).head("IDX"), arm(tmp_path, fill=True).head("IDX")
+def test_the_fill_rules_are_added_word_for_word_by_default(tmp_path):
+    off, on = arm(tmp_path, fill=False).head("IDX"), arm(tmp_path).head("IDX")
+    assert reader(tmp_path).fill and reader(tmp_path).own_method
     assert off == staged_4c.P2H % (arm(tmp_path).unit_block(), arm(tmp_path).methods or "(none found)", "IDX")
     assert on.count(staged_5b.FILL) == 1 and staged_5b.FILL not in off and on.replace("\n" + staged_5b.FILL + "\n", "") == off
     assert staged_5b.FILL.startswith("Subject is required: every value is about something;") and staged_5b.FILL.endswith(
@@ -36,7 +37,9 @@ def test_a_paragraph_naming_two_methods_sets_no_block_method(tmp_path):
     r.merge_block(a, {"item": a["id"], "block": "P1", "words": {}}, {"P1": block("P1")})
     r.merge_block(b, {"item": b["id"], "block": "P1", "words": {"method": "Lib.Own"}}, {"P1": block("P1")})
     assert not a["s2"]["words"]["method"] and b["s2"]["words"]["method"] == "Lib.Own"
-    assert arm(tmp_path).without_method(block("P1"))["method"] == META
+    off = arm(tmp_path, own_method=False)
+    off.paragraph = r.paragraph
+    assert off.without_method(block("P1"))["method"] == META
 
 
 def test_the_cut_index_is_in_both_prompts(tmp_path):
