@@ -20,7 +20,7 @@ Reply with one ```lean block holding the whole file."""
 def main():
     x = lib8e.prompt()
     user = TASK % "\n".join(f"- {ns}: \"{s}\"" for ns, s in lib8e.claims())
-    j = lib8e.call("block", "1", llm.OPUS, x["system"], x["block"], user, reserve=6.0)
+    j = lib8e.call("block", "1", llm.OPUS, x["system"], x["block"], user, reserve=6.0 if lib8e.spent() < 9 else 2.0)
     lean = run6a.blocks(j["result"], "lean"); ok, out, n = lib8e.compile_(lean)
     res = {"first_ok": ok, "first_errors": n, "first_out": out[-6000:]}
     if not ok:
@@ -29,8 +29,8 @@ def main():
         j2 = lib8e.call("block", "2", llm.OPUS, x["system"], x["block"], u2, reserve=0.6)
         lean = run6a.blocks(j2["result"], "lean"); ok, out, n = lib8e.compile_(lean)
         res.update(repaired=ok, second_errors=n, second_out=out[-6000:])
-    (lib8e.OUT / "block.lean").write_text(lean)
-    (lib8e.OUT / "compile_block.json").write_text(json.dumps(res, indent=1))
+    (lib8e.pdir() / "block.lean").write_text(lean)
+    (lib8e.pdir() / "compile_block.json").write_text(json.dumps(res, indent=1))
     code = re.sub(r"--[^\n]*", "", re.sub(r"(?s)/-.*?-/", "", lean))
     print("block compiles", ok, "first", res["first_ok"], "| theorem/Prop/sorry/axiom hits:", re.findall(r"\b(theorem|Prop|sorry|axiom|native_decide)\b", code), "| spent", round(lib8e.spent(), 2))
     if not ok: print(out[-3000:])

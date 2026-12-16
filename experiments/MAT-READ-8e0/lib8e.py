@@ -1,5 +1,6 @@
 """MAT-READ-8e0 shared: subscription call on 7a's layout (system block, paper block with cache mark, user text); imputed-cost ledger."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,15 +12,23 @@ sys.path[:0] = [str(HERE.parents[1] / "harness"), str(HERE.parents[1] / "experim
 from organum_harness import llm  # noqa: E402
 
 OUT = Path.home() / "organum-data" / "mat-read-8e0"
-CEILING = 8.0
+CEILING = 7.86 + 16.0          # follow-up: $16 more, chosen 2026-12-16
+PAPER = os.environ.get("PAPER", "P1")
+
+
+def pdir():
+    """P1's files sit at the root of OUT; every other paper has its own folder"""
+    d = OUT if PAPER == "P1" else OUT / "papers" / PAPER
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 def spent() -> float:
-    return sum(json.loads(f.read_text()).get("total_cost_usd") or 0 for f in OUT.glob("*/replies/*.json"))
+    return sum(json.loads(f.read_text()).get("total_cost_usd") or 0 for f in OUT.glob("**/replies/*.json"))
 
 
 def call(arm: str, name: str, model: str, system: str, block: str | None, user: str, reserve: float = 0.0) -> dict:
-    rd = OUT / arm / "replies"
+    rd = pdir() / arm / "replies"
     rd.mkdir(parents=True, exist_ok=True)
     f = rd / f"{name}.json"
     if f.exists():
@@ -56,13 +65,20 @@ import re  # noqa: E402
 import run6a  # noqa: E402
 
 
-def prompt(key="P1"):
-    return next(x for x in json.loads((Path.home() / "organum-data/mat-read-8b/prompts.json").read_text()) if x["key"] == key)
+def prompt():
+    """8b's whole-library system text; the paper block is the drawn paper's"""
+    x = dict(json.loads((Path.home() / "organum-data/mat-read-8b/prompts.json").read_text())[0])
+    if PAPER != "P1":
+        x["block"] = f"## The paper (arXiv {PAPER})\n\n<paper>\n" + (OUT / "text" / f"{PAPER}.txt").read_text() + "\n</paper>"
+    return x
 
 
 def claims():
-    """[(namespace, sentence)] of the drawn claims of P1 (P2 drew none)."""
-    p = json.loads((OUT / "claims.json").read_text())["papers"]["P1"]
+    """[(namespace, sentence)] of the drawn claims of PAPER"""
+    if PAPER == "P1":
+        p = json.loads((OUT / "claims.json").read_text())["papers"]["P1"]
+    else:
+        p = json.loads((OUT / "claims2.json").read_text())["papers"][PAPER]
     return [(f"C{n}", p["sentences"][n - 1]) for n in p["drawn"]]
 
 

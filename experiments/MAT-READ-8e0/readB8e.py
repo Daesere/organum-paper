@@ -28,35 +28,37 @@ def words(system, block):
 
 
 def user_text():
-    x = lib8e.prompt(); block = (lib8e.OUT / "block.lean").read_text(); cs = lib8e.claims()
+    x = lib8e.prompt(); block = (lib8e.pdir() / "block.lean").read_text(); cs = lib8e.claims()
     w, nc, nw = words(x["system"], block)
     print("words: core files", nc, "library words", nw, "chars", len(w), "| block chars", len(block))
     return (w + "\n\n## The block file (compiles; `import Reading.All6a` gives the library)\n\n```lean\n" + block + "\n```\n\n## Task\n\n"
             + lib8e.FORM.replace("{S}", "B") + "\n\n" + lib8e.sentences_text(cs))
 
 
-def ds(messages, name, log):
-    f = lib8e.OUT / "DS" / f"{name}.json"
+OUTSIDE = "openai/gpt-6.1-terra"
+
+
+def ds(messages, name, D):
+    f = D / f"{name}.json"
     if f.exists(): return json.loads(f.read_text())
-    spent = sum((json.loads(p.read_text()).get("usage") or {}).get("cost") or 0 for p in (lib8e.OUT / "DS").glob("*.json"))
+    spent = sum((json.loads(p.read_text()).get("usage") or {}).get("cost") or 0 for p in lib8e.OUT.glob("**/GPT/[0-9].json"))
     if spent >= 0.9: sys.exit("OpenRouter ceiling")
-    body = json.dumps({"model": "deepseek/deepseek-chat", "max_tokens": 16000, "usage": {"include": True},
-                       "provider": {"order": ["DeepSeek"], "allow_fallbacks": False}, "messages": messages}).encode()
+    body = json.dumps({"model": OUTSIDE, "max_tokens": 24000, "usage": {"include": True}, "messages": messages}).encode()
     req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions", data=body, headers={
         "Authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"], "Content-Type": "application/json", "User-Agent": "organum-reader/1"})
     try:
         j = json.loads(urllib.request.urlopen(req, timeout=1800).read())
     except urllib.error.HTTPError as e:
-        sys.exit(f"DeepSeek refused: HTTP {e.code} {e.read()[:800]!r}")
-    if "choices" not in j: sys.exit("DeepSeek no choices: " + json.dumps(j)[:800])
+        sys.exit(f"outside reader refused: HTTP {e.code} {e.read()[:800]!r}")
+    if "choices" not in j: sys.exit("outside reader no choices: " + json.dumps(j)[:800])
     f.write_text(json.dumps(j, ensure_ascii=False, indent=1))
     print("DS", name, j.get("provider"), j.get("usage"), j["choices"][0].get("finish_reason"))
     return j
 
 
 def main(who):
-    block = (lib8e.OUT / "block.lean").read_text(); cs = lib8e.claims(); user = user_text()
-    D = lib8e.OUT / ("DS" if who == "ds" else "SB"); D.mkdir(parents=True, exist_ok=True)
+    block = (lib8e.pdir() / "block.lean").read_text(); cs = lib8e.claims(); user = user_text()
+    D = lib8e.pdir() / ("GPT" if who == "ds" else "SB"); D.mkdir(parents=True, exist_ok=True)
     def ask(n, turns):
         if who == "ds":
             return ds([{"role": "system", "content": SYS}] + turns, str(n), D)["choices"][0]["message"]["content"]
