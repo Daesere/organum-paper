@@ -19,7 +19,7 @@ def one(d: Path) -> dict:
     names = {"sign": [], "qual": []}
     for k in ("P1", "P2"):
         lean = (d / f"{k}.lean").read_text()
-        js = json.loads((d / f"{k}.json").read_text() or "{}")
+        js = json.loads((d / f"{k}.json").read_text() or "{}", strict=False)
         t["not_recorded"] += len(js.get("not_recorded") or [])
         for o in js.get("observations") or []:
             q, v = str(o.get("quote", "")), str((o.get("fields") or {}).get("value", ""))
