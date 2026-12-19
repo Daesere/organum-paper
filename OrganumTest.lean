@@ -6,3 +6,7 @@ Authors: Thomas Lewis
 import OrganumTest.Axioms
 import OrganumTest.Quantity
 import OrganumTest.Entity
+import OrganumTest.Claim
+import OrganumTest.ClaimPlanted
+import OrganumTest.ClaimPlantedAxiom
+import OrganumTest.ClaimPlantedSorry

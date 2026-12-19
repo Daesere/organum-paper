@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Thomas Lewis
 -/
 import Organum.Core.Observation
+import Organum.Core.Provenance
 
 /-!
 # Entities, value shapes and relations
@@ -132,6 +133,8 @@ structure Report (κ π γ μ : Type) [Subject κ] [Property π] [Conditions γ]
   source : Source
   /-- measurement, simulation, summary or copy -/
   kind : Kind
+  /-- the block of data the value belongs to -/
+  block : Option BlockId := none
   deriving Repr
 
 /-- How entities and observations of a paper relate. -/
