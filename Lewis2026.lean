@@ -29,6 +29,123 @@ namespace Organum
 
 /-! # Part 1. Words -/
 
+/-! ## 1.0 Words that were in `Organum.Core` up to v0.1.0
+
+Organum v0.2.0 keeps only `Intake`, `Record`, `Certificate` and `Retraction` in
+Core; the paper defines the rest itself. -/
+
+/-! ### Provenance -/
+
+/-- how values were produced; `unknown` when the source does not record it. -/
+inductive Gen where
+  | observational
+  | randomized (pNum pDen : Nat)   -- assignment probability pNum/pDen
+  | unknown
+  deriving Repr, DecidableEq
+
+/-- how records entered the source's corpus. -/
+inductive Sel where
+  | randomFromFrame (frame : String)
+  | convenience
+  | unknown
+  deriving Repr, DecidableEq
+
+/-- whether records were kept for their results. -/
+inductive Incl where
+  | preregistered
+  | published
+  | unknown
+  deriving Repr, DecidableEq
+
+/-- how strongly the provenance is held. -/
+inductive Warrant where
+  | asserted
+  | recorded
+  deriving Repr, DecidableEq
+
+/-- the form the source came in. -/
+inductive Tier where
+  | structured
+  | latexSource
+  | pdfConverted
+  deriving Repr, DecidableEq
+
+/-! ### Records -/
+
+/-- the declared set a procedure samples from, as of a date. -/
+structure Frame where
+  name  : String
+  query : String
+  asOf  : String
+  deriving Repr, DecidableEq
+
+/-- one observation: a rational number in its block's unit, with its time. -/
+structure Obs where
+  value : Rat
+  time  : Nat
+  deriving Repr, DecidableEq
+
+/-- observations from one mechanism and one frame, with their provenance. -/
+structure Block where
+  id      : String
+  frame   : Frame
+  unit    : String
+  gen     : Gen
+  sel     : Sel
+  incl    : Incl
+  warrant : Warrant
+  tier    : Tier
+  intake  : Intake
+  obs     : List Obs
+
+/-! ### Pollution and the reading rule -/
+
+/-- an entry is polluted when what it records holds as recorded and is false
+    of what it records. -/
+def Pollution (recorded actual : Prop) : Prop := recorded ∧ ¬ actual
+
+/-- the reading rule as a definition, never a premise: if every record's
+    actual statement holds, the world statement holds. -/
+def ReadingHolds (recs : List (Prop × Prop)) (world : Prop) : Prop :=
+  (∀ p ∈ recs, p.2) → world
+
+/-! ### Counting over a frame -/
+
+open Classical in
+/-- number of items in a finite frame satisfying a proposition. -/
+noncomputable def count {α : Type} (l : List α) (P : α → Prop) : Nat :=
+  l.countP (fun x => decide (P x))
+
+/-- count divided by the frame size: the probability that an item drawn
+    uniformly from the frame satisfies the proposition. -/
+noncomputable def rateOf {α : Type} (l : List α) (P : α → Prop) : Rat :=
+  if l.length = 0 then 0 else (count l P : Rat) / (l.length : Rat)
+
+/-! ### Acting only with a proof -/
+
+/-- a predicate on actions. -/
+def Requirement (Action : Type) := Action → Prop
+
+/-- an action with a proof that it meets a requirement. -/
+structure CertifiedAction (Action : Type) where
+  action      : Action
+  requirement : Requirement Action
+  certificate : requirement action
+
+/-- returns the action only with a proof; otherwise abstains. -/
+def dispatch {Action : Type} (req : Requirement Action) (a : Action)
+    (cert : Option (PLift (req a))) : Option (CertifiedAction Action) :=
+  match cert with
+  | some h => some ⟨a, req, h.down⟩
+  | none   => none
+
+/-- certified Lean: the claim rests only on the kernel and its axioms. -/
+def Certificate.CertifiedLean (c : Certificate) : Prop := c.records = []
+
+/-- certified Organum: the claim also rests on recorded observations. -/
+def Certificate.CertifiedOrganum (c : Certificate) : Prop := c.records ≠ []
+
+
 /-! ## 1.1 Claims over a block -/
 
 /-- number of observations in a block at or above a threshold. -/
@@ -1192,7 +1309,7 @@ theorem false_needs_pollution (recs : List (Prop × Prop)) (world : Prop)
     formal requirement; and intent-violating executed actions number at most the
     unfaithful, miscovered and escaped counts together. -/
 theorem main_theorem {Task Action : Type} (c : Certificate) (world : Prop)
-    (recs : List (Prop × Prop)) (hlen : recs.length = c.blocks.length)
+    (recs : List (Prop × Prop)) (hlen : recs.length = c.records.length)
     (S : Setting Task Action) (frame : List Task) (kF kA kE : Nat)
     (hF : count frame S.Unfaithful ≤ kF) (hA : count frame S.Miscovered ≤ kA)
     (hE : count frame S.Escaped ≤ kE) :
@@ -1209,7 +1326,7 @@ theorem main_theorem {Task Action : Type} (c : Certificate) (world : Prop)
     exact List.length_eq_zero_iff.mp this
   · intro hO hr
     apply hO
-    have : c.blocks.length = 0 := by rw [← hlen, hr]; rfl
+    have : c.records.length = 0 := by rw [← hlen, hr]; rfl
     exact List.length_eq_zero_iff.mp this
   · intro t hx hne
     cases hd : dispatch (S.modelReq t) (S.act t) (S.cert t) with
