@@ -1,0 +1,52 @@
+\section{Introduction}
+Mathematics and code have checkers. Most of science does not: a claim about data is judged by reading, and nothing checks which evidence it rests on. Organum gives such claims a checker: each claim is a theorem about recorded observations with provenance.
+
+Labs are moving AI into science, and AI-generated findings will soon outpace the people who must check them. % TODO: cite specific lab AI-for-science work only after verifying it
+Organum does not replace that review; it shrinks it. The kernel checks that a claim follows from its records, and the certificate names what is left for people to check: that the records match their sources, that the case fits the frame, and that the reading is faithful.
+
+\textbf{Example.} A registry reports 40 of 100 Phase 3 trials in a class met their primary endpoint, with provenance ``registry, complete frame, post-hoc''. Organum states this as records and proves a claim about them:
+
+\begin{table}[h]\centering\small\begin{tabularx}{\linewidth}{XXX}\toprule
+\textbf{Step} & \textbf{What exists} & \textbf{Status} \\ \midrule
+Records & \texttt{def} block of 100 trials with provenance & recorded, anchored to the source \\
+Claim & ``the observed rate is 40\%'' as a Lean theorem about the block & \lm{P}{toy\_fraction} \\
+Reading & ``the next trial in this frame succeeds with 40\%'' & uses the reading rule; provenance allows only the frame, not a causal reading \\
+Certificate & lists the block used, the axioms, and the status of each link & \lm{D}{Certificate} \\
+Check & later trials score the reading & Fig. 2(a) \\
+\bottomrule\end{tabularx}\end{table}
+The first row is the only place a fact about the world enters, and it is a record, not an axiom. If the registry is wrong the record is polluted \lm{D}{Pollution}; a true record cannot pollute \lm{P}{pollution\_needs\_false}. A false answer needs a polluted record or a failed reading rule \lm{P}{false\_needs\_pollution}.
+
+\textbf{Faults it names.} The table breaks one link of a toy decision at a time (toy records, no model, all in Lean). Each break lands in one term of the certificate or the risk bound, and what can still be concluded is proved.
+
+\begin{table}[h]\centering\small\begin{tabularx}{\linewidth}{lXX}\toprule
+\textbf{Break} & \textbf{Attributed to} & \textbf{What still holds}\\ \midrule
+A polluted record & the record, not the reading rule \lm{P}{fault\_polluted} & theorems about the block stay valid; the world conclusion is withdrawn and dependants flagged \\
+Two contradicting studies & pollution in one of the two, unknown which \lm{P}{fault\_contradiction} & each block's own theorems; neither world claim is concluded \\
+A case unlike the frame & miscoverage term \lm{P}{fault\_miscovered} & the certified action met its model requirement; violations $\le$ 0+1+0 \\
+An unfaithful requirement & unfaithful term \lm{P}{fault\_unfaithful} & the formal requirement was met; violations $\le$ 1+0+0 \\
+An escaped action & escape term \lm{P}{fault\_escaped} & nothing about its requirement, it was never certified; violations $\le$ 0+0+1 \\
+No break & all three terms zero \lm{P}{fault\_none} & no violation \\
+\bottomrule\end{tabularx}\caption{Fault injection on a toy decision.}\end{table}
+
+\textbf{Language models can take part.} Because the checker does not trust the author, a model's work need not be trusted: its proofs are checked by the kernel, and its readings of text carry measured rates. A model can therefore contribute records, definitions and claims to the shared environment in a serious way, and what it adds is as checkable as what a person adds.
+
+\textbf{Research speed.} Because claims and certificates carry their dependencies, Organum also aims to make research faster. A model, result or evaluation, including a failed or preliminary one, becomes directly reusable by others in the shared environment before publication, with its dependencies and status attached. Sharing is separated from claiming reliability: what is shared says what it rests on and how far it has been checked. Immutable published words and certificates that name their setup are what make this reuse safe. Speed is prospective and not shown here. A maintaining organisation is one possible operating model.
+
+\textbf{Intended scope.} Organum is designed as a general computational and epistemic substrate, not a system only for formalising empirical claims. Observations, definitions, transformations, models and evaluations are meant to live in one environment, with Lean as the logical foundation and observations as the empirical one. Operations are not restricted by a universal policy; their dependencies and epistemic status cannot silently disappear. This paper demonstrates one application: representing empirical observations and establishing checkable claims about them. The wider scope is design and roadmap, not result.
+
+\textbf{Where it sits.} Organum is the empirical layer under a world model in a guaranteed-safe-AI style architecture \cite{dalrymple2024}. It is meant to record what the system knows, why, and where that knowledge stops (evaluated limits are representable; unknown ones remain possible), so the specification, the world model and the verifier above it can say what they rest on. Organum is a common representation and contract between these parts, and its product is the certificate (\S2). It is broad in design and narrow in demonstrated result. Once claims are checkable, alignment can be built on them: a model that writes claims or acts on them can be held to a requirement, and the ways it can still be wrong can be named and measured. We do not claim Organum is that structure, or that it suffices for ASI. We claim it is a structure on which such a build can start, and we say exactly what it leaves open. What this paper shows is the first working version in Section 3; the rest is roadmap.
+
+\textbf{Why this matters for alignment.} We argue alignment needs claims that can be verified, and needs humanity to take part in making them, not a few labs. Take an insurer's AI and a hospital's AI that disagree about a treatment. With Organum the disagreement is inspectable: which records, which frame, which requirement, or which faithfulness rate differ, and ``how was this tested'' is answered on the certificate. We do not claim it settles who is right, or that it democratises all truth. The conditions we argue alignment needs, and what Organum offers for each, are in the Conclusion; work done this way aims to move alignment and capability together and to narrow the gap between them, a bet and not a result. Any contribution that keeps provenance strengthens the base alignment needs, whatever the contributor's reason; volume without provenance does not, since bad records spread faster.
+
+\textbf{What it costs.} Fig. 1 reports the cost per formalised claim; the target [T] is under \$1.
+
+\textbf{Contributions.}
+
+\begin{enumerate}
+\item Checkable claims: observations as definitions with provenance, claims as theorems, one reading rule, and, on top, a risk bound whose terms are rates over declared frames, which is how alignment is built on the structure.
+\item A trust chain in which each link is proved, measured or assumed (Fig. 0).
+\item A first working version, pre-registered: calibration and alignment on clinical trials, formalisation on 114 OpenAlex papers.
+\item An open library and a contribution path (\S{}5).
+\end{enumerate}
+\textbf{How big the theory is.} About 15 distinct results, five non-trivial: the risk decomposition, pollution logic, coverage within a frame, exact binomial confidence, and the chain bound. The risk bound is an accounting identity. Its worth is not strength but separation: it splits ``is the system safe?'' into terms that can each be estimated.
+
