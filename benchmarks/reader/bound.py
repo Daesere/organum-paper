@@ -21,9 +21,11 @@ bets with the empirical-Bernstein-style schedule). With x_i in {0,1} and a candi
     mu_i   = (1/2 + sum_{j<=i} x_j)/(i+1),
 and at read t the confidence set is {m : K_t(m) < 1/alpha}, which by Ville's inequality holds at all t at
 once (no intersection over t is taken: the mean being bounded is an average that moves). P_lo is its least m.
-Check before relying on it: that this set covers the average of conditional means (not only a constant mean)
-is the betting paper's claim for time-varying means; the stitched sub-Gaussian boundary of Howard et al. 2021
-(`P_lo_stitched_reference`) is valid for sure and looser, and is printed beside it.
+CAUTION: Waudby-Smith and Ramdas (arXiv 2010.09686) prove coverage for observations with E(X_t | F_{t-1}) = mu
+for every t, one fixed mean (Theorem 3, hedged capital; Appendix C.5 repeats the assumption). They do not state a
+theorem for the average of conditional means that move with t, which is what a growing library gives. So this
+P_lo is the registered method with an unproved coverage claim here; the stitched sub-Gaussian boundary of Howard
+et al. 2021 (`P_lo_stitched_reference`) is valid for sure and looser, and is printed beside it.
 
   python3 bound.py --pass-seq 1,1,0,...  --plants-missed 2 --plants-judged 60
   python3 bound.py --run RUN --plants DIR       (reads RUN's verdicts in drawn order, DIR's score-combined.json)
