@@ -5,80 +5,166 @@ Organum's Core (`Intake`, `Record α`) and checked exactly as Organum's CI check
 
 ```
 draw.py     draw papers from OpenAlex with a seed (the Fig. 1 frame)
-read.py     fetch, pick one claim, write the file, build and check it
-judge.py    dev only: a model judges faithfulness (the real run is audited by people)
-report.py   outcomes, tries, cost, word reuse, judged faithfulness
+freeze.py   fix each paper's claim before any read
+read.py     fetch, look up the library, write the file, build and check it, gate growth
+judge.py    the headline judge: another model family (OpenRouter) judges every read and the plants
+plant.py    plants one error per file in dev files (a fixed procedure no judge takes part in)
+report.py   outcomes, tries, cost, word reuse, growth, judged faithfulness
+fetch.py    the fetch rule: source bytes to text
+seeds.py    fetch extra sources (e.g. textbooks) from pinned URLs, checking their sha256
 llm.py      model calls; --route sub (claude CLI, subscription) or api, nothing else differs
 rules.md    the reader's prompt (its sha256 is part of every record's route)
 tagger.md   lists the claim sentences of an abstract
-judge.md    the dev judge's prompt
+lookup.md   picks the library entries a read may need
+judge.md    the judge's prompt (gate and headline)
+plant.md    the plant maker's prompt
 ```
 
 ## What one paper goes through
 
-1. **Text.** arXiv LaTeX source where there is one, else the PDF's text. A paper with
-   no retrievable text is counted, not read. The text's sha256 is the entry's `source`.
-2. **Claim.** `tagger.md` lists the abstract's claim sentences. Only sentences found
-   verbatim in the abstract are kept, and one is drawn with `random.Random("<seed>:<id>")`.
-   The reader never picks its own claim.
-3. **File.** The model gets `rules.md`, the whole library at the pinned tag, the paper,
-   the claim, and the file's `Intake`. It writes records of whatever type fits, its own
-   words where the library has none, and one theorem `<Id>_claim` (or its negation, or
-   no theorem with a reason).
-4. **Checks**, in a checkout of Organum at the tag: `lake build`, `check.py name` (records
-   get their hash names), `lake build`, `check.py check`, then the claim's axioms must be
-   within `propext`, `Classical.choice`, `Quot.sound`. Any failure goes back to the
-   model with Lean's messages, up to `--tries` (default 3).
+1. **Text.** arXiv LaTeX source where there is one, else the PDF's text (`fetch.py`). A
+   paper with no retrievable text is counted, not read. The text's sha256 is the entry's
+   `source`; the downloaded bytes and their sha256 are kept too.
+2. **Claim.** Fixed before any read by `freeze.py`: the tagger lists the abstract's claim
+   sentences, only those found verbatim are kept, and one is drawn with
+   `random.Random("<seed>:<id>")`. The reader never picks its own claim. (A list without
+   fixed claims is tagged during the read the same way; fine for dev runs only.)
+3. **Lookup.** When the library holds more than Core, a model (`lookup.md`) sees the
+   library's index (one line per entry: name, kind, file, first line, docstring), the
+   paper and the claim, and names the entries it may need. The reader gets those files
+   and every file they import. Sending the whole library would not scale.
+4. **File.** The model gets `rules.md` with Core, the looked-up files, the paper, the
+   claim and the file's `Intake`. It writes records of whatever type fits, its own words
+   where the library has none, and one theorem `<Id>_claim` (or its negation, or no
+   theorem with a reason).
+5. **Checks**, in a checkout of Organum at the tag: `lake build`, `check.py name` (records
+   get their hash names), `lake build`, `check.py check`, every record's intake must be the
+   file's, and every declaration's axioms must be within `propext`, `Classical.choice`,
+   `Quot.sound`. Any failure goes back to the model with Lean's messages, up to `--tries`.
+6. **Growth gate** (`--grow`). Papers are read one at a time in list order. A file joins
+   the library only if it compiled **and** the judge rates every record and the theorem
+   faithful, with no paper value outside a record. The judge sees the paper, the claim
+   and the final file, never the reader's notes. Every read is kept and judged by the headline judge,
+   joined or not.
 
-Each record's route is `formaliser:<model>+<rules.md hash>+organum@<library>`: the setup
-that faithfulness is measured for.
+Each record's route is `formaliser:<model>+<rules.md hash>+organum@<library label>`: the
+setup, and the library that read saw.
 
-## Dev run (subscription)
+## Fig. 1: 114 papers on a growing library
 
-Needs Python 3.10+, `pip install pypdf anthropic`, [elan](https://github.com/leanprover/elan)
-(Organum's toolchain is fetched on the first build), git, and the `claude` CLI signed in to
-the subscription.
+The plan (Thoma, Dec 20): the 114 random OpenAlex papers are read in their drawn order,
+each on the library grown from the papers before it, through the same gate production
+will use. Reads are not independent, so the bound is the time-uniform confidence sequence
+(targets item 17): the average success chance of each read given those before it, along
+this one path. The claim covers libraries grown this way from random papers, up to about
+114 files; beyond that, or for papers people choose, it is a stated premise.
 
-Three steps: a seed run grows the library from a few open sources, then the dev papers
-are read against that library.
+### Judges, and how circularity is kept out
+
+| role | model | sees | feeds |
+|---|---|---|---|
+| reader | Opus | paper, claim, library entries | the file |
+| gate judge | Sonnet | paper, claim, file | whether the file joins the library |
+| headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline |
+| plant maker | Opus, `plant.md` | a compiled dev file, a kind of error | planted files |
+
+- The headline is the headline judge's verdicts on all 114 reads, joined or not, never the
+  gate judge's. `judge.py` refuses a headline model of the gate judge's family.
+- The headline judge's miss rate is measured on plants: dev files with one error put in on
+  purpose, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
+  weaker claim, value outside a record), each checked to still compile, plus unchanged
+  controls. Which files and kinds is set by a seed, not by any judge, so no judge picks
+  the errors it is scored on. Plants come only from dev runs, never test papers.
+- The bound uses the judged rate minus the measured miss rate (its upper bound). The
+  premise, stated in the paper: the headline judge misses real reader errors no more often
+  than planted ones.
+- The gate judge's agreement with the headline judge is reported (its false-accept rate is
+  the rate at which pollution enters).
+
+```
+python3 plant.py --run dev1 --out ~/organum-data/reader/plants1 --route sub --n 40 --controls 20
+OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants1 --route openrouter --model <id>
+OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
+```
+
+Needs Python 3.10+, `pip install -r requirements.txt` (pinned versions),
+[elan](https://github.com/leanprover/elan) (Organum's toolchain is fetched on the first
+build), git, and for the subscription route the `claude` CLI signed in.
 
 ```
 cd benchmarks/reader
-# 1. seed: read the sources in order; each accepted file joins the library
-env -u ANTHROPIC_API_KEY python3 read.py --run seed1 --papers ../seeds.json --route sub --grow
-# 2. dev papers, drawn away from any test list, read against the seed library
+# dev: papers drawn apart from any later test draw, read on the subscription
 python3 draw.py --seed <dev seed> --n 10 --out ../dev.json
-env -u ANTHROPIC_API_KEY python3 read.py --run dev1 --papers ../dev.json --route sub \
-    --add ~/organum-data/reader/seed1/accepted
-# 3. dev judge and report
-env -u ANTHROPIC_API_KEY python3 judge.py --run dev1 --route sub
+env -u ANTHROPIC_API_KEY python3 freeze.py --papers ../dev.json --out ../dev-claims.json --route sub
+env -u ANTHROPIC_API_KEY python3 read.py --run dev1 --papers ../dev-claims.json --route sub --grow
 python3 report.py --run dev1
+
+# real: draw the test papers excluding every earlier list, fix their claims, lock, read
+python3 draw.py --seed <beacon> --n 114 --out ../test-drawn.json --exclude ../dev.json
+python3 freeze.py --papers ../test-drawn.json --out ../test.json --route api
+#   write ../frozen.json (below), commit both, then:
+python3 read.py --run fig1 --papers ../test.json --route api --grow --real
+python3 report.py --run fig1
 ```
 
-`seeds.json` lists the seed sources (targets item 13: 2–3 named open sources, not chosen
-yet), each as `{"id": "...", "text_path": "<a local text file>", "claims": ["..."]}`.
-Give `"abstract"` instead of `"claims"` to let the tagger list them. For more words from one
-source, list it several times under different ids, each with its own claim. A `--grow` run reads
-one source at a time, in list order. Each accepted file is added to the run's library, so
-the next source sees its words, and is copied to `<run>/accepted/`. Later runs take that
-folder with `--add`, and their library label becomes `<tag>+<hash of the added files>`.
+Everything goes to `~/organum-data/reader/<run>/`. Each paper's folder holds the text,
+source.json, the claim, the lookup, every reply, Lean's errors per try, the final file,
+judge.json and result.json. Saved replies are never asked again, so a run stopped by the
+usage limit (exit 2) resumes when the same command runs again. Accepted files are also
+copied to `<run>/accepted/`; another run can start from them with `--add`.
 
-`report.py` gives word reuse: library words a file uses (beyond Core) against the new
-words it defines, and which library words are used most.
+`seeds.py` fetches other sources (textbooks, say) from pinned URLs and hashes, for a pool
+grown before a run with `--grow` and then passed with `--add`; if used for Fig. 1, that
+procedure is part of the frame.
 
-Everything goes to `~/organum-data/reader/dev1/`. Each paper's folder holds the text,
-the claims and the one drawn, every reply, Lean's errors per try, the final file and
-`result.json`. Saved replies are never asked again, so a run stopped by the usage limit
-(exit 2) resumes when the same command runs again. A run name is tied to its setup: change
-the model, the prompt or the library and the script asks for a new name.
+## What is pinned
 
-## Real run (API)
+Every run writes `manifest.json`. Its `setup` decides what a read is. A run keeps one setup:
+resuming with any change is refused, and `--real` refuses unless every key in
+`benchmarks/frozen.json` matches.
 
-`--route api` with an API key or `ant auth login`. The test papers and the setup are
-locked first: `benchmarks/test.json` (the drawn papers) and `benchmarks/frozen.json`
-(`model`, `tagger_model`, `effort`, `library`, `library_label`, `seed`, and the sha256 of
-`rules.md` and `tagger.md`). Until then `--real` refuses to run, and dev runs refuse any paper in
-`test.json`. The judge refuses real runs.
+| In `setup` | What it pins |
+|---|---|
+| `model`, `tagger_model`, `lookup_model`, `judge_model` | model IDs; the model the server reports is also saved with each call |
+| `route`, `call_settings` | sub or api, thinking, effort, max_tokens, sampling, system prompt, tools |
+| `reader_prompt`, `tagger_prompt`, `lookup_prompt`, `judge_prompt` | sha256 of `rules.md`, `tagger.md`, `lookup.md`, `judge.md` |
+| `code_sha256` | sha256 of this folder's `.py` files: the fetch rule, checks and prompt assembly |
+| `library`, `library_commit`, `library_label`, `add_files` | Organum tag and commit at the start, and the sha256 of every added file; in a `--grow` run each read also records the library label it saw |
+| `toolchain`, `pypdf` | Lean toolchain, and the PDF extractor's version |
+| `papers_sha256` | the paper list, i.e. the draw |
+| `claim_seed`, `tries` | which claim is drawn, and how many tries |
+
+Each launch also appends its environment to `sessions`: the git commit and whether the
+checkout was modified, the client's version (claude CLI or anthropic SDK), Python and Lean.
+Each paper's `source.json` records the URL fetched, the date, the tier, and the sha256 of
+the bytes (kept under `lake/`). Its records' `Intake.source` is the sha256 of the text read.
+
+What cannot be pinned, and how it is handled:
+- **Sampling.** These models take no temperature, so two reads of one paper can differ.
+  That variation is part of the method, and it is what the 114 drawn reads measure.
+- **The subscription route.** The CLI chooses its own output limit and may wrap the
+  prompt. `route` is part of the setup, so dev reads (sub) never count as real reads (api).
+- **The CLI version.** It updates itself. It is recorded for each session, not enforced:
+  this affects only dev runs.
+- **OpenAlex's live API.** The same seed on another day can draw other papers, so the draw
+  is the written list, with a sha256 of each API page. A dated snapshot would need
+  OpenAlex's full data dump.
+- **arXiv revisions.** An e-print is fetched without a version, so a later fetch can give
+  other bytes. The bytes and their hash are kept, and the record cites the text it read.
+
+When the test papers are drawn, pass every earlier list to `draw.py --exclude`, so no test
+paper was ever read before measurement. Dev runs refuse papers in `test.json`, and every run
+refuses `--add` files read from a test paper.
+
+## Locking the real run
+
+`benchmarks/test.json` holds the drawn papers with their fixed claims, and
+`benchmarks/frozen.json` the setup: a copy of the `setup` of a dev run on the API route,
+with `papers_sha256` set to `test.json`'s and `real` set to true. `--real` refuses unless
+every key of `frozen.json` matches and the checkout has no uncommitted changes, so the
+gate judge, the lookup step and every prompt are frozen with it. `frozen.json` also holds
+`headline_judge` (model, route, effort, `judge.md` hash); `judge.py` refuses a real run
+whose headline judge differs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another
 model, so a run measures exactly one setup.

@@ -1,5 +1,6 @@
 """Model calls behind one switch: `sub` runs the `claude` CLI on a Claude subscription,
 `api` calls the Anthropic API. Same prompt, same model, same effort on both routes.
+`openrouter` (OPENROUTER_API_KEY) reaches models of other families, for the headline judge.
 
 A prompt is (system, turns). The system part is the same for every paper of a run,
 so both routes read it from the cache.
@@ -32,15 +33,33 @@ class Refused(Exception):
     on another model, so a run measures exactly one setup."""
 
 
+def settings(route, effort, max_tokens):
+    """What every call of a route sends, for the manifest."""
+    if route == "openrouter":
+        return {"reasoning_effort": effort, "max_tokens": "provider default", "sampling": "provider default",
+                "provider_fallbacks": False}
+    if route == "api":
+        return {"thinking": "adaptive", "effort": effort, "max_tokens": max_tokens,
+                "sampling": "provider default (these models take no temperature, top_p or top_k)",
+                "system": "the prompt only, cached", "tools": "none", "fallback": "none (a refusal is an outcome)"}
+    return {"thinking": "CLI default (adaptive)", "effort": effort, "max_tokens": "CLI default",
+            "sampling": "provider default", "system": "--system-prompt-file (replaces the CLI's own prompt)",
+            "tools": "none (--tools '')", "settings": "none (--setting-sources '', --strict-mcp-config)",
+            "cwd": "fresh empty temp dir", "fallback": "none"}
+
+
 def usd(model, u):
+    if "cost" in u:                 # OpenRouter reports what it billed
+        return u["cost"] or 0.0
     p = PRICE.get(model)
     return sum(u.get(k, 0) * c for k, c in zip(USAGE, p)) if p else 0.0
 
 
 class LLM:
     def __init__(self, route, effort="high", max_tokens=64000):
-        if route not in ("sub", "api"):
-            raise ValueError(f"route must be sub or api, not {route!r}")
+        """max_tokens applies to the API route; the CLI has no such flag and uses its own limit."""
+        if route not in ("sub", "api", "openrouter"):
+            raise ValueError(f"route must be sub, api or openrouter, not {route!r}")
         self.route, self.effort, self.max_tokens = route, effort, max_tokens
         self.stop = threading.Event()
         if route == "sub":
@@ -51,16 +70,41 @@ class LLM:
             if not self.exe:
                 raise RuntimeError("route sub: no `claude` on PATH")
             self.env = {k: v for k, v in os.environ.items() if k not in CREDENTIALS}
+            v = subprocess.run([self.exe, "--version"], capture_output=True, text=True)
+            self.version = "claude CLI " + v.stdout.strip()
+        elif route == "openrouter":
+            self.key = os.environ.get("OPENROUTER_API_KEY")
+            if not self.key:
+                raise RuntimeError("route openrouter: set OPENROUTER_API_KEY")
+            self.version = "OpenRouter chat completions API"
         else:
             import anthropic
             self.client = anthropic.Anthropic()
+            self.version = "anthropic SDK " + anthropic.__version__
 
     def call(self, model, system, turns):
         """turns: [{"role": "user"|"assistant", "content": str}, ...], ending with a user turn.
         Returns (text, usage dict)."""
         if self.stop.is_set():
             raise UsageLimit("usage limit already reached in this run")
+        if self.route == "openrouter":
+            return self._openrouter(model, system, turns)
         return self._sub(model, system, turns) if self.route == "sub" else self._api(model, system, turns)
+
+    def _openrouter(self, model, system, turns):
+        import urllib.request
+        body = {"model": model, "messages": [{"role": "system", "content": system}, *turns],
+                "reasoning": {"effort": self.effort}, "usage": {"include": True},
+                "provider": {"allow_fallbacks": False}}
+        req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions", data=json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
+        j = json.load(urllib.request.urlopen(req, timeout=1800))
+        if "error" in j:
+            raise RuntimeError(f"OpenRouter: {j['error']}")
+        u = j.get("usage") or {}
+        return j["choices"][0]["message"]["content"] or "", {
+            "input_tokens": u.get("prompt_tokens", 0), "output_tokens": u.get("completion_tokens", 0),
+            "cost": u.get("cost", 0.0), "served_model": j.get("model")}
 
     def _api(self, model, system, turns):
         with self.client.messages.stream(
@@ -72,6 +116,7 @@ class LLM:
         if r.stop_reason == "refusal":
             raise Refused(str(getattr(r, "stop_details", "")))
         u = {k: getattr(r.usage, k, 0) or 0 for k in USAGE}
+        u["served_model"] = r.model
         text = "".join(b.text for b in r.content if b.type == "text")
         if r.stop_reason == "max_tokens":
             text += "\n[reply cut at max_tokens]"
@@ -110,7 +155,9 @@ class LLM:
         if j.get("is_error") or not res:
             raise RuntimeError(f"claude -p returned no answer: {json.dumps(j)[:300]}")
         u = j.get("usage") or {}
-        return res, {k: u.get(k, 0) or 0 for k in USAGE}
+        out = {k: u.get(k, 0) or 0 for k in USAGE}
+        out["served_model"] = sorted(j.get("modelUsage") or {})      # every model the CLI used for this call
+        return res, out
 
 
 def blocks(text, lang):
