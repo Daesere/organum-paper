@@ -21,11 +21,14 @@ You turn one claim of a scientific paper into an Organum contribution: one Lean 
 
 ## Your reply
 
-Exactly two fenced blocks:
+Exactly two fenced blocks. Every quoted passage is checked by code against the paper's text: it must be one unbroken passage copied word for word, with no "...", no joining of separate places and nothing corrected or translated. For two places, give two entries. A string in the file that is presented as the paper's own words (a wording, a participant's remark) is a quoted passage too: list it in "quoted".
+
+The two blocks:
 
 1. A ```lean block: the whole file.
 2. A ```json block:
 {"claim": "proved" | "negation proved" | "not stated",
  "records": [{"name": "<record name>", "quote": "<the paper's words it records>"}],
  "not_recorded": [{"quote": "<the paper's words>", "reason": "<why>"}],
+ "quoted": ["<each string in the file that is the paper's own words>"],
  "why_not_stated": "<only when claim is \"not stated\">"}

@@ -27,6 +27,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 import fetch
@@ -172,6 +173,22 @@ def build(lib, key, lean, claim_wanted):
             path.unlink(missing_ok=True)
 
 
+# ---------------------------------------------------------------- quotes
+
+def flat(s):
+    return " ".join(unicodedata.normalize("NFKC", s).replace("\u00ad", "").split())
+
+
+def not_in_text(meta, text):
+    """The reply's quoted passages that are not word for word in the fetched text. Only what text
+    extraction does is forgiven: line breaks and spacing, ligatures, and a word hyphenated over a
+    line end."""
+    quotes = [e.get("quote") or "" for k in ("records", "not_recorded") for e in meta.get(k) or []]
+    quotes += meta.get("quoted") or []
+    texts = [flat(t) for t in (text, re.sub(r"-\n\s*", "", text), re.sub(r"-\n\s*", "-", text))]
+    return [q for q in quotes if not flat(q) or not any(flat(q) in t for t in texts)]
+
+
 # ---------------------------------------------------------------- one paper
 
 def key_of(paper):
@@ -280,9 +297,13 @@ class Paper:
                 meta = llm.parse_json(reply)
             except ValueError:
                 meta = {}
-            if meta.get("claim") == "not stated" and not leans:
+            missing = not_in_text(meta, text)
+            if missing:
+                errors = ("These quoted passages are not word for word in the paper's text:\n\n"
+                          + "\n".join(f"- {json.dumps(q, ensure_ascii=False)}" for q in missing))
+            elif meta.get("claim") == "not stated" and not leans:
                 return self.done(status="not stated", claim=claim, tries=k, why=meta.get("why_not_stated"))
-            if not leans:
+            elif not leans:
                 errors = "Your reply has no ```lean block."
             elif intake not in leans[-1]:
                 errors = "The file does not include the intake exactly as given."

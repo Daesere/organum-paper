@@ -43,7 +43,8 @@ judge.md    the judge's prompt (gate and headline)
    claim and the file's `Intake`. It writes records of whatever type fits, its own words
    where the library has none, and one theorem `<Id>_claim` (or its negation, or no
    theorem with a reason).
-5. **Checks**, in a checkout of Organum at the tag: `lake build`, `check.py name` (records
+5. **Checks.** Every quoted passage in the reply must be word for word in the fetched text
+   (spacing, ligatures and line-end hyphens aside). Then, in a checkout of Organum at the tag: `lake build`, `check.py name` (records
    get their hash names), `lake build`, `check.py check`, every record's intake must be the
    file's, and every declaration's axioms must be within `propext`, `Classical.choice`,
    `Quot.sound`. Any failure goes back to the model with Lean's messages, up to `--tries`.
