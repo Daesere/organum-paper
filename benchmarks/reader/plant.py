@@ -1,6 +1,7 @@
 """Planted errors for measuring the headline judge, made by a seeded script: no model writes
-them and no judge takes part. Files compiled in a dev run are drawn by seed, and one error of a
-given kind is edited into each; controls are the same kind of files left unchanged.
+them and no judge writes them. Files compiled in a dev run are drawn by seed, and one error of a
+given kind is edited into each (theorem kinds only into files whose theorem passed the headline
+judge, so judge the run first); controls are the same kind of files left unchanged.
 
   python3 plant.py --run DEV_RUN --out ../plants --n 40 --controls 20 [--seed N]
 
@@ -27,6 +28,7 @@ from read import run, sha
 
 HERE = Path(__file__).resolve().parent
 KINDS = ["value", "unit", "subject", "condition", "source", "claim stronger", "claim weaker", "outside record"]
+THEOREM_KINDS = ("claim stronger", "claim weaker")     # only in files whose theorem passed the headline judge
 RECORD = re.compile(r"R[0-9a-f]{16}")
 STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
 NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])")
@@ -373,14 +375,16 @@ def candidates(lean, kind, rnd):
     return found
 
 
-def make_plants(files, n, seed, build):
-    """files: [(key, lean)]. build(key, lean) -> bool. Returns one plant dict or None per i < n."""
+def make_plants(files, n, seed, build, passed):
+    """files: [(key, lean)]. build(key, lean) -> bool. passed: the keys whose theorem plants may use. Returns one plant dict or None per i < n."""
     used, out = set(), []
     for i in range(n):
         kind, done = KINDS[i % len(KINDS)], None
         rnd = random.Random(f"{seed}:{i}:{kind}")
         for j in rnd.sample(range(len(files)), len(files)):
             key, lean = files[j]
+            if kind in THEOREM_KINDS and key not in passed:
+                continue
             tried = 0
             for c in candidates(lean, kind, rnd):
                 if tried == TRIES:
@@ -405,6 +409,7 @@ def main():
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("--controls", type=int, default=20)
     ap.add_argument("--seed", type=int, help="default: the run's claim_seed")
+    ap.add_argument("--headline", default="headline", help="the --name given to judge.py: judge the run first")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
     data = Path(a.data) / a.run
@@ -417,10 +422,18 @@ def main():
     files = []
     for d in sorted((data / "papers").iterdir()):
         r = json.loads((d / "result.json").read_text()) if (d / "result.json").exists() else {}
-        if r.get("status") in ("proved", "negation proved") and r["id"] not in test:
+        if r.get("key") and (d / f"{r['key']}.lean").exists() and r["id"] not in test:
             files.append((d, r))
     if not files:
         sys.exit("no compiled files in that run")
+    passed = set()
+    for d, r in files:
+        jf = d / f"judge-{a.headline}.json"
+        if not jf.exists():
+            sys.exit(f"no headline verdict on {r['id']}: judge the run first")
+        v = json.loads(jf.read_text())["verdict"]
+        if r["status"] in ("proved", "negation proved") and v and v.get("theorem", {}).get("faithful") is True:
+            passed.add(r["key"])
     out = Path(a.out)
     if (out / "plants.json").exists():
         sys.exit(f"{out} already holds plants: give a new --out")
@@ -429,7 +442,7 @@ def main():
     if not lib.exists():
         shutil.copytree(data / "library", lib, symlinks=True)
     leans = [(r["key"], (d / f"{r['key']}.lean").read_text()) for d, r in files]
-    plants = make_plants(leans, a.n, seed, lambda key, lean: compiles(lib, key, lean)[0])
+    plants = make_plants(leans, a.n, seed, lambda key, lean: compiles(lib, key, lean)[0], passed)
 
     def item(i, j):
         r = files[j][1]
@@ -450,7 +463,7 @@ def main():
         items.append({**it, "planted": False})
     skipped = [KINDS[i % len(KINDS)] for i, p in enumerate(plants) if p is None]
     made = {"run": a.run, "seed": seed, "maker": "script", "plant_code": sha(Path(__file__).read_bytes()),
-            "skipped": len(skipped), "skipped_kinds": skipped}
+            "skipped": len(skipped), "skipped_kinds": skipped, "theorem_passed": sorted(passed)}
     json.dump({**made, "items": items}, open(out / "plants.json", "w"), indent=1, ensure_ascii=False)
     manifest.setdefault("plants", []).append({**made, "dir": os.path.relpath(out.resolve(), data.resolve()),
                                               "planted": a.n - len(skipped), "controls": a.controls})
