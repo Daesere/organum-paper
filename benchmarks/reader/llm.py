@@ -32,6 +32,18 @@ class Refused(Exception):
     on another model, so a run measures exactly one setup."""
 
 
+def settings(route, effort, max_tokens):
+    """What every call of a route sends, for the manifest."""
+    if route == "api":
+        return {"thinking": "adaptive", "effort": effort, "max_tokens": max_tokens,
+                "sampling": "provider default (these models take no temperature, top_p or top_k)",
+                "system": "the prompt only, cached", "tools": "none", "fallback": "none (a refusal is an outcome)"}
+    return {"thinking": "CLI default (adaptive)", "effort": effort, "max_tokens": "CLI default",
+            "sampling": "provider default", "system": "--system-prompt-file (replaces the CLI's own prompt)",
+            "tools": "none (--tools '')", "settings": "none (--setting-sources '', --strict-mcp-config)",
+            "cwd": "fresh empty temp dir", "fallback": "none"}
+
+
 def usd(model, u):
     p = PRICE.get(model)
     return sum(u.get(k, 0) * c for k, c in zip(USAGE, p)) if p else 0.0
@@ -39,6 +51,7 @@ def usd(model, u):
 
 class LLM:
     def __init__(self, route, effort="high", max_tokens=64000):
+        """max_tokens applies to the API route; the CLI has no such flag and uses its own limit."""
         if route not in ("sub", "api"):
             raise ValueError(f"route must be sub or api, not {route!r}")
         self.route, self.effort, self.max_tokens = route, effort, max_tokens
@@ -51,9 +64,12 @@ class LLM:
             if not self.exe:
                 raise RuntimeError("route sub: no `claude` on PATH")
             self.env = {k: v for k, v in os.environ.items() if k not in CREDENTIALS}
+            v = subprocess.run([self.exe, "--version"], capture_output=True, text=True)
+            self.version = "claude CLI " + v.stdout.strip()
         else:
             import anthropic
             self.client = anthropic.Anthropic()
+            self.version = "anthropic SDK " + anthropic.__version__
 
     def call(self, model, system, turns):
         """turns: [{"role": "user"|"assistant", "content": str}, ...], ending with a user turn.
@@ -72,6 +88,7 @@ class LLM:
         if r.stop_reason == "refusal":
             raise Refused(str(getattr(r, "stop_details", "")))
         u = {k: getattr(r.usage, k, 0) or 0 for k in USAGE}
+        u["served_model"] = r.model
         text = "".join(b.text for b in r.content if b.type == "text")
         if r.stop_reason == "max_tokens":
             text += "\n[reply cut at max_tokens]"
@@ -110,7 +127,9 @@ class LLM:
         if j.get("is_error") or not res:
             raise RuntimeError(f"claude -p returned no answer: {json.dumps(j)[:300]}")
         u = j.get("usage") or {}
-        return res, {k: u.get(k, 0) or 0 for k in USAGE}
+        out = {k: u.get(k, 0) or 0 for k in USAGE}
+        out["served_model"] = sorted(j.get("modelUsage") or {})      # every model the CLI used for this call
+        return res, out
 
 
 def blocks(text, lang):

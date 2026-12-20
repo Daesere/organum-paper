@@ -14,7 +14,8 @@ def main():
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
     data = Path(a.data) / a.run
-    cfg = json.loads((data / "config.json").read_text())
+    m = json.loads((data / "manifest.json").read_text())
+    cfg, last = m["setup"], m["sessions"][-1]
     rows = []
     for d in sorted((data / "papers").iterdir()):
         if (d / "result.json").exists():
@@ -28,9 +29,12 @@ def main():
     read = [r for r in rows if r["status"] not in ("unretrievable", "no claim", "tagger failed")]
     usd = sum(r["usd"] for r in rows)
     out = [f"# Reader run {a.run}", "",
-           f"Model {cfg['model']} (effort {cfg['effort']}), tagger {cfg['tagger_model']}, Organum {cfg['library']}"
-           f"{' + ' + cfg['add'] if cfg.get('add') else ''}, reader prompt {cfg['reader_prompt'][:12]}, "
-           f"seed {cfg['seed']}, up to {cfg['tries']} tries. {'REAL RUN.' if cfg.get('real') else 'Dev run.'}", "",
+           f"Model {cfg['model']} via {cfg['route']} ({last['client']}), effort {cfg['call_settings']['effort']}, "
+           f"tagger {cfg['tagger_model']}, Organum {cfg['library_label']} at {cfg['library_commit'][:12]} "
+           f"({cfg['toolchain']}), reader prompt {cfg['reader_prompt'][:12]}, tagger prompt {cfg['tagger_prompt'][:12]}, "
+           f"code {cfg['code_sha256'][:12]} (commit {last['code_commit'][:12]}{', modified' if last['code_dirty'] else ''}), "
+           f"claim seed {cfg['claim_seed']}, up to {cfg['tries']} tries. {'REAL RUN.' if cfg['real'] else 'Dev run.'} "
+           f"Full setup: manifest.json.", "",
            "| Outcome | Papers |", "|---|---|"]
     out += [f"| {s} | {c} |" for s, c in status.most_common()]
     out += ["", f"Compiled: {len(compiled)} of {len(read)} papers read ({len(compiled) / max(1, len(read)):.0%}); "

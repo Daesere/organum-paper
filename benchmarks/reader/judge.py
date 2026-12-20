@@ -26,7 +26,7 @@ def main():
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
     data = Path(a.data) / a.run
-    if json.loads((data / "config.json").read_text()).get("real"):
+    if json.loads((data / "manifest.json").read_text())["setup"]["real"]:
         sys.exit("judge.py is for dev runs; the real run is audited by people")
     system, model = (HERE / "judge.md").read_text(), llm.LLM(a.route, effort=a.effort)
 

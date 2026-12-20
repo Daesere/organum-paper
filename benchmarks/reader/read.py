@@ -8,7 +8,8 @@ For each paper: fetch its text (arXiv LaTeX source, else PDF text), list the abs
 the pinned Organum library exactly as Organum's CI would: `lake build`, `check.py name`,
 `check.py check`, axioms of the claim. Lean's errors go back to the model, up to --tries.
 
-Everything is under ~/organum-data/reader/<run>/: config.json, lake/ (texts by sha256),
+Everything is under ~/organum-data/reader/<run>/: manifest.json (the setup, pinned, and every launch's
+environment), lake/ (fetched bytes and texts by sha256),
 library/ (the Organum checkout), papers/<id>/ (text, claims, replies, final file, result.json).
 Resumable: a saved reply is never asked again and a paper with result.json is done. A usage
 limit on the subscription stops the run (exit 2): run the same command later.
@@ -16,21 +17,18 @@ limit on the subscription stops the run (exit 2): run the same command later.
 import argparse
 import concurrent.futures
 import datetime
-import gzip
 import hashlib
-import io
 import json
 import random
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import threading
 import time
-import urllib.request
 from pathlib import Path
 
+import fetch
 import llm
 
 HERE = Path(__file__).resolve().parent
@@ -51,67 +49,6 @@ def run(cmd, cwd, timeout=1800):
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     out = (r.stdout + r.stderr).splitlines()
     return r.returncode, "\n".join(l for l in out if not re.match(r"\s*(trace:|[✔✖⚠] \[|Build completed)", l)).strip()
-
-
-# ---------------------------------------------------------------- texts
-
-def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "organum-reader/0.1"})
-    for wait in (0, 20, 60):
-        time.sleep(wait)
-        try:
-            return urllib.request.urlopen(req, timeout=180).read()
-        except Exception as e:      # noqa: BLE001 - any failure is retried, then reported
-            last = e
-    raise RuntimeError(f"{url}: {last}")
-
-
-def latex_text(raw):
-    """The .tex files of an arXiv e-print: the one with \\documentclass first."""
-    body = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
-    try:
-        tf = tarfile.open(fileobj=io.BytesIO(body))
-        files = {m.name: tf.extractfile(m).read().decode("utf-8", "replace")
-                 for m in tf.getmembers() if m.isfile() and m.name.endswith(".tex")}
-    except tarfile.TarError:                       # a single .tex file, not an archive
-        files = {"main.tex": body.decode("utf-8", "replace")}
-    if not files:
-        return None
-    order = sorted(files, key=lambda n: ("\\documentclass" not in files[n], n))
-    return "\n\n".join(f"% ---- file {n}\n{files[n]}" for n in order)
-
-
-def pdf_text(raw):
-    from pypdf import PdfReader
-    return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(raw)).pages)
-
-
-def fetch(paper):
-    """(text, tier) or (None, reason)."""
-    if paper.get("text_path"):
-        return Path(paper["text_path"]).read_text(), paper.get("tier", "local")
-    if paper.get("arxiv"):
-        try:
-            raw = get(f"https://arxiv.org/e-print/{paper['arxiv']}")
-            if raw[:4] != b"%PDF":
-                t = latex_text(raw)
-                if t:
-                    return t, "latexSource"
-            return pdf_text(raw), "pdfConverted"
-        except Exception as e:      # noqa: BLE001
-            reason = f"arXiv: {e}"
-    else:
-        reason = "no arXiv id"
-    for url in paper.get("pdf_urls", []):
-        try:
-            raw = get(url)
-            if raw[:4] == b"%PDF":
-                t = pdf_text(raw)
-                if len(t.split()) > 500:
-                    return t, "pdfConverted"
-        except Exception as e:      # noqa: BLE001
-            reason += f"; {url}: {e}"
-    return None, reason or "no text"
 
 
 # ---------------------------------------------------------------- library
@@ -249,14 +186,16 @@ class Paper:
         cfg = self.cfg
         tf = self.dir / "text.txt"
         if not tf.exists():
-            text, tier = fetch(self.p)
+            if self.p.get("text_path"):                 # a seed source, fetched by seeds.py
+                text, info = Path(self.p["text_path"]).read_text(), self.p.get("source", {})
+            else:
+                text, info = fetch.fetch_paper(self.p, cfg["data"] / "lake")
+            (self.dir / "source.json").write_text(json.dumps(info, indent=1))
             if text is None:
-                return self.done(status="unretrievable", reason=tier)
+                return self.done(status="unretrievable", reason=info["reason"])
             tf.write_text(text)
-            (self.dir / "tier.txt").write_text(tier)
         text = tf.read_text()
         digest = sha(text.encode())
-        (cfg["data"] / "lake").mkdir(exist_ok=True)
         (cfg["data"] / "lake" / digest).write_text(text)
 
         # the claim: every claim sentence of the abstract, one drawn by seed
@@ -315,23 +254,51 @@ class Paper:
 
 # ---------------------------------------------------------------- the run
 
-def guard(a, papers):
-    """Test papers only with --real, and --real only with the frozen setup."""
-    frozen_f, test_f = BENCH / "frozen.json", BENCH / "test.json"
+def test_guard(a, papers):
+    """Dev runs never read a paper of the locked test set."""
+    test_f = BENCH / "test.json"
     test = {p["id"] for p in json.load(open(test_f))["papers"]} if test_f.exists() else set()
-    if not a.real:
-        hit = sorted(test & {p["id"] for p in papers})
-        if hit:
-            sys.exit(f"{len(hit)} papers are in the locked test set ({hit[:3]}...): dev runs never read them")
-        return
-    if not frozen_f.exists():
+    hit = sorted(test & {p["id"] for p in papers})
+    if hit and not a.real:
+        sys.exit(f"{len(hit)} papers are in the locked test set ({hit[:3]}...): dev runs never read them")
+
+
+def frozen_guard(setup, env):
+    """--real only with the setup in benchmarks/frozen.json, from a clean checkout."""
+    f = BENCH / "frozen.json"
+    if not f.exists():
         sys.exit("--real: benchmarks/frozen.json does not exist yet (the pre-registration is not locked)")
-    frozen = json.load(open(frozen_f))
-    now = {"reader_prompt": sha((HERE / "rules.md").read_bytes()), "tagger_prompt": sha((HERE / "tagger.md").read_bytes()),
-           "model": a.model, "tagger_model": a.tagger_model, "effort": a.effort, "library": a.library, "seed": a.seed}
-    diff = {k: (frozen.get(k), v) for k, v in now.items() if frozen.get(k) != v}
+    frozen = json.load(open(f))
+    diff = {k: (v, setup.get(k)) for k, v in frozen.items() if setup.get(k) != v}
     if diff:
-        sys.exit(f"--real: setup differs from benchmarks/frozen.json: {diff}")
+        sys.exit(f"--real: setup differs from benchmarks/frozen.json (frozen, now): {diff}")
+    if env["code_dirty"]:
+        sys.exit("--real: the checkout has uncommitted changes")
+
+
+def version(cmd, cwd=None):
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=120)
+        return (r.stdout or r.stderr).strip()
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"unavailable: {e}"
+
+
+def pypdf_version():
+    try:
+        import pypdf
+        return pypdf.__version__
+    except ImportError:
+        return "not installed"
+
+
+def environment(lib, client):
+    """What this launch ran on: recorded for every session of a run."""
+    return {"started": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "code_commit": version(["git", "rev-parse", "HEAD"], HERE),
+            "code_dirty": bool(version(["git", "status", "--porcelain", "--", "."], HERE)),
+            "client": client, "python": sys.version.split()[0],
+            "lean": version(["lake", "env", "lean", "--version"], lib)}
 
 
 def main():
@@ -358,31 +325,45 @@ def main():
     papers = json.load(open(a.papers))["papers"]
     if a.only:
         papers = [p for p in papers if p["id"] in a.only]
-    guard(a, papers)
-    data = Path(a.data) / a.run
-    data.mkdir(parents=True, exist_ok=True)
-    reader_prompt, tagger_prompt = (HERE / "rules.md").read_text(), (HERE / "tagger.md").read_text()
-    setup = {"model": a.model, "tagger_model": a.tagger_model, "effort": a.effort, "library": a.library,
-             "add": a.add, "grow": a.grow, "seed": a.seed, "tries": a.tries, "real": a.real,
-             "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode())}
-    cf = data / "config.json"
-    if cf.exists():
-        old = json.loads(cf.read_text())
-        diff = {k: (old.get(k), v) for k, v in setup.items() if old.get(k) != v}
-        if diff:
-            sys.exit(f"run {a.run} was started with another setup: {diff}. Use a new --run name.")
-        entered = old["entered"]
-    else:
-        entered = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-        cf.write_text(json.dumps({**setup, "entered": entered, "papers": a.papers}, indent=1))
     if a.grow and a.real:
         sys.exit("--grow is for seed runs, not the pre-registered run")
+    test_guard(a, papers)
+    data = Path(a.data) / a.run
+    (data / "lake").mkdir(parents=True, exist_ok=True)
+    reader_prompt, tagger_prompt = (HERE / "rules.md").read_text(), (HERE / "tagger.md").read_text()
     lib = library(data, a.library, a.add)
     label, lib_text, names = describe(lib, a.library)
-    if a.real and json.load(open(BENCH / "frozen.json")).get("library_label") != label:
-        sys.exit(f"--real: the library is {label}, not frozen.json's library_label")
+    client = llm.LLM(a.route, effort=a.effort)
+
+    # The setup: everything that decides what a read is. A run keeps one setup; frozen.json pins it for the real run.
+    setup = {"model": a.model, "tagger_model": a.tagger_model, "route": a.route,
+             "call_settings": llm.settings(a.route, a.effort, client.max_tokens),
+             "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode()),
+             "code_sha256": sha(b"".join(f.read_bytes() for f in sorted(HERE.glob("*.py")))),
+             "library": a.library, "library_commit": version(["git", "rev-parse", "HEAD"], lib),
+             "library_label": label if not a.grow else f"{a.library} (grows)",
+             "toolchain": (lib / "lean-toolchain").read_text().strip(), "pypdf": pypdf_version(),
+             "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
+             "papers_sha256": sha(Path(a.papers).read_bytes()),
+             "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
+    env = {**environment(lib, client.version), "papers_file": str(Path(a.papers).resolve())}
+    if a.real:
+        frozen_guard(setup, env)
+    mf = data / "manifest.json"
+    if mf.exists():
+        old = json.loads(mf.read_text())
+        diff = {k: (old["setup"].get(k), v) for k, v in setup.items() if old["setup"].get(k) != v}
+        if diff:
+            sys.exit(f"run {a.run} was started with another setup (then, now): {diff}. Use a new --run name.")
+        manifest = old
+    else:
+        manifest = {"setup": setup, "entered": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+                    "sessions": []}
+    manifest["sessions"].append(env)
+    mf.write_text(json.dumps(manifest, indent=1))
+    entered = manifest["entered"]
     route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@{label}"
-    cfg = {"data": data, "llm": llm.LLM(a.route, effort=a.effort), "model": a.model, "tagger_model": a.tagger_model,
+    cfg = {"data": data, "llm": client, "model": a.model, "tagger_model": a.tagger_model,
            "reader_prompt": f"{reader_prompt}\n## The library (Organum {label})\n\n{lib_text}\n",
            "tagger_prompt": tagger_prompt, "seed": a.seed, "tries": a.tries, "entered": entered,
            "route_id": route_id, "library_names": names, "rules": reader_prompt, "library": a.library,

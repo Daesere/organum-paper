@@ -2,13 +2,16 @@
 
   python3 draw.py --seed 7 --n 20 --out ../dev.json [--exclude ../test.json ...] [--mailto ADDRESS]
 
-Writes {"query", "seed", "drawn", "papers": [...]}, papers in the sample's order. A paper
+Writes {"query", "seed", "drawn", "responses" (sha256 of each API page), "papers": [...]}, papers
+in the sample's order. The live API changes as OpenAlex updates, so the same seed on another day
+can draw other papers: the written file is the draw, and its sha256 goes in every run's manifest. A paper
 whose abstract has fewer than 150 words is left out here; one whose text cannot be fetched
 is left out by read.py and counted there. Taking the first n that pass, in sample order, is a
 uniform draw from the papers that pass.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import re
 import sys
@@ -52,10 +55,12 @@ def main():
               "select": "id,doi,title,publication_date,abstract_inverted_index,locations"}
     if a.mailto:
         params["mailto"] = a.mailto
-    papers, page = [], 1
+    papers, page, pages = [], 1, []
     while len(papers) < a.n:
         url = API + "?" + urllib.parse.urlencode({**params, "page": page})
-        rows = json.load(urllib.request.urlopen(url, timeout=120))["results"]
+        raw = urllib.request.urlopen(url, timeout=120).read()
+        pages.append({"page": page, "sha256": hashlib.sha256(raw).hexdigest()})
+        rows = json.loads(raw)["results"]
         if not rows:
             sys.exit(f"sample exhausted after {len(papers)} papers; raise the sample size")
         for w in rows:
@@ -71,7 +76,9 @@ def main():
         page += 1
     q = {k: v for k, v in params.items() if k != "mailto"}
     json.dump({"query": API + "?" + urllib.parse.urlencode(q), "seed": a.seed,
-               "drawn": datetime.date.today().isoformat(), "papers": papers},
+               "drawn": datetime.date.today().isoformat(), "responses": pages,
+               "note": "OpenAlex's live API changes daily: this file, not the seed, is the draw.",
+               "papers": papers},
               open(a.out, "w"), indent=1, ensure_ascii=False)
     print(f"{len(papers)} papers -> {a.out}")
 

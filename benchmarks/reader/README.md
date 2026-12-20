@@ -5,6 +5,8 @@ Organum's Core (`Intake`, `Record α`) and checked exactly as Organum's CI check
 
 ```
 draw.py     draw papers from OpenAlex with a seed (the Fig. 1 frame)
+seeds.py    fetch the seed sources from pinned URLs, checking their sha256
+fetch.py    the fetch rule: source bytes to text
 read.py     fetch, pick one claim, write the file, build and check it
 judge.py    dev only: a model judges faithfulness (the real run is audited by people)
 report.py   outcomes, tries, cost, word reuse, judged faithfulness
@@ -35,7 +37,7 @@ that faithfulness is measured for.
 
 ## Dev run (subscription)
 
-Needs Python 3.10+, `pip install pypdf anthropic`, [elan](https://github.com/leanprover/elan)
+Needs Python 3.10+, `pip install -r requirements.txt` (pinned versions), [elan](https://github.com/leanprover/elan)
 (Organum's toolchain is fetched on the first build), git, and the `claude` CLI signed in to
 the subscription.
 
@@ -44,6 +46,8 @@ are read against that library.
 
 ```
 cd benchmarks/reader
+# 0. seed texts, from pinned URLs and hashes
+python3 seeds.py --sources ../seed-sources.json --out ../seeds.json
 # 1. seed: read the sources in order; each accepted file joins the library
 env -u ANTHROPIC_API_KEY python3 read.py --run seed1 --papers ../seeds.json --route sub --grow
 # 2. dev papers, drawn away from any test list, read against the seed library
@@ -55,10 +59,14 @@ env -u ANTHROPIC_API_KEY python3 judge.py --run dev1 --route sub
 python3 report.py --run dev1
 ```
 
-`seeds.json` lists the seed sources (targets item 13: 2–3 named open sources, not chosen
-yet), each as `{"id": "...", "text_path": "<a local text file>", "claims": ["..."]}`.
-Give `"abstract"` instead of `"claims"` to let the tagger list them. For more words from one
-source, list it several times under different ids, each with its own claim. A `--grow` run reads
+The seed sources are pinned in `benchmarks/seed-sources.json` (targets item 13: 2–3 named
+open sources, not chosen yet). Each source gives a fixed URL of one edition, the sha256 of
+its bytes, the pages read and the claims to read in it (or an `"abstract"` passage for the
+tagger). List one source several times under different ids to read more claims in it.
+`python3 seeds.py --sources ../seed-sources.json --out ../seeds.json` downloads them, refuses
+any whose bytes changed, and converts them with the same rule as papers. The first time, add
+`--pin` to record the hashes, and check the editions before committing the file.
+A `--grow` run reads
 one source at a time, in list order. Each accepted file is added to the run's library, so
 the next source sees its words, and is copied to `<run>/accepted/`. Later runs take that
 folder with `--add`, and their library label becomes `<tag>+<hash of the added files>`.
@@ -72,12 +80,47 @@ the claims and the one drawn, every reply, Lean's errors per try, the final file
 (exit 2) resumes when the same command runs again. A run name is tied to its setup: change
 the model, the prompt or the library and the script asks for a new name.
 
+## What is pinned
+
+Every run writes `manifest.json`. Its `setup` decides what a read is. A run keeps one setup:
+resuming with any change is refused, and `--real` refuses unless every key in
+`benchmarks/frozen.json` matches.
+
+| In `setup` | What it pins |
+|---|---|
+| `model`, `tagger_model` | model IDs; the model the server reports is also saved with each call |
+| `route`, `call_settings` | sub or api, thinking, effort, max_tokens, sampling, system prompt, tools |
+| `reader_prompt`, `tagger_prompt` | sha256 of `rules.md`, `tagger.md` |
+| `code_sha256` | sha256 of this folder's `.py` files: the fetch rule, checks and prompt assembly |
+| `library`, `library_commit`, `library_label`, `add_files` | Organum tag and commit, and the sha256 of every added file |
+| `toolchain`, `pypdf` | Lean toolchain, and the PDF extractor's version |
+| `papers_sha256` | the paper list, i.e. the draw |
+| `claim_seed`, `tries` | which claim is drawn, and how many tries |
+
+Each launch also appends its environment to `sessions`: the git commit and whether the
+checkout was modified, the client's version (claude CLI or anthropic SDK), Python and Lean.
+Each paper's `source.json` records the URL fetched, the date, the tier, and the sha256 of
+the bytes (kept under `lake/`). Its records' `Intake.source` is the sha256 of the text read.
+
+What cannot be pinned, and how it is handled:
+- **Sampling.** These models take no temperature, so two reads of one paper can differ.
+  That variation is part of the method, and it is what the 114 drawn reads measure.
+- **The subscription route.** The CLI chooses its own output limit and may wrap the
+  prompt. `route` is part of the setup, so dev reads (sub) never count as real reads (api).
+- **The CLI version.** It updates itself. It is recorded for each session, not enforced:
+  this affects only dev runs.
+- **OpenAlex's live API.** The same seed on another day can draw other papers, so the draw
+  is the written list, with a sha256 of each API page. A dated snapshot would need
+  OpenAlex's full data dump.
+- **arXiv revisions.** An e-print is fetched without a version, so a later fetch can give
+  other bytes. The bytes and their hash are kept, and the record cites the text it read.
+
 ## Real run (API)
 
 `--route api` with an API key or `ant auth login`. The test papers and the setup are
-locked first: `benchmarks/test.json` (the drawn papers) and `benchmarks/frozen.json`
-(`model`, `tagger_model`, `effort`, `library`, `library_label`, `seed`, and the sha256 of
-`rules.md` and `tagger.md`). Until then `--real` refuses to run, and dev runs refuse any paper in
+locked first: `benchmarks/test.json` (the drawn papers) and `benchmarks/frozen.json` (a
+copy of the `setup` of a dev run on the API route, with `papers_sha256` set to `test.json`'s
+and `real` set to true). The checkout must have no uncommitted changes. Until then `--real` refuses to run, and dev runs refuse any paper in
 `test.json`. The judge refuses real runs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another
