@@ -25,6 +25,7 @@ import os
 import random
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -181,8 +182,26 @@ def terms_of(*snippets):
     return list(dict.fromkeys(out))
 
 
-def cand(f, edits, location, terms, description):
-    return {"lean": splice(f.text, edits), "location": location, "terms": terms, "description": description}
+def cand(f, edits, location, terms, description, old=None):
+    """old: for a condition plant, the text of the condition that is changed or dropped."""
+    c = {"lean": splice(f.text, edits), "location": location, "terms": terms, "description": description}
+    if old is not None:
+        c["old"] = old
+    return c
+
+
+def content_words(snippet):
+    """Lower-case words of 4 letters or more, camelCase split, a plural s dropped."""
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", snippet)
+    return {w[:-1] if w.endswith("s") else w for w in re.findall(r"[a-z]{4,}", spaced.lower())}
+
+
+def stated_in(old, paper):
+    """The condition that a condition plant changes is one the paper states: every content word of it is in the
+    paper's text (and it has at least one)."""
+    want = content_words(old)
+    have = content_words(paper)
+    return bool(want) and want <= have
 
 
 # ---------------------------------------------------------------- the eight kinds
@@ -381,7 +400,7 @@ def condition(f, rnd):
                     for i, gone in enumerate(clauses[1:], 1):
                         new = '"' + sep.join(clauses[:i] + clauses[i + 1:]) + '"'
                         if len(gone) > 8 and new.count("(") == new.count(")") and not OMISSION.search(gone):
-                            yield cand(f, [(x, y, new)], recs, [gone.strip()], f"dropped '{gone}' from {name}")
+                            yield cand(f, [(x, y, new)], recs, [gone.strip()], f"dropped '{gone}' from {name}", old=gone)
                     break
         for x, y in brackets(f.mask, a, b, "[", "]"):       # a list: drop an entry
             items = [f.text[slice(*p)].strip() for p in top_split(f.mask, x + 1, y - 1, ",")]
@@ -391,15 +410,16 @@ def condition(f, rnd):
                         continue
                     new = "[" + ", ".join(items[:i] + items[i + 1:]) + "]"
                     yield cand(f, [(x, y, new)], recs, terms_of(gone) or [gone],
-                               f"dropped {gone[:60]} from a list in {name}")
+                               f"dropped {gone[:60]} from a list in {name}", old=gone)
         for field, v, e in fields(f, a, b):
             if f.mask[v:e].startswith("some ") and not OMISSION.search(f.text[v:e]):
-                yield cand(f, [(v, e, "none")], recs, terms_of(f.text[v:e]), f"made {field} unstated in {name}")
+                yield cand(f, [(v, e, "none")], recs, terms_of(f.text[v:e]), f"made {field} unstated in {name}",
+                           old=f.text[v:e])
         for m in re.finditer(r"\b(\w*[sS]election) := \.(census|purposive)", f.mask[:b]):
             if m.start() >= a:
                 new = {"census": "purposive", "purposive": "census"}[m.group(2)]
                 yield cand(f, [(m.start(2), m.end(2), new)], recs, [m.group(2), new],
-                           f"changed {m.group(1)} from {m.group(2)} to {new} in {name}")
+                           f"changed {m.group(1)} from {m.group(2)} to {new} in {name}", old=m.group(2))
 
 
 def _claim_ops(f, table):
@@ -613,16 +633,20 @@ def wrong_source(f, rnd, paper):
 MUTATORS = dict(zip(KINDS, [value, unit, subject, condition, source, claim_stronger, claim_weaker, outside_record]))
 
 
-def candidates(lean, kind, rnd, library=()):
-    """Every edit of a kind that changes the file, in seeded order, fallback edits last."""
+def candidates(lean, kind, rnd, library=(), paper=None):
+    """Every edit of a kind that changes the file, in seeded order, fallback edits last. A condition plant
+    changes only a condition the paper states (`stated_in`): given the paper's text, others are dropped."""
     found = [c for c in MUTATORS[kind](File(lean, library), rnd) if c["lean"] != lean]
+    if kind == "condition" and paper is not None:
+        found = [c for c in found if "old" in c and stated_in(c["old"], paper)]
     rnd.shuffle(found)
     return sorted(found, key=lambda c: c.get("tier", 0))
 
 
-def make_plants(files, n, seed, build, passed, library=()):
+def make_plants(files, n, seed, build, passed, library=(), texts=None):
     """files: [(key, lean)]. build(key, lean) -> bool: the file compiles, proof included. passed: the keys whose theorem
-    plants may use. library: texts of the library files, for their types. Returns one plant dict
+    plants may use. library: texts of the library files, for their types. texts: the paper's text for each file
+    (condition plants change only a condition the paper states). Returns one plant dict
     or None per i < n."""
     used, out = set(), []
     for i in range(n):
@@ -633,7 +657,7 @@ def make_plants(files, n, seed, build, passed, library=()):
             if kind in THEOREM_KINDS and key not in passed:
                 continue
             tried = 0
-            for c in candidates(lean, kind, rnd, library):
+            for c in candidates(lean, kind, rnd, library, texts[j] if texts else None):
                 if tried == TRIES:
                     break
                 if (key, c["lean"]) in used:
@@ -682,8 +706,23 @@ def main():
     ap.add_argument("--wrong-source", type=int, default=0)
     ap.add_argument("--real", action="store_true")
     ap.add_argument("--headline", default="headline", help="the --name given to judge.py: judge the run first")
+    ap.add_argument("--final", action="store_true",
+                    help="the plants of the real run: n, controls, wrong-source, --real and the seed are those of "
+                         "frozen.json; refuses on a dirty checkout or another run")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
+    if a.final:
+        frozen = json.loads((HERE.parent / "frozen.json").read_text())
+        if a.run != frozen["plants"]["run"]:
+            sys.exit(f"--final: plants come from {frozen['plants']['run']}, not {a.run}")
+        if any(v is not None and v != frozen["plants"][k] for k, v in
+               (("seed", a.seed), ("n", a.n if a.n != 40 else None), ("controls", a.controls if a.controls != 20 else None),
+                ("wrong_source", a.wrong_source or None))):
+            sys.exit("--final: --seed, --n, --controls and --wrong-source come from frozen.json")
+        if subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=HERE, capture_output=True, text=True).stdout.strip():
+            sys.exit("--final: the checkout has uncommitted changes")
+        a.seed, a.n, a.controls, a.wrong_source, a.real = (frozen["plants"][k] for k in
+                                                           ("seed", "n", "controls", "wrong_source", "real"))
     data = Path(a.data) / a.run
     manifest = json.loads((data / "manifest.json").read_text())
     if manifest["setup"]["real"]:
@@ -717,8 +756,9 @@ def main():
     if not lib.exists():
         shutil.copytree(data / "library", lib, symlinks=True)
     leans = [(r["key"], (d / f"{r['key']}.lean").read_text()) for d, r in files]
+    papers = [(d / "text.txt").read_text() for d, r in files]
     plants = make_plants(leans, a.n, seed, lambda key, lean: compiles(lib, key, lean)[0], passed,
-                         library=[x.read_text() for x in sorted((lib / "Organum").glob("*.lean"))])
+                         library=[x.read_text() for x in sorted((lib / "Organum").glob("*.lean"))], texts=papers)
 
     def item(i, j):
         r = files[j][1]
@@ -739,7 +779,7 @@ def main():
         items.append({**it, "planted": False})
     # numbered after the controls, so the items above stay the same with and without these
     nxt = a.n + a.controls
-    ws = make_wrong_source(leans, [(d / "text.txt").read_text() for d, r in files], a.wrong_source, seed,
+    ws = make_wrong_source(leans, papers, a.wrong_source, seed,
                            lambda key, lean: compiles(lib, key, lean)[0])
     for p in ws:
         if p is None:
