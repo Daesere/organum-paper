@@ -16,6 +16,7 @@ import gzip
 import hashlib
 import io
 import tarfile
+import threading
 import time
 import urllib.request
 
@@ -26,11 +27,19 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
+ARXIV_GAP = 3.0                 # arXiv asks automated clients for one request per 3 seconds
+_arxiv = {"lock": threading.Lock(), "last": 0.0}
+
+
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "organum-reader/0.1"})
     last = None
     for wait in (0, 20, 60):
         time.sleep(wait)
+        if "arxiv.org" in url:
+            with _arxiv["lock"]:
+                time.sleep(max(0.0, _arxiv["last"] + ARXIV_GAP - time.time()))
+                _arxiv["last"] = time.time()
         try:
             return urllib.request.urlopen(req, timeout=180).read()
         except Exception as e:      # noqa: BLE001 - any failure is retried, then reported

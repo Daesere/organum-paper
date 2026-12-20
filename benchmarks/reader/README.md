@@ -115,6 +115,10 @@ What cannot be pinned, and how it is handled:
 - **arXiv revisions.** An e-print is fetched without a version, so a later fetch can give
   other bytes. The bytes and their hash are kept, and the record cites the text it read.
 
+When the test papers are drawn, pass every earlier list to `draw.py --exclude` (dev, seed,
+growth), so no test paper was ever read before measurement. Dev runs refuse papers in
+`test.json`, and every run refuses `--add` files read from a test paper.
+
 ## Real run (API)
 
 `--route api` with an API key or `ant auth login`. The test papers and the setup are

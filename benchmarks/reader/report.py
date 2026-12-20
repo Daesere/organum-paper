@@ -58,11 +58,13 @@ def main():
     if judged:
         thm = sum(bool(r["judge"]["verdict"]["theorem"]["faithful"]) for r in judged)
         allrec = sum(all(x["faithful"] for x in r["judge"]["verdict"]["records"]) for r in judged)
-        both = sum(bool(r["judge"]["verdict"]["theorem"]["faithful"]) and
-                   all(x["faithful"] for x in r["judge"]["verdict"]["records"]) for r in judged)
+        both = sum(bool(r["judge"]["verdict"]["theorem"]["faithful"]) and not r["judge"]["verdict"].get("outside_records")
+                   and all(x["faithful"] for x in r["judge"]["verdict"]["records"]) for r in judged)
         jusd = sum(r["judge"]["usd"] for r in judged)
+        outside = sum(1 for r in judged if r["judge"]["verdict"].get("outside_records"))
         out += [f"Judged ({judged[0]['judge']['model']}, dev only): {len(judged)} files; theorem faithful {thm}, "
-                f"all records faithful {allrec}, both {both}. Judge cost ${jusd:.2f}.", ""]
+                f"all records faithful {allrec}, both {both}; {outside} files with paper values outside records. "
+                f"Judge cost ${jusd:.2f}.", ""]
     out += ["| Paper | Outcome | Tries | $ | Claim |", "|---|---|---|---|---|"]
     for r in rows:
         claim = (r.get("claim") or r.get("reason") or "").replace("|", "/")[:90]

@@ -120,8 +120,13 @@ def build(lib, key, lean, claim_wanted):
             rc, out = run([sys.executable, "scripts/check.py", "check"], lib)
             if rc:
                 return False, "\n".join(l for l in out.splitlines() if "::error::" in l) or out, named, {}
-            es = [e for e in entries(lib, [f"Organum.{key}"]) if "name" in e]
+            all_es = entries(lib, [f"Organum.{key}"])
+            es = [e for e in all_es if "name" in e]
+            file_intake = next((e["intake"] for e in all_es if "name" not in e), None)
             problems = []
+            for e in es:      # a record that says it came in another way would mislabel its provenance
+                if e["kind"] == "record" and e.get("intake") != file_intake:
+                    problems.append(f"{e['name']}: its intake must be {key}_intake")
             claim = next((e for e in es if e["name"] == f"Organum.{key}_claim"), None)
             if claim_wanted and (not claim or claim["kind"] != "claim"):
                 problems.append(f"no theorem named {key}_claim")
@@ -261,6 +266,10 @@ def test_guard(a, papers):
     hit = sorted(test & {p["id"] for p in papers})
     if hit and not a.real:
         sys.exit(f"{len(hit)} papers are in the locked test set ({hit[:3]}...): dev runs never read them")
+    added = {f.stem for f in Path(a.add).glob("*.lean")} if a.add else set()
+    leak = sorted(added & {key_of({"id": t}) for t in test})
+    if leak:
+        sys.exit(f"--add holds files read from test papers ({leak[:3]}...): the library must hold nothing from the test")
 
 
 def frozen_guard(setup, env):
