@@ -428,7 +428,7 @@ def main():
         manifest = {"setup": setup, "entered": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
                     "sessions": []}
     manifest["sessions"].append(env)
-    manifest["outside_frame_at_draw"] = len(json.load(open(a.papers)).get("outside_frame", []))
+    manifest["unfetchable_at_draw"] = len(json.load(open(a.papers)).get("unfetchable", []))
     mf.write_text(json.dumps(manifest, indent=1))
     entered = manifest["entered"]
     route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@"     # + the library label at each read

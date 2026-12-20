@@ -24,10 +24,12 @@ judge.md    the judge's prompt (gate and headline)
 1. **Text.** arXiv LaTeX source where there is one, else a PDF's text (`fetch.py`): the draw's
    OpenAlex PDF links, then OpenAlex's current `best_oa_location` and open locations, then
    Unpaywall (contact address from env `UNPAYWALL_EMAIL`). No publisher pages are scraped and
-   no paywall is worked around. A paper none of these gets is **outside the frame** ("no open
-   full text by this method"): `draw.py` lists and counts it and draws on, in the same seeded
-   order, until n papers are fetchable. This is part of the frame. A paper that was fetchable
-   at the draw and is not at the read is counted the same way. The text's sha256 is the entry's
+   no paywall is worked around. **The frame** is what `draw.py` queries: English open-access
+   articles for which OpenAlex lists a PDF URL (`has_pdf_url`; this takes in arXiv and PMC
+   copies, bar about 1% that carry no PDF URL), with an abstract of at least 150 words. The draw
+   is the first n such papers in the seeded order. One that none of these methods gets is
+   **unfetchable**: listed, counted and reported, not replaced. A paper that was fetchable at
+   the draw and is not at the read is counted the same way. The text's sha256 is the entry's
    `source`; the downloaded bytes and their sha256 are kept too.
 2. **Claim.** Fixed before any read by `freeze.py`: the tagger lists the abstract's claim
    sentences, only those found verbatim are kept, and one is drawn with

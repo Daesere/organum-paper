@@ -6,11 +6,12 @@ Writes {"query", "seed", "drawn", "responses" (sha256 of each API page), "papers
 in the sample's order. The live API changes as OpenAlex updates, so the same seed on another day
 can draw other papers: the written file is the draw, and its sha256 goes in every run's manifest.
 
-The frame is: the filter above, an abstract of at least 150 words, and an open full text that
-fetch.py's method gets on the day of the draw. A paper with a short abstract is passed over; one
-with no open full text by that method is listed under "outside_frame" and counted. The draw goes
-on in the same seeded order until n papers are fetchable, so the n are a uniform draw from the
-frame.
+The frame is: works matching the filter above, so those where OpenAlex lists a PDF URL
+(has_pdf_url), with an abstract of at least 150 words. arXiv and PMC copies carry such a URL in
+all but about 1% of cases; those without one are outside the frame, since OpenAlex cannot OR two
+filters. A paper with a short abstract is passed over. The first n others in the sample's order
+are the draw. Each is fetched on the day of the draw (fetch.py; Unpaywall is its fallback); one
+that cannot be fetched is listed under "unfetchable", counted and reported, and not replaced.
 """
 import argparse
 import datetime
@@ -26,7 +27,7 @@ from pathlib import Path
 import fetch
 
 API = "https://api.openalex.org/works"
-FILTER = "type:article,language:en,open_access.is_oa:true,has_abstract:true"
+FILTER = "type:article,language:en,open_access.is_oa:true,has_abstract:true,has_pdf_url:true"
 MIN_WORDS = 150
 
 
@@ -67,14 +68,14 @@ def main():
               "select": "id,doi,title,publication_date,abstract_inverted_index,locations"}
     if a.mailto:
         params["mailto"] = a.mailto
-    papers, page, pages, outside = [], 1, [], []
-    while len(papers) < a.n:
+    papers, page, pages, unfetchable = [], 1, [], []
+    while len(papers) + len(unfetchable) < a.n:
         url = API + "?" + urllib.parse.urlencode({**params, "page": page})
         raw = urllib.request.urlopen(url, timeout=120).read()
         pages.append({"page": page, "sha256": hashlib.sha256(raw).hexdigest()})
         rows = json.loads(raw)["results"]
         if not rows:
-            sys.exit(f"sample exhausted after {len(papers)} papers; raise the sample size")
+            sys.exit(f"sample exhausted after {len(papers) + len(unfetchable)} papers; raise the sample size")
         for w in rows:
             key = w["id"].rsplit("/", 1)[-1]
             text = abstract(w.get("abstract_inverted_index"))
@@ -85,20 +86,20 @@ def main():
                      "pdf_urls": [l["pdf_url"] for l in w.get("locations") or [] if l.get("pdf_url")]}
             got, info = fetch.fetch_paper(paper, lake)
             if got is None:
-                outside.append({"id": key, "doi": w.get("doi"), "reason": info["reason"]})
-                continue
-            papers.append(paper)
-            if len(papers) == a.n:
+                unfetchable.append({"id": key, "doi": w.get("doi"), "reason": info["reason"]})
+            else:
+                papers.append(paper)
+            if len(papers) + len(unfetchable) == a.n:
                 break
         page += 1
     q = {k: v for k, v in params.items() if k != "mailto"}
     json.dump({"query": API + "?" + urllib.parse.urlencode(q), "seed": a.seed,
                "drawn": datetime.date.today().isoformat(), "responses": pages,
                "note": "OpenAlex's live API changes daily: this file, not the seed, is the draw.",
-               "outside_frame": outside,
+               "unfetchable": unfetchable,
                "papers": papers},
               open(a.out, "w"), indent=1, ensure_ascii=False)
-    print(f"{len(papers)} papers, {len(outside)} outside the frame (no open full text by this method) -> {a.out}")
+    print(f"{a.n} drawn, {len(papers)} fetched, {len(unfetchable)} unfetchable (not replaced) -> {a.out}")
 
 
 if __name__ == "__main__":

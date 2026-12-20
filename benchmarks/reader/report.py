@@ -52,7 +52,7 @@ def main():
     compiled = [r for r in rows if r["compiled"]]
     theorem = [r for r in rows if r["status"] in ("proved", "negation proved")]
     read = [r for r in rows if r["status"] not in NOT_READ]
-    outside = sum(r["status"] in ("outside frame", "unretrievable") for r in rows) + m.get("outside_frame_at_draw", 0)
+    outside = sum(r["status"] in ("outside frame", "unretrievable") for r in rows) + m.get("unfetchable_at_draw", m.get("outside_frame_at_draw", 0))
     usd = sum(r["usd"] for r in rows)
     out = [f"# Reader run {a.run}", "",
            f"Model {cfg['model']} via {cfg['route']} ({last['client']}), effort {cfg['call_settings']['effort']}, "
@@ -65,7 +65,7 @@ def main():
     out += [f"| {s} | {c} |" for s, c in status.most_common()]
     out += ["", f"Compiled: {len(compiled)} of {len(read)} papers read ({len(compiled) / max(1, len(read)):.0%}).",
             f"Has theorem: {len(theorem)} of {len(read)} papers read ({len(theorem) / max(1, len(read)):.0%}).",
-            f"Outside frame (no open full text by this method): {outside}. "
+            f"Unfetchable (no open full text by this method; not replaced): {outside}. "
             f"Not read for no claim: {sum(r['status'] in ('no claim', 'tagger failed') for r in rows)}.",
             f"Tries of compiled files: {dict(sorted(collections.Counter(r['tries'] for r in compiled).items()))}.",
             f"Cost: ${usd:.2f} imputed at API list prices (${usd / max(1, len(read)):.2f} per paper read).", ""]
