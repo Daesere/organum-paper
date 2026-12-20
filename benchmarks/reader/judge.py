@@ -68,9 +68,10 @@ def judge_file(client, model, paper_text, claim, lean):
 
 
 def passes(v):
-    """Every record faithful, the theorem faithful, no paper value outside a record."""
+    """Every record faithful, the theorem faithful, every "not stated" mark faithful, no paper value outside a record."""
     try:
         return (all(r["faithful"] is True for r in v["records"]) and v["theorem"]["faithful"] is True
+                and all(m["faithful"] is True for m in v.get("not_stated_marks") or [])
                 and not v.get("outside_records"))
     except (TypeError, KeyError):
         return False
@@ -108,6 +109,8 @@ def faults(v):
         out = [(r["name"], str(r.get("why", ""))) for r in v["records"] if r["faithful"] is not True]
         if v["theorem"]["faithful"] is not True:
             out.append(("theorem", str(v["theorem"].get("why", ""))))
+        out += [("theorem", f"{m.get('word', '')}: {m.get('why', '')}") for m in v.get("not_stated_marks") or []
+                if m["faithful"] is not True]
         return out + [("outside", str(x)) for x in v.get("outside_records") or []]
     except (TypeError, KeyError):
         return None

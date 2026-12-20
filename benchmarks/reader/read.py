@@ -248,6 +248,24 @@ def numbers_unquoted(meta, lean):
     return out
 
 
+def marks_problems(meta, lean, claim):
+    """What is wrong with the "not stated" marks: each marked word must be a word of the claim and have its
+    `not stated: <word>` line in the file, and each such line in the file must be listed."""
+    listed = [m.get("word") for m in meta.get("not_stated_words") or [] if isinstance(m, dict)]
+    out = []
+    for w in listed:
+        if not isinstance(w, str) or not w.strip():
+            out.append("a \"not_stated_words\" entry has no word")
+        elif not re.search(rf"(?<!\w){re.escape(w.strip())}(?!\w)", claim, re.I):
+            out.append(f"\"{w}\" is not a word of the claim")
+        elif not re.search(rf"(?i)not stated:\s*{re.escape(w.strip())}(?!\w)", lean):
+            out.append(f"no line `not stated: {w.strip()}: <why>` in the file")
+    for w in re.findall(r"(?i)not stated:\s*([^:\n]+?)\s*:", lean):
+        if w.strip().lower() not in [x.strip().lower() for x in listed if isinstance(x, str)]:
+            out.append(f"the file marks \"{w.strip()}\" but \"not_stated_words\" does not list it")
+    return out
+
+
 # ---------------------------------------------------------------- one paper
 
 def key_of(paper):
@@ -358,6 +376,7 @@ class Paper:
                 meta = {}
             missing = not_in_text(meta, text)
             unquoted = numbers_unquoted(meta, leans[-1]) if leans else []
+            marks = marks_problems(meta, leans[-1], claim) if leans else []
             if missing:
                 errors = ("These quoted passages are not word for word in the paper's text:\n\n"
                           + "\n".join(f"- {json.dumps(q, ensure_ascii=False)}" for q in missing))
@@ -368,6 +387,8 @@ class Paper:
                 errors = "Your reply has no ```lean block."
             elif intake not in leans[-1]:
                 errors = "The file does not include the intake exactly as given."
+            elif marks:
+                errors = "The \"not stated\" marks are wrong:\n\n" + "\n".join(f"- {m}" for m in marks)
             elif unquoted:
                 number_retries += 1
                 errors = ("Every number in a record must be in that record's quoted passage, and the passage must be "
