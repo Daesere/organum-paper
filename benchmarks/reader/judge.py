@@ -11,11 +11,26 @@
 
 Refuses a headline judge of the gate judge's family (circular) unless --allow-same-family.
 The judge sees the paper, the claim and the final file, never the reader's notes.
+
+Scoring the plants. The base verdict is this judge's verdict on the unchanged file
+(<run>/papers/<id>/judge-<name>.json: judge the run first). A fault is a record or the theorem
+rated unfaithful, or an entry of outside_records; its place is the record's name, "theorem" or
+"outside".
+- A plant is caught only if the verdict names the planted error: a fault at one of the plant's
+  places (location) whose reason names the error. The reason names it when it contains one of
+  the plant's terms (the old or new word or number), or, where the base verdict had no fault at
+  that place, a word of the plant's kind (KIND_WORDS). Where the base verdict already faulted
+  that place, only a term that the base reason there does not contain counts.
+  "outside record" plants are caught only by a term in an outside_records entry.
+- A control is a false alarm only if it has a fault at a place where the base verdict has none
+  ("outside" counts as one place).
+A verdict that could not be parsed is left out of both counts and reported.
 """
 import argparse
 import concurrent.futures
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -44,6 +59,92 @@ def passes(v):
                 and not v.get("outside_records"))
     except (TypeError, KeyError):
         return False
+
+
+# words by which a reason shows it saw the kind of error, when it quotes neither old nor new
+KIND_WORDS = {
+    "value": [],
+    "unit": ["unit", "units", "scale"],
+    "subject": ["subject", "swapped", "wrong group", "wrong sample", "attached to", "assigned to", "transposed"],
+    "condition": ["condition", "conditions", "setting", "omits", "omitted", "dropped"],
+    "source": ["cited", "source", "attributed", "attributes", "origin"],
+    "claim stronger": ["stronger", "additionally", "also requires", "goes beyond", "overstates"],
+    "claim weaker": ["weaker", "omits", "drops", "does not require", "only requires", "understates"],
+    "outside record": [],
+}
+
+
+def faults(v):
+    """[(place, reason)] of a verdict; None if it has no usable verdict."""
+    try:
+        out = [(r["name"], str(r.get("why", ""))) for r in v["records"] if r["faithful"] is not True]
+        if v["theorem"]["faithful"] is not True:
+            out.append(("theorem", str(v["theorem"].get("why", ""))))
+        return out + [("outside", str(x)) for x in v.get("outside_records") or []]
+    except (TypeError, KeyError):
+        return None
+
+
+def mentions(text, word):
+    """Whole-word match, case ignored: 36 is not found in 1.36 or 360."""
+    return re.search(rf"(?<![\w])(?<!\d\.){re.escape(word)}(?!\w|\.\d)", text, re.I) is not None
+
+
+def caught(item, verdict, base):
+    """Whether the verdict names the planted error (see the rule above)."""
+    found, before = faults(verdict), faults(base)
+    where = ["outside"] if item["kind"] == "outside record" else item["location"]
+    for place, reason in found:
+        if place not in where:
+            continue
+        old = " ".join(r for p, r in before if p == place)
+        if any(mentions(reason, t) and not mentions(old, t) for t in item["terms"]):
+            return True
+        if not old and any(mentions(reason, w) for w in KIND_WORDS[item["kind"]]):
+            return True
+    return False
+
+
+def false_alarm(verdict, base):
+    before = {p for p, _ in faults(base)}
+    return any(p not in before for p, _ in faults(verdict))
+
+
+def score(results):
+    """results: [(item, verdict, base verdict)]."""
+    out = {"caught": 0, "planted": 0, "false_alarms": 0, "controls": 0, "no_verdict": [], "by_kind": {}, "items": {}}
+    for item, verdict, base in results:
+        if faults(verdict) is None or faults(base) is None:
+            out["no_verdict"].append(item["id"])
+        elif item["planted"]:
+            hit = caught(item, verdict, base)
+            out["caught"] += hit
+            out["planted"] += 1
+            k = out["by_kind"].setdefault(item["kind"], [0, 0])
+            k[0] += hit
+            k[1] += 1
+            out["items"][item["id"]] = hit
+        else:
+            hit = false_alarm(verdict, base)
+            out["false_alarms"] += hit
+            out["controls"] += 1
+            out["items"][item["id"]] = hit
+    out["no_verdict"].sort()
+    return out
+
+
+def base_verdicts(items, data, name, want):
+    """The same judge's verdicts on the unchanged files."""
+    out = {}
+    for i in items:
+        f = Path(data) / i["run"] / "papers" / i["paper"] / f"judge-{name}.json"
+        if not f.exists():
+            sys.exit(f"no base verdict {f.name} for {i['paper']}: judge the run first (--run {i['run']})")
+        j = json.loads(f.read_text())
+        if j["model"] != want["model"] or j["judge"]["prompt"] != want["prompt"]:
+            sys.exit(f"the base verdict on {i['paper']} is from another judge model or prompt")
+        out[i["paper"]] = j["verdict"]
+    return out
 
 
 def family(model):
@@ -90,7 +191,7 @@ def main():
             out.write_text(json.dumps({**judge_file(client, a.model, paper_text, claim, lean), "judge": meta}, indent=1))
         return json.loads(out.read_text())
 
-    jobs = []
+    jobs, base = [], {}
     if a.run:
         data = Path(a.data) / a.run
         (data / f"judge-{a.name}.json").write_text(json.dumps(meta, indent=1))
@@ -100,7 +201,11 @@ def main():
                 jobs.append((d / f"judge-{a.name}.json", d / "text.txt", r["claim"], d / f"{r['key']}.lean", None))
     else:
         pdir = Path(a.plants)
-        for i in json.load(open(pdir / "plants.json"))["items"]:
+        items = json.load(open(pdir / "plants.json"))["items"]
+        if any(i["planted"] and "location" not in i for i in items):
+            sys.exit("these plants have no location and cannot be scored: make them again with plant.py")
+        base = base_verdicts(items, a.data, a.name, meta)          # before any call is paid for
+        for i in items:
             d = Path(a.data) / i["run"] / "papers" / i["paper"]
             jobs.append((pdir / f"{i['id']}.judge-{a.name}.json", d / "text.txt", i["claim"], pdir / f"{i['id']}.lean", i))
 
@@ -113,19 +218,10 @@ def main():
             except llm.UsageLimit as e:
                 sys.exit(f"usage limit ({e}); run the same command later")
     if a.plants:
-        planted = [j for i, j in results if i["planted"]]
-        controls = [j for i, j in results if not i["planted"]]
-        by_kind = {}
-        for i, j in results:
-            if i["planted"]:
-                k = by_kind.setdefault(i["kind"], [0, 0])
-                k[0] += not j["passes"]
-                k[1] += 1
-        summary = {**meta, "caught": sum(not j["passes"] for j in planted), "planted": len(planted),
-                   "false_alarms": sum(not j["passes"] for j in controls), "controls": len(controls),
-                   "by_kind": by_kind}
+        results.sort(key=lambda r: r[0]["id"])
+        summary = {**meta, **score([(i, j["verdict"], base[i["paper"]]) for i, j in results])}
         (Path(a.plants) / f"score-{a.name}.json").write_text(json.dumps(summary, indent=1))
-        print(json.dumps(summary, indent=1))
+        print(json.dumps({k: v for k, v in summary.items() if k != "items"}, indent=1))
     else:
         print(f"{a.name}: {sum(j['passes'] for _, j in results)} of {len(results)} reads judged faithful by {a.model}")
 
