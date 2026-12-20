@@ -45,6 +45,7 @@ import json
 import re
 import sys
 import threading
+import time
 import urllib.error
 from pathlib import Path
 
@@ -65,6 +66,35 @@ def judge_file(client, model, paper_text, claim, lean):
         verdict = None
     return {"model": model, "verdict": verdict, "passes": passes(verdict), "text": text, "usage": usage,
             "usd": llm.usd(model, usage)}
+
+
+def norm(s):
+    return " ".join(str(s).split())
+
+
+def judge_frozen(client, model, paper_text, frozen, cmap, lean):
+    """A full read: this judge rules on each frozen claim against the whole file and paper (judge.md unchanged).
+    cmap: the reader's entries [{"claim", "theorem", "status", "why"}]. A frozen claim that maps to nothing is a
+    failure and is not judged. A claim the reader marks "not stated" is judged against the file with the reader's
+    statement that no theorem can be written, which is what judge.md reads as "the formaliser says it cannot be
+    stated". The judge sees the paper, the claim and the file, never the reader's other notes."""
+    by = {norm(e["claim"]): e for e in cmap}
+    out, usage = [], {}
+    for c in frozen:
+        e = by.get(norm(c))
+        if e is None:
+            out.append({"claim": c, "mapped": False, "passes": False, "verdict": None, "usd": 0.0})
+            continue
+        shown = lean if e.get("theorem") else (lean + "\n\n-- No theorem for this claim: the formaliser says it cannot be "
+                                               f"stated over records: {e.get('why') or 'no reason given'}\n")
+        t0 = time.time()
+        j = judge_file(client, model, paper_text, c, shown)
+        out.append({"claim": c, "mapped": True, "theorem": e.get("theorem"), "seconds": round(time.time() - t0), **j})
+        for k, v in j["usage"].items():
+            if isinstance(v, (int, float)):
+                usage[k] = usage.get(k, 0) + v
+    return {"model": model, "claims": out, "passes": bool(out) and all(x["passes"] for x in out),
+            "usd": sum(x["usd"] for x in out), "usage": usage, "seconds": sum(x.get("seconds", 0) for x in out)}
 
 
 def passes(v):
@@ -289,13 +319,17 @@ def main():
             out.write_text(json.dumps({**j, "judge": meta}, indent=1))
         return json.loads(out.read_text())
 
-    jobs, base = [], {}
+    jobs, base, full_jobs = [], {}, []
     if a.run:
         data = Path(a.data) / a.run
         (data / f"judge-{a.name}.json").write_text(json.dumps(meta, indent=1))
         for d in sorted(p for p in (data / "papers").iterdir() if (p / "result.json").exists()):
             r = json.loads((d / "result.json").read_text())
             f = d / f"{r['key']}.lean"
+            if r.get("full"):           # a full read: each frozen claim, against the whole file
+                if f.exists():
+                    full_jobs.append((d / f"judge-{a.name}.json", d / "text.txt", r, f))
+                continue
             if f.exists() or r["status"] == "not stated":       # every read with an answer is ruled on
                 jobs.append((d / f"judge-{a.name}.json", d / "text.txt", r["claim"], f, None))
     else:
@@ -309,6 +343,23 @@ def main():
             jobs.append((pdir / f"{i['id']}.judge-{a.name}.json", d / "text.txt", i["claim"], pdir / f"{i['id']}.lean", i))
 
     results = []
+    for out, t, r, f in full_jobs:
+        if not out.exists():
+            if client.stop.is_set() or (a.max_usd is not None and spent[0] >= a.max_usd):
+                continue
+            try:
+                j = judge_frozen(client, a.model, t.read_text(), r["frozen"], r["claim_map"], f.read_text())
+            except urllib.error.HTTPError as e:
+                if e.code != 402:
+                    raise
+                client.stop.set()
+                print("OpenRouter 402: stopped", file=sys.stderr)
+                continue
+            except llm.UsageLimit as e:
+                sys.exit(f"usage limit ({e}); run the same command later")
+            spent[0] += j["usd"]
+            out.write_text(json.dumps({**j, "judge": meta}, indent=1))
+        results.append((r, json.loads(out.read_text())))
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
         futs = {ex.submit(save, out, t.read_text(), c, f.read_text() if f.exists() else "-- no file: the claim was not stated"): item for out, t, c, f, item in jobs}
         for f in concurrent.futures.as_completed(futs):
