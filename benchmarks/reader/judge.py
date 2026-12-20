@@ -53,7 +53,7 @@ import llm
 
 HERE = Path(__file__).resolve().parent
 PROMPT = HERE / "judge.md"
-MAX_TOKENS = 8000        # output cap of the headline judge, reasoning included; part of its frozen setup
+MAX_TOKENS = 16000       # output cap of the headline judge, reasoning included; part of its frozen setup
 
 
 def judge_file(client, model, paper_text, claim, lean):

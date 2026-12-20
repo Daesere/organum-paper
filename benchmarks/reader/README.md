@@ -74,7 +74,7 @@ this one path. The claim covers libraries grown this way from random papers, up 
 |---|---|---|---|
 | reader | Opus | paper, claim, library entries | the file |
 | gate judge | Sonnet | paper, claim, file | whether the file joins the library |
-| headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline, with the gate judge |
+| headline judge | another family, via OpenRouter (`judge.py --route openrouter`; DEV-6: `google/gemini-helium`, effort high, cap 16000, in place of `openai/gpt-6.3-astra`) | paper, claim, file | the headline, with the gate judge |
 | plant maker | `plant.py`, no model | a compiled dev file, a kind of error, a seed | planted files |
 
 - A read counts as faithful in the headline only if the gate judge **and** the headline judge
@@ -201,7 +201,7 @@ and n), `plants` (run, seed, counts) and `library_start_files` (Core alone: no d
 refuses unless every one of these matches (the paper list is checked by its draw seed, size and
 frozen claims) and the checkout has no uncommitted changes, so the gate judge, the lookup step and
 every prompt are frozen with it. `frozen.json` also holds
-`headline_judge` (model, route, effort, output cap of 8000 tokens, `judge.md` hash); `judge.py` refuses a real run
+`headline_judge` (model, route, effort, output cap of 16000 tokens, `judge.md` hash); `judge.py` refuses a real run
 whose headline judge differs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another
