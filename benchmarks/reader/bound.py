@@ -1,0 +1,175 @@
+"""The pre-registered bound of Fig. 1 (targets.md items 16 and 17), written as registered:
+
+    t >= (P_lo - m_hi) / (1 - m_hi)
+
+  P_lo  lower 97.5% one-sided bound on the share of the fetched reads that both judges pass. Along the
+        growth path the reads are neither independent nor identically distributed, so P_lo is the lower end of
+        a time-uniform betting confidence sequence on the average conditional success chance of each read
+        given those before it (reads taken in drawn order), valid at 97.5% one-sided at every read at once.
+  m_hi  exact (Clopper-Pearson) upper 97.5% one-sided bound on the share of plants that both judges miss,
+        over plants judged (controls excluded).
+
+The two 97.5% bounds give a 95% statement by the union bound. A negative bound is reported as such.
+Also printed, for reference (stitched sub-Gaussian lower bound too) and not part of the registered bound: the Clopper-Pearson lower bound for P
+(what independent reads would give).
+
+Betting strategy (targets.md names the method, not its constants; these are the published defaults of
+Waudby-Smith and Ramdas 2024, "Estimating means of bounded random variables by betting", predictable plug-in
+bets with the empirical-Bernstein-style schedule). With x_i in {0,1} and a candidate mean m, the capital is
+    K_t(m) = prod_{i<=t} (1 + lam_i (x_i - m)),   0 <= lam_i <= c/m,  c = 1/2,
+    lam_i  = sqrt(2 ln(1/alpha) / (s2_{i-1} * i * ln(1 + i))),   s2_i = (1/4 + sum_{j<=i}(x_j - mu_j)^2)/(i+1),
+    mu_i   = (1/2 + sum_{j<=i} x_j)/(i+1),
+and at read t the confidence set is {m : K_t(m) < 1/alpha}, which by Ville's inequality holds at all t at
+once (no intersection over t is taken: the mean being bounded is an average that moves). P_lo is its least m.
+Check before relying on it: that this set covers the average of conditional means (not only a constant mean)
+is the betting paper's claim for time-varying means; the stitched sub-Gaussian boundary of Howard et al. 2021
+(`P_lo_stitched_reference`) is valid for sure and looser, and is printed beside it.
+
+  python3 bound.py --pass-seq 1,1,0,...  --plants-missed 2 --plants-judged 60
+  python3 bound.py --run RUN --plants DIR       (reads RUN's verdicts in drawn order, DIR's score-combined.json)
+"""
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+import judge
+
+ALPHA = 0.025            # one-sided, each of the two bounds
+C = 0.5                  # cap on a bet, as a share of the largest allowed
+
+
+def _tail_ge(k, n, p):
+    """P(X >= k), X ~ Binomial(n, p)."""
+    if k <= 0:
+        return 1.0
+    if p <= 0:
+        return 0.0
+    if p >= 1:
+        return 1.0
+    lp, lq = math.log(p), math.log1p(-p)
+    return min(1.0, sum(math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq)
+                        for i in range(k, n + 1)))
+
+
+def _bisect(f, lo, hi, iters=80):
+    """The point where the increasing f crosses ALPHA."""
+    for _ in range(iters):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if f(mid) < ALPHA else (lo, mid)
+    return (lo + hi) / 2
+
+
+def cp_lower(k, n, alpha=ALPHA):
+    """Exact one-sided lower bound: the p with P(X >= k) = alpha."""
+    if n == 0 or k == 0:
+        return 0.0
+    return _bisect(lambda p: _tail_ge(k, n, p), 0.0, 1.0)
+
+
+def cp_upper(k, n, alpha=ALPHA):
+    """Exact one-sided upper bound: the p with P(X <= k) = alpha, i.e. P(X >= k+1) = 1 - alpha."""
+    if n == 0:
+        return 1.0
+    if k >= n:
+        return 1.0
+    return 1.0 - _bisect(lambda q: _tail_ge(n - k, n, q), 0.0, 1.0)      # q = 1 - p; P(X<=k; p) = P(n-X >= n-k; q)
+
+
+def _capital(xs, m):
+    """The betting capital after the last read against 'mean <= m' (it grows when reads pass more often than m)."""
+    if m <= 0:
+        return math.inf if any(xs) else 1.0
+    k, mu = 1.0, 0.5
+    s_sum, x_sum = 0.0, 0.0
+    s2 = 0.25
+    for i, x in enumerate(xs, 1):
+        lam = min(math.sqrt(2 * math.log(1 / ALPHA) / (s2 * i * math.log(1 + i))), C / m)
+        k *= 1 + lam * (x - m)
+        x_sum += x
+        s_sum += (x - mu) ** 2
+        mu = (0.5 + x_sum) / (i + 1)
+        s2 = (0.25 + s_sum) / (i + 1)
+        # (mu_i, s2_i use x_1..x_i; lam_{i+1} then uses them: predictable)
+    return k
+
+
+def cs_lower(xs):
+    """Lower end of the time-uniform confidence sequence after len(xs) reads (97.5% one-sided)."""
+    if not xs:
+        return 0.0
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _capital(xs, mid) >= 1 / ALPHA else (lo, mid)
+    return lo
+
+
+def stitched_lower(xs):
+    """Reference: mean - Howard et al. (2021, eq. 1) boundary for sum(x_i - mu_i), x_i in [0,1] (sigma = 1/2)."""
+    t = len(xs)
+    v = t / 4
+    if t < 4:
+        return 0.0
+    w = 1.7 * math.sqrt(v * (math.log(math.log(2 * v)) + 0.72 * math.log(5.2 / ALPHA)))
+    return max(0.0, sum(xs) / t - w / t)
+
+
+def bound(p_lo, m_hi):
+    return (p_lo - m_hi) / (1 - m_hi)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--pass-seq", help="0/1 per read in drawn order (1 = both judges pass)")
+    ap.add_argument("--plants-missed", type=int)
+    ap.add_argument("--plants-judged", type=int)
+    ap.add_argument("--run")
+    ap.add_argument("--plants", help="a plants folder with score-combined.json")
+    ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
+    ap.add_argument("--headline", default="headline")
+    a = ap.parse_args()
+    if a.run:
+        xs = pass_sequence(Path(a.data) / a.run, a.headline)
+        missed, judged = plant_counts(Path(a.plants))
+    else:
+        xs, missed, judged = [int(x) for x in a.pass_seq.split(",")], a.plants_missed, a.plants_judged
+    print(json.dumps(summary(xs, missed, judged), indent=1))
+
+
+def pass_sequence(rundir, headline="headline"):
+    """1/0 per fetched read, in the order of the run's paper list (the drawn order): 1 if gate and headline both
+    pass it; 0 if either faults it or has no verdict."""
+    m = json.loads((rundir / "manifest.json").read_text())
+    pf = (rundir / m["sessions"][-1]["papers_file"]).resolve()
+    order = [p["id"] for p in json.loads(pf.read_text())["papers"]]
+    out = []
+    for pid in order:
+        d = rundir / "papers" / pid
+        if not (d / "result.json").exists():
+            continue
+        r = json.loads((d / "result.json").read_text())
+        if r["status"] in ("outside frame", "unretrievable", "no claim", "tagger failed"):
+            continue
+        js = [json.loads(f.read_text()) if f.exists() else None for f in (judge.gate_file(d), d / f"judge-{headline}.json")]
+        out.append(int(all(j and j.get("verdict") and j["passes"] for j in js)))
+    return out
+
+
+def plant_counts(pdir):
+    """(missed by both, judged) over the planted items of score-combined.json: controls and items without both verdicts left out."""
+    c = json.loads((pdir / "score-combined.json").read_text())
+    return (sum(v["missed_by_both"] for v in c["by_kind"].values()), sum(v["planted"] for v in c["by_kind"].values()))
+
+
+def summary(xs, missed, judged):
+    n, k = len(xs), sum(xs)
+    p_lo, m_hi = cs_lower(xs), cp_upper(missed, judged)
+    return {"reads": n, "both_pass": k, "P_lo_confidence_sequence": round(p_lo, 4), "P_lo_stitched_reference": round(stitched_lower(xs), 4), "P_lo_clopper_pearson_reference": round(cp_lower(k, n), 4),
+            "plants_judged": judged, "missed_by_both": missed, "m_hi": round(m_hi, 4),
+            "bound": round(bound(p_lo, m_hi), 4), "bound_if_reads_independent": round(bound(cp_lower(k, n), m_hi), 4)}
+
+
+if __name__ == "__main__":
+    main()

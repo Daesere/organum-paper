@@ -55,7 +55,7 @@ def main():
     client = llm.LLM(args.route, effort=args.effort)
     setup = read.build_setup(args, lib, args.library, client, (HERE / "rules.md").read_text(), (HERE / "tagger.md").read_text())
     setup.pop("papers_sha256")                 # the paper list does not exist yet; its draw seed and claims are checked
-    env = read.environment(lib, client.version)
+    env = read.environment(lib, client.version, client.exe)
     hj = json.loads((Path(a.data) / a.headline_run / "judge-headline.json").read_text())
     headline = {"model": hj["model"], "route": "openrouter", "effort": hj["settings"]["reasoning_effort"],
                 "max_tokens": judge.MAX_TOKENS, "prompt": setup["judge_prompt"]}
@@ -64,7 +64,7 @@ def main():
               f"the frozen prompt is {setup['judge_prompt'][:12]}", file=sys.stderr)
     frozen = {"note": "Pre-registration of the real run (Fig. 1). `read.py --real` and `plant.py --final` refuse unless this "
                       "matches, from a clean checkout. Written by reader/lock.py.",
-              "setup": setup, "client": env["client"], "python": env["python"], "lean": env["lean"],
+              "setup": setup, "client": env["client"], "client_path": env["client_path"], "python": env["python"], "lean": env["lean"],
               "headline_judge": headline,
               "draw": {"seed": a.draw_seed, "n": 114},
               "plants": {"run": a.plant_run, "seed": a.plant_seed, "n": 40, "controls": 20, "wrong_source": 10, "real": True},

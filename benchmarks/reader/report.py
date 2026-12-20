@@ -8,6 +8,9 @@ import collections
 import json
 from pathlib import Path
 
+import bound
+import judge
+
 NOT_READ = ("outside frame", "unretrievable", "no claim", "tagger failed")     # "unretrievable": older runs
 
 
@@ -50,7 +53,7 @@ def main():
     for d in sorted((data / "papers").iterdir()):
         if (d / "result.json").exists():
             r = json.loads((d / "result.json").read_text())
-            r["gate"] = load(d / "judge.json")
+            r["gate"] = load(judge.gate_file(d))
             r["headline"] = load(d / f"judge-{a.headline}.json")
             r["compiled"] = (d / f"{r['key']}.lean").exists()
             rows.append(r)
@@ -124,6 +127,17 @@ def main():
         out += [f"Plants `{Path(p).name}` ({s['model']}): {s['caught']} of {s['planted']} caught ({kinds}); "
                 f"{s['false_alarms']} false alarms on {s['controls']} controls; "
                 f"{len(s['no_verdict'])} without a verdict.", ""]
+    for p in a.plants:
+        if (Path(p) / "score-combined.json").exists():
+            xs = bound.pass_sequence(data, a.headline)
+            missed, judged = bound.plant_counts(Path(p))
+            b = bound.summary(xs, missed, judged)
+            out += [f"**Bound (targets item 17), plants `{Path(p).name}`: t >= {b['bound']:.3f}** = (P_lo - m_hi)/(1 - m_hi) with "
+                    f"P_lo {b['P_lo_confidence_sequence']:.3f} (time-uniform confidence sequence, {b['both_pass']} of {b['reads']} "
+                    f"reads pass both judges, drawn order) and m_hi {b['m_hi']:.3f} ({missed} of {judged} plants missed by both, "
+                    f"exact 97.5% upper). Reference, not registered: independent reads would give P_lo "
+                    f"{b['P_lo_clopper_pearson_reference']:.3f} and t >= {b['bound_if_reads_independent']:.3f}; stitched sub-Gaussian "
+                    f"P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
     out += ["| Paper | Outcome | Tries | $ | Gate | Headline judge | Claim |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         claim = (r.get("claim") or r.get("reason") or "").replace("|", "/")[:90]

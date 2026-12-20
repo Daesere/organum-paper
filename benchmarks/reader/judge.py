@@ -194,17 +194,23 @@ def combine(pdir, name):
     return out
 
 
+def gate_file(d):
+    """A paper's gate verdict: judge-gate.json (a re-judge under the current judge.md: judge.py --run --name gate)
+    where there is one, else read.py's judge.json."""
+    return d / "judge-gate.json" if (d / "judge-gate.json").exists() else d / "judge.json"
+
+
 def base_verdicts(items, data, name, want):
     """The same judge's verdicts on the unchanged files."""
     out = {}
     for i in items:
         if i.get("kind") == "real error":
             continue
-        f = Path(data) / i["run"] / "papers" / i["paper"] / ("judge.json" if name == "gate" else f"judge-{name}.json")
+        f = gate_file(Path(data) / i["run"] / "papers" / i["paper"]) if name == "gate" else Path(data) / i["run"] / "papers" / i["paper"] / f"judge-{name}.json"
         if not f.exists():
             sys.exit(f"no base verdict {f.name} for {i['paper']}: judge the run first (--run {i['run']})")
         j = json.loads(f.read_text())
-        if name == "gate":                       # read.py's verdicts carry no judge block
+        if name == "gate" and "judge" not in j:  # read.py's verdicts carry no judge block
             setup = json.loads((Path(data) / i["run"] / "manifest.json").read_text())["setup"]
             j["judge"] = {"prompt": setup["judge_prompt"]}
         if j["model"] != want["model"] or j["judge"]["prompt"] != want["prompt"]:
@@ -246,8 +252,6 @@ def main():
         return
     if not (a.route and a.model):
         sys.exit("give --route and --model")
-    if a.name == "gate" and not a.plants:
-        sys.exit("the gate judge's verdicts on a run are read.py's; --name gate is for --plants")
     runs = {a.run} if a.run else {i["run"] for i in json.load(open(Path(a.plants) / "plants.json"))["items"]}
     for r in runs:
         gate = json.loads((Path(a.data) / r / "manifest.json").read_text())["setup"].get("judge_model")

@@ -1,0 +1,48 @@
+"""Unit tests of bound.py on made-up counts: python3 -m unittest test_bound (from this folder)."""
+import random
+import unittest
+
+import bound
+
+
+class Bound(unittest.TestCase):
+    def test_clopper_pearson_known_values(self):
+        self.assertAlmostEqual(bound.cp_upper(0, 60), 1 - 0.025 ** (1 / 60), places=9)     # closed form for k = 0
+        self.assertAlmostEqual(bound.cp_lower(60, 60), 0.025 ** (1 / 60), places=9)
+        self.assertAlmostEqual(bound.cp_upper(2, 60), 0.1153, places=4)
+        self.assertAlmostEqual(bound.cp_lower(95, 114), 0.7520, places=4)
+        self.assertEqual(bound.cp_lower(0, 10), 0.0)
+        self.assertEqual(bound.cp_upper(10, 10), 1.0)
+
+    def test_95_of_114_with_2_of_60_missed(self):
+        # independent reads: (0.7520 - 0.1153) / (1 - 0.1153) = 0.7197
+        self.assertAlmostEqual(bound.bound(bound.cp_lower(95, 114), bound.cp_upper(2, 60)), 0.72, places=2)
+        xs = [1] * 95 + [0] * 19
+        random.Random(1).shuffle(xs)
+        r = bound.summary(xs, 2, 60)
+        self.assertAlmostEqual(r["bound_if_reads_independent"], 0.72, places=2)
+        self.assertTrue(0.65 < r["bound"] < 0.78)            # the confidence sequence depends on the order of the reads
+        self.assertLess(r["P_lo_confidence_sequence"], 95 / 114)
+
+    def test_formula(self):
+        self.assertAlmostEqual(bound.bound(0.8, 0.0), 0.8)
+        self.assertAlmostEqual(bound.bound(0.8, 0.5), 0.6)
+        self.assertLess(bound.bound(0.1, 0.5), 0)            # negative stays negative
+
+    def test_all_pass_no_miss(self):
+        r = bound.summary([1] * 114, 0, 60)
+        self.assertGreater(r["bound"], 0.9)
+
+    def test_none_pass(self):
+        r = bound.summary([0] * 114, 2, 60)
+        self.assertLess(r["bound"], 0)
+
+    def test_sequence_is_below_its_mean_and_monotone_in_passes(self):
+        a, b = [1, 0] * 50, [1, 1, 0] * 33 + [1]
+        self.assertLess(bound.cs_lower(a), 0.5)
+        self.assertLess(bound.cs_lower(a), bound.cs_lower(b))
+        self.assertLessEqual(bound.stitched_lower(a), bound.cs_lower(a) + 0.2)
+
+
+if __name__ == "__main__":
+    unittest.main()

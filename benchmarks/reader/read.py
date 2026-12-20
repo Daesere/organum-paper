@@ -488,6 +488,8 @@ def frozen_guard(setup, env, lib_files, papers_file, first_launch):
     for k, v in (("client", env["client"]), ("python", env["python"]), ("lean", env["lean"])):
         if frozen[k] != v:
             diff[k] = (frozen[k], v)
+    if frozen.get("client_path") != env.get("client_path"):
+        diff["client_path"] = (frozen.get("client_path"), env.get("client_path"))
     if frozen["headline_judge"]["prompt"] != setup["judge_prompt"]:
         diff["headline_judge.prompt"] = (frozen["headline_judge"]["prompt"], setup["judge_prompt"])
     if first_launch and lib_files != frozen["library_start_files"]:
@@ -540,13 +542,13 @@ def build_setup(a, lib, label, client, reader_prompt, tagger_prompt):
             "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
 
 
-def environment(lib, client):
+def environment(lib, client, client_path=None):
     """What this launch ran on: recorded for every session of a run."""
     return {"started": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "code_commit": version(["git", "rev-parse", "HEAD"], HERE),
             "code_dirty": bool(version(["git", "status", "--porcelain", "--", "."], HERE)),
             "repo_dirty": bool(version(["git", "status", "--porcelain"], HERE)),
-            "client": client, "python": sys.version.split()[0],
+            "client": client, "client_path": client_path, "python": sys.version.split()[0],
             "lean": version(["lake", "env", "lean", "--version"], lib)}
 
 
@@ -592,7 +594,7 @@ def main():
 
     # The setup: everything that decides what a read is. A run keeps one setup; frozen.json pins it for the real run.
     setup = build_setup(a, lib, label, client, reader_prompt, tagger_prompt)
-    env = {**environment(lib, client.version), "papers_file": os.path.relpath(Path(a.papers).resolve(), data.resolve())}
+    env = {**environment(lib, client.version, getattr(client, "exe", None)), "papers_file": os.path.relpath(Path(a.papers).resolve(), data.resolve())}
     mf = data / "manifest.json"
     if a.real:
         frozen_guard(setup, env, sorted(f.stem for f in (lib / "Organum").glob("*.lean")), a.papers, not mf.exists())

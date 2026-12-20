@@ -66,11 +66,14 @@ class LLM:
             if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
                 raise RuntimeError("route sub: unset ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN first "
                                    "(the CLI would bill the API)")
-            self.exe = shutil.which("claude")
+            # READER_CLAUDE names the pinned standalone binary (frozen.json `client_path`); else the PATH's
+            self.exe = os.environ.get("READER_CLAUDE") or shutil.which("claude")
             if not self.exe:
-                raise RuntimeError("route sub: no `claude` on PATH")
+                raise RuntimeError("route sub: no `claude` on PATH and no READER_CLAUDE")
+            self.exe = os.path.realpath(self.exe)
             self.env = {k: v for k, v in os.environ.items() if k not in CREDENTIALS}
-            v = subprocess.run([self.exe, "--version"], capture_output=True, text=True)
+            self.env["DISABLE_AUTOUPDATER"] = "1"      # the pinned binary must not update itself
+            v = subprocess.run([self.exe, "--version"], capture_output=True, text=True, env=self.env)
             self.version = "claude CLI " + v.stdout.strip()
         elif route == "openrouter":
             self.key = os.environ.get("OPENROUTER_API_KEY")

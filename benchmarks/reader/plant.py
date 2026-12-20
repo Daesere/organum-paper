@@ -29,6 +29,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import judge
 from read import run, sha
 
 HERE = Path(__file__).resolve().parent
@@ -743,7 +744,7 @@ def main():
         if not jf.exists():
             sys.exit(f"no headline verdict on {r['id']}: judge the run first")
         v = json.loads(jf.read_text())["verdict"]
-        gf = d / "judge.json"                      # faithful is both judges
+        gf = judge.gate_file(d)                    # faithful is both judges
         g = json.loads(gf.read_text())["verdict"] if gf.exists() else v
         if (r["status"] in ("proved", "negation proved") and v and v.get("theorem", {}).get("faithful") is True
                 and g and g.get("theorem", {}).get("faithful") is True):

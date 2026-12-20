@@ -179,7 +179,7 @@ What cannot be pinned, and how it is handled:
   That variation is part of the method, and it is what the 114 drawn reads measure.
 - **The subscription route.** The CLI chooses its own output limit and may wrap the
   prompt. `route` is part of the setup, and a real read must use the route `frozen.json` pins.
-- **The CLI version.** It updates itself (here it is the VS Code extension's binary). It is
+- **The CLI version.** A standalone binary (`READER_CLAUDE`, path in `frozen.json` `client_path`) with auto-update off. It is
   recorded for each session, and for the real run it is enforced: `--real` refuses another version.
 - **OpenAlex's live API.** The same seed on another day can draw other papers, so the draw
   is the written list, with a sha256 of each API page. A dated snapshot would need
