@@ -1,9 +1,11 @@
-"""Dev only: a model judges each compiled file for faithfulness (judge.md). The real run's
-faithfulness is the human audit (targets items 15-16), not this.
+"""A model judges compiled files for faithfulness (judge.md). In a --grow run, read.py calls
+judge_file as the gate: a file joins the library only if it passes. The paper's faithfulness
+headline is the human audit (targets items 15-16), never these scores; the judge's agreement
+with the auditors is reported beside it.
 
   python3 judge.py --run NAME --route sub|api [--model claude-sonnet-5-5] [--jobs 4]
 
-Writes papers/<id>/judge.json; a saved judgement is not asked again.
+Judges every compiled file of a run that has no judge.json yet (papers/<id>/judge.json).
 """
 import argparse
 import concurrent.futures
@@ -14,6 +16,28 @@ from pathlib import Path
 import llm
 
 HERE = Path(__file__).resolve().parent
+PROMPT = HERE / "judge.md"
+
+
+def judge_file(client, model, paper_text, claim, lean):
+    """The judge sees the paper, the claim and the final file: never the reader's notes."""
+    user = f"## The paper\n\n{paper_text}\n\n## The claim\n\n{claim}\n\n## The file\n\n```lean\n{lean}\n```"
+    text, usage = client.call(model, PROMPT.read_text(), [{"role": "user", "content": user}])
+    try:
+        verdict = llm.parse_json(text)
+    except ValueError:
+        verdict = None
+    return {"model": model, "verdict": verdict, "passes": passes(verdict), "text": text, "usage": usage,
+            "usd": llm.usd(model, usage)}
+
+
+def passes(v):
+    """Every record faithful, the theorem faithful, no paper value outside a record."""
+    try:
+        return (all(r["faithful"] is True for r in v["records"]) and v["theorem"]["faithful"] is True
+                and not v.get("outside_records"))
+    except (TypeError, KeyError):
+        return False
 
 
 def main():
@@ -26,24 +50,15 @@ def main():
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
     data = Path(a.data) / a.run
-    if json.loads((data / "manifest.json").read_text())["setup"]["real"]:
-        sys.exit("judge.py is for dev runs; the real run is audited by people")
-    system, model = (HERE / "judge.md").read_text(), llm.LLM(a.route, effort=a.effort)
+    model = llm.LLM(a.route, effort=a.effort)
 
     def one(d):
         r = json.loads((d / "result.json").read_text())
         out = d / "judge.json"
         if out.exists() or not (d / f"{r['key']}.lean").exists():
             return None
-        user = (f"## The paper\n\n{(d / 'text.txt').read_text()}\n\n## The claim\n\n{r['claim']}\n\n"
-                f"## The file\n\n```lean\n{(d / (r['key'] + '.lean')).read_text()}\n```")
-        text, usage = model.call(a.model, system, [{"role": "user", "content": user}])
-        try:
-            verdict = llm.parse_json(text)
-        except ValueError:
-            verdict = None
-        out.write_text(json.dumps({"model": a.model, "verdict": verdict, "text": text, "usage": usage,
-                                   "usd": llm.usd(a.model, usage)}, indent=1))
+        j = judge_file(model, a.model, (d / "text.txt").read_text(), r["claim"], (d / (r["key"] + ".lean")).read_text())
+        out.write_text(json.dumps(j, indent=1))
         return d.name
 
     dirs = sorted(p for p in (data / "papers").iterdir() if (p / "result.json").exists())

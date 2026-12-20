@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 
 import fetch
+import judge
 import llm
 
 HERE = Path(__file__).resolve().parent
@@ -69,19 +70,34 @@ def library(data, tag, add):
 
 
 def describe(lib, tag):
-    """(label, text for the prompt, names declared beyond Core). The label is the tag, plus a
-    hash of every file beyond Core when there are any."""
+    """What the reader can see of the library: {"label", "core", "index", "files", "imports", "names"}.
+    The label is the tag, plus a hash of every file beyond Core when there are any. The index has
+    one line per declaration beyond Core: name, kind, file, first line, docstring."""
     files = sorted((lib / "Organum").glob("*.lean"))
     extra = [f for f in files if f.name != "Core.lean"]
-    label = tag + ("+" + sha(b"".join(f.read_bytes() for f in extra))[:12] if extra else "")
-    text = "\n\n".join(f"### Organum/{f.name}\n```lean\n{f.read_text()}\n```" for f in files)
-    names = {e["name"].rsplit(".", 1)[-1] for e in entries(lib, ["Organum." + f.stem for f in extra]) if "name" in e} \
-        if extra else set()
-    return label, text, names
+    texts = {f.stem: f.read_text() for f in extra}
+    index, names = [], set()
+    for e in entries(lib, ["Organum." + f.stem for f in extra]) if extra else []:
+        if "name" not in e or not e.get("lines"):
+            continue
+        stem = e["module"].split(".", 1)[1]
+        body = texts[stem].splitlines()[e["lines"][0] - 1:e["lines"][1]]
+        joined = "\n".join(body)
+        doc = re.search(r"/--(.*?)-/", joined, re.S)
+        rest = joined[doc.end():] if doc else joined
+        head = next((l.strip() for l in rest.splitlines() if l.strip()), "")
+        short = e["name"].rsplit(".", 1)[-1]
+        names.add(short)
+        index.append(f"{short} | {e['kind']} | Organum/{stem}.lean | {head[:160]} | "
+                     f"{' '.join((doc.group(1) if doc else '').split())[:240]}")
+    return {"label": tag + ("+" + sha(b"".join(f.read_bytes() for f in extra))[:12] if extra else ""),
+            "core": (lib / "Organum" / "Core.lean").read_text(), "index": index, "files": texts,
+            "imports": {k: re.findall(r"(?m)^import Organum\.(\w+)", t) for k, t in texts.items()},
+            "names": names}
 
 
 def grow(cfg, lib, key, final):
-    """--grow: an accepted file joins the library, so the next paper reads its words."""
+    """--grow: a file that compiled and passed the judge joins the library, so later papers can use it."""
     with LOCK:
         (lib / "Organum" / f"{key}.lean").write_text(final)
         rc, out = run(["lake", "build"], lib)
@@ -89,9 +105,19 @@ def grow(cfg, lib, key, final):
             raise RuntimeError(f"library does not build after adding {key}: {out[-2000:]}")
         (cfg["data"] / "accepted").mkdir(exist_ok=True)
         (cfg["data"] / "accepted" / f"{key}.lean").write_text(final)
-        label, text, names = describe(lib, cfg["library"])
-        cfg["reader_prompt"] = f"{cfg['rules']}\n## The library (Organum {label})\n\n{text}\n"
-        cfg["library_names"] = names
+        cfg["lib"] = describe(lib, cfg["library"])
+
+
+def closure(lib, stems):
+    """The files named and every library file they import."""
+    out, todo = set(), list(stems)
+    while todo:
+        s = todo.pop()
+        if s in out or s not in lib["files"]:
+            continue
+        out.add(s)
+        todo += lib["imports"][s]
+    return sorted(out)
 
 
 def entries(lib, modules):
@@ -219,10 +245,29 @@ class Paper:
         claim = random.Random(f"{cfg['seed']}:{self.p['id']}").choice(claims)
         (self.dir / "claim.json").write_text(json.dumps({"claims": claims, "drawn": claim}, indent=1))
 
+        # lookup: which library files this read gets (all of them would not scale)
+        lib = cfg["lib"]
+        chosen = []
+        if lib["index"]:
+            reply = self.ask("lookup", cfg["lookup_model"], cfg["lookup_prompt"], [{"role": "user", "content":
+                             "## The library's index\n\n" + "\n".join(lib["index"]) +
+                             f"\n\n## The paper\n\n{text}\n\n## The claim\n\n{claim}"}])
+            try:
+                wanted = [n for n in llm.parse_json(reply)["names"] if isinstance(n, str)]
+            except (ValueError, KeyError, TypeError):
+                wanted = []
+            where = {line.split(" | ")[0]: line.split(" | ")[2][len("Organum/"):-len(".lean")] for line in lib["index"]}
+            chosen = closure(lib, {where[n] for n in wanted if n in where})
+            (self.dir / "lookup.json").write_text(json.dumps({"library": lib["label"], "names": wanted, "files": chosen},
+                                                             indent=1))
+        library_block = ("## Library files that may be relevant (Organum " + lib["label"] + ")\n\n" +
+                         ("\n\n".join(f"### Organum/{f}.lean\n```lean\n{lib['files'][f]}\n```" for f in chosen)
+                          or "(none)") + "\n\n")
+
         intake = (f"/-- how this file came in. -/\ndef {self.key}_intake : Intake :=\n"
                   f"  {{ source := \"sha256:{digest}\", entered := \"{cfg['entered']}\",\n"
-                  f"    route := \"{cfg['route_id']}\", submitter := \"{SUBMITTER}\" }}")
-        user = (f"## The paper\n\n{text}\n\n## The claim\n\n{claim}\n\n## The file\n\n"
+                  f"    route := \"{cfg['route_id']}{lib['label']}\", submitter := \"{SUBMITTER}\" }}")
+        user = (library_block + f"## The paper\n\n{text}\n\n## The claim\n\n{claim}\n\n## The file\n\n"
                 f"Write `Organum/{self.key}.lean`. Its intake, to include exactly:\n\n```lean\n{intake}\n```\n\n"
                 f"Name the claim's theorem `{self.key}_claim`.")
         turns = [{"role": "user", "content": user}]
@@ -245,11 +290,20 @@ class Paper:
                 if ok:
                     (self.dir / f"{self.key}.lean").write_text(final)
                     words = set(re.findall(r"[A-Za-z_][\w.']*", final))
-                    reused = sorted(n for n in cfg["library_names"] if n in words and not n.endswith("_intake"))
-                    if cfg["grow"]:
-                        grow(cfg, self.lib, self.key, final)
+                    reused = sorted(n for n in lib["names"] if n in words and not n.endswith("_intake"))
+                    joined = None
+                    if cfg["grow"]:      # the gate: compiled and judged faithful
+                        jf = self.dir / "judge.json"
+                        if not jf.exists():
+                            jf.write_text(json.dumps(judge.judge_file(cfg["llm"], cfg["judge_model"], text, claim, final),
+                                                     indent=1))
+                        j = json.loads(jf.read_text())
+                        self.calls.append({"name": "judge", "usd": j["usd"], "usage": j["usage"]})
+                        joined = j["passes"]
+                        if joined:
+                            grow(cfg, self.lib, self.key, final)
                     return self.done(status=meta.get("claim", "proved"), claim=claim, tries=k, meta=meta,
-                                     reused_words=reused, **facts)
+                                     reused_words=reused, library=lib["label"], lookup=chosen, joined=joined, **facts)
             (self.dir / f"errors{k}.txt").write_text(errors)
             turns = turns + [{"role": "assistant", "content": reply},
                              {"role": "user", "content": "The file was not accepted:\n\n" + errors[:LEAN_ERRORS]
@@ -317,6 +371,8 @@ def main():
     ap.add_argument("--route", choices=["sub", "api"], required=True)
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--tagger-model", default="claude-sonnet-5-5")
+    ap.add_argument("--lookup-model", default="claude-sonnet-5-5")
+    ap.add_argument("--judge-model", default="claude-sonnet-5-5", help="the --grow gate")
     ap.add_argument("--effort", default="high")
     ap.add_argument("--library", default="v0.2.0", help="Organum tag")
     ap.add_argument("--add", help="folder of accepted entry files added to the library (e.g. a seed run's accepted/)")
@@ -324,8 +380,8 @@ def main():
     ap.add_argument("--tries", type=int, default=3)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--grow", action="store_true",
-                    help="seed run: read in list order, one at a time; each accepted file joins the library "
-                         "and is copied to <run>/accepted/ (pass that folder as --add to later runs)")
+                    help="read in list order, one at a time; a file that compiles and passes the judge joins the "
+                         "library and is copied to <run>/accepted/ (later runs can take that folder with --add)")
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
     ap.add_argument("--real", action="store_true", help="the pre-registered run")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
@@ -334,20 +390,22 @@ def main():
     papers = json.load(open(a.papers))["papers"]
     if a.only:
         papers = [p for p in papers if p["id"] in a.only]
-    if a.grow and a.real:
-        sys.exit("--grow is for seed runs, not the pre-registered run")
     test_guard(a, papers)
     data = Path(a.data) / a.run
     (data / "lake").mkdir(parents=True, exist_ok=True)
     reader_prompt, tagger_prompt = (HERE / "rules.md").read_text(), (HERE / "tagger.md").read_text()
     lib = library(data, a.library, a.add)
-    label, lib_text, names = describe(lib, a.library)
+    lib_view = describe(lib, a.library)
+    label = lib_view["label"]
     client = llm.LLM(a.route, effort=a.effort)
 
     # The setup: everything that decides what a read is. A run keeps one setup; frozen.json pins it for the real run.
     setup = {"model": a.model, "tagger_model": a.tagger_model, "route": a.route,
              "call_settings": llm.settings(a.route, a.effort, client.max_tokens),
              "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode()),
+             "lookup_model": a.lookup_model, "lookup_prompt": sha((HERE / "lookup.md").read_bytes()),
+             "judge_model": a.judge_model if a.grow else None,
+             "judge_prompt": sha((HERE / "judge.md").read_bytes()) if a.grow else None,
              "code_sha256": sha(b"".join(f.read_bytes() for f in sorted(HERE.glob("*.py")))),
              "library": a.library, "library_commit": version(["git", "rev-parse", "HEAD"], lib),
              "library_label": label if not a.grow else f"{a.library} (grows)",
@@ -371,15 +429,15 @@ def main():
     manifest["sessions"].append(env)
     mf.write_text(json.dumps(manifest, indent=1))
     entered = manifest["entered"]
-    route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@{label}"
+    route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@"     # + the library label at each read
     cfg = {"data": data, "llm": client, "model": a.model, "tagger_model": a.tagger_model,
-           "reader_prompt": f"{reader_prompt}\n## The library (Organum {label})\n\n{lib_text}\n",
-           "tagger_prompt": tagger_prompt, "seed": a.seed, "tries": a.tries, "entered": entered,
-           "route_id": route_id, "library_names": names, "rules": reader_prompt, "library": a.library,
-           "grow": a.grow}
+           "reader_prompt": f"{reader_prompt}\n## Organum/Core.lean\n\n```lean\n{lib_view['core']}\n```\n",
+           "tagger_prompt": tagger_prompt, "lookup_model": a.lookup_model, "lookup_prompt": (HERE / "lookup.md").read_text(),
+           "judge_model": a.judge_model, "seed": a.seed, "tries": a.tries, "entered": entered,
+           "route_id": route_id, "lib": lib_view, "library": a.library, "grow": a.grow}
 
     todo = [p for p in papers if not (data / "papers" / key_of(p) / "result.json").exists()]
-    print(f"run {a.run}: {len(papers) - len(todo)} done, {len(todo)} to read; route {a.route}; {route_id}", flush=True)
+    print(f"run {a.run}: {len(papers) - len(todo)} done, {len(todo)} to read; route {a.route}; {route_id}{label}", flush=True)
     stopped = False
     with concurrent.futures.ThreadPoolExecutor(1 if a.grow else a.jobs) as ex:
         futs = {ex.submit(Paper(cfg, p, lib).go): p["id"] for p in todo}

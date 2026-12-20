@@ -11,7 +11,7 @@ You turn one claim of a scientific paper into an Organum contribution: one Lean 
 
 ## The file
 
-- Organum's core (shown below with the library) gives `Intake` and `Record α`: a value of any type with its `Intake`. Everything else is a word: an ordinary definition, structure or inductive type, in the library or in your file.
+- Organum's core (shown below) gives `Intake` and `Record α`: a value of any type with its `Intake`. Everything else is a word: an ordinary definition, structure or inductive type, in the library or in your file. With the paper you get the library files that may be relevant to it; other library files exist, so if Lean says a name is already declared, choose another name.
 - Start with `import Organum.Core`, plus `import Organum.<Name>` for each library file you use. Put everything in `namespace Organum`.
 - Every declaration has a docstring (`/-- ... -/`). Helpers may be `private`.
 - Name each record `R` followed by 16 hex digits of your choice, all different (they are renamed to their hashes afterwards). Every record's `intake` is the file's intake, given below with the paper.

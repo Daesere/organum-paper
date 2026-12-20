@@ -54,6 +54,10 @@ def main():
         top = collections.Counter(w for r in compiled for w in r.get("reused_words", []))
         if top:
             out += ["Most used library words: " + ", ".join(f"`{w}` ({c})" for w, c in top.most_common(15)) + ".", ""]
+    if cfg.get("grow"):
+        joined = sum(1 for r in compiled if r.get("joined"))
+        out += [f"Growth: {joined} of {len(compiled)} compiled files passed the judge and joined the library "
+                f"(the last read saw {compiled[-1].get('library', '?') if compiled else '?'}).", ""]
     judged = [r for r in compiled if r["judge"] and r["judge"]["verdict"]]
     if judged:
         thm = sum(bool(r["judge"]["verdict"]["theorem"]["faithful"]) for r in judged)
@@ -62,7 +66,7 @@ def main():
                    and all(x["faithful"] for x in r["judge"]["verdict"]["records"]) for r in judged)
         jusd = sum(r["judge"]["usd"] for r in judged)
         outside = sum(1 for r in judged if r["judge"]["verdict"].get("outside_records"))
-        out += [f"Judged ({judged[0]['judge']['model']}, dev only): {len(judged)} files; theorem faithful {thm}, "
+        out += [f"Judged ({judged[0]['judge']['model']}; not the headline, which is the human audit): {len(judged)} files; theorem faithful {thm}, "
                 f"all records faithful {allrec}, both {both}; {outside} files with paper values outside records. "
                 f"Judge cost ${jusd:.2f}.", ""]
     out += ["| Paper | Outcome | Tries | $ | Claim |", "|---|---|---|---|---|"]
