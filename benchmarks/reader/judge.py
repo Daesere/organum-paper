@@ -32,6 +32,8 @@ rated unfaithful, or an entry of outside_records; its place is the record's name
   that place, a word of the plant's kind (KIND_WORDS). Where the base verdict already faulted
   that place, only a term that the base reason there does not contain counts.
   "outside record" plants are caught only by a term in an outside_records entry.
+  A "subject" plant is caught only if one reason names a swapped field (or row key) and uses a subject
+  word ("swapped", "reversed", ...), and the base reason there does not do both.
 - A control is a false alarm only if it has a fault at a place where the base verdict has none
   ("outside" counts as one place).
 A verdict that could not be parsed is left out of both counts and reported.
@@ -86,7 +88,9 @@ def records_pass(v):
 KIND_WORDS = {
     "value": [],
     "unit": ["unit", "units", "scale"],
-    "subject": ["subject", "swapped", "wrong group", "wrong sample", "attached to", "assigned to", "transposed"],
+    "subject": ["subject", "swapped", "swaps", "swap", "reversed", "reverses", "interchanged", "interchanges",
+                "each other's", "wrong field", "wrong fields", "wrong group", "wrong sample", "attached to",
+                "assigned to", "transposed"],
     "condition": ["condition", "conditions", "setting", "omits", "omitted", "dropped"],
     "source": ["cited", "source", "attributed", "attributes", "origin"],
     "claim stronger": ["stronger", "additionally", "also requires", "goes beyond", "overstates"],
@@ -122,6 +126,13 @@ def caught(item, verdict, base):
         if place not in where:
             continue
         old = " ".join(r for p, r in before if p == place)
+        if item["kind"] == "subject" and item.get("fields"):      # the field and the kind of fault, both
+            def names_both(text):
+                return (any(mentions(text, x) for x in item["fields"])
+                        and any(mentions(text, w) for w in KIND_WORDS["subject"]))
+            if names_both(reason) and not names_both(old):
+                return True
+            continue
         if any(mentions(reason, t) and not mentions(old, t) for t in item["terms"]):
             return True
         if not old and any(mentions(reason, w) for w in KIND_WORDS[item["kind"]]):

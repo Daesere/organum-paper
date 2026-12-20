@@ -316,8 +316,9 @@ def subject(f, rnd):
     for name, recs, (k1, v1), (k2, v2) in rows:
         s1, s2 = f.text[slice(*v1)], f.text[slice(*v2)]
         if s1.strip() != s2.strip():
-            yield cand(f, [(*v1, s2), (*v2, s1)], recs, terms_of(k1, k2, s1, s2),
-                       f"swapped the values of {k1} and {k2} in {name}")
+            yield {**cand(f, [(*v1, s2), (*v2, s1)], recs, terms_of(k1, k2, s1, s2),
+                          f"swapped the values of {k1} and {k2} in {name}"),
+                   "fields": [k.strip('⟨⟩"') for k in (k1, k2)]}
     found = []                                              # (declaration, field, start, end, records)
     for name, recs in side.items():
         found += [(name, k, v, e, recs) for k, v, e in fields(f, *f.span(name))]
@@ -330,8 +331,9 @@ def subject(f, rnd):
             sibling = n1 == n2 and k1 != k2                             # two strings of one subject
             both = s1.startswith('"') and s2.startswith('"')
             if s1 != s2 and (e1 <= v2 or e2 <= v1) and ((same_field and (both or s1.startswith("."))) or (sibling and both)):
-                yield cand(f, [(v1, e1, s2), (v2, e2, s1)], sorted(set(r1 + r2)), terms_of(s1, s2),
-                           f"swapped {k1} of {n1} ({s1[:40]}) and {k2} of {n2} ({s2[:40]})")
+                yield {**cand(f, [(v1, e1, s2), (v2, e2, s1)], sorted(set(r1 + r2)), terms_of(s1, s2),
+                              f"swapped {k1} of {n1} ({s1[:40]}) and {k2} of {n2} ({s2[:40]})"),
+                       "fields": list(dict.fromkeys((k1, k2)))}
 
 
 def source(f, rnd):
@@ -361,6 +363,13 @@ def source(f, rnd):
                           ["earlier study", "cites"], f"said {r} comes from a cited study"), "tier": 1}
 
 
+# a note about what the paper leaves out: dropping it is arguably no error
+OMISSION = re.compile(r"(?i)\b(?:not|never|neither|nor)\b[^;,]*\b(?:stated|named|given|reported|said|specified|"
+                      r"described|printed|mentioned|known)\b|\bunstated\b|\bunknown\b|\bunspecified\b|"
+                      r"\bno\b[^;,]*\b(?:is|are|was|were) (?:stated|named|given|reported|specified|described)\b|"
+                      r"\bdoes not (?:say|state|name|give|report|specify)\b|\bwithout\b[^;,]*\b(?:stated|given|named)\b")
+
+
 def condition(f, rnd):
     for name, recs in f.record_side().items():
         a, b = f.span(name)
@@ -371,18 +380,20 @@ def condition(f, rnd):
                 if len(clauses) > 1:
                     for i, gone in enumerate(clauses[1:], 1):
                         new = '"' + sep.join(clauses[:i] + clauses[i + 1:]) + '"'
-                        if len(gone) > 8 and new.count("(") == new.count(")"):
+                        if len(gone) > 8 and new.count("(") == new.count(")") and not OMISSION.search(gone):
                             yield cand(f, [(x, y, new)], recs, [gone.strip()], f"dropped '{gone}' from {name}")
                     break
         for x, y in brackets(f.mask, a, b, "[", "]"):       # a list: drop an entry
             items = [f.text[slice(*p)].strip() for p in top_split(f.mask, x + 1, y - 1, ",")]
             if len(items) > 1:
                 for i, gone in enumerate(items):
+                    if OMISSION.search(gone):
+                        continue
                     new = "[" + ", ".join(items[:i] + items[i + 1:]) + "]"
                     yield cand(f, [(x, y, new)], recs, terms_of(gone) or [gone],
                                f"dropped {gone[:60]} from a list in {name}")
         for field, v, e in fields(f, a, b):
-            if f.mask[v:e].startswith("some "):
+            if f.mask[v:e].startswith("some ") and not OMISSION.search(f.text[v:e]):
                 yield cand(f, [(v, e, "none")], recs, terms_of(f.text[v:e]), f"made {field} unstated in {name}")
         for m in re.finditer(r"\b(\w*[sS]election) := \.(census|purposive)", f.mask[:b]):
             if m.start() >= a:
@@ -719,7 +730,7 @@ def main():
             continue
         it = item(i, p["file"])
         (out / f"{it['id']}.lean").write_text(p["lean"])
-        items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description")}})
+        items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description", "fields") if k in p}})
     rnd = random.Random(f"{seed}:controls")
     for i in range(a.n, a.n + a.controls):                  # with replacement when files are few
         j = rnd.randrange(len(files))
@@ -743,7 +754,7 @@ def main():
         j = next((j for j, (d, r) in enumerate(files) if real["run"] == a.run and r["id"] == real["paper"]), None)
         if j is None:
             continue
-        if any(name not in File(leans[j][1]).records for name in real["location"]):
+        if any(name not in [*File(leans[j][1]).records, "theorem"] for name in real["location"]):
             sys.exit(f"{t.name}: its records are not in the file")
         it = item(nxt, j)
         nxt += 1

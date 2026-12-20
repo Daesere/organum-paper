@@ -95,7 +95,8 @@ this one path. The claim covers libraries grown this way from random papers, up 
 - **Catch rule** (`judge.py`). The base verdict is the same judge's verdict on the unchanged
   file. A plant is caught only if the verdict faults the planted place (the record, the theorem,
   or the outside-records list) and its reason names the error: it quotes the old or new word or
-  number, or uses a word of the plant's kind. Where the base verdict already faulted that place,
+  number, or uses a word of the plant's kind. A subject plant is caught only if the reason names a swapped field and the kind of fault; condition plants
+  never drop a note about what the paper omits. Where the base verdict already faulted that place,
   only the old or new word or number counts, and only if the base reason lacks it. A control is
   a false alarm only for a fault at a place the base verdict did not fault. So judge the run
   before its plants.
