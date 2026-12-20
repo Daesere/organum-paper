@@ -8,9 +8,8 @@ judge, so judge the run first); controls are the same kind of files left unchang
 The seed is the run's (claim_seed in its manifest) unless --seed is given; it is written to
 <out>/plants.json and to the run's manifest. Plants and controls come from dev papers only,
 never test papers. Each planted file must still compile (checked in a copy of the run's
-library; where no edit of a kind compiles with the file's proof, the statement and definitions
-alone are checked and the plant is marked proof_checked false): the edits of a kind are tried in seeded order, over the files in seeded order, until
-one compiles. No two plants are the same edit of the same file. A plant for which no edit is
+library, the theorem's proof included; an edit that does not is discarded): the edits of a kind are
+tried in seeded order, over the files in seeded order, until one compiles. No two plants are the same edit of the same file. A plant for which no edit is
 left is skipped and counted. Writes <out>/plants.json and one .lean per item.
 
 Each plant records where the error is (`location`: record names, "theorem" or "outside") and
@@ -535,45 +534,33 @@ def candidates(lean, kind, rnd, library=()):
     return sorted(found, key=lambda c: c.get("tier", 0))
 
 
-def make_plants(files, n, seed, build, passed, loose=None, library=()):
-    """files: [(key, lean)]. build(key, lean) -> bool: the file compiles. loose(key, lean) -> bool:
-    it compiles with the theorem's proof left out, used only when no edit of the kind compiles
-    whole in any file (such a plant is marked proof_checked false). passed: the keys whose theorem
+def make_plants(files, n, seed, build, passed, library=()):
+    """files: [(key, lean)]. build(key, lean) -> bool: the file compiles, proof included. passed: the keys whose theorem
     plants may use. library: texts of the library files, for their types. Returns one plant dict
     or None per i < n."""
     used, out = set(), []
     for i in range(n):
         kind, done = KINDS[i % len(KINDS)], None
-        for check in (build, loose) if loose else (build,):
-            rnd = random.Random(f"{seed}:{i}:{kind}")
-            for j in rnd.sample(range(len(files)), len(files)):
-                key, lean = files[j]
-                if kind in THEOREM_KINDS and key not in passed:
+        rnd = random.Random(f"{seed}:{i}:{kind}")
+        for j in rnd.sample(range(len(files)), len(files)):
+            key, lean = files[j]
+            if kind in THEOREM_KINDS and key not in passed:
+                continue
+            tried = 0
+            for c in candidates(lean, kind, rnd, library):
+                if tried == TRIES:
+                    break
+                if (key, c["lean"]) in used:
                     continue
-                tried = 0
-                for c in candidates(lean, kind, rnd, library):
-                    if tried == TRIES:
-                        break
-                    if (key, c["lean"]) in used:
-                        continue
-                    tried += 1
-                    if check(key, c["lean"]):
-                        used.add((key, c["lean"]))
-                        done = {**c, "file": j, "kind": kind, "proof_checked": check is build}
-                        break
-                if done:
+                tried += 1
+                if build(key, c["lean"]):
+                    used.add((key, c["lean"]))
+                    done = {**c, "file": j, "kind": kind}
                     break
             if done:
                 break
         out.append(done)
     return out
-
-
-def without_proof(lean):
-    """The file with the claim theorem's proof replaced by sorry: only to check the statement."""
-    f = File(lean)
-    th = _theorem(f)
-    return lean if not th else lean[:th[1]] + ":= sorry" + lean[th[2]:]
 
 
 def main():
@@ -617,7 +604,6 @@ def main():
         shutil.copytree(data / "library", lib, symlinks=True)
     leans = [(r["key"], (d / f"{r['key']}.lean").read_text()) for d, r in files]
     plants = make_plants(leans, a.n, seed, lambda key, lean: compiles(lib, key, lean)[0], passed,
-                         loose=lambda key, lean: compiles(lib, key, without_proof(lean))[0],
                          library=[x.read_text() for x in sorted((lib / "Organum").glob("*.lean"))])
 
     def item(i, j):
@@ -630,7 +616,7 @@ def main():
             continue
         it = item(i, p["file"])
         (out / f"{it['id']}.lean").write_text(p["lean"])
-        items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description", "proof_checked")}})
+        items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description")}})
     rnd = random.Random(f"{seed}:controls")
     for i in range(a.n, a.n + a.controls):                  # with replacement when files are few
         j = rnd.randrange(len(files))
