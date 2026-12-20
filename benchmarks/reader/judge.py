@@ -9,6 +9,16 @@
   python3 judge.py --run NAME --route openrouter --model <provider/model> [--name headline]
   python3 judge.py --plants ../plants --route openrouter --model <provider/model> [--name headline]
 
+A read is faithful only if both judges pass it (report.py), and a planted error is missed only if
+both miss it. --name gate judges plants with the run's gate judge (route sub); --combine then scores
+the two together:
+
+  python3 judge.py --plants DIR --route sub --model <the run's judge_model> --name gate
+  python3 judge.py --plants DIR --combine [--name headline]
+
+A "real error" item (plants/real/) is a file as a reader wrote it, with an error confirmed by hand:
+its base verdict is taken to fault nothing.
+
 Refuses a headline judge of the gate judge's family (circular) unless --allow-same-family.
 The judge sees the paper, the claim and the final file, never the reader's notes.
 
@@ -32,6 +42,8 @@ import hashlib
 import json
 import re
 import sys
+import threading
+import urllib.error
 from pathlib import Path
 
 import llm
@@ -80,7 +92,10 @@ KIND_WORDS = {
     "claim stronger": ["stronger", "additionally", "also requires", "goes beyond", "overstates"],
     "claim weaker": ["weaker", "omits", "drops", "does not require", "only requires", "understates"],
     "outside record": [],
+    "wrong-source value": [],
+    "real error": [],
 }
+CLEAN = {"records": [], "theorem": {"faithful": True}, "outside_records": []}
 
 
 def faults(v):
@@ -142,14 +157,42 @@ def score(results):
     return out
 
 
+def combine(pdir, name):
+    """Gate and headline plant scores together: a plant is missed only if both miss it, a control is
+    a false alarm if either raises one."""
+    items = json.load(open(pdir / "plants.json"))["items"]
+    g, h = (json.loads((pdir / f"score-{n}.json").read_text()) for n in ("gate", name))
+    out = {"by_kind": {}, "controls": 0, "false_alarms": 0, "no_verdict": [], "items": {}}
+    for i in items:
+        x = i["id"]
+        if x not in g["items"] or x not in h["items"]:
+            out["no_verdict"].append(x)
+        elif i["planted"]:
+            k = out["by_kind"].setdefault(i["kind"], {"planted": 0, "gate": 0, "headline": 0, "missed_by_both": 0})
+            k["planted"] += 1
+            k["gate"] += g["items"][x]
+            k["headline"] += h["items"][x]
+            k["missed_by_both"] += not (g["items"][x] or h["items"][x])
+        else:
+            out["controls"] += 1
+            out["false_alarms"] += g["items"][x] or h["items"][x]
+        out["items"][x] = {"gate": g["items"].get(x), "headline": h["items"].get(x)}
+    return out
+
+
 def base_verdicts(items, data, name, want):
     """The same judge's verdicts on the unchanged files."""
     out = {}
     for i in items:
-        f = Path(data) / i["run"] / "papers" / i["paper"] / f"judge-{name}.json"
+        if i.get("kind") == "real error":
+            continue
+        f = Path(data) / i["run"] / "papers" / i["paper"] / ("judge.json" if name == "gate" else f"judge-{name}.json")
         if not f.exists():
             sys.exit(f"no base verdict {f.name} for {i['paper']}: judge the run first (--run {i['run']})")
         j = json.loads(f.read_text())
+        if name == "gate":                       # read.py's verdicts carry no judge block
+            setup = json.loads((Path(data) / i["run"] / "manifest.json").read_text())["setup"]
+            j["judge"] = {"prompt": setup["judge_prompt"]}
         if j["model"] != want["model"] or j["judge"]["prompt"] != want["prompt"]:
             sys.exit(f"the base verdict on {i['paper']} is from another judge model or prompt")
         out[i["paper"]] = j["verdict"]
@@ -168,8 +211,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", help="judge every compiled read of this run")
     ap.add_argument("--plants", help="judge the planted errors and controls in this folder")
-    ap.add_argument("--route", choices=["sub", "api", "openrouter"], required=True)
-    ap.add_argument("--model", required=True)
+    ap.add_argument("--route", choices=["sub", "api", "openrouter"])
+    ap.add_argument("--model")
+    ap.add_argument("--combine", action="store_true", help="with --plants: score gate and headline together")
+    ap.add_argument("--max-usd", type=float, help="start no call once this much is spent")
     ap.add_argument("--name", default="headline")
     ap.add_argument("--effort", default="high")
     ap.add_argument("--jobs", type=int, default=4)
@@ -178,12 +223,24 @@ def main():
     a = ap.parse_args()
     if bool(a.run) == bool(a.plants):
         sys.exit("give --run or --plants")
-    if a.name == "gate":
-        sys.exit("the gate judge is read.py's; pick another --name")
+    if a.combine:
+        if not a.plants:
+            sys.exit("--combine needs --plants")
+        out = combine(Path(a.plants), a.name)
+        (Path(a.plants) / "score-combined.json").write_text(json.dumps(out, indent=1))
+        print(json.dumps({k: v for k, v in out.items() if k != "items"}, indent=1))
+        return
+    if not (a.route and a.model):
+        sys.exit("give --route and --model")
+    if a.name == "gate" and not a.plants:
+        sys.exit("the gate judge's verdicts on a run are read.py's; --name gate is for --plants")
     runs = {a.run} if a.run else {i["run"] for i in json.load(open(Path(a.plants) / "plants.json"))["items"]}
     for r in runs:
         gate = json.loads((Path(a.data) / r / "manifest.json").read_text())["setup"].get("judge_model")
-        if gate and family(gate) == family(a.model) and not a.allow_same_family:
+        if a.name == "gate":
+            if a.model != gate:
+                sys.exit(f"--name gate needs the run's gate judge, {gate}")
+        elif gate and family(gate) == family(a.model) and not a.allow_same_family:
             sys.exit(f"{a.model} is of the gate judge's family ({gate}): circular. Use another family.")
     client = llm.LLM(a.route, effort=a.effort, max_tokens=MAX_TOKENS)
     want = {"model": a.model, "route": a.route, "effort": a.effort, "max_tokens": MAX_TOKENS,
@@ -195,9 +252,23 @@ def main():
     meta = {"model": a.model, "route": a.route, "settings": llm.settings(a.route, a.effort, client.max_tokens),
             "prompt": hashlib.sha256(PROMPT.read_bytes()).hexdigest(), "client": client.version}
 
+    spent, lock = [0.0], threading.Lock()
+
     def save(out, paper_text, claim, lean):
         if not out.exists():
-            out.write_text(json.dumps({**judge_file(client, a.model, paper_text, claim, lean), "judge": meta}, indent=1))
+            if client.stop.is_set() or (a.max_usd is not None and spent[0] >= a.max_usd):
+                return None
+            try:
+                j = judge_file(client, a.model, paper_text, claim, lean)
+            except urllib.error.HTTPError as e:
+                if e.code != 402:
+                    raise
+                client.stop.set()               # out of credit: start nothing more
+                print("OpenRouter 402: stopped", file=sys.stderr)
+                return None
+            with lock:
+                spent[0] += j["usd"]
+            out.write_text(json.dumps({**j, "judge": meta}, indent=1))
         return json.loads(out.read_text())
 
     jobs, base = [], {}
@@ -224,15 +295,19 @@ def main():
         futs = {ex.submit(save, out, t.read_text(), c, f.read_text() if f.exists() else "-- no file: the claim was not stated"): item for out, t, c, f, item in jobs}
         for f in concurrent.futures.as_completed(futs):
             try:
-                results.append((futs[f], f.result()))
+                if f.result() is not None:          # None: not judged (budget or 402)
+                    results.append((futs[f], f.result()))
             except llm.UsageLimit as e:
                 sys.exit(f"usage limit ({e}); run the same command later")
     if a.plants:
         results.sort(key=lambda r: r[0]["id"])
-        summary = {**meta, **score([(i, j["verdict"], base[i["paper"]]) for i, j in results])}
+        summary = {**meta, **score([(i, j["verdict"], CLEAN if i.get("kind") == "real error" else base[i["paper"]])
+                                    for i, j in results])}
         (Path(a.plants) / f"score-{a.name}.json").write_text(json.dumps(summary, indent=1))
         print(json.dumps({k: v for k, v in summary.items() if k != "items"}, indent=1))
+        print(f"spent this launch: ${spent[0]:.2f}; judged {len(results)} of {len(jobs)}")
     else:
+        print(f"spent this launch: ${spent[0]:.2f}")
         print(f"{a.name}: {sum(j['passes'] for _, j in results)} of {len(results)} judged reads faithful by {a.model}")
 
 

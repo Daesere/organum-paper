@@ -4,6 +4,8 @@ bytes, the code commit and the pypdf version, all recorded in the run's manifest
 1. A paper with an arXiv id: its e-print, https://arxiv.org/e-print/<id>. If that is LaTeX
    source (a gzip or tar archive, or one .tex file), the text is every .tex file, the one with
    \\documentclass first, the rest by path. If it is a PDF, the text is pypdf's, page by page.
+   A PMC paper (a PDF link on PMC names its PMC id): before that link is tried, its full-text XML
+   from Europe PMC's open-access service, which serves the open-access subset only.
 2. Otherwise, each of the draw's OpenAlex pdf_url values in order; the first PDF whose text
    has more than 500 words is used.
 3. Otherwise OpenAlex's record of the work as it is now: the pdf_url of best_oa_location, then
@@ -29,6 +31,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 MIN_PDF_WORDS = 500
 
@@ -82,10 +85,37 @@ def pdf_text(raw, pages=None):
     return "\n".join(p.extract_text() or "" for p in ps)
 
 
+EUROPEPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/{}/fullTextXML"
+PMC_LINK = re.compile(r"(?:ncbi\.nlm\.nih\.gov|europepmc\.org)/\S*?(PMC\d+)")
+BLOCKS = {"p", "title", "article-title", "tr", "caption", "label", "sec", "abstract", "list-item", "table-wrap", "fig"}
+
+
+def jats_text(raw):
+    """Title, abstract, body, floats and back matter (reference list left out) of a JATS article;
+    None if it has no body."""
+    root = ET.fromstring(raw)
+    if root.find("body") is None:
+        return None
+
+    def walk(e):
+        if e.tag in ("ref-list", "object-id", "journal-meta"):
+            return ""
+        s = (e.text or "") + "".join(walk(c) + (c.tail or "") for c in e)
+        return s + "\n" if e.tag in BLOCKS else s + " " if e.tag in ("td", "th") else s
+
+    parts = root.findall("front/article-meta/title-group/article-title") + root.findall("front/article-meta/abstract")
+    parts += [x for x in (root.find(t) for t in ("body", "floats-group", "back")) if x is not None]
+    return re.sub(r"\n\s*\n+", "\n\n", "\n".join(walk(x) for x in parts)).strip()
+
+
 def to_text(raw, pages=None):
     """(text, tier) for any source's bytes: PDF, LaTeX source, or plain UTF-8 text."""
     if raw[:4] == b"%PDF":
         return pdf_text(raw, pages), "pdfConverted"
+    if raw.lstrip()[:1] == b"<" and b"<article" in raw[:2000]:
+        t = jats_text(raw)
+        if t:
+            return t, "jatsXML"
     t = latex_text(raw)
     if t:
         return t, "latexSource"
@@ -118,6 +148,10 @@ def sources(paper, tried):
 
     def new(method, urls):
         for u in urls:
+            pmc = PMC_LINK.search(u)
+            if pmc and (x := EUROPEPMC.format(pmc.group(1))) not in seen:
+                seen.add(x)
+                yield "europepmc", x
             if u not in seen:
                 seen.add(u)
                 yield method, u
@@ -142,11 +176,12 @@ def fetch_paper(paper, lake):
         try:
             raw = get(url)
             arxiv = method == "arxiv"
-            if not arxiv and raw[:4] != b"%PDF":
+            if not arxiv and method != "europepmc" and raw[:4] != b"%PDF":
                 tried.append(f"{url}: not a PDF")
                 continue
             text, tier = to_text(raw)
-            if tier == "text" or (tier == "pdfConverted" and not arxiv and len(text.split()) <= MIN_PDF_WORDS):
+            if (tier == "text" or (tier in ("pdfConverted", "jatsXML") and not arxiv and len(text.split()) <= MIN_PDF_WORDS)
+                    or (method == "europepmc" and tier != "jatsXML")):
                 tried.append(f"{url}: {tier}, {len(text.split())} words")
                 continue
             (lake / sha(raw)).write_bytes(raw)

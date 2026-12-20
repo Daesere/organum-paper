@@ -24,6 +24,12 @@ def verdict_counts(rows, which):
     return len(vs), sum(thm), sum(rec), sum(t and r and not o for t, r, o in zip(thm, rec, out)), sum(out)
 
 
+def both(gate, head):
+    """The headline verdict: faithful only if both judges pass the read."""
+    ok = [j for j in (gate, head) if j and j["verdict"]]
+    return None if len(ok) < 2 else bool(gate["passes"] and head["passes"])
+
+
 def cell(r, which):
     j = r[which]
     return "-" if not j else "no verdict" if not j["verdict"] else "faithful" if j["passes"] else "not faithful"
@@ -85,6 +91,9 @@ def main():
     if cfg.get("grow"):
         joined = sum(1 for r in compiled if r.get("joined"))
         out += [f"Growth: {joined} of {len(compiled)} compiled files passed the judge and joined the library.", ""]
+    combined = [both(r["gate"], r["headline"]) for r in read]
+    out += [f"**Headline faithful (both judges pass): {sum(c is True for c in combined)} of {len(read)} reads**; "
+            f"{sum(c is None for c in combined)} without both verdicts.", ""]
     for which, title in (("headline", "Headline judge"), ("gate", "Gate judge")):
         judged, thm, allrec, passing, outs = verdict_counts(read, which)
         if not judged:
@@ -95,6 +104,14 @@ def main():
                 f"all records faithful {allrec}; {outs} files with paper values outside records. "
                 f"Judge cost ${sum(j['usd'] for j in js):.2f}.", ""]
     for p in a.plants:
+        c = load(Path(p) / "score-combined.json")
+        if c:
+            out += [f"Plants `{Path(p).name}`, both judges:", "",
+                    "| Kind | Planted | Caught by gate | Caught by headline | Missed by both |", "|---|---|---|---|---|"]
+            out += [f"| {k} | {v['planted']} | {v['gate']} | {v['headline']} | {v['missed_by_both']} |"
+                    for k, v in c["by_kind"].items()]
+            out += ["", f"{c['false_alarms']} false alarms (either judge) on {c['controls']} controls; "
+                        f"{len(c['no_verdict'])} items without both verdicts.", ""]
         s = load(Path(p) / f"score-{a.headline}.json")
         if not s or "no_verdict" not in s:
             out += [f"Plants `{Path(p).name}`: not scored.", ""]
@@ -103,7 +120,7 @@ def main():
         out += [f"Plants `{Path(p).name}` ({s['model']}): {s['caught']} of {s['planted']} caught ({kinds}); "
                 f"{s['false_alarms']} false alarms on {s['controls']} controls; "
                 f"{len(s['no_verdict'])} without a verdict.", ""]
-    out += ["| Paper | Outcome | Tries | $ | Gate | Headline | Claim |", "|---|---|---|---|---|---|---|"]
+    out += ["| Paper | Outcome | Tries | $ | Gate | Headline judge | Claim |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         claim = (r.get("claim") or r.get("reason") or "").replace("|", "/")[:90]
         out.append(f"| {r['id']} | {r['status']} | {r.get('tries', '-')} | {r['usd']:.2f} | {cell(r, 'gate')} | "

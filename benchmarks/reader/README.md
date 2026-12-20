@@ -21,7 +21,8 @@ judge.md    the judge's prompt (gate and headline)
 
 ## What one paper goes through
 
-1. **Text.** arXiv LaTeX source where there is one, else a PDF's text (`fetch.py`): the draw's
+1. **Text.** arXiv LaTeX source where there is one; for a PMC paper, Europe PMC's open-access
+   full-text XML where it has it; else a PDF's text (`fetch.py`): the draw's
    OpenAlex PDF links, then OpenAlex's current `best_oa_location` and open locations, then
    Unpaywall (contact address from env `UNPAYWALL_EMAIL`). No publisher pages are scraped and
    no paywall is worked around. **The frame** is what `draw.py` queries: English open-access
@@ -73,18 +74,21 @@ this one path. The claim covers libraries grown this way from random papers, up 
 |---|---|---|---|
 | reader | Opus | paper, claim, library entries | the file |
 | gate judge | Sonnet | paper, claim, file | whether the file joins the library |
-| headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline |
+| headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline, with the gate judge |
 | plant maker | `plant.py`, no model | a compiled dev file, a kind of error, a seed | planted files |
 
-- The headline is the headline judge's verdicts on all 114 reads, joined or not, never the
-  gate judge's. A read with no theorem ("not stated") is faithful only if the judge agrees the
-  paper gives no criterion for the claim (and faults no record): every read stays in the rate. `judge.py` refuses a headline model of the gate judge's family.
-- The headline judge's miss rate is measured on plants: dev files with one error put in by
+- A read counts as faithful in the headline only if the gate judge **and** the headline judge
+  both pass it, over all 114 reads, joined or not. A read with no theorem ("not stated") is
+  faithful only if both agree the paper gives no criterion for the claim (and fault no record):
+  every read stays in the rate. `judge.py` refuses a headline model of the gate judge's family.
+- The miss rate is the share of plants that **both** judges miss. It is measured on plants: dev files with one error put in by
   script, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
   weaker claim, value outside a record), made by editing the file's structure (fields, literals, constructors, the theorem's statement;
   never a list of a file's own words) and checked to still compile with its proof (an edit that
   does not is discarded), plus unchanged
-  controls. The two claim kinds go only into files whose theorem passed the headline judge;
+  controls. `--wrong-source` adds a number taken from elsewhere in the paper with the same unit,
+  and `--real` adds the reader errors confirmed by hand in dev runs (`benchmarks/plants/real/`),
+  each with the paper's sentence that shows it. The two claim kinds go only into files whose theorem passed both judges;
   the others into any compiled file. Files and edits are set by the run's seed, not by any model, so no judge picks
   the errors it is scored on. Plants come only from dev runs, never test papers. A script
   plants plainer errors than a fallible reader makes; this limits the premise below.
@@ -96,16 +100,18 @@ this one path. The claim covers libraries grown this way from random papers, up 
   a false alarm only for a fault at a place the base verdict did not fault. So judge the run
   before its plants.
 - The bound uses the judged rate minus the measured miss rate (its upper bound). The
-  premise, stated in the paper: the headline judge misses real reader errors no more often
+  premise, stated in the paper: the two judges together miss real reader errors no more often
   than planted ones.
 - The gate judge's agreement with the headline judge is reported (its false-accept rate is
   the rate at which pollution enters).
 
 ```
 # dev check of the scoring: 16 plants, 8 controls (the full 40 and 20 are for the real run)
-python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 16 --controls 8
+python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 16 --controls 8 --wrong-source 2 --real
+python3 judge.py --plants ~/organum-data/reader/plants2 --route sub --model claude-sonnet-5-5 --name gate
 OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
 OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants2 --route openrouter --model <id>
+python3 judge.py --plants ~/organum-data/reader/plants2 --combine
 python3 report.py --run dev1 --plants ~/organum-data/reader/plants2
 ```
 

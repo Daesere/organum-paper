@@ -3,7 +3,11 @@ them and no judge writes them. Files compiled in a dev run are drawn by seed, an
 given kind is edited into each (theorem kinds only into files whose theorem passed the headline
 judge, so judge the run first); controls are the same kind of files left unchanged.
 
-  python3 plant.py --run DEV_RUN --out ../plants --n 40 --controls 20 [--seed N]
+  python3 plant.py --run DEV_RUN --out ../plants --n 40 --controls 20 [--seed N] [--wrong-source 2] [--real]
+
+--wrong-source adds plants that replace a record's number with another number of the same quantity
+type (same unit, mean or spread) found elsewhere in the paper's text. --real adds the confirmed
+reader errors of this run from ../plants/real/: the file as the reader wrote it.
 
 The seed is the run's (claim_seed in its manifest) unless --seed is given; it is written to
 <out>/plants.json and to the run's manifest. Plants and controls come from dev papers only,
@@ -524,6 +528,77 @@ def outside_record(f, rnd):
                           f"moved {field} = {s} out of {n} into the word {word}"), "tier": 1}
 
 
+# ---------------------------------------------------------------- a value from elsewhere in the paper
+
+QUANTITY_UNITS = ("%", "mV", "nm", "µg/mL", "μg/mL", "µg/ml", "μg/ml", "mg/dL", "mg/dl", "mg/kg", "mg", "µg", "kg", "g",
+                  "mL", "ml", "mM", "µM", "μM", "nM", "°C", "years", "months", "weeks", "days", "hours", "h", "min",
+                  "replications", "experiments", "students", "patients", "children", "nurses", "respondents",
+                  "participants", "animals")
+QUANTITY = re.compile(r"(?<![\d.,])(\d+(?:\.\d+)?)(?:\s*±\s*(\d+(?:\.\d+)?))?\s*(" +
+                      "|".join(map(re.escape, sorted(QUANTITY_UNITS, key=len, reverse=True))) + r")(?![\w/])")
+
+
+GROUP_SIZE = re.compile(r"(?<![\w])[nN] ?= ?(\d+)(?![\w.])")
+
+
+def unit_name(u):
+    return u.replace("μ", "µ").replace("ml", "mL").replace("dl", "dL")
+
+
+def quantities(text):
+    """{(unit, "value" or "spread"): numbers written with that unit in the paper}; unit "n" holds the
+    group sizes written `n = N`."""
+    out = {}
+    for m in QUANTITY.finditer(text):
+        for number, role in ((m.group(1), "value"), (m.group(2), "spread")):
+            if number:
+                out.setdefault((unit_name(m.group(3)), role), set()).add(number)
+    for m in GROUP_SIZE.finditer(text):
+        out.setdefault(("n", "value"), set()).add(m.group(1))
+    return out
+
+
+def types_of(f, name, s, e, in_string, paper):
+    """What quantity the number at text[s:e] of a declaration is, from what ties *this* number to a unit:
+    the unit written after it in its own string (or `n =` before it), a percent field, or the paper
+    printing it as `mean ± spread unit` with the other half in the same declaration. A number that
+    merely occurs with a unit somewhere in the paper has no type."""
+    old = f.text[s:e]
+    if in_string:
+        if GROUP_SIZE.search(f.text[max(0, s - 8):e]):
+            return {("n", "value")}
+        m = QUANTITY.match(f.text, s)
+        return {(unit_name(m.group(3)), "value")} if m and m.group(1) == old else set()
+    a, b = f.span(name)
+    field = re.findall(r"(\w+)\s*:=", f.mask[a:s])
+    if field and "percent" in field[-1].lower():
+        return {("%", "value")}
+    others = {float(m.group(0)) for m in NUM.finditer(f.mask, a, b) if m.start() != s}
+    out = set()
+    for m in QUANTITY.finditer(paper):
+        if not m.group(2):
+            continue
+        for mine, other, role in ((1, 2, "value"), (2, 1, "spread")):
+            if float(m.group(mine)) == float(old) and float(m.group(other)) in others:
+                out.add((unit_name(m.group(3)), role))
+    return out
+
+
+def wrong_source(f, rnd, paper):
+    found = quantities(paper)
+    for name, recs in f.record_side().items():
+        a, b = f.span(name)
+        spots = [(m.start(), m.end(), False) for m in NUM.finditer(f.mask, a, b)]
+        spots += [(x + m.start(), x + m.end(), True) for x, y in literals(f, a, b) for m in NUM.finditer(f.text[x:y])]
+        for s, e, in_string in spots:
+            old = f.text[s:e]
+            for unit_, role in sorted(types_of(f, name, s, e, in_string, paper)):
+                for new in sorted(found.get((unit_, role), ())):
+                    if float(new) != float(old):
+                        yield cand(f, [(s, e, new)], recs, [old, new],
+                                   f"changed {old} to {new} ({role} in {unit_}, from elsewhere in the paper) in {name}")
+
+
 MUTATORS = dict(zip(KINDS, [value, unit, subject, condition, source, claim_stronger, claim_weaker, outside_record]))
 
 
@@ -563,6 +638,29 @@ def make_plants(files, n, seed, build, passed, library=()):
     return out
 
 
+def make_wrong_source(files, texts, n, seed, build):
+    """Like make_plants, for the wrong-source kind: one file per plant, no file twice."""
+    out, used = [], set()
+    for i in range(n):
+        rnd = random.Random(f"{seed}:{i}:wrong-source value")
+        done = None
+        for j in rnd.sample(range(len(files)), len(files)):
+            if j in used:
+                continue
+            key, lean = files[j]
+            found = list(wrong_source(File(lean), rnd, texts[j]))
+            rnd.shuffle(found)
+            for c in found[:TRIES]:
+                if build(key, c["lean"]):
+                    done = {**c, "file": j, "kind": "wrong-source value"}
+                    used.add(j)
+                    break
+            if done:
+                break
+        out.append(done)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True, help="a dev run")
@@ -570,6 +668,8 @@ def main():
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("--controls", type=int, default=20)
     ap.add_argument("--seed", type=int, help="default: the run's claim_seed")
+    ap.add_argument("--wrong-source", type=int, default=0)
+    ap.add_argument("--real", action="store_true")
     ap.add_argument("--headline", default="headline", help="the --name given to judge.py: judge the run first")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
@@ -593,7 +693,10 @@ def main():
         if not jf.exists():
             sys.exit(f"no headline verdict on {r['id']}: judge the run first")
         v = json.loads(jf.read_text())["verdict"]
-        if r["status"] in ("proved", "negation proved") and v and v.get("theorem", {}).get("faithful") is True:
+        gf = d / "judge.json"                      # faithful is both judges
+        g = json.loads(gf.read_text())["verdict"] if gf.exists() else v
+        if (r["status"] in ("proved", "negation proved") and v and v.get("theorem", {}).get("faithful") is True
+                and g and g.get("theorem", {}).get("faithful") is True):
             passed.add(r["key"])
     out = Path(a.out)
     if (out / "plants.json").exists():
@@ -623,14 +726,41 @@ def main():
         it = item(i, j)
         (out / f"{it['id']}.lean").write_text(leans[j][1])
         items.append({**it, "planted": False})
+    # numbered after the controls, so the items above stay the same with and without these
+    nxt = a.n + a.controls
+    ws = make_wrong_source(leans, [(d / "text.txt").read_text() for d, r in files], a.wrong_source, seed,
+                           lambda key, lean: compiles(lib, key, lean)[0])
+    for p in ws:
+        if p is None:
+            continue
+        it = item(nxt, p["file"])
+        nxt += 1
+        (out / f"{it['id']}.lean").write_text(p["lean"])
+        items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description")}})
+    reals = 0
+    for t in sorted((HERE.parent / "plants" / "real").glob("*.json")) if a.real else []:
+        real = json.loads(t.read_text())
+        j = next((j for j, (d, r) in enumerate(files) if real["run"] == a.run and r["id"] == real["paper"]), None)
+        if j is None:
+            continue
+        if any(name not in File(leans[j][1]).records for name in real["location"]):
+            sys.exit(f"{t.name}: its records are not in the file")
+        it = item(nxt, j)
+        nxt += 1
+        reals += 1
+        (out / f"{it['id']}.lean").write_text(leans[j][1])
+        items.append({**it, "planted": True, "kind": "real error", "template": t.name,
+                      **{k: real[k] for k in ("location", "terms", "description")}})
     skipped = [KINDS[i % len(KINDS)] for i, p in enumerate(plants) if p is None]
+    skipped += ["wrong-source value"] * ws.count(None)
     made = {"run": a.run, "seed": seed, "maker": "script", "plant_code": sha(Path(__file__).read_bytes()),
             "skipped": len(skipped), "skipped_kinds": skipped, "theorem_passed": sorted(passed)}
     json.dump({**made, "items": items}, open(out / "plants.json", "w"), indent=1, ensure_ascii=False)
+    planted = sum(i["planted"] for i in items)
     manifest.setdefault("plants", []).append({**made, "dir": os.path.relpath(out.resolve(), data.resolve()),
-                                              "planted": a.n - len(skipped), "controls": a.controls})
+                                              "planted": planted, "controls": a.controls})
     (data / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    print(f"{a.n - len(skipped)} plants, {a.controls} controls, {len(skipped)} skipped -> {out / 'plants.json'}")
+    print(f"{planted} plants ({reals} real), {a.controls} controls, {len(skipped)} skipped -> {out / 'plants.json'}")
 
 
 if __name__ == "__main__":
