@@ -1,0 +1,124 @@
+"""Model calls behind one switch: `sub` runs the `claude` CLI on a Claude subscription,
+`api` calls the Anthropic API. Same prompt, same model, same effort on both routes.
+
+A prompt is (system, turns). The system part is the same for every paper of a run,
+so both routes read it from the cache.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+
+# $ per token (input, output, cache write, cache read), Anthropic pricing as read 2026-11-03.
+PRICE = {"claude-opus-5-5": (4e-6, 20e-6, 5e-6, 0.20e-6),
+         "claude-sonnet-5-5": (2e-6, 10e-6, 2.5e-6, 0.10e-6),
+         "claude-haiku-5-5": (0.10e-6, 0.50e-6, 0.125e-6, 0.010e-6)}
+USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+CREDENTIALS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# the CLI's usage-limit notices arrive as the reply text
+LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?resets|resets \d{1,2}(?::\d{2})?\s*(?:am|pm)", re.I)
+
+
+class UsageLimit(BaseException):
+    """The subscription's limit notice came back instead of an answer. Never saved, never retried:
+    the run stops and is started again later (saved replies are not asked again)."""
+
+
+class Refused(Exception):
+    """The model declined (stop reason `refusal`). Recorded as a failure of the paper, not retried
+    on another model, so a run measures exactly one setup."""
+
+
+def usd(model, u):
+    p = PRICE.get(model)
+    return sum(u.get(k, 0) * c for k, c in zip(USAGE, p)) if p else 0.0
+
+
+class LLM:
+    def __init__(self, route, effort="high", max_tokens=64000):
+        if route not in ("sub", "api"):
+            raise ValueError(f"route must be sub or api, not {route!r}")
+        self.route, self.effort, self.max_tokens = route, effort, max_tokens
+        self.stop = threading.Event()
+        if route == "sub":
+            if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+                raise RuntimeError("route sub: unset ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN first "
+                                   "(the CLI would bill the API)")
+            self.exe = shutil.which("claude")
+            if not self.exe:
+                raise RuntimeError("route sub: no `claude` on PATH")
+            self.env = {k: v for k, v in os.environ.items() if k not in CREDENTIALS}
+        else:
+            import anthropic
+            self.client = anthropic.Anthropic()
+
+    def call(self, model, system, turns):
+        """turns: [{"role": "user"|"assistant", "content": str}, ...], ending with a user turn.
+        Returns (text, usage dict)."""
+        if self.stop.is_set():
+            raise UsageLimit("usage limit already reached in this run")
+        return self._sub(model, system, turns) if self.route == "sub" else self._api(model, system, turns)
+
+    def _api(self, model, system, turns):
+        with self.client.messages.stream(
+                model=model, max_tokens=self.max_tokens,
+                thinking={"type": "adaptive"}, output_config={"effort": self.effort},
+                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+                messages=turns) as s:
+            r = s.get_final_message()
+        if r.stop_reason == "refusal":
+            raise Refused(str(getattr(r, "stop_details", "")))
+        u = {k: getattr(r.usage, k, 0) or 0 for k in USAGE}
+        text = "".join(b.text for b in r.content if b.type == "text")
+        if r.stop_reason == "max_tokens":
+            text += "\n[reply cut at max_tokens]"
+        return text, u
+
+    def _sub(self, model, system, turns):
+        # The CLI takes one prompt: earlier turns go in labelled.
+        if len(turns) == 1:
+            prompt = turns[0]["content"]
+        else:
+            prompt = "\n\n".join(f"[Turn {i} - {'user' if t['role'] == 'user' else 'assistant (your earlier reply)'}]\n"
+                                 f"{t['content']}" for i, t in enumerate(turns, 1))
+            prompt += "\n\n[End of turns] Reply to the last user turn only, as the assistant."
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as sd:
+            sf = os.path.join(sd, "system.txt")
+            with open(sf, "w") as f:
+                f.write(system)
+            cmd = [self.exe, "-p", "--model", model, "--effort", self.effort, "--tools", "",
+                   "--system-prompt-file", sf, "--output-format", "json", "--no-session-persistence",
+                   "--setting-sources", "", "--strict-mcp-config"]
+            r = subprocess.run(cmd, input=prompt, cwd=cwd, env=self.env, capture_output=True, text=True,
+                               timeout=3600)
+        try:
+            j = json.loads(r.stdout)
+            assert isinstance(j, dict)
+        except (ValueError, AssertionError):
+            for txt in (r.stdout, r.stderr):
+                if txt and LIMIT.search(txt[:300]):
+                    self.stop.set()
+                    raise UsageLimit(txt[:160])
+            raise RuntimeError(f"claude -p gave no JSON (exit {r.returncode}): {(r.stderr or r.stdout)[:300]}")
+        res = j.get("result") if isinstance(j.get("result"), str) else ""
+        if LIMIT.search(res[:300]) or (j.get("is_error") and LIMIT.search(json.dumps(j)[:600])):
+            self.stop.set()
+            raise UsageLimit(res[:160])
+        if j.get("is_error") or not res:
+            raise RuntimeError(f"claude -p returned no answer: {json.dumps(j)[:300]}")
+        u = j.get("usage") or {}
+        return res, {k: u.get(k, 0) or 0 for k in USAGE}
+
+
+def blocks(text, lang):
+    """Every fenced block of a language in a reply."""
+    return re.findall(rf"```{lang}[ \t]*\n(.*?)```", text, re.S)
+
+
+def parse_json(text):
+    """The last ```json block of a reply (or the reply itself)."""
+    bs = blocks(text, "json")
+    return json.loads(bs[-1] if bs else text.strip())
