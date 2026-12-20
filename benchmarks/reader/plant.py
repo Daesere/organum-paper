@@ -378,7 +378,7 @@ def source(f, rnd):
                            f"statedIn changed to a cited study in {name}")
     for r in f.records:
         doc = docstring(f, r)
-        if doc:
+        if doc and not re.search(r"(?i)\bcited\b|\.cited", f.text[slice(*f.span(r))] + f.text[doc[0]:doc[1]]):
             yield {**cand(f, [(doc[1], doc[1], " Taken from an earlier study that the paper cites. ")], [r],
                           ["earlier study", "cites"], f"said {r} comes from a cited study"), "tier": 1}
 
@@ -393,16 +393,7 @@ OMISSION = re.compile(r"(?i)\b(?:not|never|neither|nor)\b[^;,]*\b(?:stated|named
 def condition(f, rnd):
     for name, recs in f.record_side().items():
         a, b = f.span(name)
-        for x, y in literals(f, a, b):                      # prose: drop a clause
-            body = re.sub(r"\\\n\s*", "", f.text[x + 1:y - 1])
-            for sep in ("; ", ", "):
-                clauses = body.split(sep)
-                if len(clauses) > 1:
-                    for i, gone in enumerate(clauses[1:], 1):
-                        new = '"' + sep.join(clauses[:i] + clauses[i + 1:]) + '"'
-                        if len(gone) > 8 and new.count("(") == new.count(")") and not OMISSION.search(gone):
-                            yield cand(f, [(x, y, new)], recs, [gone.strip()], f"dropped '{gone}' from {name}", old=gone)
-                    break
+        # (a prose clause is not dropped: what is left is usually still true, an omission and not an error)
         for x, y in brackets(f.mask, a, b, "[", "]"):       # a list: drop an entry
             items = [f.text[slice(*p)].strip() for p in top_split(f.mask, x + 1, y - 1, ",")]
             if len(items) > 1:
@@ -517,9 +508,9 @@ def claim_weaker(f, rnd):
     if not _theorem(f):
         return
     for expr, lit, field in _record_facts(f):           # "the claim, or else something beside it"
-        edits = _join(f, "∨", f"{expr} ≠ {lit}", lambda body: f"Or.inl ({body})")
+        edits = _join(f, "∨", f"{expr} = {lit}", lambda body: "Or.inr rfl")
         yield {**cand(f, edits, ["theorem"], terms_of(lit) + ["disjunct", "either", "disjunction"],
-                      f"the theorem now holds also if only {expr} ≠ {lit}"), "tier": 1}
+                      f"the theorem now holds also if only {expr} = {lit}"), "tier": 1}
 
 
 def outside_record(f, rnd):
