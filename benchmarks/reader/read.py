@@ -176,13 +176,13 @@ def build(lib, key, lean, claim_wanted):
 # ---------------------------------------------------------------- quotes
 
 def flat(s):
-    return " ".join(unicodedata.normalize("NFKC", s).replace("\u00ad", "").split())
+    return "".join(unicodedata.normalize("NFKC", s).replace("\u00ad", "").split())
 
 
 def not_in_text(meta, text):
     """The reply's quoted passages that are not word for word in the fetched text. Only what text
-    extraction does is forgiven: line breaks and spacing, ligatures, and a word hyphenated over a
-    line end."""
+    extraction does is forgiven: spacing (PDF text has stray spaces inside words and brackets, so
+    all white space is ignored), ligatures, and a word hyphenated over a line end."""
     quotes = [e.get("quote") or "" for k in ("records", "not_recorded") for e in meta.get(k) or []]
     quotes += meta.get("quoted") or []
     texts = [flat(t) for t in (text, re.sub(r"-\n\s*", "", text), re.sub(r"-\n\s*", "-", text))]
