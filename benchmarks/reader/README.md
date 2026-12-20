@@ -8,8 +8,8 @@ draw.py     draw papers from OpenAlex with a seed (the Fig. 1 frame)
 freeze.py   fix each paper's claim before any read
 read.py     fetch, look up the library, write the file, build and check it, gate growth
 judge.py    the headline judge: another model family (OpenRouter) judges every read and the plants
-plant.py    plants one error per file in dev files (a fixed procedure no judge takes part in)
-report.py   outcomes, tries, cost, word reuse, growth, judged faithfulness
+plant.py    plants one error per file in dev files (a seeded script: no model, no judge)
+report.py   outcomes, tries, cost, word reuse, growth, judged faithfulness, plant scores
 fetch.py    the fetch rule: source bytes to text
 seeds.py    fetch extra sources (e.g. textbooks) from pinned URLs, checking their sha256
 llm.py      model calls; --route sub (claude CLI, subscription) or api, nothing else differs
@@ -17,13 +17,17 @@ rules.md    the reader's prompt (its sha256 is part of every record's route)
 tagger.md   lists the claim sentences of an abstract
 lookup.md   picks the library entries a read may need
 judge.md    the judge's prompt (gate and headline)
-plant.md    the plant maker's prompt
 ```
 
 ## What one paper goes through
 
-1. **Text.** arXiv LaTeX source where there is one, else the PDF's text (`fetch.py`). A
-   paper with no retrievable text is counted, not read. The text's sha256 is the entry's
+1. **Text.** arXiv LaTeX source where there is one, else a PDF's text (`fetch.py`): the draw's
+   OpenAlex PDF links, then OpenAlex's current `best_oa_location` and open locations, then
+   Unpaywall (contact address from env `UNPAYWALL_EMAIL`). No publisher pages are scraped and
+   no paywall is worked around. A paper none of these gets is **outside the frame** ("no open
+   full text by this method"): `draw.py` lists and counts it and draws on, in the same seeded
+   order, until n papers are fetchable. This is part of the frame. A paper that was fetchable
+   at the draw and is not at the read is counted the same way. The text's sha256 is the entry's
    `source`; the downloaded bytes and their sha256 are kept too.
 2. **Claim.** Fixed before any read by `freeze.py`: the tagger lists the abstract's claim
    sentences, only those found verbatim are kept, and one is drawn with
@@ -66,15 +70,23 @@ this one path. The claim covers libraries grown this way from random papers, up 
 | reader | Opus | paper, claim, library entries | the file |
 | gate judge | Sonnet | paper, claim, file | whether the file joins the library |
 | headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline |
-| plant maker | Opus, `plant.md` | a compiled dev file, a kind of error | planted files |
+| plant maker | `plant.py`, no model | a compiled dev file, a kind of error, a seed | planted files |
 
 - The headline is the headline judge's verdicts on all 114 reads, joined or not, never the
   gate judge's. `judge.py` refuses a headline model of the gate judge's family.
-- The headline judge's miss rate is measured on plants: dev files with one error put in on
-  purpose, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
+- The headline judge's miss rate is measured on plants: dev files with one error put in by
+  script, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
   weaker claim, value outside a record), each checked to still compile, plus unchanged
-  controls. Which files and kinds is set by a seed, not by any judge, so no judge picks
-  the errors it is scored on. Plants come only from dev runs, never test papers.
+  controls. Files and edits are set by the run's seed, not by any model, so no judge picks
+  the errors it is scored on. Plants come only from dev runs, never test papers. A script
+  plants plainer errors than a fallible reader makes; this limits the premise below.
+- **Catch rule** (`judge.py`). The base verdict is the same judge's verdict on the unchanged
+  file. A plant is caught only if the verdict faults the planted place (the record, the theorem,
+  or the outside-records list) and its reason names the error: it quotes the old or new word or
+  number, or uses a word of the plant's kind. Where the base verdict already faulted that place,
+  only the old or new word or number counts, and only if the base reason lacks it. A control is
+  a false alarm only for a fault at a place the base verdict did not fault. So judge the run
+  before its plants.
 - The bound uses the judged rate minus the measured miss rate (its upper bound). The
   premise, stated in the paper: the headline judge misses real reader errors no more often
   than planted ones.
@@ -82,9 +94,10 @@ this one path. The claim covers libraries grown this way from random papers, up 
   the rate at which pollution enters).
 
 ```
-python3 plant.py --run dev1 --out ~/organum-data/reader/plants1 --route sub --n 40 --controls 20
-OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants1 --route openrouter --model <id>
+python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 40 --controls 20
 OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
+OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants2 --route openrouter --model <id>
+python3 report.py --run dev1 --plants ~/organum-data/reader/plants2
 ```
 
 Needs Python 3.10+, `pip install -r requirements.txt` (pinned versions),
@@ -94,6 +107,7 @@ build), git, and for the subscription route the `claude` CLI signed in.
 ```
 cd benchmarks/reader
 # dev: papers drawn apart from any later test draw, read on the subscription
+export UNPAYWALL_EMAIL=<your address>
 python3 draw.py --seed <dev seed> --n 10 --out ../dev.json
 env -u ANTHROPIC_API_KEY python3 freeze.py --papers ../dev.json --out ../dev-claims.json --route sub
 env -u ANTHROPIC_API_KEY python3 read.py --run dev1 --papers ../dev-claims.json --route sub --grow
