@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 import unicodedata
+from fractions import Fraction
 from pathlib import Path
 
 import fetch
@@ -199,9 +200,36 @@ PRINTED = re.compile(r"⟨[\s(\-]*(\d+(?:\.(\d+))?)[\s)]*,\s*(\d+)\s*⟩")      
 QUOTED_NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|(?<!\d)\.\d+")
 
 
+NUMBER_WORDS = {w: str(i) for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty".split())}
+NUMBER_WORDS.update({"thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80",
+                     "ninety": "90", "hundred": "100", "thousand": "1000", "million": "1000000"})
+# a number written as a word, with the helper that turns it into a number: NumberWord.three.toNat, .three, three
+WORD_TERM = re.compile(r"(?<![\w'.])\.?(?:[A-Za-z_][\w']*\.)*(%s)(?:\.to(?:Nat|Int|Rat|Float))?(?![\w'])(?=\s*(?:[),⟩}\]:|]|$))" % "|".join(NUMBER_WORDS), re.M)
+# (a number word is a leaf: `.one .lithiumIon`, a constructor applied to an argument, is not a number)
+# arithmetic on numerals: its value is the number the record holds
+ARITH = re.compile(r"\d+(?:\.\d+)?(?:\s*[-+*/]\s*\d+(?:\.\d+)?)+")
+# a number made by any other helper cannot be read by code
+OTHER_TERM = re.compile(r"\.(?:toNat|toInt|toRat|toFloat|ofNat|natAbs|succ)\b|\bNat\.(?:succ|zero)\b|\bOfNat\b|\bnat_lit\b")
+
+
+def _value(m):
+    """The value of arithmetic on numerals (the regex lets through only digits, dots, + - * / and brackets)."""
+    expr = re.sub(r"\d+(?:\.\d+)?", lambda n: f"Fraction('{n.group(0)}')", m.group(0))
+    try:
+        v = eval(expr, {"__builtins__": {}, "Fraction": Fraction})      # noqa: S307 - characters restricted above
+    except (SyntaxError, ZeroDivisionError):
+        return " ? "
+    return " " + (str(int(v)) if v.denominator == 1 else format(float(v), "g")) + " "
+
+
 def record_numbers(lean):
-    """{record name: the number literals of its value}. The count of decimals in ⟨value, decimals⟩
-    and in a `decimals :=` field says how a number is printed and is not one of the paper's."""
+    """{record name: the numbers of its value}: numeral literals, numbers written as words (`three`,
+    `NumberWord.three.toNat`) and values of arithmetic on numerals count alike; a number made by any other
+    helper (`.toNat` of something else, `Nat.succ`) is listed as "expr:<text>" and can never be found.
+    The count of decimals in ⟨value, decimals⟩ and in a `decimals :=` field says how a number is printed
+    and is not one of the paper's."""
     code = re.sub(r'"(?:[^"\\]|\\.)*"|/-(?!-).*?-/|--[^\n]*',
                   lambda m: re.sub(r"[^\n]", " ", m.group(0)), lean, flags=re.S)
     out = {}
@@ -211,15 +239,22 @@ def record_numbers(lean):
         body = re.sub(r"\bdecimals\s*:=\s*\d+", " ", body)
         body = PRINTED.sub(lambda m: m.group(0) if int(m.group(3)) < len(m.group(2) or "") or int(m.group(3)) > 8
                            else f"⟨{m.group(1)}⟩", body)
-        out[h.group(1)] = LITERAL.findall(body)
+        body = ARITH.sub(_value, body)
+        body = WORD_TERM.sub(lambda m: f" {NUMBER_WORDS[m.group(1)]} ", body)
+        other = [f"expr:{m.group(0)}" for m in OTHER_TERM.finditer(body)]
+        out[h.group(1)] = LITERAL.findall(body) + other
     return out
 
 
 def appears(literal, quote):
-    """The number is written in the quoted passage. Only notation is forgiven: spacing, a decimal
-    comma or middle dot, thousands separators, a missing leading zero, trailing zeros."""
+    """The number is written in the quoted passage, as numerals or as a word (`three`). Only notation is
+    forgiven: spacing, a decimal comma or middle dot, thousands separators, a missing leading zero, trailing zeros."""
+    if literal.startswith("expr:") or literal == "?":
+        return False
     want = float(literal)
     q = unicodedata.normalize("NFKC", quote).replace("\u00ad", "").replace("·", ".")
+    if any(float(NUMBER_WORDS[w]) == want for w in re.findall(r"[a-z]+", q.lower()) if w in NUMBER_WORDS):
+        return True
     for token in QUOTED_NUMBER.findall(q):
         readings = [token.replace(",", "")] if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", token) else []
         readings.append(token.replace(",", "."))
@@ -244,7 +279,9 @@ def numbers_unquoted(meta, lean):
             continue
         missing = [n for n in dict.fromkeys(numbers) if not any(appears(n, q) for q in quotes[name])]
         if missing:
-            out.append(f"{name}: {', '.join(missing)} not in its quoted passage(s)")
+            out.append(f"{name}: {', '.join(m[5:] if m.startswith('expr:') else m for m in missing)} not in its quoted "
+                       f"passage(s)" + (" (a number must be written as a numeral, a number word or arithmetic on "
+                                        "numerals: code cannot read other helpers)" if any(m.startswith("expr:") for m in missing) else ""))
     return out
 
 
