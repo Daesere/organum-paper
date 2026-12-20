@@ -38,6 +38,7 @@ import llm
 
 HERE = Path(__file__).resolve().parent
 PROMPT = HERE / "judge.md"
+MAX_TOKENS = 8000        # output cap of the headline judge, reasoning included; part of its frozen setup
 
 
 def judge_file(client, model, paper_text, claim, lean):
@@ -176,8 +177,8 @@ def main():
         gate = json.loads((Path(a.data) / r / "manifest.json").read_text())["setup"].get("judge_model")
         if gate and family(gate) == family(a.model) and not a.allow_same_family:
             sys.exit(f"{a.model} is of the gate judge's family ({gate}): circular. Use another family.")
-    client = llm.LLM(a.route, effort=a.effort)
-    want = {"model": a.model, "route": a.route, "effort": a.effort,
+    client = llm.LLM(a.route, effort=a.effort, max_tokens=MAX_TOKENS)
+    want = {"model": a.model, "route": a.route, "effort": a.effort, "max_tokens": MAX_TOKENS,
             "prompt": hashlib.sha256(PROMPT.read_bytes()).hexdigest()}
     if a.run and json.loads((Path(a.data) / a.run / "manifest.json").read_text())["setup"]["real"]:
         frozen = json.loads((HERE.parent / "frozen.json").read_text()).get("headline_judge")

@@ -180,7 +180,7 @@ refuses `--add` files read from a test paper.
 with `papers_sha256` set to `test.json`'s and `real` set to true. `--real` refuses unless
 every key of `frozen.json` matches and the checkout has no uncommitted changes, so the
 gate judge, the lookup step and every prompt are frozen with it. `frozen.json` also holds
-`headline_judge` (model, route, effort, `judge.md` hash); `judge.py` refuses a real run
+`headline_judge` (model, route, effort, output cap of 8000 tokens, `judge.md` hash); `judge.py` refuses a real run
 whose headline judge differs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another
