@@ -80,7 +80,10 @@ this one path. The claim covers libraries grown this way from random papers, up 
 - A read counts as faithful in the headline only if the gate judge **and** the headline judge
   both pass it, over all 114 reads, joined or not. A read with no theorem ("not stated") is
   faithful only if both agree the paper gives no criterion for the claim (and fault no record):
-  every read stays in the rate. `judge.py` refuses a headline model of the gate judge's family.
+  every read stays in the rate. Where the reader proves the part of a claim the paper supports and
+  marks a word with no test in the paper "not stated" (a `not stated: <word>: <why>` line in the theorem's
+  docstring), each judge rules on each mark and the read is faithful only if both accept every mark.
+  The report gives each judge's rate alone beside the headline rate. `judge.py` refuses a headline model of the gate judge's family.
 - The miss rate is the share of plants that **both** judges miss. It is measured on plants: dev files with one error put in by
   script, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
   weaker claim, value outside a record), made by editing the file's structure (fields, literals, constructors, the theorem's statement;
@@ -100,14 +103,15 @@ this one path. The claim covers libraries grown this way from random papers, up 
   only the old or new word or number counts, and only if the base reason lacks it. A control is
   a false alarm only for a fault at a place the base verdict did not fault. So judge the run
   before its plants.
-- The bound uses the judged rate minus the measured miss rate (its upper bound). The
-  premise, stated in the paper: the two judges together miss real reader errors no more often
-  than planted ones.
+- The bound is (pass lower bound − miss upper bound)/(1 − miss upper bound), each at 97.5% one-sided,
+  with no pass/fail threshold (targets item 17). The premise, stated in the paper: the two judges
+  together miss real reader errors no more often than planted ones.
 - The gate judge's agreement with the headline judge is reported (its false-accept rate is
   the rate at which pollution enters).
 
 ```
-# dev check of the scoring: 16 plants, 8 controls (the full 40 and 20 are for the real run)
+# dev check of the scoring: 16 plants, 8 controls (the real run: `plant.py --run dev3 --out DIR --final`, which
+# takes 40 plants, 10 wrong-source, the real-error templates, 20 controls and the seed from frozen.json)
 python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 16 --controls 8 --wrong-source 2 --real
 python3 judge.py --plants ~/organum-data/reader/plants2 --route sub --model claude-sonnet-5-5 --name gate
 OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
@@ -129,11 +133,12 @@ env -u ANTHROPIC_API_KEY python3 freeze.py --papers ../dev.json --out ../dev-cla
 env -u ANTHROPIC_API_KEY python3 read.py --run dev1 --papers ../dev-claims.json --route sub --grow
 python3 report.py --run dev1
 
-# real: draw the test papers excluding every earlier list, fix their claims, lock, read
-python3 draw.py --seed <beacon> --n 114 --out ../test-drawn.json --exclude ../dev.json
-python3 freeze.py --papers ../test-drawn.json --out ../test.json --route api
-#   write ../frozen.json (below), commit both, then:
-python3 read.py --run fig1 --papers ../test.json --route api --grow --real
+# real: frozen.json is committed first (python3 lock.py ...). Then draw with its seed, excluding every
+# earlier list, fix the claims, commit test.json, read
+python3 draw.py --seed <draw.seed in frozen.json> --n 114 --out ../test-drawn.json --exclude ../dev*.json
+python3 freeze.py --papers ../test-drawn.json --out ../test.json --route sub
+#   commit ../test.json (a clean checkout is required), then:
+python3 read.py --run fig1 --papers ../test.json --route sub --grow --real
 python3 report.py --run fig1
 ```
 
@@ -173,9 +178,9 @@ What cannot be pinned, and how it is handled:
 - **Sampling.** These models take no temperature, so two reads of one paper can differ.
   That variation is part of the method, and it is what the 114 drawn reads measure.
 - **The subscription route.** The CLI chooses its own output limit and may wrap the
-  prompt. `route` is part of the setup, so dev reads (sub) never count as real reads (api).
-- **The CLI version.** It updates itself. It is recorded for each session, not enforced:
-  this affects only dev runs.
+  prompt. `route` is part of the setup, and a real read must use the route `frozen.json` pins.
+- **The CLI version.** It updates itself (here it is the VS Code extension's binary). It is
+  recorded for each session, and for the real run it is enforced: `--real` refuses another version.
 - **OpenAlex's live API.** The same seed on another day can draw other papers, so the draw
   is the written list, with a sha256 of each API page. A dated snapshot would need
   OpenAlex's full data dump.
@@ -189,10 +194,13 @@ refuses `--add` files read from a test paper.
 ## Locking the real run
 
 `benchmarks/test.json` holds the drawn papers with their fixed claims, and
-`benchmarks/frozen.json` the setup: a copy of the `setup` of a dev run on the API route,
-with `papers_sha256` set to `test.json`'s and `real` set to true. `--real` refuses unless
-every key of `frozen.json` matches and the checkout has no uncommitted changes, so the
-gate judge, the lookup step and every prompt are frozen with it. `frozen.json` also holds
+`benchmarks/frozen.json` the pre-registration, written by `lock.py` from the committed code. It holds
+`setup` (models, effort, call settings, prompts, judge model, code hash, library commit, toolchain,
+pypdf, `real: true`), the pinned client (claude CLI version), Python and Lean versions, `draw` (seed
+and n), `plants` (run, seed, counts) and `library_start_files` (Core alone: no dev files). `--real`
+refuses unless every one of these matches (the paper list is checked by its draw seed, size and
+frozen claims) and the checkout has no uncommitted changes, so the gate judge, the lookup step and
+every prompt are frozen with it. `frozen.json` also holds
 `headline_judge` (model, route, effort, output cap of 8000 tokens, `judge.md` hash); `judge.py` refuses a real run
 whose headline judge differs.
 

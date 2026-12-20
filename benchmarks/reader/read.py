@@ -475,16 +475,35 @@ def test_guard(a, papers):
         sys.exit(f"--add holds files read from test papers ({leak[:3]}...): the library must hold nothing from the test")
 
 
-def frozen_guard(setup, env):
-    """--real only with the setup in benchmarks/frozen.json, from a clean checkout."""
+def frozen_guard(setup, env, lib_files, papers_file, first_launch):
+    """--real only with everything in benchmarks/frozen.json, from a clean checkout. Refuses on any difference:
+    the setup (every key but the paper list's hash), the client's version, the headline judge's prompt, the draw's
+    seed and size, the plant seed's pin, the library's starting files, and uncommitted changes."""
     f = BENCH / "frozen.json"
     if not f.exists():
         sys.exit("--real: benchmarks/frozen.json does not exist yet (the pre-registration is not locked)")
     frozen = json.load(open(f))
-    diff = {k: (v, setup.get(k)) for k, v in frozen.items() if setup.get(k) != v}
+    diff = {k: (v, setup.get(k)) for k, v in frozen["setup"].items() if setup.get(k) != v}
+    diff.update({k: (None, setup[k]) for k in setup if k not in frozen["setup"] and k != "papers_sha256"})
+    for k, v in (("client", env["client"]), ("python", env["python"]), ("lean", env["lean"])):
+        if frozen[k] != v:
+            diff[k] = (frozen[k], v)
+    if frozen["headline_judge"]["prompt"] != setup["judge_prompt"]:
+        diff["headline_judge.prompt"] = (frozen["headline_judge"]["prompt"], setup["judge_prompt"])
+    if first_launch and lib_files != frozen["library_start_files"]:
+        diff["library_start_files"] = (frozen["library_start_files"], lib_files)
+    drawn = json.load(open(papers_file))
+    if drawn.get("seed") != frozen["draw"]["seed"]:
+        diff["draw.seed"] = (frozen["draw"]["seed"], drawn.get("seed"))
+    if len(drawn["papers"]) != frozen["draw"]["n"]:
+        diff["draw.n"] = (frozen["draw"]["n"], len(drawn["papers"]))
+    cf = drawn.get("claims_frozen") or {}
+    if (not all(p.get("claims") is not None for p in drawn["papers"]) or cf.get("tagger_prompt") != setup["tagger_prompt"]
+            or cf.get("tagger_model") != setup["tagger_model"] or cf.get("seed") != setup["claim_seed"]):
+        diff["claims"] = ("fixed by freeze.py with the frozen tagger, prompt and seed", "not so")
     if diff:
         sys.exit(f"--real: setup differs from benchmarks/frozen.json (frozen, now): {diff}")
-    if env["code_dirty"]:
+    if env["code_dirty"] or env["repo_dirty"]:
         sys.exit("--real: the checkout has uncommitted changes")
 
 
@@ -504,16 +523,34 @@ def pypdf_version():
         return "not installed"
 
 
+def build_setup(a, lib, label, client, reader_prompt, tagger_prompt):
+    """The setup of a run: everything that decides what a read is (`a`: the parsed arguments)."""
+    return {"model": a.model, "tagger_model": a.tagger_model, "route": a.route,
+            "call_settings": llm.settings(a.route, a.effort, client.max_tokens),
+            "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode()),
+            "lookup_model": a.lookup_model, "lookup_prompt": sha((HERE / "lookup.md").read_bytes()),
+            "judge_model": a.judge_model if a.grow else None,
+            "judge_prompt": sha((HERE / "judge.md").read_bytes()) if a.grow else None,
+            "code_sha256": sha(b"".join(f.read_bytes() for f in sorted(HERE.glob("*.py")))),
+            "library": a.library, "library_commit": version(["git", "rev-parse", "HEAD"], lib),
+            "library_label": label if not a.grow else f"{a.library} (grows)",
+            "toolchain": (lib / "lean-toolchain").read_text().strip(), "pypdf": pypdf_version(),
+            "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
+            "papers_sha256": sha(Path(a.papers).read_bytes()),
+            "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
+
+
 def environment(lib, client):
     """What this launch ran on: recorded for every session of a run."""
     return {"started": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "code_commit": version(["git", "rev-parse", "HEAD"], HERE),
             "code_dirty": bool(version(["git", "status", "--porcelain", "--", "."], HERE)),
+            "repo_dirty": bool(version(["git", "status", "--porcelain"], HERE)),
             "client": client, "python": sys.version.split()[0],
             "lean": version(["lake", "env", "lean", "--version"], lib)}
 
 
-def main():
+def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", required=True)
     ap.add_argument("--papers", required=True)
@@ -534,6 +571,11 @@ def main():
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
     ap.add_argument("--real", action="store_true", help="the pre-registered run")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
+    return ap
+
+
+def main():
+    ap = parser()
     a = ap.parse_args()
 
     papers = json.load(open(a.papers))["papers"]
@@ -549,23 +591,11 @@ def main():
     client = llm.LLM(a.route, effort=a.effort)
 
     # The setup: everything that decides what a read is. A run keeps one setup; frozen.json pins it for the real run.
-    setup = {"model": a.model, "tagger_model": a.tagger_model, "route": a.route,
-             "call_settings": llm.settings(a.route, a.effort, client.max_tokens),
-             "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode()),
-             "lookup_model": a.lookup_model, "lookup_prompt": sha((HERE / "lookup.md").read_bytes()),
-             "judge_model": a.judge_model if a.grow else None,
-             "judge_prompt": sha((HERE / "judge.md").read_bytes()) if a.grow else None,
-             "code_sha256": sha(b"".join(f.read_bytes() for f in sorted(HERE.glob("*.py")))),
-             "library": a.library, "library_commit": version(["git", "rev-parse", "HEAD"], lib),
-             "library_label": label if not a.grow else f"{a.library} (grows)",
-             "toolchain": (lib / "lean-toolchain").read_text().strip(), "pypdf": pypdf_version(),
-             "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
-             "papers_sha256": sha(Path(a.papers).read_bytes()),
-             "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
+    setup = build_setup(a, lib, label, client, reader_prompt, tagger_prompt)
     env = {**environment(lib, client.version), "papers_file": os.path.relpath(Path(a.papers).resolve(), data.resolve())}
-    if a.real:
-        frozen_guard(setup, env)
     mf = data / "manifest.json"
+    if a.real:
+        frozen_guard(setup, env, sorted(f.stem for f in (lib / "Organum").glob("*.lean")), a.papers, not mf.exists())
     if mf.exists():
         old = json.loads(mf.read_text())
         diff = {k: (old["setup"].get(k), v) for k, v in setup.items() if old["setup"].get(k) != v}
