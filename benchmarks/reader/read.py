@@ -189,6 +189,63 @@ def not_in_text(meta, text):
     return [q for q in quotes if not flat(q) or not any(flat(q) in t for t in texts)]
 
 
+# ---------------------------------------------------------------- numbers
+
+# a record's numbers are the numeric literals in its own code; strings and comments are not read
+RECORD_DEF = re.compile(r"(?m)^(?:private )?def (R[0-9a-f]{16})(?![\w'])")
+DECL = re.compile(r"(?m)^(?:/--|(?:private )?(?:def|abbrev|theorem|structure|inductive) |end Organum)")
+LITERAL = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:[eE]-?\d+)?(?![\w]|\.\d)")
+PRINTED = re.compile(r"⟨[\s(\-]*(\d+(?:\.(\d+))?)[\s)]*,\s*(\d+)\s*⟩")      # ⟨value, decimals printed⟩
+QUOTED_NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|(?<!\d)\.\d+")
+
+
+def record_numbers(lean):
+    """{record name: the number literals of its value}. The count of decimals in ⟨value, decimals⟩
+    and in a `decimals :=` field says how a number is printed and is not one of the paper's."""
+    code = re.sub(r'"(?:[^"\\]|\\.)*"|/-(?!-).*?-/|--[^\n]*',
+                  lambda m: re.sub(r"[^\n]", " ", m.group(0)), lean, flags=re.S)
+    out = {}
+    for h in RECORD_DEF.finditer(code):
+        nxt = DECL.search(lean, h.end())
+        body = code[h.end():nxt.start() if nxt else len(code)].partition(":=")[2]
+        body = re.sub(r"\bdecimals\s*:=\s*\d+", " ", body)
+        body = PRINTED.sub(lambda m: m.group(0) if int(m.group(3)) < len(m.group(2) or "") or int(m.group(3)) > 8
+                           else f"⟨{m.group(1)}⟩", body)
+        out[h.group(1)] = LITERAL.findall(body)
+    return out
+
+
+def appears(literal, quote):
+    """The number is written in the quoted passage. Only notation is forgiven: spacing, a decimal
+    comma or middle dot, thousands separators, a missing leading zero, trailing zeros."""
+    want = float(literal)
+    q = unicodedata.normalize("NFKC", quote).replace("\u00ad", "").replace("·", ".")
+    for token in QUOTED_NUMBER.findall(q):
+        readings = [token.replace(",", "")] if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", token) else []
+        readings.append(token.replace(",", "."))
+        for r in readings:
+            if r.count(".") <= 1 and float(r) == want:
+                return True
+    packed = "".join(q.split()).replace(",", ".")
+    return len(literal.replace(".", "")) >= 3 and literal in packed      # stray spaces inside a number
+
+
+def numbers_unquoted(meta, lean):
+    """What is wrong with the records' quotes: a record with none, or a number not in them."""
+    quotes = {}
+    for e in meta.get("records") or []:
+        quotes.setdefault(e.get("name"), []).append(e.get("quote") or "")
+    out = []
+    for name, numbers in record_numbers(lean).items():
+        if name not in quotes:
+            out.append(f"{name}: no entry in \"records\" gives its quoted passage")
+            continue
+        missing = [n for n in dict.fromkeys(numbers) if not any(appears(n, q) for q in quotes[name])]
+        if missing:
+            out.append(f"{name}: {', '.join(missing)} not in its quoted passage(s)")
+    return out
+
+
 # ---------------------------------------------------------------- one paper
 
 def key_of(paper):
@@ -289,7 +346,7 @@ class Paper:
                 f"Write `Organum/{self.key}.lean`. Its intake, to include exactly:\n\n```lean\n{intake}\n```\n\n"
                 f"Name the claim's theorem `{self.key}_claim`.")
         turns = [{"role": "user", "content": user}]
-        status, errors = "failed", ""
+        status, errors, number_retries = "failed", "", 0
         for k in range(1, cfg["tries"] + 1):
             reply = self.ask(f"reader{k}", cfg["model"], cfg["reader_prompt"], turns)
             leans = llm.blocks(reply, "lean")
@@ -298,19 +355,27 @@ class Paper:
             except ValueError:
                 meta = {}
             missing = not_in_text(meta, text)
+            unquoted = numbers_unquoted(meta, leans[-1]) if leans else []
             if missing:
                 errors = ("These quoted passages are not word for word in the paper's text:\n\n"
                           + "\n".join(f"- {json.dumps(q, ensure_ascii=False)}" for q in missing))
             elif meta.get("claim") == "not stated" and not leans:
-                return self.done(status="not stated", claim=claim, tries=k, why=meta.get("why_not_stated"))
+                return self.done(status="not stated", claim=claim, tries=k, number_retries=number_retries,
+                                 why=meta.get("why_not_stated"))
             elif not leans:
                 errors = "Your reply has no ```lean block."
             elif intake not in leans[-1]:
                 errors = "The file does not include the intake exactly as given."
+            elif unquoted:
+                number_retries += 1
+                errors = ("Every number in a record must be in that record's quoted passage, and the passage must be "
+                          "about that quantity and sample:\n\n" + "\n".join(f"- {u}" for u in unquoted))
             else:
                 ok, errors, final, facts = build(self.lib, self.key, leans[-1], meta.get("claim") != "not stated")
                 if ok:
                     (self.dir / f"{self.key}.lean").write_text(final)
+                    # each quoted record's name as the reader wrote it -> its hash name in the file
+                    meta["record_names"] = dict(zip(record_numbers(leans[-1]), record_numbers(final)))
                     words = set(re.findall(r"[A-Za-z_][\w.']*", final))
                     reused = sorted(n for n in lib["names"] if n in words and not n.endswith("_intake"))
                     joined = None
@@ -326,12 +391,13 @@ class Paper:
                         if joined:
                             grow(cfg, self.lib, self.key, final)
                     return self.done(status=meta.get("claim", "proved"), claim=claim, tries=k, meta=meta,
-                                     reused_words=reused, library=lib["label"], lookup=chosen, joined=joined, **facts)
+                                     reused_words=reused, library=lib["label"], lookup=chosen, joined=joined,
+                                     number_retries=number_retries, **facts)
             (self.dir / f"errors{k}.txt").write_text(errors)
             turns = turns + [{"role": "assistant", "content": reply},
                              {"role": "user", "content": "The file was not accepted:\n\n" + errors[:LEAN_ERRORS]
                               + "\n\nReply again with the whole corrected file and the JSON, as before."}]
-        return self.done(status=status, claim=claim, tries=cfg["tries"], last_errors=errors[:LEAN_ERRORS])
+        return self.done(status=status, claim=claim, tries=cfg["tries"], number_retries=number_retries, last_errors=errors[:LEAN_ERRORS])
 
 
 # ---------------------------------------------------------------- the run
