@@ -131,13 +131,13 @@ def main():
         if (Path(p) / "score-combined.json").exists():
             xs = bound.pass_sequence(data, a.headline)
             missed, judged = bound.plant_counts(Path(p))
-            b = bound.summary(xs, missed, judged)
+            b = bound.summary(xs, missed, judged, bound.claim_counts(data, a.headline))
             out += [f"**Bound (targets item 17), plants `{Path(p).name}`: t >= {b['bound']:.3f}** = (P_lo - m_hi)/(1 - m_hi) with "
-                    f"P_lo {b['P_lo_confidence_sequence']:.3f} (time-uniform confidence sequence, {b['both_pass']} of {b['reads']} "
-                    f"reads pass both judges, drawn order) and m_hi {b['m_hi']:.3f} ({missed} of {judged} plants missed by both, "
-                    f"exact 97.5% upper). Reference, not registered: independent reads would give P_lo "
-                    f"{b['P_lo_clopper_pearson_reference']:.3f} and t >= {b['bound_if_reads_independent']:.3f}; stitched sub-Gaussian "
-                    f"P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
+                    f"P_lo {b['P_lo_azuma_hoeffding']:.3f} (fixed-n Azuma-Hoeffding over {b['papers']} papers, mean score "
+                    f"{b['mean_score']}, {b['claims_passed']} of {b['frozen_claims']} frozen claims pass both judges) and m_hi {b['m_hi']:.3f} ({missed} of {judged} plants missed by both, "
+                    f"exact 97.5% upper). Reference, not registered: independent claims would give P_lo "
+                    f"{b['P_lo_clopper_pearson_claims_reference']:.3f} and t >= {b['bound_if_claims_independent']:.3f}; confidence sequence "
+                    f"P_lo {b['P_lo_confidence_sequence_reference']:.3f}; stitched sub-Gaussian P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
     out += ["| Paper | Outcome | Tries | $ | Gate | Headline judge | Claim |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         claim = (r.get("claim") or r.get("reason") or "").replace("|", "/")[:90]

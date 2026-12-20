@@ -2,6 +2,17 @@
 
     t >= (P_lo - m_hi) / (1 - m_hi)
 
+DEV-6 (full-paper reads): the unit is the paper. A paper's score is the share of its frozen claims (2 per paper)
+that both judges pass; a paper whose file did not compile, or whose frozen claim maps to nothing, scores 0 on
+that claim. P_lo is the fixed-n Azuma-Hoeffding lower bound at 97.5% one-sided over the n papers:
+
+    P_lo = max(0, mean(score) - sqrt(ln(1/alpha) / (2 n)))
+
+valid for the average over the n papers of each paper's chance of its score given the papers before it (scores in
+[0,1], so each martingale difference lies in an interval of length 1: P(sum <= -n t) <= exp(-2 n t^2)), with n fixed
+before the run. The betting sequence and the stitched bound below, and the Clopper-Pearson bound over all frozen
+claims taken as independent, stay as references. The older text:
+
   P_lo  lower 97.5% one-sided bound on the share of the fetched reads that both judges pass. Along the
         growth path the reads are neither independent nor identically distributed, so P_lo is the lower end of
         a time-uniform betting confidence sequence on the average conditional success chance of each read
@@ -118,6 +129,12 @@ def stitched_lower(xs):
     return max(0.0, sum(xs) / t - w / t)
 
 
+def azuma_lower(xs):
+    """Fixed-n Azuma-Hoeffding lower bound (97.5% one-sided) on the average conditional mean of scores in [0,1]."""
+    n = len(xs)
+    return 0.0 if n == 0 else max(0.0, sum(xs) / n - math.sqrt(math.log(1 / ALPHA) / (2 * n)))
+
+
 def bound(p_lo, m_hi):
     return (p_lo - m_hi) / (1 - m_hi)
 
@@ -132,17 +149,58 @@ def main():
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     ap.add_argument("--headline", default="headline")
     a = ap.parse_args()
+    claims = None
     if a.run:
         xs = pass_sequence(Path(a.data) / a.run, a.headline)
-        missed, judged = plant_counts(Path(a.plants))
+        claims = claim_counts(Path(a.data) / a.run, a.headline)
+        missed, judged = plant_counts(Path(a.plants)) if a.plants else (a.plants_missed, a.plants_judged)
     else:
-        xs, missed, judged = [int(x) for x in a.pass_seq.split(",")], a.plants_missed, a.plants_judged
-    print(json.dumps(summary(xs, missed, judged), indent=1))
+        xs, missed, judged = [float(x) for x in a.pass_seq.split(",")], a.plants_missed, a.plants_judged
+    print(json.dumps(summary(xs, missed, judged, claims), indent=1))
+
+
+def full_results(rundir, headline="headline"):
+    """A full-read run: [(paper id, frozen claims passed by both judges, frozen claims)] in drawn order. A claim
+    counts as passed only if both judges ruled on it and passed it; a paper whose file did not compile, or a claim
+    that maps to nothing, passes none. Papers with no claim are left out."""
+    m = json.loads((rundir / "manifest.json").read_text())
+    pf = (rundir / m["sessions"][-1]["papers_file"]).resolve()
+    out = []
+    for p in json.loads(pf.read_text())["papers"]:
+        d = rundir / "papers" / p["id"]
+        if not (d / "result.json").exists():
+            continue
+        r = json.loads((d / "result.json").read_text())
+        if r["status"] in ("outside frame", "unretrievable", "no claim", "tagger failed"):
+            continue
+        n = len(r["frozen"])
+        js = [json.loads(f.read_text()) if f.exists() else None for f in (judge.gate_file(d), d / f"judge-{headline}.json")]
+        if r["status"] != "full" or not all(js) or not all("claims" in j for j in js):
+            out.append((p["id"], 0, n))
+            continue
+        out.append((p["id"], sum(all(j["claims"][i].get("passes") for j in js if i < len(j["claims"])) and
+                                 all(i < len(j["claims"]) for j in js) for i in range(n)), n))
+    return out
+
+
+def is_full(rundir):
+    return bool(json.loads((rundir / "manifest.json").read_text())["setup"].get("full"))
+
+
+def claim_counts(rundir, headline="headline"):
+    """(frozen claims passed by both judges, frozen claims) over all papers of a full run; None otherwise."""
+    if not is_full(rundir):
+        return None
+    r = full_results(rundir, headline)
+    return sum(k for _, k, _ in r), sum(n for _, _, n in r)
 
 
 def pass_sequence(rundir, headline="headline"):
     """1/0 per fetched read, in the order of the run's paper list (the drawn order): 1 if gate and headline both
-    pass it; 0 if either faults it or has no verdict."""
+    pass it; 0 if either faults it or has no verdict. A full-read run: each paper's score, the share of its frozen
+    claims both judges pass."""
+    if is_full(rundir):
+        return [k / n for _, k, n in full_results(rundir, headline)]
     m = json.loads((rundir / "manifest.json").read_text())
     pf = (rundir / m["sessions"][-1]["papers_file"]).resolve()
     order = [p["id"] for p in json.loads(pf.read_text())["papers"]]
@@ -165,12 +223,20 @@ def plant_counts(pdir):
     return (sum(v["missed_by_both"] for v in c["by_kind"].values()), sum(v["planted"] for v in c["by_kind"].values()))
 
 
-def summary(xs, missed, judged):
-    n, k = len(xs), sum(xs)
-    p_lo, m_hi = cs_lower(xs), cp_upper(missed, judged)
-    return {"reads": n, "both_pass": k, "P_lo_confidence_sequence": round(p_lo, 4), "P_lo_stitched_reference": round(stitched_lower(xs), 4), "P_lo_clopper_pearson_reference": round(cp_lower(k, n), 4),
+def summary(xs, missed, judged, claims=None):
+    """xs: one score in [0,1] per paper, in drawn order. claims: (passed, total) over all frozen claims, for the
+    independent-claims reference (without it, the scores themselves are taken as claims)."""
+    n = len(xs)
+    kc, nc = claims if claims else (round(sum(xs)), n)
+    p_lo, m_hi = azuma_lower(xs), cp_upper(missed, judged)
+    return {"papers": n, "mean_score": round(sum(xs) / n, 4) if n else None, "frozen_claims": nc, "claims_passed": kc,
+            "P_lo_azuma_hoeffding": round(p_lo, 4),
+            "P_lo_confidence_sequence_reference": round(cs_lower(xs), 4),
+            "P_lo_stitched_reference": round(stitched_lower(xs), 4),
+            "P_lo_clopper_pearson_claims_reference": round(cp_lower(kc, nc), 4),
             "plants_judged": judged, "missed_by_both": missed, "m_hi": round(m_hi, 4),
-            "bound": round(bound(p_lo, m_hi), 4), "bound_if_reads_independent": round(bound(cp_lower(k, n), m_hi), 4)}
+            "bound": round(bound(p_lo, m_hi), 4),
+            "bound_if_claims_independent": round(bound(cp_lower(kc, nc), m_hi), 4)}
 
 
 if __name__ == "__main__":
