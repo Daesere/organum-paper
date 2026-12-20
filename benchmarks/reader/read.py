@@ -19,6 +19,7 @@ import concurrent.futures
 import datetime
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
@@ -26,6 +27,8 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
+from fractions import Fraction
 from pathlib import Path
 
 import fetch
@@ -171,6 +174,135 @@ def build(lib, key, lean, claim_wanted):
             path.unlink(missing_ok=True)
 
 
+# ---------------------------------------------------------------- quotes
+
+def flat(s):
+    return "".join(unicodedata.normalize("NFKC", s).replace("\u00ad", "").split())
+
+
+def not_in_text(meta, text):
+    """The reply's quoted passages that are not word for word in the fetched text. Only what text
+    extraction does is forgiven: spacing (PDF text has stray spaces inside words and brackets, so
+    all white space is ignored), ligatures, and a word hyphenated over a line end."""
+    quotes = [e.get("quote") or "" for k in ("records", "not_recorded") for e in meta.get(k) or []]
+    quotes += meta.get("quoted") or []
+    texts = [flat(t) for t in (text, re.sub(r"-\n\s*", "", text), re.sub(r"-\n\s*", "-", text))]
+    return [q for q in quotes if not flat(q) or not any(flat(q) in t for t in texts)]
+
+
+# ---------------------------------------------------------------- numbers
+
+# a record's numbers are the numeric literals in its own code; strings and comments are not read
+RECORD_DEF = re.compile(r"(?m)^(?:private )?def (R[0-9a-f]{16})(?![\w'])")
+DECL = re.compile(r"(?m)^(?:/--|(?:private )?(?:def|abbrev|theorem|structure|inductive) |end Organum)")
+LITERAL = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:[eE]-?\d+)?(?![\w]|\.\d)")
+PRINTED = re.compile(r"⟨[\s(\-]*(\d+(?:\.(\d+))?)[\s)]*,\s*(\d+)\s*⟩")      # ⟨value, decimals printed⟩
+QUOTED_NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|(?<!\d)\.\d+")
+
+
+NUMBER_WORDS = {w: str(i) for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty".split())}
+NUMBER_WORDS.update({"thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80",
+                     "ninety": "90", "hundred": "100", "thousand": "1000", "million": "1000000"})
+# a number written as a word, with the helper that turns it into a number: NumberWord.three.toNat, .three, three
+WORD_TERM = re.compile(r"(?<![\w'.])\.?(?:[A-Za-z_][\w']*\.)*(%s)(?:\.to(?:Nat|Int|Rat|Float))?(?![\w'])(?=\s*(?:[),⟩}\]:|]|$))" % "|".join(NUMBER_WORDS), re.M)
+# (a number word is a leaf: `.one .lithiumIon`, a constructor applied to an argument, is not a number)
+# arithmetic on numerals: its value is the number the record holds
+ARITH = re.compile(r"\d+(?:\.\d+)?(?:\s*[-+*/]\s*\d+(?:\.\d+)?)+")
+# a number made by any other helper cannot be read by code
+OTHER_TERM = re.compile(r"\.(?:toNat|toInt|toRat|toFloat|ofNat|natAbs|succ)\b|\bNat\.(?:succ|zero)\b|\bOfNat\b|\bnat_lit\b")
+
+
+def _value(m):
+    """The value of arithmetic on numerals (the regex lets through only digits, dots, + - * / and brackets)."""
+    expr = re.sub(r"\d+(?:\.\d+)?", lambda n: f"Fraction('{n.group(0)}')", m.group(0))
+    try:
+        v = eval(expr, {"__builtins__": {}, "Fraction": Fraction})      # noqa: S307 - characters restricted above
+    except (SyntaxError, ZeroDivisionError):
+        return " ? "
+    return " " + (str(int(v)) if v.denominator == 1 else format(float(v), "g")) + " "
+
+
+def record_numbers(lean):
+    """{record name: the numbers of its value}: numeral literals, numbers written as words (`three`,
+    `NumberWord.three.toNat`) and values of arithmetic on numerals count alike; a number made by any other
+    helper (`.toNat` of something else, `Nat.succ`) is listed as "expr:<text>" and can never be found.
+    The count of decimals in ⟨value, decimals⟩ and in a `decimals :=` field says how a number is printed
+    and is not one of the paper's."""
+    code = re.sub(r'"(?:[^"\\]|\\.)*"|/-(?!-).*?-/|--[^\n]*',
+                  lambda m: re.sub(r"[^\n]", " ", m.group(0)), lean, flags=re.S)
+    out = {}
+    for h in RECORD_DEF.finditer(code):
+        nxt = DECL.search(lean, h.end())
+        body = code[h.end():nxt.start() if nxt else len(code)].partition(":=")[2]
+        body = re.sub(r"\bdecimals\s*:=\s*\d+", " ", body)
+        body = PRINTED.sub(lambda m: m.group(0) if int(m.group(3)) < len(m.group(2) or "") or int(m.group(3)) > 8
+                           else f"⟨{m.group(1)}⟩", body)
+        body = ARITH.sub(_value, body)
+        body = WORD_TERM.sub(lambda m: f" {NUMBER_WORDS[m.group(1)]} ", body)
+        other = [f"expr:{m.group(0)}" for m in OTHER_TERM.finditer(body)]
+        out[h.group(1)] = LITERAL.findall(body) + other
+    return out
+
+
+def appears(literal, quote):
+    """The number is written in the quoted passage, as numerals or as a word (`three`). Only notation is
+    forgiven: spacing, a decimal comma or middle dot, thousands separators, a missing leading zero, trailing zeros."""
+    if literal.startswith("expr:") or literal == "?":
+        return False
+    want = float(literal)
+    q = unicodedata.normalize("NFKC", quote).replace("\u00ad", "").replace("·", ".")
+    if any(float(NUMBER_WORDS[w]) == want for w in re.findall(r"[a-z]+", q.lower()) if w in NUMBER_WORDS):
+        return True
+    for token in QUOTED_NUMBER.findall(q):
+        readings = [token.replace(",", "")] if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", token) else []
+        readings.append(token.replace(",", "."))
+        if "." not in literal:              # "F1,6", "[56,60]": the comma separates two whole numbers
+            readings += token.split(",")
+        for r in readings:
+            if r.count(".") <= 1 and float(r) == want:
+                return True
+    packed = "".join(q.split()).replace(",", ".")
+    return len(literal.replace(".", "")) >= 3 and literal in packed      # stray spaces inside a number
+
+
+def numbers_unquoted(meta, lean):
+    """What is wrong with the records' quotes: a record with none, or a number not in them."""
+    quotes = {}
+    for e in meta.get("records") or []:
+        quotes.setdefault(e.get("name"), []).append(e.get("quote") or "")
+    out = []
+    for name, numbers in record_numbers(lean).items():
+        if name not in quotes:
+            out.append(f"{name}: no entry in \"records\" gives its quoted passage")
+            continue
+        missing = [n for n in dict.fromkeys(numbers) if not any(appears(n, q) for q in quotes[name])]
+        if missing:
+            out.append(f"{name}: {', '.join(m[5:] if m.startswith('expr:') else m for m in missing)} not in its quoted "
+                       f"passage(s)" + (" (a number must be written as a numeral, a number word or arithmetic on "
+                                        "numerals: code cannot read other helpers)" if any(m.startswith("expr:") for m in missing) else ""))
+    return out
+
+
+def marks_problems(meta, lean, claim):
+    """What is wrong with the "not stated" marks: each marked word must be a word of the claim and have its
+    `not stated: <word>` line in the file, and each such line in the file must be listed."""
+    listed = [m.get("word") for m in meta.get("not_stated_words") or [] if isinstance(m, dict)]
+    out = []
+    for w in listed:
+        if not isinstance(w, str) or not w.strip():
+            out.append("a \"not_stated_words\" entry has no word")
+        elif not re.search(rf"(?<!\w){re.escape(w.strip())}(?!\w)", claim, re.I):
+            out.append(f"\"{w}\" is not a word of the claim")
+        elif not re.search(rf"(?i)not stated:\s*{re.escape(w.strip())}(?!\w)", lean):
+            out.append(f"no line `not stated: {w.strip()}: <why>` in the file")
+    for w in re.findall(r"(?i)not stated:\s*([^:\n]+?)\s*:", lean):
+        if w.strip().lower() not in [x.strip().lower() for x in listed if isinstance(x, str)]:
+            out.append(f"the file marks \"{w.strip()}\" but \"not_stated_words\" does not list it")
+    return out
+
+
 # ---------------------------------------------------------------- one paper
 
 def key_of(paper):
@@ -223,7 +355,7 @@ class Paper:
                 text, info = fetch.fetch_paper(self.p, cfg["data"] / "lake")
             (self.dir / "source.json").write_text(json.dumps(info, indent=1))
             if text is None:
-                return self.done(status="unretrievable", reason=info["reason"])
+                return self.done(status="outside frame", reason=info["reason"])
             tf.write_text(text)
         text = tf.read_text()
         digest = sha(text.encode())
@@ -271,7 +403,7 @@ class Paper:
                 f"Write `Organum/{self.key}.lean`. Its intake, to include exactly:\n\n```lean\n{intake}\n```\n\n"
                 f"Name the claim's theorem `{self.key}_claim`.")
         turns = [{"role": "user", "content": user}]
-        status, errors = "failed", ""
+        status, errors, number_retries = "failed", "", 0
         for k in range(1, cfg["tries"] + 1):
             reply = self.ask(f"reader{k}", cfg["model"], cfg["reader_prompt"], turns)
             leans = llm.blocks(reply, "lean")
@@ -279,16 +411,31 @@ class Paper:
                 meta = llm.parse_json(reply)
             except ValueError:
                 meta = {}
-            if meta.get("claim") == "not stated" and not leans:
-                return self.done(status="not stated", claim=claim, tries=k, why=meta.get("why_not_stated"))
-            if not leans:
+            missing = not_in_text(meta, text)
+            unquoted = numbers_unquoted(meta, leans[-1]) if leans else []
+            marks = marks_problems(meta, leans[-1], claim) if leans else []
+            if missing:
+                errors = ("These quoted passages are not word for word in the paper's text:\n\n"
+                          + "\n".join(f"- {json.dumps(q, ensure_ascii=False)}" for q in missing))
+            elif meta.get("claim") == "not stated" and not leans:
+                return self.done(status="not stated", claim=claim, tries=k, number_retries=number_retries,
+                                 why=meta.get("why_not_stated"))
+            elif not leans:
                 errors = "Your reply has no ```lean block."
             elif intake not in leans[-1]:
                 errors = "The file does not include the intake exactly as given."
+            elif marks:
+                errors = "The \"not stated\" marks are wrong:\n\n" + "\n".join(f"- {m}" for m in marks)
+            elif unquoted:
+                number_retries += 1
+                errors = ("Every number in a record must be in that record's quoted passage, and the passage must be "
+                          "about that quantity and sample:\n\n" + "\n".join(f"- {u}" for u in unquoted))
             else:
                 ok, errors, final, facts = build(self.lib, self.key, leans[-1], meta.get("claim") != "not stated")
                 if ok:
                     (self.dir / f"{self.key}.lean").write_text(final)
+                    # each quoted record's name as the reader wrote it -> its hash name in the file
+                    meta["record_names"] = dict(zip(record_numbers(leans[-1]), record_numbers(final)))
                     words = set(re.findall(r"[A-Za-z_][\w.']*", final))
                     reused = sorted(n for n in lib["names"] if n in words and not n.endswith("_intake"))
                     joined = None
@@ -299,16 +446,18 @@ class Paper:
                                                      indent=1))
                         j = json.loads(jf.read_text())
                         self.calls.append({"name": "judge", "usd": j["usd"], "usage": j["usage"]})
-                        joined = j["passes"]
+                        # no theorem: the records alone decide whether they join
+                        joined = j["passes"] if meta.get("claim") != "not stated" else judge.records_pass(j["verdict"])
                         if joined:
                             grow(cfg, self.lib, self.key, final)
                     return self.done(status=meta.get("claim", "proved"), claim=claim, tries=k, meta=meta,
-                                     reused_words=reused, library=lib["label"], lookup=chosen, joined=joined, **facts)
+                                     reused_words=reused, library=lib["label"], lookup=chosen, joined=joined,
+                                     number_retries=number_retries, **facts)
             (self.dir / f"errors{k}.txt").write_text(errors)
             turns = turns + [{"role": "assistant", "content": reply},
                              {"role": "user", "content": "The file was not accepted:\n\n" + errors[:LEAN_ERRORS]
                               + "\n\nReply again with the whole corrected file and the JSON, as before."}]
-        return self.done(status=status, claim=claim, tries=cfg["tries"], last_errors=errors[:LEAN_ERRORS])
+        return self.done(status=status, claim=claim, tries=cfg["tries"], number_retries=number_retries, last_errors=errors[:LEAN_ERRORS])
 
 
 # ---------------------------------------------------------------- the run
@@ -326,16 +475,37 @@ def test_guard(a, papers):
         sys.exit(f"--add holds files read from test papers ({leak[:3]}...): the library must hold nothing from the test")
 
 
-def frozen_guard(setup, env):
-    """--real only with the setup in benchmarks/frozen.json, from a clean checkout."""
+def frozen_guard(setup, env, lib_files, papers_file, first_launch):
+    """--real only with everything in benchmarks/frozen.json, from a clean checkout. Refuses on any difference:
+    the setup (every key but the paper list's hash), the client's version, the headline judge's prompt, the draw's
+    seed and size, the plant seed's pin, the library's starting files, and uncommitted changes."""
     f = BENCH / "frozen.json"
     if not f.exists():
         sys.exit("--real: benchmarks/frozen.json does not exist yet (the pre-registration is not locked)")
     frozen = json.load(open(f))
-    diff = {k: (v, setup.get(k)) for k, v in frozen.items() if setup.get(k) != v}
+    diff = {k: (v, setup.get(k)) for k, v in frozen["setup"].items() if setup.get(k) != v}
+    diff.update({k: (None, setup[k]) for k in setup if k not in frozen["setup"] and k != "papers_sha256"})
+    for k, v in (("client", env["client"]), ("python", env["python"]), ("lean", env["lean"])):
+        if frozen[k] != v:
+            diff[k] = (frozen[k], v)
+    if frozen.get("client_path") != env.get("client_path"):
+        diff["client_path"] = (frozen.get("client_path"), env.get("client_path"))
+    if frozen["headline_judge"]["prompt"] != setup["judge_prompt"]:
+        diff["headline_judge.prompt"] = (frozen["headline_judge"]["prompt"], setup["judge_prompt"])
+    if first_launch and lib_files != frozen["library_start_files"]:
+        diff["library_start_files"] = (frozen["library_start_files"], lib_files)
+    drawn = json.load(open(papers_file))
+    if drawn.get("seed") != frozen["draw"]["seed"]:
+        diff["draw.seed"] = (frozen["draw"]["seed"], drawn.get("seed"))
+    if len(drawn["papers"]) != frozen["draw"]["n"]:
+        diff["draw.n"] = (frozen["draw"]["n"], len(drawn["papers"]))
+    cf = drawn.get("claims_frozen") or {}
+    if (not all(p.get("claims") is not None for p in drawn["papers"]) or cf.get("tagger_prompt") != setup["tagger_prompt"]
+            or cf.get("tagger_model") != setup["tagger_model"] or cf.get("seed") != setup["claim_seed"]):
+        diff["claims"] = ("fixed by freeze.py with the frozen tagger, prompt and seed", "not so")
     if diff:
         sys.exit(f"--real: setup differs from benchmarks/frozen.json (frozen, now): {diff}")
-    if env["code_dirty"]:
+    if env["code_dirty"] or env["repo_dirty"]:
         sys.exit("--real: the checkout has uncommitted changes")
 
 
@@ -355,16 +525,34 @@ def pypdf_version():
         return "not installed"
 
 
-def environment(lib, client):
+def build_setup(a, lib, label, client, reader_prompt, tagger_prompt):
+    """The setup of a run: everything that decides what a read is (`a`: the parsed arguments)."""
+    return {"model": a.model, "tagger_model": a.tagger_model, "route": a.route,
+            "call_settings": llm.settings(a.route, a.effort, client.max_tokens),
+            "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode()),
+            "lookup_model": a.lookup_model, "lookup_prompt": sha((HERE / "lookup.md").read_bytes()),
+            "judge_model": a.judge_model if a.grow else None,
+            "judge_prompt": sha((HERE / "judge.md").read_bytes()) if a.grow else None,
+            "code_sha256": sha(b"".join(f.read_bytes() for f in sorted(HERE.glob("*.py")))),
+            "library": a.library, "library_commit": version(["git", "rev-parse", "HEAD"], lib),
+            "library_label": label if not a.grow else f"{a.library} (grows)",
+            "toolchain": (lib / "lean-toolchain").read_text().strip(), "pypdf": pypdf_version(),
+            "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
+            "papers_sha256": sha(Path(a.papers).read_bytes()),
+            "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
+
+
+def environment(lib, client, client_path=None):
     """What this launch ran on: recorded for every session of a run."""
     return {"started": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "code_commit": version(["git", "rev-parse", "HEAD"], HERE),
             "code_dirty": bool(version(["git", "status", "--porcelain", "--", "."], HERE)),
-            "client": client, "python": sys.version.split()[0],
+            "repo_dirty": bool(version(["git", "status", "--porcelain"], HERE)),
+            "client": client, "client_path": client_path, "python": sys.version.split()[0],
             "lean": version(["lake", "env", "lean", "--version"], lib)}
 
 
-def main():
+def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", required=True)
     ap.add_argument("--papers", required=True)
@@ -385,6 +573,11 @@ def main():
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
     ap.add_argument("--real", action="store_true", help="the pre-registered run")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
+    return ap
+
+
+def main():
+    ap = parser()
     a = ap.parse_args()
 
     papers = json.load(open(a.papers))["papers"]
@@ -400,23 +593,11 @@ def main():
     client = llm.LLM(a.route, effort=a.effort)
 
     # The setup: everything that decides what a read is. A run keeps one setup; frozen.json pins it for the real run.
-    setup = {"model": a.model, "tagger_model": a.tagger_model, "route": a.route,
-             "call_settings": llm.settings(a.route, a.effort, client.max_tokens),
-             "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode()),
-             "lookup_model": a.lookup_model, "lookup_prompt": sha((HERE / "lookup.md").read_bytes()),
-             "judge_model": a.judge_model if a.grow else None,
-             "judge_prompt": sha((HERE / "judge.md").read_bytes()) if a.grow else None,
-             "code_sha256": sha(b"".join(f.read_bytes() for f in sorted(HERE.glob("*.py")))),
-             "library": a.library, "library_commit": version(["git", "rev-parse", "HEAD"], lib),
-             "library_label": label if not a.grow else f"{a.library} (grows)",
-             "toolchain": (lib / "lean-toolchain").read_text().strip(), "pypdf": pypdf_version(),
-             "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
-             "papers_sha256": sha(Path(a.papers).read_bytes()),
-             "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
-    env = {**environment(lib, client.version), "papers_file": str(Path(a.papers).resolve())}
-    if a.real:
-        frozen_guard(setup, env)
+    setup = build_setup(a, lib, label, client, reader_prompt, tagger_prompt)
+    env = {**environment(lib, client.version, getattr(client, "exe", None)), "papers_file": os.path.relpath(Path(a.papers).resolve(), data.resolve())}
     mf = data / "manifest.json"
+    if a.real:
+        frozen_guard(setup, env, sorted(f.stem for f in (lib / "Organum").glob("*.lean")), a.papers, not mf.exists())
     if mf.exists():
         old = json.loads(mf.read_text())
         diff = {k: (old["setup"].get(k), v) for k, v in setup.items() if old["setup"].get(k) != v}
@@ -427,6 +608,7 @@ def main():
         manifest = {"setup": setup, "entered": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
                     "sessions": []}
     manifest["sessions"].append(env)
+    manifest["unfetchable_at_draw"] = len(json.load(open(a.papers)).get("unfetchable", []))
     mf.write_text(json.dumps(manifest, indent=1))
     entered = manifest["entered"]
     route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@"     # + the library label at each read

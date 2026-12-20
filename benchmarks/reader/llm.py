@@ -36,7 +36,7 @@ class Refused(Exception):
 def settings(route, effort, max_tokens):
     """What every call of a route sends, for the manifest."""
     if route == "openrouter":
-        return {"reasoning_effort": effort, "max_tokens": "provider default", "sampling": "provider default",
+        return {"reasoning_effort": effort, "max_tokens": max_tokens, "sampling": "provider default",
                 "provider_fallbacks": False}
     if route == "api":
         return {"thinking": "adaptive", "effort": effort, "max_tokens": max_tokens,
@@ -57,7 +57,7 @@ def usd(model, u):
 
 class LLM:
     def __init__(self, route, effort="high", max_tokens=64000):
-        """max_tokens applies to the API route; the CLI has no such flag and uses its own limit."""
+        """max_tokens applies to the API and OpenRouter routes; the CLI has no such flag."""
         if route not in ("sub", "api", "openrouter"):
             raise ValueError(f"route must be sub, api or openrouter, not {route!r}")
         self.route, self.effort, self.max_tokens = route, effort, max_tokens
@@ -66,11 +66,14 @@ class LLM:
             if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
                 raise RuntimeError("route sub: unset ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN first "
                                    "(the CLI would bill the API)")
-            self.exe = shutil.which("claude")
+            # READER_CLAUDE names the pinned standalone binary (frozen.json `client_path`); else the PATH's
+            self.exe = os.environ.get("READER_CLAUDE") or shutil.which("claude")
             if not self.exe:
-                raise RuntimeError("route sub: no `claude` on PATH")
+                raise RuntimeError("route sub: no `claude` on PATH and no READER_CLAUDE")
+            self.exe = os.path.realpath(self.exe)
             self.env = {k: v for k, v in os.environ.items() if k not in CREDENTIALS}
-            v = subprocess.run([self.exe, "--version"], capture_output=True, text=True)
+            self.env["DISABLE_AUTOUPDATER"] = "1"      # the pinned binary must not update itself
+            v = subprocess.run([self.exe, "--version"], capture_output=True, text=True, env=self.env)
             self.version = "claude CLI " + v.stdout.strip()
         elif route == "openrouter":
             self.key = os.environ.get("OPENROUTER_API_KEY")
@@ -94,7 +97,7 @@ class LLM:
     def _openrouter(self, model, system, turns):
         import urllib.request
         body = {"model": model, "messages": [{"role": "system", "content": system}, *turns],
-                "reasoning": {"effort": self.effort}, "usage": {"include": True},
+                "reasoning": {"effort": self.effort}, "usage": {"include": True}, "max_tokens": self.max_tokens,
                 "provider": {"allow_fallbacks": False}}
         req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})

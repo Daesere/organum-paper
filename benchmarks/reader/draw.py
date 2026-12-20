@@ -1,25 +1,34 @@
 """Draw papers from OpenAlex with a seed: the pool is the frame of Fig. 1 (targets item 12).
 
-  python3 draw.py --seed 7 --n 20 --out ../dev.json [--exclude ../test.json ...] [--mailto ADDRESS]
+  UNPAYWALL_EMAIL=... python3 draw.py --seed 7 --n 20 --out ../dev.json [--exclude ../test.json ...] [--mailto ADDRESS]
 
 Writes {"query", "seed", "drawn", "responses" (sha256 of each API page), "papers": [...]}, papers
 in the sample's order. The live API changes as OpenAlex updates, so the same seed on another day
-can draw other papers: the written file is the draw, and its sha256 goes in every run's manifest. A paper
-whose abstract has fewer than 150 words is left out here; one whose text cannot be fetched
-is left out by read.py and counted there. Taking the first n that pass, in sample order, is a
-uniform draw from the papers that pass.
+can draw other papers: the written file is the draw, and its sha256 goes in every run's manifest.
+
+The frame is: works matching the filter above, so those where OpenAlex lists a PDF URL
+(has_pdf_url), with an abstract of at least 150 words. arXiv and PMC copies carry such a URL in
+all but about 1% of cases; those without one are outside the frame, since OpenAlex cannot OR two
+filters. A paper with a short abstract is passed over. Each other is fetched on the day of the
+draw (fetch.py; Unpaywall is its fallback); one that cannot be fetched is listed under
+"unfetchable", counted and reported, and the draw goes on in the same seeded order until n are
+fetched: a uniform draw from the papers this method can fetch.
 """
 import argparse
 import datetime
 import hashlib
 import json
+import os
 import re
 import sys
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
+import fetch
 
 API = "https://api.openalex.org/works"
-FILTER = "type:article,language:en,open_access.is_oa:true,has_abstract:true"
+FILTER = "type:article,language:en,open_access.is_oa:true,has_abstract:true,has_pdf_url:true"
 MIN_WORDS = 150
 
 
@@ -47,7 +56,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--exclude", nargs="*", default=[], help="paper lists whose papers are never drawn again")
     ap.add_argument("--mailto", help="OpenAlex's polite pool asks for a contact address")
+    ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader" / "draw"))
     a = ap.parse_args()
+    if not os.environ.get("UNPAYWALL_EMAIL"):
+        sys.exit("set UNPAYWALL_EMAIL: Unpaywall is part of the fetch method, and so of the frame")
+    lake = Path(a.data) / "lake"
+    lake.mkdir(parents=True, exist_ok=True)
     excluded = set()
     for f in a.exclude:
         excluded |= {p["id"] for p in json.load(open(f))["papers"]}
@@ -55,7 +69,7 @@ def main():
               "select": "id,doi,title,publication_date,abstract_inverted_index,locations"}
     if a.mailto:
         params["mailto"] = a.mailto
-    papers, page, pages = [], 1, []
+    papers, page, pages, unfetchable = [], 1, [], []
     while len(papers) < a.n:
         url = API + "?" + urllib.parse.urlencode({**params, "page": page})
         raw = urllib.request.urlopen(url, timeout=120).read()
@@ -68,9 +82,14 @@ def main():
             text = abstract(w.get("abstract_inverted_index"))
             if key in excluded or len(text.split()) < MIN_WORDS:
                 continue
-            papers.append({"id": key, "doi": w.get("doi"), "title": w.get("title"), "date": w.get("publication_date"),
-                           "abstract": text, "arxiv": arxiv_id(w),
-                           "pdf_urls": [l["pdf_url"] for l in w.get("locations") or [] if l.get("pdf_url")]})
+            paper = {"id": key, "doi": w.get("doi"), "title": w.get("title"), "date": w.get("publication_date"),
+                     "abstract": text, "arxiv": arxiv_id(w),
+                     "pdf_urls": [l["pdf_url"] for l in w.get("locations") or [] if l.get("pdf_url")]}
+            got, info = fetch.fetch_paper(paper, lake)
+            if got is None:
+                unfetchable.append({"id": key, "doi": w.get("doi"), "reason": info["reason"]})
+            else:
+                papers.append(paper)
             if len(papers) == a.n:
                 break
         page += 1
@@ -78,9 +97,10 @@ def main():
     json.dump({"query": API + "?" + urllib.parse.urlencode(q), "seed": a.seed,
                "drawn": datetime.date.today().isoformat(), "responses": pages,
                "note": "OpenAlex's live API changes daily: this file, not the seed, is the draw.",
+               "unfetchable": unfetchable,
                "papers": papers},
               open(a.out, "w"), indent=1, ensure_ascii=False)
-    print(f"{len(papers)} papers -> {a.out}")
+    print(f"{len(papers)} papers fetched, {len(unfetchable)} skipped as unfetchable -> {a.out}")
 
 
 if __name__ == "__main__":

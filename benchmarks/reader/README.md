@@ -8,8 +8,8 @@ draw.py     draw papers from OpenAlex with a seed (the Fig. 1 frame)
 freeze.py   fix each paper's claim before any read
 read.py     fetch, look up the library, write the file, build and check it, gate growth
 judge.py    the headline judge: another model family (OpenRouter) judges every read and the plants
-plant.py    plants one error per file in dev files (a fixed procedure no judge takes part in)
-report.py   outcomes, tries, cost, word reuse, growth, judged faithfulness
+plant.py    plants one error per file in dev files (a seeded script: no model, no judge)
+report.py   outcomes, tries, cost, word reuse, growth, judged faithfulness, plant scores
 fetch.py    the fetch rule: source bytes to text
 seeds.py    fetch extra sources (e.g. textbooks) from pinned URLs, checking their sha256
 llm.py      model calls; --route sub (claude CLI, subscription) or api, nothing else differs
@@ -17,13 +17,20 @@ rules.md    the reader's prompt (its sha256 is part of every record's route)
 tagger.md   lists the claim sentences of an abstract
 lookup.md   picks the library entries a read may need
 judge.md    the judge's prompt (gate and headline)
-plant.md    the plant maker's prompt
 ```
 
 ## What one paper goes through
 
-1. **Text.** arXiv LaTeX source where there is one, else the PDF's text (`fetch.py`). A
-   paper with no retrievable text is counted, not read. The text's sha256 is the entry's
+1. **Text.** arXiv LaTeX source where there is one; for a PMC paper, Europe PMC's open-access
+   full-text XML where it has it; else a PDF's text (`fetch.py`): the draw's
+   OpenAlex PDF links, then OpenAlex's current `best_oa_location` and open locations, then
+   Unpaywall (contact address from env `UNPAYWALL_EMAIL`). No publisher pages are scraped and
+   no paywall is worked around. **The frame** is what `draw.py` queries: English open-access
+   articles for which OpenAlex lists a PDF URL (`has_pdf_url`; this takes in arXiv and PMC
+   copies, bar about 1% that carry no PDF URL), with an abstract of at least 150 words. The draw
+   goes on in the seeded order until n papers are fetched. One that none of these methods gets
+   is **unfetchable**: skipped, listed, counted and reported. A paper that was fetchable at
+   the draw and is not at the read is counted the same way. The text's sha256 is the entry's
    `source`; the downloaded bytes and their sha256 are kept too.
 2. **Claim.** Fixed before any read by `freeze.py`: the tagger lists the abstract's claim
    sentences, only those found verbatim are kept, and one is drawn with
@@ -37,13 +44,15 @@ plant.md    the plant maker's prompt
    claim and the file's `Intake`. It writes records of whatever type fits, its own words
    where the library has none, and one theorem `<Id>_claim` (or its negation, or no
    theorem with a reason).
-5. **Checks**, in a checkout of Organum at the tag: `lake build`, `check.py name` (records
+5. **Checks.** Every quoted passage in the reply must be word for word in the fetched text
+   (spacing, ligatures and line-end hyphens aside). Then, in a checkout of Organum at the tag: `lake build`, `check.py name` (records
    get their hash names), `lake build`, `check.py check`, every record's intake must be the
    file's, and every declaration's axioms must be within `propext`, `Classical.choice`,
    `Quot.sound`. Any failure goes back to the model with Lean's messages, up to `--tries`.
 6. **Growth gate** (`--grow`). Papers are read one at a time in list order. A file joins
    the library only if it compiled **and** the judge rates every record and the theorem
-   faithful, with no paper value outside a record. The judge sees the paper, the claim
+   faithful, with no paper value outside a record (a file with no theorem joins on its records
+   alone). The judge sees the paper, the claim
    and the final file, never the reader's notes. Every read is kept and judged by the headline judge,
    joined or not.
 
@@ -65,26 +74,50 @@ this one path. The claim covers libraries grown this way from random papers, up 
 |---|---|---|---|
 | reader | Opus | paper, claim, library entries | the file |
 | gate judge | Sonnet | paper, claim, file | whether the file joins the library |
-| headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline |
-| plant maker | Opus, `plant.md` | a compiled dev file, a kind of error | planted files |
+| headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline, with the gate judge |
+| plant maker | `plant.py`, no model | a compiled dev file, a kind of error, a seed | planted files |
 
-- The headline is the headline judge's verdicts on all 114 reads, joined or not, never the
-  gate judge's. `judge.py` refuses a headline model of the gate judge's family.
-- The headline judge's miss rate is measured on plants: dev files with one error put in on
-  purpose, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
-  weaker claim, value outside a record), each checked to still compile, plus unchanged
-  controls. Which files and kinds is set by a seed, not by any judge, so no judge picks
-  the errors it is scored on. Plants come only from dev runs, never test papers.
-- The bound uses the judged rate minus the measured miss rate (its upper bound). The
-  premise, stated in the paper: the headline judge misses real reader errors no more often
-  than planted ones.
+- A read counts as faithful in the headline only if the gate judge **and** the headline judge
+  both pass it, over all 114 reads, joined or not. A read with no theorem ("not stated") is
+  faithful only if both agree the paper gives no criterion for the claim (and fault no record):
+  every read stays in the rate. Where the reader proves the part of a claim the paper supports and
+  marks a word with no test in the paper "not stated" (a `not stated: <word>: <why>` line in the theorem's
+  docstring), each judge rules on each mark and the read is faithful only if both accept every mark.
+  The report gives each judge's rate alone beside the headline rate. `judge.py` refuses a headline model of the gate judge's family.
+- The miss rate is the share of plants that **both** judges miss. It is measured on plants: dev files with one error put in by
+  script, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
+  weaker claim, value outside a record), made by editing the file's structure (fields, literals, constructors, the theorem's statement;
+  never a list of a file's own words) and checked to still compile with its proof (an edit that
+  does not is discarded), plus unchanged
+  controls. `--wrong-source` adds a number taken from elsewhere in the paper with the same unit,
+  and `--real` adds the reader errors confirmed by hand in dev runs (`benchmarks/plants/real/`),
+  each with the paper's sentence that shows it. The two claim kinds go only into files whose theorem passed both judges;
+  the others into any compiled file. Files and edits are set by the run's seed, not by any model, so no judge picks
+  the errors it is scored on. Plants come only from dev runs, never test papers. A script
+  plants plainer errors than a fallible reader makes; this limits the premise below.
+- **Catch rule** (`judge.py`). The base verdict is the same judge's verdict on the unchanged
+  file. A plant is caught only if the verdict faults the planted place (the record, the theorem,
+  or the outside-records list) and its reason names the error: it quotes the old or new word or
+  number, or uses a word of the plant's kind. A subject plant is caught only if the reason names a swapped field and the kind of fault; condition plants
+  never drop a note about what the paper omits. Where the base verdict already faulted that place,
+  only the old or new word or number counts, and only if the base reason lacks it. A control is
+  a false alarm only for a fault at a place the base verdict did not fault. So judge the run
+  before its plants.
+- The bound is (pass lower bound − miss upper bound)/(1 − miss upper bound), each at 97.5% one-sided,
+  with no pass/fail threshold (targets item 17). The premise, stated in the paper: the two judges
+  together miss real reader errors no more often than planted ones.
 - The gate judge's agreement with the headline judge is reported (its false-accept rate is
   the rate at which pollution enters).
 
 ```
-python3 plant.py --run dev1 --out ~/organum-data/reader/plants1 --route sub --n 40 --controls 20
-OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants1 --route openrouter --model <id>
+# dev check of the scoring: 16 plants, 8 controls (the real run: `plant.py --run dev3 --out DIR --final`, which
+# takes 40 plants, 10 wrong-source, the real-error templates, 20 controls and the seed from frozen.json)
+python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 16 --controls 8 --wrong-source 2 --real
+python3 judge.py --plants ~/organum-data/reader/plants2 --route sub --model claude-sonnet-5-5 --name gate
 OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
+OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants2 --route openrouter --model <id>
+python3 judge.py --plants ~/organum-data/reader/plants2 --combine
+python3 report.py --run dev1 --plants ~/organum-data/reader/plants2
 ```
 
 Needs Python 3.10+, `pip install -r requirements.txt` (pinned versions),
@@ -94,16 +127,18 @@ build), git, and for the subscription route the `claude` CLI signed in.
 ```
 cd benchmarks/reader
 # dev: papers drawn apart from any later test draw, read on the subscription
+export UNPAYWALL_EMAIL=<your address>
 python3 draw.py --seed <dev seed> --n 10 --out ../dev.json
 env -u ANTHROPIC_API_KEY python3 freeze.py --papers ../dev.json --out ../dev-claims.json --route sub
 env -u ANTHROPIC_API_KEY python3 read.py --run dev1 --papers ../dev-claims.json --route sub --grow
 python3 report.py --run dev1
 
-# real: draw the test papers excluding every earlier list, fix their claims, lock, read
-python3 draw.py --seed <beacon> --n 114 --out ../test-drawn.json --exclude ../dev.json
-python3 freeze.py --papers ../test-drawn.json --out ../test.json --route api
-#   write ../frozen.json (below), commit both, then:
-python3 read.py --run fig1 --papers ../test.json --route api --grow --real
+# real: frozen.json is committed first (python3 lock.py ...). Then draw with its seed, excluding every
+# earlier list, fix the claims, commit test.json, read
+python3 draw.py --seed <draw.seed in frozen.json> --n 114 --out ../test-drawn.json --exclude ../dev*.json
+python3 freeze.py --papers ../test-drawn.json --out ../test.json --route sub
+#   commit ../test.json (a clean checkout is required), then:
+python3 read.py --run fig1 --papers ../test.json --route sub --grow --real
 python3 report.py --run fig1
 ```
 
@@ -143,9 +178,9 @@ What cannot be pinned, and how it is handled:
 - **Sampling.** These models take no temperature, so two reads of one paper can differ.
   That variation is part of the method, and it is what the 114 drawn reads measure.
 - **The subscription route.** The CLI chooses its own output limit and may wrap the
-  prompt. `route` is part of the setup, so dev reads (sub) never count as real reads (api).
-- **The CLI version.** It updates itself. It is recorded for each session, not enforced:
-  this affects only dev runs.
+  prompt. `route` is part of the setup, and a real read must use the route `frozen.json` pins.
+- **The CLI version.** A standalone binary (`READER_CLAUDE`, path in `frozen.json` `client_path`) with auto-update off. It is
+  recorded for each session, and for the real run it is enforced: `--real` refuses another version.
 - **OpenAlex's live API.** The same seed on another day can draw other papers, so the draw
   is the written list, with a sha256 of each API page. A dated snapshot would need
   OpenAlex's full data dump.
@@ -159,11 +194,14 @@ refuses `--add` files read from a test paper.
 ## Locking the real run
 
 `benchmarks/test.json` holds the drawn papers with their fixed claims, and
-`benchmarks/frozen.json` the setup: a copy of the `setup` of a dev run on the API route,
-with `papers_sha256` set to `test.json`'s and `real` set to true. `--real` refuses unless
-every key of `frozen.json` matches and the checkout has no uncommitted changes, so the
-gate judge, the lookup step and every prompt are frozen with it. `frozen.json` also holds
-`headline_judge` (model, route, effort, `judge.md` hash); `judge.py` refuses a real run
+`benchmarks/frozen.json` the pre-registration, written by `lock.py` from the committed code. It holds
+`setup` (models, effort, call settings, prompts, judge model, code hash, library commit, toolchain,
+pypdf, `real: true`), the pinned client (claude CLI version), Python and Lean versions, `draw` (seed
+and n), `plants` (run, seed, counts) and `library_start_files` (Core alone: no dev files). `--real`
+refuses unless every one of these matches (the paper list is checked by its draw seed, size and
+frozen claims) and the checkout has no uncommitted changes, so the gate judge, the lookup step and
+every prompt are frozen with it. `frozen.json` also holds
+`headline_judge` (model, route, effort, output cap of 8000 tokens, `judge.md` hash); `judge.py` refuses a real run
 whose headline judge differs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another

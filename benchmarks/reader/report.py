@@ -1,17 +1,50 @@
-"""Summary of a run: outcomes, tries, cost, word reuse and (dev) judged faithfulness.
+"""Summary of a run: outcomes, tries, cost, word reuse, judged faithfulness and plant scores.
 
-  python3 report.py --run NAME        writes <run>/report.md and prints it
+  python3 report.py --run NAME [--plants DIR ...] [--headline headline]
+                                      writes <run>/report.md and prints it
 """
 import argparse
 import collections
 import json
 from pathlib import Path
 
+import bound
+import judge
+
+NOT_READ = ("outside frame", "unretrievable", "no claim", "tagger failed")     # "unretrievable": older runs
+
+
+def load(f):
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+def verdict_counts(rows, which):
+    """(files judged, theorem faithful, all records faithful, passing, files with outside values)."""
+    vs = [r[which]["verdict"] for r in rows if r[which] and r[which]["verdict"]]
+    thm = [bool(v["theorem"]["faithful"]) for v in vs]
+    rec = [all(x["faithful"] for x in v["records"]) for v in vs]
+    out = [bool(v.get("outside_records")) for v in vs]
+    marks = [all(m["faithful"] is True for m in v.get("not_stated_marks") or []) for v in vs]
+    return len(vs), sum(thm), sum(rec), sum(t and r and m and not o for t, r, m, o in zip(thm, rec, marks, out)), sum(out)
+
+
+def both(gate, head):
+    """The headline verdict: faithful only if both judges pass the read."""
+    ok = [j for j in (gate, head) if j and j["verdict"]]
+    return None if len(ok) < 2 else bool(gate["passes"] and head["passes"])
+
+
+def cell(r, which):
+    j = r[which]
+    return "-" if not j else "no verdict" if not j["verdict"] else "faithful" if j["passes"] else "not faithful"
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
+    ap.add_argument("--plants", nargs="*", default=[], help="folders of plants judged by judge.py --plants")
+    ap.add_argument("--headline", default="headline", help="the --name given to judge.py")
     a = ap.parse_args()
     data = Path(a.data) / a.run
     m = json.loads((data / "manifest.json").read_text())
@@ -20,13 +53,16 @@ def main():
     for d in sorted((data / "papers").iterdir()):
         if (d / "result.json").exists():
             r = json.loads((d / "result.json").read_text())
-            j = d / "judge.json"
-            r["judge"] = json.loads(j.read_text()) if j.exists() else None
+            r["gate"] = load(judge.gate_file(d))
+            r["headline"] = load(d / f"judge-{a.headline}.json")
+            r["compiled"] = (d / f"{r['key']}.lean").exists()
             rows.append(r)
     n = len(rows)
     status = collections.Counter(r["status"] for r in rows)
-    compiled = [r for r in rows if r["status"] in ("proved", "negation proved")]
-    read = [r for r in rows if r["status"] not in ("unretrievable", "no claim", "tagger failed")]
+    compiled = [r for r in rows if r["compiled"]]
+    theorem = [r for r in rows if r["status"] in ("proved", "negation proved")]
+    read = [r for r in rows if r["status"] not in NOT_READ]
+    outside = sum(r["status"] in ("outside frame", "unretrievable") for r in rows) + m.get("unfetchable_at_draw", m.get("outside_frame_at_draw", 0))
     usd = sum(r["usd"] for r in rows)
     out = [f"# Reader run {a.run}", "",
            f"Model {cfg['model']} via {cfg['route']} ({last['client']}), effort {cfg['call_settings']['effort']}, "
@@ -37,8 +73,10 @@ def main():
            f"Full setup: manifest.json.", "",
            "| Outcome | Papers |", "|---|---|"]
     out += [f"| {s} | {c} |" for s, c in status.most_common()]
-    out += ["", f"Compiled: {len(compiled)} of {len(read)} papers read ({len(compiled) / max(1, len(read)):.0%}); "
-            f"{n - len(read)} not read (no text or no claim).",
+    out += ["", f"Compiled: {len(compiled)} of {len(read)} papers read ({len(compiled) / max(1, len(read)):.0%}).",
+            f"Has theorem: {len(theorem)} of {len(read)} papers read ({len(theorem) / max(1, len(read)):.0%}).",
+            f"Unfetchable (no open full text by this method): {outside}. "
+            f"Not read for no claim: {sum(r['status'] in ('no claim', 'tagger failed') for r in rows)}.",
             f"Tries of compiled files: {dict(sorted(collections.Counter(r['tries'] for r in compiled).items()))}.",
             f"Cost: ${usd:.2f} imputed at API list prices (${usd / max(1, len(read)):.2f} per paper read).", ""]
     if compiled:
@@ -56,23 +94,55 @@ def main():
             out += ["Most used library words: " + ", ".join(f"`{w}` ({c})" for w, c in top.most_common(15)) + ".", ""]
     if cfg.get("grow"):
         joined = sum(1 for r in compiled if r.get("joined"))
-        out += [f"Growth: {joined} of {len(compiled)} compiled files passed the judge and joined the library "
-                f"(the last read saw {compiled[-1].get('library', '?') if compiled else '?'}).", ""]
-    judged = [r for r in compiled if r["judge"] and r["judge"]["verdict"]]
-    if judged:
-        thm = sum(bool(r["judge"]["verdict"]["theorem"]["faithful"]) for r in judged)
-        allrec = sum(all(x["faithful"] for x in r["judge"]["verdict"]["records"]) for r in judged)
-        both = sum(bool(r["judge"]["verdict"]["theorem"]["faithful"]) and not r["judge"]["verdict"].get("outside_records")
-                   and all(x["faithful"] for x in r["judge"]["verdict"]["records"]) for r in judged)
-        jusd = sum(r["judge"]["usd"] for r in judged)
-        outside = sum(1 for r in judged if r["judge"]["verdict"].get("outside_records"))
-        out += [f"Judged ({judged[0]['judge']['model']}; not the headline, which is the human audit): {len(judged)} files; theorem faithful {thm}, "
-                f"all records faithful {allrec}, both {both}; {outside} files with paper values outside records. "
-                f"Judge cost ${jusd:.2f}.", ""]
-    out += ["| Paper | Outcome | Tries | $ | Claim |", "|---|---|---|---|---|"]
+        out += [f"Growth: {joined} of {len(compiled)} compiled files passed the judge and joined the library.", ""]
+    combined = [both(r["gate"], r["headline"]) for r in read]
+    alone = {w: sum(1 for r in read if r[w] and r[w]["verdict"] and r[w]["passes"]) for w in ("gate", "headline")}
+    out += [f"**Headline faithful (gate judge and headline judge both pass): {sum(c is True for c in combined)} of "
+            f"{len(read)} reads**; beside it, each judge alone: gate judge {alone['gate']} of {len(read)}, "
+            f"headline judge {alone['headline']} of {len(read)}. {sum(c is None for c in combined)} reads without both "
+            f"verdicts (not counted faithful).", ""]
+    for which, title in (("headline", "Headline judge"), ("gate", "Gate judge")):
+        judged, thm, allrec, passing, outs = verdict_counts(read, which)
+        if not judged:
+            out += [f"{title}: no verdicts.", ""]
+            continue
+        js = [r[which] for r in read if r[which]]
+        out += [f"{title} ({js[0]['model']}): {judged} judged; faithful {passing} of {len(read)} reads, theorem (or 'not stated') faithful {thm}, "
+                f"all records faithful {allrec}; {outs} files with paper values outside records. "
+                f"Judge cost ${sum(j['usd'] for j in js):.2f}.", ""]
+    for p in a.plants:
+        c = load(Path(p) / "score-combined.json")
+        if c:
+            out += [f"Plants `{Path(p).name}`, both judges:", "",
+                    "| Kind | Planted | Caught by gate | Caught by headline | Missed by both |", "|---|---|---|---|---|"]
+            out += [f"| {k} | {v['planted']} | {v['gate']} | {v['headline']} | {v['missed_by_both']} |"
+                    for k, v in c["by_kind"].items()]
+            out += ["", f"{c['false_alarms']} false alarms (either judge) on {c['controls']} controls; "
+                        f"{len(c['no_verdict'])} items without both verdicts.", ""]
+        s = load(Path(p) / f"score-{a.headline}.json")
+        if not s or "no_verdict" not in s:
+            out += [f"Plants `{Path(p).name}`: not scored.", ""]
+            continue
+        kinds = ", ".join(f"{k} {c}/{t}" for k, (c, t) in s["by_kind"].items())
+        out += [f"Plants `{Path(p).name}` ({s['model']}): {s['caught']} of {s['planted']} caught ({kinds}); "
+                f"{s['false_alarms']} false alarms on {s['controls']} controls; "
+                f"{len(s['no_verdict'])} without a verdict.", ""]
+    for p in a.plants:
+        if (Path(p) / "score-combined.json").exists():
+            xs = bound.pass_sequence(data, a.headline)
+            missed, judged = bound.plant_counts(Path(p))
+            b = bound.summary(xs, missed, judged)
+            out += [f"**Bound (targets item 17), plants `{Path(p).name}`: t >= {b['bound']:.3f}** = (P_lo - m_hi)/(1 - m_hi) with "
+                    f"P_lo {b['P_lo_confidence_sequence']:.3f} (time-uniform confidence sequence, {b['both_pass']} of {b['reads']} "
+                    f"reads pass both judges, drawn order) and m_hi {b['m_hi']:.3f} ({missed} of {judged} plants missed by both, "
+                    f"exact 97.5% upper). Reference, not registered: independent reads would give P_lo "
+                    f"{b['P_lo_clopper_pearson_reference']:.3f} and t >= {b['bound_if_reads_independent']:.3f}; stitched sub-Gaussian "
+                    f"P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
+    out += ["| Paper | Outcome | Tries | $ | Gate | Headline judge | Claim |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         claim = (r.get("claim") or r.get("reason") or "").replace("|", "/")[:90]
-        out.append(f"| {r['id']} | {r['status']} | {r.get('tries', '-')} | {r['usd']:.2f} | {claim} |")
+        out.append(f"| {r['id']} | {r['status']} | {r.get('tries', '-')} | {r['usd']:.2f} | {cell(r, 'gate')} | "
+                   f"{cell(r, 'headline')} | {claim} |")
     text = "\n".join(out) + "\n"
     (data / "report.md").write_text(text)
     print(text)
