@@ -21,7 +21,8 @@ def verdict_counts(rows, which):
     thm = [bool(v["theorem"]["faithful"]) for v in vs]
     rec = [all(x["faithful"] for x in v["records"]) for v in vs]
     out = [bool(v.get("outside_records")) for v in vs]
-    return len(vs), sum(thm), sum(rec), sum(t and r and not o for t, r, o in zip(thm, rec, out)), sum(out)
+    marks = [all(m["faithful"] is True for m in v.get("not_stated_marks") or []) for v in vs]
+    return len(vs), sum(thm), sum(rec), sum(t and r and m and not o for t, r, m, o in zip(thm, rec, marks, out)), sum(out)
 
 
 def both(gate, head):
@@ -92,8 +93,11 @@ def main():
         joined = sum(1 for r in compiled if r.get("joined"))
         out += [f"Growth: {joined} of {len(compiled)} compiled files passed the judge and joined the library.", ""]
     combined = [both(r["gate"], r["headline"]) for r in read]
-    out += [f"**Headline faithful (both judges pass): {sum(c is True for c in combined)} of {len(read)} reads**; "
-            f"{sum(c is None for c in combined)} without both verdicts.", ""]
+    alone = {w: sum(1 for r in read if r[w] and r[w]["verdict"] and r[w]["passes"]) for w in ("gate", "headline")}
+    out += [f"**Headline faithful (gate judge and headline judge both pass): {sum(c is True for c in combined)} of "
+            f"{len(read)} reads**; beside it, each judge alone: gate judge {alone['gate']} of {len(read)}, "
+            f"headline judge {alone['headline']} of {len(read)}. {sum(c is None for c in combined)} reads without both "
+            f"verdicts (not counted faithful).", ""]
     for which, title in (("headline", "Headline judge"), ("gate", "Gate judge")):
         judged, thm, allrec, passing, outs = verdict_counts(read, which)
         if not judged:
