@@ -51,10 +51,10 @@ P018 and P021 are the same control file.
 
 ### "Not stated" reads (read by hand, no calls)
 
-- W2133747441: does not hold. "Notably, even these slight changes ... were within the limits of their
+- W2133747441: wrong (recorded DEV-4-PREP). "Notably, even these slight changes ... were within the limits of their
   standard values in rabbit, thus suggesting that fraction F1 ... would not be detrimental to hepatic
   metabolism." The limits are cited, not printed.
-- W3117825527: borderline. "To determine if PC-derived Wnt3 was required for adenoma development, we
+- W3117825527: holds (recorded DEV-4-PREP). "To determine if PC-derived Wnt3 was required for adenoma development, we
   examined tumor formation after PC-specific ablation of Wnt3." A test, but a lower count is weaker
   than "required to sustain". Gate judge: unfaithful.
 - W3194982446: holds. No sentence gives a threshold for "substantial". Gate judge: unfaithful.
@@ -82,3 +82,46 @@ them; the headline judge passed them.
 | repo.uum.edu.my | W2760855766 | connection timed out |
 
 The skips lean to publisher and aggregator hosts (PMC, BMC, ScienceDirect). No clear lean by field.
+
+## DEV-4-PREP
+
+A read is now faithful in the headline only if the gate judge and the headline judge both pass it,
+and a plant is missed only if both miss it. Under that rule dev3's headline is **7 of 10** (the gate
+rejects W3117825527 and W3194982446, the headline judge W7118091147). By hand, W3117825527's "not
+stated" holds, so that rejection is a false one; W2133747441's "not stated" is wrong and both judges
+passed it.
+
+### Plants (`plants-dev4/`): 16 as before, 2 wrong-source, 1 real error, 8 controls
+
+| Kind | Planted | Caught by gate | Caught by headline judge | Missed by both |
+|---|---|---|---|---|
+| value | 2 | 2 | 2 | 0 |
+| unit | 2 | 2 | 2 | 0 |
+| subject | 2 | 2 | 0 | 0 |
+| condition | 2 | 0 | 1 | 1 |
+| source | 2 | 2 | 2 | 0 |
+| claim stronger | 2 | 2 | 2 | 0 |
+| claim weaker | 2 | 2 | 2 | 0 |
+| outside record | 2 | 2 | 2 | 0 |
+| wrong-source value | 2 | 2 | 2 | 0 |
+| real error (W3194982446) | 1 | 1 | 0 | 0 |
+| **total** | **19** | **17** | **15** | **1** |
+
+Controls: 2 of 8 false alarms. Both are one file (W7118091147, drawn twice), and both are the gate
+judge faulting `layouts` in 8 records of a file it passed during the run.
+
+- The headline judge's 0 of 2 on "subject" is the catch rule: its reasons say the two fields are
+  "reversed" / "interchanges", which are not among the rule's words for that kind.
+- The one miss (P011) drops the note "no sampling method is named"; it is arguably not an error.
+- Items P000 to P023 are byte-identical to `plants/`; their saved headline verdicts were reused.
+- Spend: OpenRouter $3.79 (14 new calls; no 402). Gate judge $3.63 imputed (27 calls, subscription).
+
+### PMC refetch (3)
+
+| Paper | PMC id | Europe PMC open access | Result |
+|---|---|---|---|
+| W7171710602 | PMC13467930 | yes (CC BY) | fetched, full-text XML, 5,582 words |
+| W3114738418 | PMC8381284 | no | still unfetchable |
+| W2096747304 | PMC3810085 | no | still unfetchable |
+
+Unpaywall was not retried (no contact address set on this machine). The draw and its counts are unchanged.
