@@ -7,7 +7,8 @@ Organum's Core (`Intake`, `Record α`) and checked exactly as Organum's CI check
 draw.py     draw papers from OpenAlex with a seed (the Fig. 1 frame)
 freeze.py   fix each paper's claim before any read
 read.py     fetch, look up the library, write the file, build and check it, gate growth
-judge.py    a model judges faithfulness (the gate; never the headline, which is the human audit)
+judge.py    the headline judge: another model family (OpenRouter) judges every read and the plants
+plant.py    plants one error per file in dev files (a fixed procedure no judge takes part in)
 report.py   outcomes, tries, cost, word reuse, growth, judged faithfulness
 fetch.py    the fetch rule: source bytes to text
 seeds.py    fetch extra sources (e.g. textbooks) from pinned URLs, checking their sha256
@@ -15,7 +16,8 @@ llm.py      model calls; --route sub (claude CLI, subscription) or api, nothing 
 rules.md    the reader's prompt (its sha256 is part of every record's route)
 tagger.md   lists the claim sentences of an abstract
 lookup.md   picks the library entries a read may need
-judge.md    the judge's prompt
+judge.md    the judge's prompt (gate and headline)
+plant.md    the plant maker's prompt
 ```
 
 ## What one paper goes through
@@ -42,8 +44,8 @@ judge.md    the judge's prompt
 6. **Growth gate** (`--grow`). Papers are read one at a time in list order. A file joins
    the library only if it compiled **and** the judge rates every record and the theorem
    faithful, with no paper value outside a record. The judge sees the paper, the claim
-   and the final file, never the reader's notes. Every read is kept and audited, joined
-   or not.
+   and the final file, never the reader's notes. Every read is kept and judged by the headline judge,
+   joined or not.
 
 Each record's route is `formaliser:<model>+<rules.md hash>+organum@<library label>`: the
 setup, and the library that read saw.
@@ -52,14 +54,38 @@ setup, and the library that read saw.
 
 The plan (Thoma, Dec 20): the 114 random OpenAlex papers are read in their drawn order,
 each on the library grown from the papers before it, through the same gate production
-will use. The headline is the human audit of all 114 reads, blind to whether a read
-joined and to the library; the judge's agreement with the auditors on the gate is
-reported beside it (its false-accept rate is the rate at which pollution enters). Reads
-are not independent, so the bound is the time-uniform confidence sequence (targets item
-17): the average success chance of each read given those before it, along this one path.
-The claim covers libraries grown this way from random papers, up to about 114 files;
-beyond that, or for papers people choose, it is a stated premise checked by the rolling
-audit.
+will use. Reads are not independent, so the bound is the time-uniform confidence sequence
+(targets item 17): the average success chance of each read given those before it, along
+this one path. The claim covers libraries grown this way from random papers, up to about
+114 files; beyond that, or for papers people choose, it is a stated premise.
+
+### Judges, and how circularity is kept out
+
+| role | model | sees | feeds |
+|---|---|---|---|
+| reader | Opus | paper, claim, library entries | the file |
+| gate judge | Sonnet | paper, claim, file | whether the file joins the library |
+| headline judge | another family, via OpenRouter (`judge.py --route openrouter`) | paper, claim, file | the headline |
+| plant maker | Opus, `plant.md` | a compiled dev file, a kind of error | planted files |
+
+- The headline is the headline judge's verdicts on all 114 reads, joined or not, never the
+  gate judge's. `judge.py` refuses a headline model of the gate judge's family.
+- The headline judge's miss rate is measured on plants: dev files with one error put in on
+  purpose, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
+  weaker claim, value outside a record), each checked to still compile, plus unchanged
+  controls. Which files and kinds is set by a seed, not by any judge, so no judge picks
+  the errors it is scored on. Plants come only from dev runs, never test papers.
+- The bound uses the judged rate minus the measured miss rate (its upper bound). The
+  premise, stated in the paper: the headline judge misses real reader errors no more often
+  than planted ones.
+- The gate judge's agreement with the headline judge is reported (its false-accept rate is
+  the rate at which pollution enters).
+
+```
+python3 plant.py --run dev1 --out ~/organum-data/reader/plants1 --route sub --n 40 --controls 20
+OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants1 --route openrouter --model <id>
+OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
+```
 
 Needs Python 3.10+, `pip install -r requirements.txt` (pinned versions),
 [elan](https://github.com/leanprover/elan) (Organum's toolchain is fetched on the first
@@ -136,7 +162,9 @@ refuses `--add` files read from a test paper.
 `benchmarks/frozen.json` the setup: a copy of the `setup` of a dev run on the API route,
 with `papers_sha256` set to `test.json`'s and `real` set to true. `--real` refuses unless
 every key of `frozen.json` matches and the checkout has no uncommitted changes, so the
-judge, the lookup step and every prompt are frozen with it.
+gate judge, the lookup step and every prompt are frozen with it. `frozen.json` also holds
+`headline_judge` (model, route, effort, `judge.md` hash); `judge.py` refuses a real run
+whose headline judge differs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another
 model, so a run measures exactly one setup.
