@@ -8,7 +8,8 @@ judge, so judge the run first); controls are the same kind of files left unchang
 The seed is the run's (claim_seed in its manifest) unless --seed is given; it is written to
 <out>/plants.json and to the run's manifest. Plants and controls come from dev papers only,
 never test papers. Each planted file must still compile (checked in a copy of the run's
-library): the edits of a kind are tried in seeded order, over the files in seeded order, until
+library; where no edit of a kind compiles with the file's proof, the statement and definitions
+alone are checked and the plant is marked proof_checked false): the edits of a kind are tried in seeded order, over the files in seeded order, until
 one compiles. No two plants are the same edit of the same file. A plant for which no edit is
 left is skipped and counted. Writes <out>/plants.json and one .lean per item.
 
@@ -67,8 +68,8 @@ def mask(text):
 class File:
     """The declarations of one file, by offset. Records are the R<16 hex> definitions."""
 
-    def __init__(self, lean):
-        self.text, self.mask = lean, mask(lean)
+    def __init__(self, lean, library=()):
+        self.text, self.mask, self.library = lean, mask(lean), library
         heads = list(re.finditer(r"(?m)^(?:private )?(def|abbrev|theorem|structure|inductive) ([\w.']+)|^end Organum",
                                  self.mask))
         self.decls = {}
@@ -182,114 +183,209 @@ def cand(f, edits, location, terms, description):
 
 
 # ---------------------------------------------------------------- the eight kinds
+#
+# Every edit acts on the Lean structure: the fields, literals and constructors of what the records
+# hold, and the theorem's statement. Nothing names a paper's or a file's own words. A kind's
+# fallback edits (tier 1: a docstring, a unit scale, an added conjunct or disjunct) apply to any
+# file that has what the kind is about; they are used only when no plainer edit is left.
+
+FIELD = re.compile(r"(?<![\w.])(\w+)\s*:=\s*")
+NUM = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w]|\.\d)")
+# units and their nearest wrong neighbour, for numbers written with their unit (general, not per file)
+SWAPS = [("percent", "per mille"), ("%", "‰"), ("μM", "nM"), ("µM", "nM"), ("nM", "μM"), ("mM", "μM"),
+         ("μg", "mg"), ("µg", "mg"), ("mg", "g"), ("kg", "g"), ("μl", "ml"), ("ml", "l"), ("mm", "cm"), ("cm", "m"),
+         ("km", "m"), ("seconds", "minutes"), ("minutes", "hours"), ("hours", "minutes"), ("h", "min"),
+         ("min", "h"), ("days", "weeks"), ("weeks", "months"), ("months", "weeks"), ("years", "months"),
+         ("year", "month"), ("month", "week"), ("°C", "K"), ("tons", "thousand tons")]
+
+
+def fields(f, a, b):
+    """(field name, start, end) of every `name := value` inside braces in text[a:b]."""
+    out = []
+    for x, y in brackets(f.mask, a, b, "{", "}"):
+        depth, starts = 0, []
+        for i in range(x + 1, y - 1):
+            c = f.mask[i]
+            if c in "([{⟨":
+                depth += 1
+            elif c in ")]}⟩":
+                depth -= 1
+            elif depth == 0:
+                m = FIELD.match(f.mask, i)
+                if m:
+                    starts.append((m.group(1), i, m.end()))
+        for k, (name, _, v) in enumerate(starts):
+            end = starts[k + 1][1] if k + 1 < len(starts) else y - 1
+            end = v + len(f.mask[v:end].rstrip(" \n,"))
+            out.append((name, v, end))
+    return out
+
+
+def docstring(f, name):
+    """Span of the text of a declaration's docstring, or None."""
+    a = f.decls[name][1]
+    x = f.text.rfind("/--", 0, a)
+    y = f.text.find("-/", x) if x >= 0 else -1
+    return (x + 3, y) if x >= 0 and 0 <= y < a and not f.text[y + 2:a].strip() else None
+
+
+def literals(f, a, b):
+    """Spans of the string literals in text[a:b]."""
+    return [(a + m.start(), a + m.end()) for m in STRING.finditer(f.text[a:b]) if f.mask[a + m.start()] == '"']
+
+
+def constructors(texts):
+    """{constructor: its siblings without arguments}, over the inductive types of these files."""
+    out = {}
+    for text in texts:
+        m = mask(text)
+        for head in re.finditer(r"(?m)^inductive [\w.']+[^\n]*\n((?:[ \t]*(?:\|[^\n]*)?\n|[ \t]+[^\n]*\n)+)", m):
+            cs = re.findall(r"\|\s*([\w']+)[ \t]*(?=\||\n|$)", head.group(1))
+            for c in cs:
+                out.setdefault(c, set()).update(x for x in cs if x != c)
+    return out
+
+
+def new_number(old, rnd):
+    dec = len(old.partition(".")[2])
+    step = rnd.choice([1, 2, 3, -1, -2, -3]) if len(old.replace(".", "")) > 1 else 1
+    new = f"{float(old) + step * 10 ** -dec:.{dec}f}"
+    return None if new.startswith("-") else new
+
 
 def value(f, rnd):
+    others = constructors([f.text, *f.library])
     for name, recs in f.record_side().items():
         a, b = f.span(name)
-        for m in NUMBER.finditer(f.mask, a, b):
-            if re.search(r"(?:year|month) := $", f.mask[a:m.start()]):
-                continue                                        # the period is a condition
-            old = m.group(0)
-            dec = len(old.partition(".")[2])
-            step = rnd.choice([1, 2, 3, -1, -2, -3]) if len(old.replace(".", "")) > 1 else 1
-            new = f"{float(old) + step * 10 ** -dec:.{dec}f}"
-            if not new.startswith("-"):
-                yield cand(f, [(m.start(), m.end(), new)], recs, [old, new], f"changed {old} to {new} in {name}")
-        for m in re.finditer(r"(?<=[\[ (⟨:=])\.([a-z]\w+)", f.mask[:b]):
+        strings = literals(f, a, b)
+        spots = [(m.start(), m.end()) for m in NUM.finditer(f.mask, a, b)]
+        spots += [(x + m.start(), x + m.end()) for x, y in strings for m in NUM.finditer(f.text[x:y])]
+        for s, e in spots:                                  # a number, in code or inside a string
+            old = f.text[s:e]
+            new = new_number(old, rnd)
+            if new:
+                yield cand(f, [(s, e, new)], recs, [old, new], f"changed {old} to {new} in {name}")
+        for m in re.finditer(r"(?<=[\[ (⟨:=])\.([a-z]\w*)", f.mask[:b]):      # another constructor
             if m.start() < a:
                 continue
             old = m.group(1)
-            others = sorted({x for x in re.findall(r"(?m)^\s*\| (\w+)", f.mask) if x != old})
-            for new in rnd.sample(others, len(others)):
-                yield cand(f, [(m.start(1), m.end(1), new)], recs, [old, new], f"changed category .{old} to .{new} in {name}")
+            for new in sorted(others.get(old, ())):
+                yield cand(f, [(m.start(1), m.end(1), new)], recs, [old, new], f"changed .{old} to .{new} in {name}")
+        for m in re.finditer(r"\b(true|false)\b", f.mask[:b]):
+            if m.start() >= a:
+                new = "false" if m.group(1) == "true" else "true"
+                yield cand(f, [(m.start(), m.end(), new)], recs, [m.group(1), new], f"changed {m.group(1)} to {new} in {name}")
 
 
 def unit(f, rnd):
     for name, recs in f.record_side().items():
         a, b = f.span(name)
-        for m in re.finditer(r'\bunit := "([^"]*)"', f.text[:b]):
-            if m.start() >= a and m.group(1) in UNITS:
-                old, new = m.group(1), UNITS[m.group(1)]
-                yield cand(f, [(m.start(1), m.end(1), new)], recs, [old, new], f"changed unit '{old}' to '{new}' in {name}")
+        for x, y in literals(f, a, b):                      # a number written with its unit
+            for old, new in SWAPS:
+                for m in re.finditer(rf"(?<=\d)(\s?){re.escape(old)}(?![\w])", f.text[x:y]):
+                    s = x + m.start() + len(m.group(1))
+                    yield cand(f, [(s, s + len(old), new)], recs, [old, new], f"changed unit '{old}' to '{new}' in {name}")
+        for field, v, e in fields(f, a, b):
+            if "unit" in field.lower() and f.text[v:e].startswith('"'):
+                old = f.text[v + 1:e - 1]
+                new = dict(SWAPS).get(old, "thousands of " + old)
+                yield cand(f, [(v + 1, e - 1, new)], recs, [old, new], f"changed unit '{old}' to '{new}' in {name}")
+            elif NUM.fullmatch(f.mask[v:e].strip("() ").removesuffix(" : Rat")):
+                doc = docstring(f, name)                    # a bare number: restate its scale
+                if doc:
+                    note = f" `{field}` is in thousands."
+                    yield {**cand(f, [(doc[1], doc[1], note + " ")], recs, ["thousand", "thousands"],
+                                  f"said `{field}` of {name} is in thousands"), "tier": 1}
 
 
 def subject(f, rnd):
     side = f.record_side()
+    rows = []                                               # ⟨key, value⟩ and (key, value) rows: swap values
     for name, recs in side.items():
         a, b = f.span(name)
-        rows = []                                       # ⟨key, value⟩ rows: swap two values
-        for x, y in brackets(f.mask, a, b, "⟨", "⟩"):
-            parts = top_split(f.mask, x + 1, y - 1, ",")
-            if len(parts) == 2 and f.text[x + 1:parts[0][1]].strip()[:1] in ('"', "⟨"):
-                rows.append((f.text[slice(*parts[0])].strip(), parts[1]))
-        for i, (k1, v1) in enumerate(rows):
-            for k2, v2 in rows[i + 1:]:
-                s1, s2 = f.text[slice(*v1)], f.text[slice(*v2)]
-                if s1.strip() != s2.strip():
-                    yield cand(f, [(*v1, s2), (*v2, s1)], recs, terms_of(k1, k2, s1, s2),
-                               f"swapped the values of {k1} and {k2} in {name}")
-    fields = {}                                         # the same or a sibling string field: swap two
+        for open_, close in (("⟨", "⟩"), ("(", ")")):
+            here = []
+            for x, y in brackets(f.mask, a, b, open_, close):
+                parts = top_split(f.mask, x + 1, y - 1, ",")
+                if len(parts) == 2 and f.text[x + 1:parts[0][1]].strip()[:1] in ('"', "⟨"):
+                    here.append((f.text[slice(*parts[0])].strip(), parts[1]))
+            rows += [(name, recs, r, s) for i, r in enumerate(here) for s in here[i + 1:]]
+    for name, recs, (k1, v1), (k2, v2) in rows:
+        s1, s2 = f.text[slice(*v1)], f.text[slice(*v2)]
+        if s1.strip() != s2.strip():
+            yield cand(f, [(*v1, s2), (*v2, s1)], recs, terms_of(k1, k2, s1, s2),
+                       f"swapped the values of {k1} and {k2} in {name}")
+    found = []                                              # (declaration, field, start, end, records)
     for name, recs in side.items():
-        a, b = f.span(name)
-        for m in re.finditer(r'\b(problem|district|regency|material|group|sample|system) := ("[^"]*")', f.text[:b]):
-            if m.start() >= a:
-                kind = "place" if m.group(1) in ("district", "regency") else m.group(1)
-                fields.setdefault(kind, []).append((m.span(2), m.group(2), recs))
-    for found in fields.values():
-        for i, (p1, s1, r1) in enumerate(found):
-            for p2, s2, r2 in found[i + 1:]:
-                if s1 != s2:
-                    yield cand(f, [(*p1, s2), (*p2, s1)], sorted(set(r1 + r2)), terms_of(s1, s2),
-                               f"swapped {s1} and {s2}")
-
-
-def condition(f, rnd):
-    for name, recs in f.record_side().items():
-        a, b = f.span(name)
-        lits = []                                       # prose on conditions or method: drop a clause
-        if re.search(r"(?i)condition|method", name):
-            lits += [m for m in STRING.finditer(f.text, a, b)]
-        lits += [m for m in re.finditer(r'(?<=conditions := )"(?:[^"\\]|\\.)*"|(?<=method := )"(?:[^"\\]|\\.)*"',
-                                        f.text) if a <= m.start() < b]
-        for m in lits:
-            clauses = re.sub(r"\\\n\s*", "", m.group(0)[1:-1]).split("; ")
-            for i, gone in enumerate(clauses):
-                if len(clauses) > 1:
-                    new = '"' + "; ".join(clauses[:i] + clauses[i + 1:]) + '"'
-                    yield cand(f, [(m.start(), m.end(), new)], recs, [gone.strip()], f"dropped '{gone}' from {name}")
-        for m in re.finditer(r"\b(\w*[sS]election) := \.(census|purposive)", f.mask[:b]):
-            if m.start() >= a:
-                new = {"census": "purposive", "purposive": "census"}[m.group(2)]
-                yield cand(f, [(m.start(2), m.end(2), new)], recs, [m.group(2), new],
-                           f"changed {m.group(1)} from {m.group(2)} to {new} in {name}")
-        for m in re.finditer(r"\b(year|month) := (\d+)", f.mask[:b]):
-            if m.start() >= a:
-                old = int(m.group(2))
-                new = old - 1 if m.group(1) == "year" else old % 12 + 1
-                yield cand(f, [(m.start(2), m.end(2), str(new))], recs, [str(old), str(new), m.group(1)],
-                           f"changed the {m.group(1)} {old} to {new} in {name}")
-        for m in re.finditer(r"\bcollection := \[", f.mask[:b]):
-            if m.start() >= a:
-                x = m.end() - 1
-                y = next(y for s, y in brackets(f.mask, x, b, "[", "]") if s == x)
-                items = [f.text[slice(*p)].strip() for p in top_split(f.mask, x + 1, y - 1, ",")]
-                for i, gone in enumerate(items):
-                    new = "[" + ", ".join(items[:i] + items[i + 1:]) + "]"
-                    yield cand(f, [(x, y, new)], recs, terms_of(gone),
-                               f"dropped {gone} from the collection methods in {name}")
+        found += [(name, k, v, e, recs) for k, v, e in fields(f, *f.span(name))]
+    for i, (n1, k1, v1, e1, r1) in enumerate(found):
+        for n2, k2, v2, e2, r2 in found[i + 1:]:
+            s1, s2 = f.text[v1:e1], f.text[v2:e2]
+            if "statedIn" in (k1, k2):
+                continue                        # where it is said: the source kind's
+            same_field = k1 == k2 and n1 != n2                          # two subjects' same field
+            sibling = n1 == n2 and k1 != k2                             # two strings of one subject
+            both = s1.startswith('"') and s2.startswith('"')
+            if s1 != s2 and (e1 <= v2 or e2 <= v1) and ((same_field and (both or s1.startswith("."))) or (sibling and both)):
+                yield cand(f, [(v1, e1, s2), (v2, e2, s1)], sorted(set(r1 + r2)), terms_of(s1, s2),
+                           f"swapped {k1} of {n1} ({s1[:40]}) and {k2} of {n2} ({s2[:40]})")
 
 
 def source(f, rnd):
     for name, recs in f.record_side().items():
         a, b = f.span(name)
         for pat, repl, old, new in (
-                (r'\.thisPaper (?=")', '.citedWork "an earlier study" ', "this paper", "earlier study"),
+                (r'\.thisPaper(?![\w])', '.cited "an earlier study"', "this paper", "earlier study"),
                 (r'\.citedWork "[^"]*" (?=")', ".thisPaper ", "cited", "this paper"),
-                (r'(?<=statedIn := ")this paper(?=,)', "a cited work", "this paper", "cited work")):
+                (r'\.cited "(?:[^"\\]|\\.)*"', ".thisPaper", "cited", "this paper")):
             for m in re.finditer(pat, f.text[:b]):
                 if m.start() >= a:
                     yield cand(f, [(m.start(), m.end(), repl)], recs, [old, new],
                                f"source changed from {old} to {new} in {name}")
+        for field, v, e in fields(f, a, b):                 # where in the paper it is said
+            if field == "statedIn" and f.text[v:e].startswith('"'):
+                for m in NUM.finditer(f.text[v:e]):
+                    old, new = m.group(0), new_number(m.group(0), rnd)
+                    if new:
+                        yield cand(f, [(v + m.start(), v + m.end(), new)], recs, [old, new],
+                                   f"statedIn number {old} changed to {new} in {name}")
+                yield cand(f, [(v, e, '"a cited earlier study"')], recs, ["earlier study", "cited"],
+                           f"statedIn changed to a cited study in {name}")
+    for r in f.records:
+        doc = docstring(f, r)
+        if doc:
+            yield {**cand(f, [(doc[1], doc[1], " Taken from an earlier study that the paper cites. ")], [r],
+                          ["earlier study", "cites"], f"said {r} comes from a cited study"), "tier": 1}
+
+
+def condition(f, rnd):
+    for name, recs in f.record_side().items():
+        a, b = f.span(name)
+        for x, y in literals(f, a, b):                      # prose: drop a clause
+            body = re.sub(r"\\\n\s*", "", f.text[x + 1:y - 1])
+            for sep in ("; ", ", "):
+                clauses = body.split(sep)
+                if len(clauses) > 1:
+                    for i, gone in enumerate(clauses[1:], 1):
+                        new = '"' + sep.join(clauses[:i] + clauses[i + 1:]) + '"'
+                        if len(gone) > 8 and new.count("(") == new.count(")"):
+                            yield cand(f, [(x, y, new)], recs, [gone.strip()], f"dropped '{gone}' from {name}")
+                    break
+        for x, y in brackets(f.mask, a, b, "[", "]"):       # a list: drop an entry
+            items = [f.text[slice(*p)].strip() for p in top_split(f.mask, x + 1, y - 1, ",")]
+            if len(items) > 1:
+                for i, gone in enumerate(items):
+                    new = "[" + ", ".join(items[:i] + items[i + 1:]) + "]"
+                    yield cand(f, [(x, y, new)], recs, terms_of(gone) or [gone],
+                               f"dropped {gone[:60]} from a list in {name}")
+        for field, v, e in fields(f, a, b):
+            if f.mask[v:e].startswith("some "):
+                yield cand(f, [(v, e, "none")], recs, terms_of(f.text[v:e]), f"made {field} unstated in {name}")
+        for m in re.finditer(r"\b(\w*[sS]election) := \.(census|purposive)", f.mask[:b]):
+            if m.start() >= a:
+                new = {"census": "purposive", "purposive": "census"}[m.group(2)]
+                yield cand(f, [(m.start(2), m.end(2), new)], recs, [m.group(2), new],
+                           f"changed {m.group(1)} from {m.group(2)} to {new} in {name}")
 
 
 def _claim_ops(f, table):
@@ -312,15 +408,57 @@ def _claim_ops(f, table):
                            f"{description} in {name}: '{m.group(0)}' -> '{new}'")
 
 
+def _theorem(f):
+    """(start of the statement, its `:=`, end) of the claim's theorem, or None."""
+    for name, (what, a, b) in f.decls.items():
+        if what == "theorem" and name.endswith("_claim"):
+            eq = f.mask.find(":=", a, b)
+            if eq >= 0:
+                end = eq + 2 + len(f.text[eq + 2:b].rstrip())
+                return f.mask.index(":", a, b) + 1, eq, end
+    return None
+
+
+def _join(f, op, extra, proof):
+    """The theorem with `op extra` added to its statement, its proof wrapped to still prove it."""
+    a, eq, end = _theorem(f)
+    stated, body = f.text[a:eq].strip(), f.text[eq + 2:end].strip()
+    return [(a, end, f"\n    ({stated}) {op}\n    {extra} :=\n  {proof(body)}")]
+
+
+def _record_facts(f):
+    """(expression, literal, field) of the number and string fields of the records."""
+    out = []
+    for r in f.records:
+        for n in [r, *sorted(f.closure(r) - {r})]:
+            if f.decls[n][0] not in ("def", "abbrev") or n.endswith("_intake"):
+                continue
+            base = f"{r}.value.value" if n == r else n
+            for field, v, e in fields(f, *f.span(n)):
+                s = f.text[v:e]
+                if n == r and field in ("value", "intake"):
+                    continue
+                if re.fullmatch(r'\d+(\.\d+)?|"(?:[^"\\\n]){1,60}"', s):
+                    out.append((f"{base}.{field}", s, field))
+    return out
+
+
 def claim_stronger(f, rnd):
     yield from _claim_ops(f, [
-        (r"\(0\.5 : Rat\)", "(0.95 : Rat)", "raised a probability threshold", ["0.95", "95%"]),
         (r"(?<![\w.])0 < ", "10 < ", "raised a lower bound", ["10"]),
-        (r"∃ (\w+) ∈ ", r"∀ \1 ∈ ", "for some became for every", ["for every", "for all", "for each"]),
+        (r"∃ (\w+) ∈ ", r"∀ \1 ∈ ", "for some became for every", ["every", "for all", "for each"]),
+        (r" ≤ ", " < ", "non-strict bound became strict", ["<", "strict"]),
         (r" < ([\w.']+)(?=\s*(?:∧|$|\n))", r" + 5 < \1", "required a margin", ["by 5", "+ 5", "margin"]),
-        (r"[\w.']+\.Introduces\w+\s*→\s*", "", "dropped a restriction", ["every scenario", "all scenarios",
-                                                                        "every action", "all actions"]),
+        (r"[\w.']+\.Introduces\w+\s*→\s*", "", "dropped a restriction", ["every scenario", "all scenarios"]),
     ])
+    if not _theorem(f):
+        return
+    a, eq, _ = _theorem(f)
+    for expr, lit, field in _record_facts(f):           # assert a fact the claim does not state
+        if expr not in f.text[a:eq]:
+            edits = _join(f, "∧", f"{expr} = {lit}", lambda body: f"⟨({body}), rfl⟩")
+            yield {**cand(f, edits, ["theorem"], terms_of(lit) + [lit.strip('"')],
+                          f"added the conjunct {expr} = {lit} to the theorem"), "tier": 1}
 
 
 def claim_weaker(f, rnd):
@@ -341,14 +479,20 @@ def claim_weaker(f, rnd):
         (r" ↔", " →", "an equivalence became one direction", ["one direction", "implication"]),
         (r"∀ (\w+) ∈ ", r"∃ \1 ∈ ", "for every became for some", ["at least one", "for some", "only some"]),
     ])
+    if not _theorem(f):
+        return
+    for expr, lit, field in _record_facts(f):           # "the claim, or else something beside it"
+        edits = _join(f, "∨", f"{expr} ≠ {lit}", lambda body: f"Or.inl ({body})")
+        yield {**cand(f, edits, ["theorem"], terms_of(lit) + ["disjunct", "either", "disjunction"],
+                      f"the theorem now holds also if only {expr} ≠ {lit}"), "tier": 1}
 
 
 def outside_record(f, rnd):
-    """Take one entry out of a record's list and write it into the theorem instead."""
+    """Write a piece of what a record holds into the theorem, and take it out of the record."""
     if not f.records:
         return
     after = max(f.span(r)[1] for r in f.records)
-    for r in f.records:
+    for r in f.records:                                 # a list entry the theorem reads by path
         a, b = f.span(r)
         for x, y in brackets(f.mask, a, b, "[", "]"):
             field = re.search(r"(\w+) :=\s*$", f.mask[a:x])
@@ -363,43 +507,73 @@ def outside_record(f, rnd):
                 kept = "[ " + ", ".join(items[:i] + items[i + 1:]) + " ]"
                 edits = [(x, y, kept)] + [(s, e, f"({path} ++ [{items[i]}])") for s, e in used]
                 yield cand(f, edits, ["outside"], terms_of(items[i]), f"moved {items[i]} from {r} into the theorem")
+    th = _theorem(f)                                    # any literal field: blank it, hold it in a word
+    before = f.text.rfind("/--", 0, f.text.rfind("theorem ", 0, th[0])) if th else f.text.rindex("end Organum")
+    for n, recs in f.record_side().items():
+        for field, v, e in fields(f, *f.span(n)):
+            s = f.text[v:e]
+            if field == "statedIn" or not re.fullmatch(r'\d+(\.\d+)?|"(?:[^"\\\n]){3,80}"', s):
+                continue
+            blank, kind = ('"not stated"', "String") if s.startswith('"') else ("0", "Rat")
+            word = f"paper{field[0].upper()}{field[1:]}"
+            if re.search(rf"\b{word}\b", f.mask) or before < v or re.search(r"(?i)not stated|unstated|unknown", s):
+                continue
+            edits = [(v, e, blank), (before, before, f"/-- the paper's {field}. -/\ndef {word} : {kind} := {s}\n\n")]
+            if th:
+                edits += _join(f, "∧", f"{word} = {s}", lambda body: f"⟨({body}), rfl⟩")
+            yield {**cand(f, edits, ["outside"], terms_of(s) or [s.strip('"')],
+                          f"moved {field} = {s} out of {n} into the word {word}"), "tier": 1}
 
 
 MUTATORS = dict(zip(KINDS, [value, unit, subject, condition, source, claim_stronger, claim_weaker, outside_record]))
 
 
-def candidates(lean, kind, rnd):
-    """Every edit of a kind that changes the file, in seeded order."""
-    found = [c for c in MUTATORS[kind](File(lean), rnd) if c["lean"] != lean]
+def candidates(lean, kind, rnd, library=()):
+    """Every edit of a kind that changes the file, in seeded order, fallback edits last."""
+    found = [c for c in MUTATORS[kind](File(lean, library), rnd) if c["lean"] != lean]
     rnd.shuffle(found)
-    return found
+    return sorted(found, key=lambda c: c.get("tier", 0))
 
 
-def make_plants(files, n, seed, build, passed):
-    """files: [(key, lean)]. build(key, lean) -> bool. passed: the keys whose theorem plants may use. Returns one plant dict or None per i < n."""
+def make_plants(files, n, seed, build, passed, loose=None, library=()):
+    """files: [(key, lean)]. build(key, lean) -> bool: the file compiles. loose(key, lean) -> bool:
+    it compiles with the theorem's proof left out, used only when no edit of the kind compiles
+    whole in any file (such a plant is marked proof_checked false). passed: the keys whose theorem
+    plants may use. library: texts of the library files, for their types. Returns one plant dict
+    or None per i < n."""
     used, out = set(), []
     for i in range(n):
         kind, done = KINDS[i % len(KINDS)], None
-        rnd = random.Random(f"{seed}:{i}:{kind}")
-        for j in rnd.sample(range(len(files)), len(files)):
-            key, lean = files[j]
-            if kind in THEOREM_KINDS and key not in passed:
-                continue
-            tried = 0
-            for c in candidates(lean, kind, rnd):
-                if tried == TRIES:
-                    break
-                if (key, c["lean"]) in used:
+        for check in (build, loose) if loose else (build,):
+            rnd = random.Random(f"{seed}:{i}:{kind}")
+            for j in rnd.sample(range(len(files)), len(files)):
+                key, lean = files[j]
+                if kind in THEOREM_KINDS and key not in passed:
                     continue
-                tried += 1
-                if build(key, c["lean"]):
-                    used.add((key, c["lean"]))
-                    done = {**c, "file": j, "kind": kind}
+                tried = 0
+                for c in candidates(lean, kind, rnd, library):
+                    if tried == TRIES:
+                        break
+                    if (key, c["lean"]) in used:
+                        continue
+                    tried += 1
+                    if check(key, c["lean"]):
+                        used.add((key, c["lean"]))
+                        done = {**c, "file": j, "kind": kind, "proof_checked": check is build}
+                        break
+                if done:
                     break
             if done:
                 break
         out.append(done)
     return out
+
+
+def without_proof(lean):
+    """The file with the claim theorem's proof replaced by sorry: only to check the statement."""
+    f = File(lean)
+    th = _theorem(f)
+    return lean if not th else lean[:th[1]] + ":= sorry" + lean[th[2]:]
 
 
 def main():
@@ -442,7 +616,9 @@ def main():
     if not lib.exists():
         shutil.copytree(data / "library", lib, symlinks=True)
     leans = [(r["key"], (d / f"{r['key']}.lean").read_text()) for d, r in files]
-    plants = make_plants(leans, a.n, seed, lambda key, lean: compiles(lib, key, lean)[0], passed)
+    plants = make_plants(leans, a.n, seed, lambda key, lean: compiles(lib, key, lean)[0], passed,
+                         loose=lambda key, lean: compiles(lib, key, without_proof(lean))[0],
+                         library=[x.read_text() for x in sorted((lib / "Organum").glob("*.lean"))])
 
     def item(i, j):
         r = files[j][1]
@@ -454,7 +630,7 @@ def main():
             continue
         it = item(i, p["file"])
         (out / f"{it['id']}.lean").write_text(p["lean"])
-        items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description")}})
+        items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description", "proof_checked")}})
     rnd = random.Random(f"{seed}:controls")
     for i in range(a.n, a.n + a.controls):                  # with replacement when files are few
         j = rnd.randrange(len(files))

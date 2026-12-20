@@ -81,7 +81,9 @@ this one path. The claim covers libraries grown this way from random papers, up 
   paper gives no criterion for the claim (and faults no record): every read stays in the rate. `judge.py` refuses a headline model of the gate judge's family.
 - The headline judge's miss rate is measured on plants: dev files with one error put in by
   script, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
-  weaker claim, value outside a record), each checked to still compile, plus unchanged
+  weaker claim, value outside a record), made by editing the file's structure (fields, literals, constructors, the theorem's statement;
+  never a list of a file's own words) and checked to still compile (the statement alone where no
+  edit keeps the proof: proof_checked false), plus unchanged
   controls. The two claim kinds go only into files whose theorem passed the headline judge;
   the others into any compiled file. Files and edits are set by the run's seed, not by any model, so no judge picks
   the errors it is scored on. Plants come only from dev runs, never test papers. A script
