@@ -130,8 +130,9 @@ def entries(lib, modules):
     return [json.loads(l) for l in out.splitlines() if l.startswith("{")]
 
 
-def build(lib, key, lean, claim_wanted):
-    """Build one file as Organum's CI would. Returns (ok, errors, final text, facts)."""
+def build(lib, key, lean, claim_wanted, claim_names=None):
+    """Build one file as Organum's CI would. Returns (ok, errors, final text, facts).
+    claim_names (a full read): the theorems the file must hold, instead of `<key>_claim`."""
     path = lib / "Organum" / f"{key}.lean"
     with LOCK:
         try:
@@ -157,8 +158,15 @@ def build(lib, key, lean, claim_wanted):
                 if e["kind"] == "record" and e.get("intake") != file_intake:
                     problems.append(f"{e['name']}: its intake must be {key}_intake")
             claim = next((e for e in es if e["name"] == f"Organum.{key}_claim"), None)
-            if claim_wanted and (not claim or claim["kind"] != "claim"):
+            if claim_names is None and claim_wanted and (not claim or claim["kind"] != "claim"):
                 problems.append(f"no theorem named {key}_claim")
+            certificates = {}
+            for n in claim_names or []:
+                t = next((e for e in es if e["name"] == f"Organum.{n}"), None)
+                if not t or t["kind"] != "claim":
+                    problems.append(f"no theorem named {n}")
+                else:
+                    certificates[n] = {"axioms": t["axioms"], "records": t["records"]}
             for e in es:
                 extra = set(e.get("axioms", [])) - STANDARD_AXIOMS
                 if extra:
@@ -168,6 +176,8 @@ def build(lib, key, lean, claim_wanted):
             kinds = {}
             for e in es:
                 kinds[e["kind"]] = kinds.get(e["kind"], 0) + 1
+            if claim_names is not None:
+                return True, "", named, {"kinds": kinds, "certificates": certificates}
             return True, "", named, {"kinds": kinds, "certificate": claim and {"axioms": claim["axioms"],
                                                                                "records": claim["records"]}}
         finally:
@@ -330,7 +340,7 @@ class Paper:
             r = {"model": model, "text": text, "usage": usage, "usd": llm.usd(model, usage),
                  "seconds": round(time.time() - t0)}
             f.write_text(json.dumps(r, indent=1))
-        self.calls.append({"name": name, "usd": r["usd"], "usage": r["usage"]})
+        self.calls.append({"name": name, "usd": r["usd"], "usage": r["usage"], "seconds": r.get("seconds")})
         return r["text"]
 
     def done(self, **result):
@@ -344,6 +354,116 @@ class Paper:
             return self.read()
         except llm.Refused as e:
             return self.done(status="refused", reason=str(e))
+
+    def library_block(self, text, claim):
+        """Lookup: which library files this read gets (all of them would not scale). (files, prompt block)"""
+        lib = self.cfg["lib"]
+        cfg = self.cfg
+        chosen = []
+        if lib["index"]:
+            reply = self.ask("lookup", cfg["lookup_model"], cfg["lookup_prompt"], [{"role": "user", "content":
+                             "## The library's index\n\n" + "\n".join(lib["index"]) +
+                             f"\n\n## The paper\n\n{text}\n\n## The claim\n\n{claim}"}])
+            try:
+                wanted = [n for n in llm.parse_json(reply)["names"] if isinstance(n, str)]
+            except (ValueError, KeyError, TypeError):
+                wanted = []
+            where = {line.split(" | ")[0]: line.split(" | ")[2][len("Organum/"):-len(".lean")] for line in lib["index"]}
+            chosen = closure(lib, {where[n] for n in wanted if n in where})
+            (self.dir / "lookup.json").write_text(json.dumps({"library": lib["label"], "names": wanted, "files": chosen},
+                                                             indent=1))
+        return chosen, ("## Library files that may be relevant (Organum " + lib["label"] + ")\n\n" +
+                        ("\n\n".join(f"### Organum/{f}.lean\n```lean\n{lib['files'][f]}\n```" for f in chosen)
+                         or "(none)") + "\n\n")
+
+    def read_full(self, text, digest):
+        """A full read (--full): every claim sentence the tagger listed, one theorem (or a "not stated" entry) per
+        claim in one file; the paper's frozen claims are the ones judged and scored."""
+        cfg, key = self.cfg, self.key
+        allc, frozen = self.p.get("claims_all") or [], self.p.get("claims") or []
+        if not allc or not frozen:
+            return self.done(status="no claim", full=True)
+        (self.dir / "claim.json").write_text(json.dumps({"claims": allc, "frozen": frozen}, indent=1))
+        lib = cfg["lib"]
+        chosen, library_block = self.library_block(text, "\n".join(allc))
+        intake = (f"/-- how this file came in. -/\ndef {key}_intake : Intake :=\n"
+                  f"  {{ source := \"sha256:{digest}\", entered := \"{cfg['entered']}\",\n"
+                  f"    route := \"{cfg['route_id']}{lib['label']}\", submitter := \"{SUBMITTER}\" }}")
+        listing = "\n".join(f"{k}. {c}" for k, c in enumerate(allc, 1))
+        user = (library_block + f"## The paper\n\n{text}\n\n## The claims\n\n{listing}\n\n## The file\n\n"
+                f"Write `Organum/{key}.lean`. Its intake, to include exactly:\n\n```lean\n{intake}\n```\n\n"
+                f"Name the theorem of claim k `{key}_claim_k`.")
+        turns = [{"role": "user", "content": user}]
+        index = {judge.norm(c): k for k, c in enumerate(allc, 1)}
+        errors = ""
+        for k in range(1, cfg["tries"] + 1):
+            reply = self.ask(f"reader{k}", cfg["model"], cfg["reader_prompt"], turns)
+            leans = llm.blocks(reply, "lean")
+            try:
+                meta = llm.parse_json(reply)
+            except ValueError:
+                meta = {}
+            entries = [e for e in meta.get("claims") or [] if isinstance(e, dict)]
+            merged = {**meta, "not_stated_words": [w for e in entries for w in e.get("not_stated_words") or []
+                                                   if isinstance(w, dict)]}
+            problems = []
+            for e in entries:
+                n, t = index.get(judge.norm(str(e.get("claim")))), e.get("theorem")
+                if n is None:
+                    problems.append(f"\"claim\": {json.dumps(str(e.get('claim'))[:80])} is not one of the listed claims, word for word")
+                elif t and t != f"{key}_claim_{n}":
+                    problems.append(f"claim {n}: its theorem must be named {key}_claim_{n}")
+                elif bool(t) == (e.get("status") == "not stated"):
+                    problems.append(f"claim {n}: a theorem goes with \"proved\" or \"negation proved\", none with \"not stated\"")
+                elif t and not re.search(rf"Claim {n}:", leans[-1] if leans else ""):
+                    problems.append(f"claim {n}: its theorem's docstring does not start with `Claim {n}: ` and the claim sentence")
+            names = [e["theorem"] for e in entries if e.get("theorem")]
+            missing = not_in_text(meta, text)
+            unquoted = numbers_unquoted(meta, leans[-1]) if leans else []
+            marks = marks_problems(merged, leans[-1], " ".join(allc)) if leans else []
+            if missing:
+                errors = ("These quoted passages are not word for word in the paper's text:\n\n"
+                          + "\n".join(f"- {json.dumps(q, ensure_ascii=False)}" for q in missing))
+            elif not leans:
+                errors = "Your reply has no ```lean block."
+            elif intake not in leans[-1]:
+                errors = "The file does not include the intake exactly as given."
+            elif problems:
+                errors = "The \"claims\" entries are wrong:\n\n" + "\n".join(f"- {m}" for m in problems)
+            elif marks:
+                errors = "The \"not stated\" marks are wrong:\n\n" + "\n".join(f"- {m}" for m in marks)
+            elif unquoted:
+                errors = ("Every number in a record must be in that record's quoted passage, and the passage must be "
+                          "about that quantity and sample:\n\n" + "\n".join(f"- {u}" for u in unquoted))
+            else:
+                ok, errors, final, facts = build(self.lib, key, leans[-1], True, names)
+                if ok:
+                    (self.dir / f"{key}.lean").write_text(final)
+                    words = set(re.findall(r"[A-Za-z_][\w.']*", final))
+                    reused = sorted(n for n in lib["names"] if n in words and not n.endswith("_intake"))
+                    cmap = [{"k": index[judge.norm(str(e["claim"]))], "claim": allc[index[judge.norm(str(e["claim"]))] - 1],
+                             "theorem": e.get("theorem"), "status": e.get("status"), "why": e.get("why_not_stated")}
+                            for e in entries]
+                    joined = None
+                    if cfg["grow"]:      # the gate: compiled, and both frozen claims judged faithful
+                        jf = self.dir / "judge.json"
+                        if not jf.exists():
+                            jf.write_text(json.dumps(judge.judge_frozen(cfg["llm"], cfg["judge_model"], text, frozen,
+                                                                         cmap, final), indent=1))
+                        j = json.loads(jf.read_text())
+                        self.calls.append({"name": "judge", "usd": j["usd"], "usage": j["usage"], "seconds": j.get("seconds")})
+                        joined = j["passes"]
+                        if joined:
+                            grow(cfg, self.lib, key, final)
+                    return self.done(status="full", full=True, claims_all=allc, frozen=frozen, claim_map=cmap, tries=k,
+                                     meta=meta, reused_words=reused, library=lib["label"], lookup=chosen, joined=joined,
+                                     **facts)
+            (self.dir / f"errors{k}.txt").write_text(errors)
+            turns = turns + [{"role": "assistant", "content": reply},
+                             {"role": "user", "content": "The file was not accepted:\n\n" + errors[:LEAN_ERRORS]
+                              + "\n\nReply again with the whole corrected file and the JSON, as before."}]
+        return self.done(status="failed", full=True, claims_all=allc, frozen=frozen, tries=cfg["tries"],
+                         last_errors=errors[:LEAN_ERRORS])
 
     def read(self):
         cfg = self.cfg
@@ -360,6 +480,8 @@ class Paper:
         text = tf.read_text()
         digest = sha(text.encode())
         (cfg["data"] / "lake" / digest).write_text(text)
+        if cfg["full"]:
+            return self.read_full(text, digest)
 
         # the claim: every claim sentence of the abstract, one drawn by seed
         claims = self.p.get("claims")
@@ -377,24 +499,8 @@ class Paper:
         claim = random.Random(f"{cfg['seed']}:{self.p['id']}").choice(claims)
         (self.dir / "claim.json").write_text(json.dumps({"claims": claims, "drawn": claim}, indent=1))
 
-        # lookup: which library files this read gets (all of them would not scale)
         lib = cfg["lib"]
-        chosen = []
-        if lib["index"]:
-            reply = self.ask("lookup", cfg["lookup_model"], cfg["lookup_prompt"], [{"role": "user", "content":
-                             "## The library's index\n\n" + "\n".join(lib["index"]) +
-                             f"\n\n## The paper\n\n{text}\n\n## The claim\n\n{claim}"}])
-            try:
-                wanted = [n for n in llm.parse_json(reply)["names"] if isinstance(n, str)]
-            except (ValueError, KeyError, TypeError):
-                wanted = []
-            where = {line.split(" | ")[0]: line.split(" | ")[2][len("Organum/"):-len(".lean")] for line in lib["index"]}
-            chosen = closure(lib, {where[n] for n in wanted if n in where})
-            (self.dir / "lookup.json").write_text(json.dumps({"library": lib["label"], "names": wanted, "files": chosen},
-                                                             indent=1))
-        library_block = ("## Library files that may be relevant (Organum " + lib["label"] + ")\n\n" +
-                         ("\n\n".join(f"### Organum/{f}.lean\n```lean\n{lib['files'][f]}\n```" for f in chosen)
-                          or "(none)") + "\n\n")
+        chosen, library_block = self.library_block(text, claim)
 
         intake = (f"/-- how this file came in. -/\ndef {self.key}_intake : Intake :=\n"
                   f"  {{ source := \"sha256:{digest}\", entered := \"{cfg['entered']}\",\n"
@@ -539,7 +645,8 @@ def build_setup(a, lib, label, client, reader_prompt, tagger_prompt):
             "toolchain": (lib / "lean-toolchain").read_text().strip(), "pypdf": pypdf_version(),
             "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
             "papers_sha256": sha(Path(a.papers).read_bytes()),
-            "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
+            "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real,
+            **({"full": True} if a.full else {})}
 
 
 def environment(lib, client, client_path=None):
@@ -571,6 +678,9 @@ def parser():
                     help="read in list order, one at a time; a file that compiles and passes the judge joins the "
                          "library and is copied to <run>/accepted/ (later runs can take that folder with --add)")
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
+    ap.add_argument("--full", action="store_true",
+                    help="a full read: every claim of papers' \"claims_all\" in one file (full.md added to rules.md); "
+                         "the frozen \"claims\" are judged by both judges and scored (dev runs only)")
     ap.add_argument("--real", action="store_true", help="the pre-registered run")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     return ap
@@ -586,7 +696,11 @@ def main():
     test_guard(a, papers)
     data = Path(a.data) / a.run
     (data / "lake").mkdir(parents=True, exist_ok=True)
+    if a.full and a.real:
+        sys.exit("--full is for dev runs: frozen.json does not pin it yet")
     reader_prompt, tagger_prompt = (HERE / "rules.md").read_text(), (HERE / "tagger.md").read_text()
+    if a.full:
+        reader_prompt += (HERE / "full.md").read_text()
     lib = library(data, a.library, a.add)
     lib_view = describe(lib, a.library)
     label = lib_view["label"]
@@ -616,7 +730,7 @@ def main():
            "reader_prompt": f"{reader_prompt}\n## Organum/Core.lean\n\n```lean\n{lib_view['core']}\n```\n",
            "tagger_prompt": tagger_prompt, "lookup_model": a.lookup_model, "lookup_prompt": (HERE / "lookup.md").read_text(),
            "judge_model": a.judge_model, "seed": a.seed, "tries": a.tries, "entered": entered,
-           "route_id": route_id, "lib": lib_view, "library": a.library, "grow": a.grow}
+           "route_id": route_id, "lib": lib_view, "library": a.library, "grow": a.grow, "full": a.full}
 
     todo = [p for p in papers if not (data / "papers" / key_of(p) / "result.json").exists()]
     print(f"run {a.run}: {len(papers) - len(todo)} done, {len(todo)} to read; route {a.route}; {route_id}{label}", flush=True)
