@@ -62,6 +62,14 @@ def passes(v):
         return False
 
 
+def records_pass(v):
+    """Every record faithful and no paper value outside a record: the gate of a file with no theorem."""
+    try:
+        return all(r["faithful"] is True for r in v["records"]) and not v.get("outside_records")
+    except (TypeError, KeyError):
+        return False
+
+
 # words by which a reason shows it saw the kind of error, when it quotes neither old nor new
 KIND_WORDS = {
     "value": [],
@@ -198,8 +206,9 @@ def main():
         (data / f"judge-{a.name}.json").write_text(json.dumps(meta, indent=1))
         for d in sorted(p for p in (data / "papers").iterdir() if (p / "result.json").exists()):
             r = json.loads((d / "result.json").read_text())
-            if (d / f"{r['key']}.lean").exists():
-                jobs.append((d / f"judge-{a.name}.json", d / "text.txt", r["claim"], d / f"{r['key']}.lean", None))
+            f = d / f"{r['key']}.lean"
+            if f.exists() or r["status"] == "not stated":       # every read with an answer is ruled on
+                jobs.append((d / f"judge-{a.name}.json", d / "text.txt", r["claim"], f, None))
     else:
         pdir = Path(a.plants)
         items = json.load(open(pdir / "plants.json"))["items"]
@@ -212,7 +221,7 @@ def main():
 
     results = []
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
-        futs = {ex.submit(save, out, t.read_text(), c, f.read_text()): item for out, t, c, f, item in jobs}
+        futs = {ex.submit(save, out, t.read_text(), c, f.read_text() if f.exists() else "-- no file: the claim was not stated"): item for out, t, c, f, item in jobs}
         for f in concurrent.futures.as_completed(futs):
             try:
                 results.append((futs[f], f.result()))
@@ -224,7 +233,7 @@ def main():
         (Path(a.plants) / f"score-{a.name}.json").write_text(json.dumps(summary, indent=1))
         print(json.dumps({k: v for k, v in summary.items() if k != "items"}, indent=1))
     else:
-        print(f"{a.name}: {sum(j['passes'] for _, j in results)} of {len(results)} reads judged faithful by {a.model}")
+        print(f"{a.name}: {sum(j['passes'] for _, j in results)} of {len(results)} judged reads faithful by {a.model}")
 
 
 if __name__ == "__main__":

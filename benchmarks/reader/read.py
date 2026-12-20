@@ -300,7 +300,8 @@ class Paper:
                                                      indent=1))
                         j = json.loads(jf.read_text())
                         self.calls.append({"name": "judge", "usd": j["usd"], "usage": j["usage"]})
-                        joined = j["passes"]
+                        # no theorem: the records alone decide whether they join
+                        joined = j["passes"] if meta.get("claim") != "not stated" else judge.records_pass(j["verdict"])
                         if joined:
                             grow(cfg, self.lib, self.key, final)
                     return self.done(status=meta.get("claim", "proved"), claim=claim, tries=k, meta=meta,

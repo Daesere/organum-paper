@@ -49,7 +49,8 @@ judge.md    the judge's prompt (gate and headline)
    `Quot.sound`. Any failure goes back to the model with Lean's messages, up to `--tries`.
 6. **Growth gate** (`--grow`). Papers are read one at a time in list order. A file joins
    the library only if it compiled **and** the judge rates every record and the theorem
-   faithful, with no paper value outside a record. The judge sees the paper, the claim
+   faithful, with no paper value outside a record (a file with no theorem joins on its records
+   alone). The judge sees the paper, the claim
    and the final file, never the reader's notes. Every read is kept and judged by the headline judge,
    joined or not.
 
@@ -75,7 +76,8 @@ this one path. The claim covers libraries grown this way from random papers, up 
 | plant maker | `plant.py`, no model | a compiled dev file, a kind of error, a seed | planted files |
 
 - The headline is the headline judge's verdicts on all 114 reads, joined or not, never the
-  gate judge's. `judge.py` refuses a headline model of the gate judge's family.
+  gate judge's. A read with no theorem ("not stated") is faithful only if the judge agrees the
+  paper gives no criterion for the claim (and faults no record): every read stays in the rate. `judge.py` refuses a headline model of the gate judge's family.
 - The headline judge's miss rate is measured on plants: dev files with one error put in by
   script, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
   weaker claim, value outside a record), each checked to still compile, plus unchanged

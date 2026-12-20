@@ -86,12 +86,12 @@ def main():
         joined = sum(1 for r in compiled if r.get("joined"))
         out += [f"Growth: {joined} of {len(compiled)} compiled files passed the judge and joined the library.", ""]
     for which, title in (("headline", "Headline judge"), ("gate", "Gate judge")):
-        judged, thm, allrec, passing, outs = verdict_counts(compiled, which)
+        judged, thm, allrec, passing, outs = verdict_counts(read, which)
         if not judged:
             out += [f"{title}: no verdicts.", ""]
             continue
-        js = [r[which] for r in compiled if r[which]]
-        out += [f"{title} ({js[0]['model']}): {judged} files judged; faithful {passing}, theorem faithful {thm}, "
+        js = [r[which] for r in read if r[which]]
+        out += [f"{title} ({js[0]['model']}): {judged} judged; faithful {passing} of {len(read)} reads, theorem (or 'not stated') faithful {thm}, "
                 f"all records faithful {allrec}; {outs} files with paper values outside records. "
                 f"Judge cost ${sum(j['usd'] for j in js):.2f}.", ""]
     for p in a.plants:
