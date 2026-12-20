@@ -223,6 +223,8 @@ def appears(literal, quote):
     for token in QUOTED_NUMBER.findall(q):
         readings = [token.replace(",", "")] if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", token) else []
         readings.append(token.replace(",", "."))
+        if "." not in literal:              # "F1,6", "[56,60]": the comma separates two whole numbers
+            readings += token.split(",")
         for r in readings:
             if r.count(".") <= 1 and float(r) == want:
                 return True
