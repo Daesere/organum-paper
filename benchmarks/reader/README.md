@@ -27,8 +27,8 @@ judge.md    the judge's prompt (gate and headline)
    no paywall is worked around. **The frame** is what `draw.py` queries: English open-access
    articles for which OpenAlex lists a PDF URL (`has_pdf_url`; this takes in arXiv and PMC
    copies, bar about 1% that carry no PDF URL), with an abstract of at least 150 words. The draw
-   is the first n such papers in the seeded order. One that none of these methods gets is
-   **unfetchable**: listed, counted and reported, not replaced. A paper that was fetchable at
+   goes on in the seeded order until n papers are fetched. One that none of these methods gets
+   is **unfetchable**: skipped, listed, counted and reported. A paper that was fetchable at
    the draw and is not at the read is counted the same way. The text's sha256 is the entry's
    `source`; the downloaded bytes and their sha256 are kept too.
 2. **Claim.** Fixed before any read by `freeze.py`: the tagger lists the abstract's claim
@@ -99,7 +99,8 @@ this one path. The claim covers libraries grown this way from random papers, up 
   the rate at which pollution enters).
 
 ```
-python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 40 --controls 20
+# dev check of the scoring: 16 plants, 8 controls (the full 40 and 20 are for the real run)
+python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 16 --controls 8
 OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
 OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants2 --route openrouter --model <id>
 python3 report.py --run dev1 --plants ~/organum-data/reader/plants2

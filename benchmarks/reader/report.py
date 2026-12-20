@@ -65,7 +65,7 @@ def main():
     out += [f"| {s} | {c} |" for s, c in status.most_common()]
     out += ["", f"Compiled: {len(compiled)} of {len(read)} papers read ({len(compiled) / max(1, len(read)):.0%}).",
             f"Has theorem: {len(theorem)} of {len(read)} papers read ({len(theorem) / max(1, len(read)):.0%}).",
-            f"Unfetchable (no open full text by this method; not replaced): {outside}. "
+            f"Unfetchable (no open full text by this method): {outside}. "
             f"Not read for no claim: {sum(r['status'] in ('no claim', 'tagger failed') for r in rows)}.",
             f"Tries of compiled files: {dict(sorted(collections.Counter(r['tries'] for r in compiled).items()))}.",
             f"Cost: ${usd:.2f} imputed at API list prices (${usd / max(1, len(read)):.2f} per paper read).", ""]

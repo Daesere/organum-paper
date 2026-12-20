@@ -9,9 +9,10 @@ can draw other papers: the written file is the draw, and its sha256 goes in ever
 The frame is: works matching the filter above, so those where OpenAlex lists a PDF URL
 (has_pdf_url), with an abstract of at least 150 words. arXiv and PMC copies carry such a URL in
 all but about 1% of cases; those without one are outside the frame, since OpenAlex cannot OR two
-filters. A paper with a short abstract is passed over. The first n others in the sample's order
-are the draw. Each is fetched on the day of the draw (fetch.py; Unpaywall is its fallback); one
-that cannot be fetched is listed under "unfetchable", counted and reported, and not replaced.
+filters. A paper with a short abstract is passed over. Each other is fetched on the day of the
+draw (fetch.py; Unpaywall is its fallback); one that cannot be fetched is listed under
+"unfetchable", counted and reported, and the draw goes on in the same seeded order until n are
+fetched: a uniform draw from the papers this method can fetch.
 """
 import argparse
 import datetime
@@ -69,13 +70,13 @@ def main():
     if a.mailto:
         params["mailto"] = a.mailto
     papers, page, pages, unfetchable = [], 1, [], []
-    while len(papers) + len(unfetchable) < a.n:
+    while len(papers) < a.n:
         url = API + "?" + urllib.parse.urlencode({**params, "page": page})
         raw = urllib.request.urlopen(url, timeout=120).read()
         pages.append({"page": page, "sha256": hashlib.sha256(raw).hexdigest()})
         rows = json.loads(raw)["results"]
         if not rows:
-            sys.exit(f"sample exhausted after {len(papers) + len(unfetchable)} papers; raise the sample size")
+            sys.exit(f"sample exhausted after {len(papers)} papers; raise the sample size")
         for w in rows:
             key = w["id"].rsplit("/", 1)[-1]
             text = abstract(w.get("abstract_inverted_index"))
@@ -89,7 +90,7 @@ def main():
                 unfetchable.append({"id": key, "doi": w.get("doi"), "reason": info["reason"]})
             else:
                 papers.append(paper)
-            if len(papers) + len(unfetchable) == a.n:
+            if len(papers) == a.n:
                 break
         page += 1
     q = {k: v for k, v in params.items() if k != "mailto"}
@@ -99,7 +100,7 @@ def main():
                "unfetchable": unfetchable,
                "papers": papers},
               open(a.out, "w"), indent=1, ensure_ascii=False)
-    print(f"{a.n} drawn, {len(papers)} fetched, {len(unfetchable)} unfetchable (not replaced) -> {a.out}")
+    print(f"{len(papers)} papers fetched, {len(unfetchable)} skipped as unfetchable -> {a.out}")
 
 
 if __name__ == "__main__":
