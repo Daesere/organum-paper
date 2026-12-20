@@ -39,13 +39,32 @@ Needs Python 3.10+, `pip install pypdf anthropic`, [elan](https://github.com/lea
 (Organum's toolchain is fetched on the first build), git, and the `claude` CLI signed in to
 the subscription.
 
+Three steps: a seed run grows the library from a few open sources, then the dev papers
+are read against that library.
+
 ```
 cd benchmarks/reader
+# 1. seed: read the sources in order; each accepted file joins the library
+env -u ANTHROPIC_API_KEY python3 read.py --run seed1 --papers ../seeds.json --route sub --grow
+# 2. dev papers, drawn away from any test list, read against the seed library
 python3 draw.py --seed <dev seed> --n 10 --out ../dev.json
-env -u ANTHROPIC_API_KEY python3 read.py --run dev1 --papers ../dev.json --route sub
+env -u ANTHROPIC_API_KEY python3 read.py --run dev1 --papers ../dev.json --route sub \
+    --add ~/organum-data/reader/seed1/accepted
+# 3. dev judge and report
 env -u ANTHROPIC_API_KEY python3 judge.py --run dev1 --route sub
 python3 report.py --run dev1
 ```
+
+`seeds.json` lists the seed sources (targets item 13: 2–3 named open sources, not chosen
+yet), each as `{"id": "...", "text_path": "<a local text file>", "claims": ["..."]}`.
+Give `"abstract"` instead of `"claims"` to let the tagger list them. For more words from one
+source, list it several times under different ids, each with its own claim. A `--grow` run reads
+one source at a time, in list order. Each accepted file is added to the run's library, so
+the next source sees its words, and is copied to `<run>/accepted/`. Later runs take that
+folder with `--add`, and their library label becomes `<tag>+<hash of the added files>`.
+
+`report.py` gives word reuse: library words a file uses (beyond Core) against the new
+words it defines, and which library words are used most.
 
 Everything goes to `~/organum-data/reader/dev1/`. Each paper's folder holds the text,
 the claims and the one drawn, every reply, Lean's errors per try, the final file and
@@ -53,15 +72,12 @@ the claims and the one drawn, every reply, Lean's errors per try, the final file
 (exit 2) resumes when the same command runs again. A run name is tied to its setup: change
 the model, the prompt or the library and the script asks for a new name.
 
-`--add DIR` adds accepted entry files to the library (for example a seed run's words);
-the library label becomes `<tag>+<hash of the added files>`.
-
 ## Real run (API)
 
 `--route api` with an API key or `ant auth login`. The test papers and the setup are
 locked first: `benchmarks/test.json` (the drawn papers) and `benchmarks/frozen.json`
-(`model`, `tagger_model`, `effort`, `library`, `seed`, and the sha256 of `rules.md` and
-`tagger.md`). Until then `--real` refuses to run, and dev runs refuse any paper in
+(`model`, `tagger_model`, `effort`, `library`, `library_label`, `seed`, and the sha256 of
+`rules.md` and `tagger.md`). Until then `--real` refuses to run, and dev runs refuse any paper in
 `test.json`. The judge refuses real runs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another

@@ -41,8 +41,15 @@ def main():
         words = [r.get("kinds", {}).get("word", 0) for r in compiled]
         reused = [len(r.get("reused_words", [])) for r in compiled]
         recs = [r.get("kinds", {}).get("record", 0) for r in compiled]
+        using = sum(1 for x in reused if x)
         out += [f"Per compiled file: {sum(recs) / len(compiled):.1f} records, {sum(words) / len(compiled):.1f} new words, "
-                f"{sum(reused) / len(compiled):.1f} library words used.", ""]
+                f"{sum(reused) / len(compiled):.1f} library words used (beyond Core).",
+                f"Word reuse: {sum(reused)} library words used against {sum(words)} new words "
+                f"({sum(reused) / max(1, sum(reused) + sum(words)):.0%} reused); {using} of {len(compiled)} files "
+                f"use at least one library word.", ""]
+        top = collections.Counter(w for r in compiled for w in r.get("reused_words", []))
+        if top:
+            out += ["Most used library words: " + ", ".join(f"`{w}` ({c})" for w, c in top.most_common(15)) + ".", ""]
     judged = [r for r in compiled if r["judge"] and r["judge"]["verdict"]]
     if judged:
         thm = sum(bool(r["judge"]["verdict"]["theorem"]["faithful"]) for r in judged)

@@ -1,7 +1,7 @@
 """The reader: one paper -> one Organum contribution file, Organum/<Id>.lean.
 
   python3 read.py --run NAME --papers ../dev.json --route sub|api [--model claude-opus-5-5]
-                  [--library v0.2.0] [--add DIR] [--jobs 4] [--tries 3] [--real]
+                  [--library v0.2.0] [--add DIR] [--grow] [--jobs 4] [--tries 3] [--real]
 
 For each paper: fetch its text (arXiv LaTeX source, else PDF text), list the abstract's claims
 (tagger.md) and draw one by seed, ask the model for the file (rules.md), then build it against
@@ -117,7 +117,7 @@ def fetch(paper):
 # ---------------------------------------------------------------- library
 
 def library(data, tag, add):
-    """Organum at `tag` (plus the files in `add`), built. Returns (dir, label, text for the prompt, names)."""
+    """Organum at `tag`, plus the files in `add`, cloned once into the run's folder and built."""
     lib = data / "library"
     if not lib.exists():
         rc, out = run(["git", "clone", "--quiet", "--depth", "1", "--branch", tag, ORGANUM, str(lib)], data)
@@ -125,20 +125,36 @@ def library(data, tag, add):
             sys.exit(f"cannot clone Organum {tag}: {out}")
         for f in sorted(Path(add).glob("*.lean")) if add else []:
             shutil.copy(f, lib / "Organum" / f.name)
-    files = sorted((lib / "Organum").glob("*.lean"))
-    label = tag
-    extra = [f for f in files if f.name != "Core.lean" and add and (Path(add) / f.name).exists()]
-    if extra:
-        label += "+" + sha(b"".join(f.read_bytes() for f in extra))[:12]
     rc, out = run(["lake", "build"], lib)
     if rc:
         sys.exit(f"the library does not build:\n{out[-3000:]}")
+    return lib
+
+
+def describe(lib, tag):
+    """(label, text for the prompt, names declared beyond Core). The label is the tag, plus a
+    hash of every file beyond Core when there are any."""
+    files = sorted((lib / "Organum").glob("*.lean"))
+    extra = [f for f in files if f.name != "Core.lean"]
+    label = tag + ("+" + sha(b"".join(f.read_bytes() for f in extra))[:12] if extra else "")
     text = "\n\n".join(f"### Organum/{f.name}\n```lean\n{f.read_text()}\n```" for f in files)
-    names = set()
-    for e in entries(lib, ["Organum." + f.stem for f in files]):
-        if "name" in e:
-            names.add(e["name"].rsplit(".", 1)[-1])
-    return lib, label, text, names
+    names = {e["name"].rsplit(".", 1)[-1] for e in entries(lib, ["Organum." + f.stem for f in extra]) if "name" in e} \
+        if extra else set()
+    return label, text, names
+
+
+def grow(cfg, lib, key, final):
+    """--grow: an accepted file joins the library, so the next paper reads its words."""
+    with LOCK:
+        (lib / "Organum" / f"{key}.lean").write_text(final)
+        rc, out = run(["lake", "build"], lib)
+        if rc:      # cannot happen after build() passed; stop rather than read on a broken library
+            raise RuntimeError(f"library does not build after adding {key}: {out[-2000:]}")
+        (cfg["data"] / "accepted").mkdir(exist_ok=True)
+        (cfg["data"] / "accepted" / f"{key}.lean").write_text(final)
+        label, text, names = describe(lib, cfg["library"])
+        cfg["reader_prompt"] = f"{cfg['rules']}\n## The library (Organum {label})\n\n{text}\n"
+        cfg["library_names"] = names
 
 
 def entries(lib, modules):
@@ -286,6 +302,8 @@ class Paper:
                     (self.dir / f"{self.key}.lean").write_text(final)
                     words = set(re.findall(r"[A-Za-z_][\w.']*", final))
                     reused = sorted(n for n in cfg["library_names"] if n in words and not n.endswith("_intake"))
+                    if cfg["grow"]:
+                        grow(cfg, self.lib, self.key, final)
                     return self.done(status=meta.get("claim", "proved"), claim=claim, tries=k, meta=meta,
                                      reused_words=reused, **facts)
             (self.dir / f"errors{k}.txt").write_text(errors)
@@ -325,10 +343,13 @@ def main():
     ap.add_argument("--tagger-model", default="claude-sonnet-5-5")
     ap.add_argument("--effort", default="high")
     ap.add_argument("--library", default="v0.2.0", help="Organum tag")
-    ap.add_argument("--add", help="folder of accepted entry files added to the library")
+    ap.add_argument("--add", help="folder of accepted entry files added to the library (e.g. a seed run's accepted/)")
     ap.add_argument("--seed", type=int, default=0, help="seed of the claim draw")
     ap.add_argument("--tries", type=int, default=3)
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--grow", action="store_true",
+                    help="seed run: read in list order, one at a time; each accepted file joins the library "
+                         "and is copied to <run>/accepted/ (pass that folder as --add to later runs)")
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
     ap.add_argument("--real", action="store_true", help="the pre-registered run")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
@@ -342,7 +363,7 @@ def main():
     data.mkdir(parents=True, exist_ok=True)
     reader_prompt, tagger_prompt = (HERE / "rules.md").read_text(), (HERE / "tagger.md").read_text()
     setup = {"model": a.model, "tagger_model": a.tagger_model, "effort": a.effort, "library": a.library,
-             "add": a.add, "seed": a.seed, "tries": a.tries, "real": a.real,
+             "add": a.add, "grow": a.grow, "seed": a.seed, "tries": a.tries, "real": a.real,
              "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode())}
     cf = data / "config.json"
     if cf.exists():
@@ -354,17 +375,23 @@ def main():
     else:
         entered = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         cf.write_text(json.dumps({**setup, "entered": entered, "papers": a.papers}, indent=1))
-    lib, label, lib_text, names = library(data, a.library, a.add)
+    if a.grow and a.real:
+        sys.exit("--grow is for seed runs, not the pre-registered run")
+    lib = library(data, a.library, a.add)
+    label, lib_text, names = describe(lib, a.library)
+    if a.real and json.load(open(BENCH / "frozen.json")).get("library_label") != label:
+        sys.exit(f"--real: the library is {label}, not frozen.json's library_label")
     route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@{label}"
     cfg = {"data": data, "llm": llm.LLM(a.route, effort=a.effort), "model": a.model, "tagger_model": a.tagger_model,
            "reader_prompt": f"{reader_prompt}\n## The library (Organum {label})\n\n{lib_text}\n",
            "tagger_prompt": tagger_prompt, "seed": a.seed, "tries": a.tries, "entered": entered,
-           "route_id": route_id, "library_names": names}
+           "route_id": route_id, "library_names": names, "rules": reader_prompt, "library": a.library,
+           "grow": a.grow}
 
     todo = [p for p in papers if not (data / "papers" / key_of(p) / "result.json").exists()]
     print(f"run {a.run}: {len(papers) - len(todo)} done, {len(todo)} to read; route {a.route}; {route_id}", flush=True)
     stopped = False
-    with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+    with concurrent.futures.ThreadPoolExecutor(1 if a.grow else a.jobs) as ex:
         futs = {ex.submit(Paper(cfg, p, lib).go): p["id"] for p in todo}
         for f in concurrent.futures.as_completed(futs):
             try:
