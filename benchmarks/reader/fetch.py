@@ -4,9 +4,15 @@ bytes, the code commit and the pypdf version, all recorded in the run's manifest
 1. A paper with an arXiv id: its e-print, https://arxiv.org/e-print/<id>. If that is LaTeX
    source (a gzip or tar archive, or one .tex file), the text is every .tex file, the one with
    \\documentclass first, the rest by path. If it is a PDF, the text is pypdf's, page by page.
-2. Otherwise, each of OpenAlex's pdf_url values in order; the first PDF whose text has more
-   than 500 words is used.
-3. Otherwise the paper has no retrievable text; it is counted, not read.
+2. Otherwise, each of the draw's OpenAlex pdf_url values in order; the first PDF whose text
+   has more than 500 words is used.
+3. Otherwise OpenAlex's record of the work as it is now: the pdf_url of best_oa_location, then
+   of each open-access location, in the order given.
+4. Otherwise Unpaywall's record of the DOI: url_for_pdf of best_oa_location, then of each of
+   oa_locations. Unpaywall asks for a contact address: env UNPAYWALL_EMAIL, never written down.
+5. Otherwise there is no open full text by this method: the paper is outside the frame, and
+   counted as such. Only PDF links that these services give are fetched; no landing page is
+   scraped and no paywall is worked around.
 
 The arXiv id carries no version, so a paper revised after the draw would give other bytes:
 every fetch records the URL, the date and the sha256 of the bytes, and keeps the bytes.
@@ -15,9 +21,13 @@ import datetime
 import gzip
 import hashlib
 import io
+import json
+import os
+import re
 import tarfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 
 MIN_PDF_WORDS = 500
@@ -82,15 +92,56 @@ def to_text(raw, pages=None):
     return raw.decode("utf-8"), "text"
 
 
+def openalex_urls(paper):
+    w = json.loads(get(f"https://api.openalex.org/works/{paper['id']}?select=best_oa_location,locations"))
+    locs = [w.get("best_oa_location")] + [l for l in w.get("locations") or [] if l.get("is_oa")]
+    return [l["pdf_url"] for l in locs if l and l.get("pdf_url")]
+
+
+def unpaywall_urls(paper):
+    email = os.environ.get("UNPAYWALL_EMAIL")
+    if not email:
+        raise RuntimeError("not tried: UNPAYWALL_EMAIL is not set")
+    doi = re.sub(r"^https?://(dx\.)?doi\.org/", "", paper["doi"])
+    try:
+        w = json.loads(get(f"https://api.unpaywall.org/v2/{urllib.parse.quote(doi)}?" +
+                           urllib.parse.urlencode({"email": email})))
+    except RuntimeError as e:                       # the error quotes the URL, which holds the address
+        raise RuntimeError(str(e).replace(urllib.parse.quote_plus(email), "<email>").replace(email, "<email>")) from None
+    locs = [w.get("best_oa_location")] + (w.get("oa_locations") or [])
+    return [l["url_for_pdf"] for l in locs if l and l.get("url_for_pdf")]
+
+
+def sources(paper, tried):
+    """(method, url) in the fixed order, each URL once; the services are asked only when reached."""
+    seen = set()
+
+    def new(method, urls):
+        for u in urls:
+            if u not in seen:
+                seen.add(u)
+                yield method, u
+
+    if paper.get("arxiv"):
+        yield from new("arxiv", [f"https://arxiv.org/e-print/{paper['arxiv']}"])
+    yield from new("draw", paper.get("pdf_urls", []))
+    for method, ask, key in (("openalex", openalex_urls, "id"), ("unpaywall", unpaywall_urls, "doi")):
+        if not paper.get(key):
+            continue
+        try:
+            yield from new(method, ask(paper))
+        except Exception as e:      # noqa: BLE001
+            tried.append(f"{method}: {e}")
+
+
 def fetch_paper(paper, lake):
-    """(text, info). info records the URL, date, tier and the bytes' sha256; the bytes go to
+    """(text, info). info records the URL, method, date, tier and the bytes' sha256; the bytes go to
     lake/<sha256>. text is None when nothing could be fetched (info["reason"] says why)."""
     tried = []
-    urls = ([f"https://arxiv.org/e-print/{paper['arxiv']}"] if paper.get("arxiv") else []) + list(paper.get("pdf_urls", []))
-    for i, url in enumerate(urls):
+    for method, url in sources(paper, tried):
         try:
             raw = get(url)
-            arxiv = i == 0 and paper.get("arxiv")
+            arxiv = method == "arxiv"
             if not arxiv and raw[:4] != b"%PDF":
                 tried.append(f"{url}: not a PDF")
                 continue
@@ -99,8 +150,8 @@ def fetch_paper(paper, lake):
                 tried.append(f"{url}: {tier}, {len(text.split())} words")
                 continue
             (lake / sha(raw)).write_bytes(raw)
-            return text, {"url": url, "fetched": datetime.date.today().isoformat(), "tier": tier,
+            return text, {"url": url, "method": method, "fetched": datetime.date.today().isoformat(), "tier": tier,
                           "raw_sha256": sha(raw), "tried": tried}
         except Exception as e:      # noqa: BLE001
             tried.append(f"{url}: {e}")
-    return None, {"reason": "; ".join(tried) or "no arXiv id and no PDF URL", "tried": tried}
+    return None, {"reason": "; ".join(tried) or "no arXiv id and no open PDF URL", "tried": tried}

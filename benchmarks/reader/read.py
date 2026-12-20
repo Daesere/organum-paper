@@ -19,6 +19,7 @@ import concurrent.futures
 import datetime
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
@@ -223,7 +224,7 @@ class Paper:
                 text, info = fetch.fetch_paper(self.p, cfg["data"] / "lake")
             (self.dir / "source.json").write_text(json.dumps(info, indent=1))
             if text is None:
-                return self.done(status="unretrievable", reason=info["reason"])
+                return self.done(status="outside frame", reason=info["reason"])
             tf.write_text(text)
         text = tf.read_text()
         digest = sha(text.encode())
@@ -413,7 +414,7 @@ def main():
              "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
              "papers_sha256": sha(Path(a.papers).read_bytes()),
              "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real}
-    env = {**environment(lib, client.version), "papers_file": str(Path(a.papers).resolve())}
+    env = {**environment(lib, client.version), "papers_file": os.path.relpath(Path(a.papers).resolve(), data.resolve())}
     if a.real:
         frozen_guard(setup, env)
     mf = data / "manifest.json"
@@ -427,6 +428,7 @@ def main():
         manifest = {"setup": setup, "entered": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
                     "sessions": []}
     manifest["sessions"].append(env)
+    manifest["outside_frame_at_draw"] = len(json.load(open(a.papers)).get("outside_frame", []))
     mf.write_text(json.dumps(manifest, indent=1))
     entered = manifest["entered"]
     route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@"     # + the library label at each read
