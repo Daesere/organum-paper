@@ -25,6 +25,15 @@ Brier: Organum base rate 0.236, registry regression 0.217 (difference +0.019, 95
 -0.003 to +0.041, permutation p = 0.10); constant 0.5 = 0.25. Conformal 90% sets: coverage 0.92,
 69% of sets hold both labels. Stated-confidence calls not run: the CLI is not signed in here.
 
+## Stated arm, first prompt (Thoma's machine, 30 calls, $2.58, all parsed)
+Brier on the 30: stated 0.060, Organum 0.184, registry 0.232. The replies name the trials and
+recall their published results (e.g. "I recall that LIBERTY-BP met its primary endpoint"). The
+dev window is before the cut-off, but so are the trials of the test window in practice: 178 of
+the 185 finished before 2026 (primary completion), so their results were often public before the
+model's cut-off. Change (pending Thoma): the record is anonymised by fixed rules
+(`arms.registration`) and the model says whether it recognises the trial; scores are reported
+split by that flag. Drug and condition still identify some trials.
+
 ## Disclosure
 While counting the pool, the overall share of test-window trials whose CI excluded the null was
 printed once (about 0.52, before the 95% rule). No arm has been scored on test trials.

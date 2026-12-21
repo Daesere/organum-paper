@@ -8,7 +8,7 @@
 
 Earlier = results first posted before CUTOFF; test = on or after it. A row is one trial (extract.py).
 """
-import gzip, json, math, sys
+import gzip, json, math, re, sys
 from fractions import Fraction
 from pathlib import Path
 
@@ -60,15 +60,28 @@ def arm_reg(rows, cutoff, out):
 
 
 def registration(study):
-    """The registration record only: the protocol section, without the dates and status after start
-    (they can hint at the result), and nothing from the results section."""
-    ps = json.loads(json.dumps(study["protocolSection"]))
-    st = ps.get("statusModule", {})
-    for k in list(st):
-        if k not in ("startDateStruct", "studyFirstSubmitDate", "studyFirstPostDateStruct"):
-            st.pop(k)
-    ps.pop("referencesModule", None)   # may cite the results paper
-    return ps
+    """The registration record the stated arm sees, anonymised by fixed rules: kept are the
+    conditions, design, arms and interventions, eligibility, planned outcomes, the brief summary,
+    the start year and the lead sponsor's class. Dropped are ids, titles, acronym, sponsor and
+    collaborator names, people, sites, oversight, references, the detailed description and every
+    date but the start year; any id, acronym or sponsor name left in the kept text is replaced by
+    [removed]. Post-start status (which can hint at the result) is never included."""
+    ps = study["protocolSection"]
+    idm = ps.get("identificationModule", {})
+    sc = ps.get("sponsorCollaboratorsModule", {})
+    names = [idm.get("nctId"), idm.get("acronym"), (idm.get("orgStudyIdInfo") or {}).get("id"),
+             (sc.get("leadSponsor") or {}).get("name")] + [c.get("name") for c in sc.get("collaborators") or []] \
+        + [x.get("id") for x in idm.get("secondaryIdInfos") or []]
+    names = sorted({n for n in names if n and len(n) >= 3}, key=len, reverse=True)
+    rec = {k: ps[k] for k in ("conditionsModule", "designModule", "armsInterventionsModule",
+                              "eligibilityModule", "outcomesModule") if k in ps}
+    rec["briefSummary"] = (ps.get("descriptionModule") or {}).get("briefSummary", "")
+    rec["startYear"] = ((ps.get("statusModule") or {}).get("startDateStruct") or {}).get("date", "")[:4]
+    rec["leadSponsorClass"] = (sc.get("leadSponsor") or {}).get("class")
+    text = json.dumps(rec)
+    for n in names:
+        text = re.sub(re.escape(json.dumps(n)[1:-1]), "[removed]", text, flags=re.I)
+    return json.loads(text)
 
 
 def arm_regs(rows, snap, out):
@@ -111,7 +124,11 @@ def arm_stated(rows, cutoff, regs, out_dir, only=None):
             ok = 0 <= p <= 1
         except (ValueError, KeyError, TypeError):
             ok = False
-        preds[n] = {"p": p if ok else None, "usd": r["usd"]}
+        try:
+            rec = llm.parse_json(r["text"]).get("recognised")
+        except (ValueError, KeyError, TypeError, AttributeError):
+            rec = None
+        preds[n] = {"p": p if ok else None, "recognised": rec if isinstance(rec, bool) else None, "usd": r["usd"]}
         print(n, preds[n]["p"], file=sys.stderr)
     (out / "stated.json").write_text(json.dumps(preds, indent=1))
     print(json.dumps({"trials": len(preds), "no answer": sum(v["p"] is None for v in preds.values()),

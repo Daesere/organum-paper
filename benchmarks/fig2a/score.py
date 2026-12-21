@@ -4,7 +4,8 @@
 
 Brier per arm over the test trials; for Organum against each baseline, the paired mean difference
 with a sign-flip permutation p-value (two-sided, 10,000 seeded flips) and a 95% paired bootstrap
-interval. A stated probability with no answer counts as 0.5 and is counted. Reliability in 5
+interval. A stated probability with no answer counts as 0.5 and is counted.
+Secondary: Brier per arm split by whether the model says it recognises the trial. Reliability in 5
 equal-mass bins per arm. Conformal (Organum arm): nonconformity 1 - p(y); calibration trials are
 those posted in [CAL_FROM, CUTOFF), scored with base rates from trials posted before CAL_FROM;
 the set for a test trial is every label whose score is within the ceil(0.9 (n+1))-th smallest
@@ -72,6 +73,12 @@ def main(rows, cutoff, cal_from, base, reg, stated, out):
         res["arms"][a] = {"brier": sum(B[a]) / len(T), "reliability": bins(P[a], ys)}
     for a in ("registry", "stated"):
         res["organum_minus_" + a] = paired([x - y for x, y in zip(B["organum"], B[a])])
+    rec = [arms["stated"][t["nct"]].get("recognised") for t in T]
+    res["by_recognised"] = {}
+    for key, val in (("recognised", True), ("not_recognised", False), ("no_flag", None)):
+        idx = [i for i, r in enumerate(rec) if r is val]
+        if idx:
+            res["by_recognised"][key] = {"n": len(idx), **{a: sum(B[a][i] for i in idx) / len(idx) for a in B}}
     res["conformal_organum"] = conformal(rows, cutoff, cal_from, T, arms["organum"])
     Path(out).write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
