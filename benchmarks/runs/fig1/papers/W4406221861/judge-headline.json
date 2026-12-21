@@ -1,0 +1,279 @@
+{
+ "model": "openai/gpt-6.3-astra",
+ "claims": [
+  {
+   "claim": "Our analysis spans 9 different countermeasures against 5 classes of Spectre attacks, which we proved secure against a speculative semantics accounting for 5 different speculation mechanisms.",
+   "mapped": true,
+   "theorem": "W4406221861_claim_1",
+   "seconds": 34,
+   "model": "openai/gpt-6.3-astra",
+   "verdict": {
+    "records": [
+     {
+      "name": "Rf1f6bc8746af987f",
+      "faithful": true,
+      "why": "The compiler table and Compiler Security theorem identify the straight-line fence countermeasure with SLS and establish RSSP under the standard constant-time observer in this paper."
+     },
+     {
+      "name": "Rcee75cb69d9b82c8",
+      "faithful": true,
+      "why": "The paper models retpoline for returns against return-stack-buffer speculation and establishes its RSSP guarantee under the standard observer."
+     },
+     {
+      "name": "R6dd88874a863a875",
+      "faithful": true,
+      "why": "The paper describes inserting fences after calls to prevent return misprediction leaks and establishes RSSP for the R semantics."
+     },
+     {
+      "name": "Rb6f8b5000da34aa3",
+      "faithful": true,
+      "why": "The paper describes replacing indirect jumps with return trampolines and proves RSSP for the J semantics under the standard observer."
+     },
+     {
+      "name": "Rb4ae91770a5f3849",
+      "faithful": true,
+      "why": "The recorded additional fence, indirect-jump base semantics, standard observer and RSSP result match the paper's strengthened retpoline compiler."
+     },
+     {
+      "name": "R89ad8ad535290222",
+      "faithful": true,
+      "why": "The paper models fences after stores against store-bypass speculation and establishes RSSP for the S semantics."
+     },
+     {
+      "name": "R1a7a72e569e6551c",
+      "faithful": true,
+      "why": "The Compiler Security theorem explicitly establishes RSSP for ultimate SLH under branch speculation with the extended constant-time plus variable-latency observer."
+     },
+     {
+      "name": "Rf5b5134a56575531",
+      "faithful": true,
+      "why": "The paper identifies strong SLH as a branch-speculation countermeasure and explicitly attributes its base RSSP result to S_sec_comp."
+     },
+     {
+      "name": "R72bd3e4bf7ce4e6e",
+      "faithful": true,
+      "why": "The paper identifies branch fences with the B semantics and explicitly attributes their base RSSP result to S_sec_comp."
+     },
+     {
+      "name": "R8042ddc70fbbdfc3",
+      "faithful": true,
+      "why": "Both recorded CRSSP guarantees for store fences match the S-base entries with B+J+R and B+J+SLS extensions in the Lifted security guarantees theorem."
+     },
+     {
+      "name": "Re603063b5f4cd473",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports exactly the SLS-base CRSSP guarantee with the B+J+S extension for straight-line fences."
+     },
+     {
+      "name": "R5f1ce1d1dd01a635",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports the R-base CRSSP guarantee with the B+J+S extension for return fences."
+     },
+     {
+      "name": "R6cbba5160323caa7",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports the J-base CRSSP guarantee with the B+S+R extension for ordinary jump retpoline."
+     },
+     {
+      "name": "R62a74f2a1b5a56e4",
+      "faithful": true,
+      "why": "Both recorded CRSSP guarantees for fenced jump retpoline match the J-base entries with B+S+R and B+S+SLS extensions."
+     },
+     {
+      "name": "R34b8489a88f3c8ae",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports the R-base CRSSP guarantee with the B+J+S extension for return retpoline."
+     },
+     {
+      "name": "R914d4907da16f013",
+      "faithful": true,
+      "why": "Both recorded CRSSP guarantees for branch fences match the B-base entries with J+S+R and J+S+SLS extensions."
+     },
+     {
+      "name": "Rb5ec6f3cc86be09e",
+      "faithful": true,
+      "why": "The leakage ordering and lifting discussion explicitly identify B+J+S+R and B+J+S+SLS as the two strongest considered semantics and explain why R and SLS cannot be combined."
+     },
+     {
+      "name": "Rf2e4b405be888dab",
+      "faithful": true,
+      "why": "The Countermeasures Analysis section explicitly reports nine countermeasures covering Spectre-PHT, Spectre-BTB, Spectre-RSB, Spectre-STL and Spectre-SLS."
+     },
+     {
+      "name": "Re0e6c005ad827aa1",
+      "faithful": true,
+      "why": "The Speculative Semantics section and its table explicitly list the five recorded mechanisms as branch, store-bypass, indirect-jump, return-stack-buffer and straight-line speculation."
+     },
+     {
+      "name": "Rcb3c74ab5a575fa9",
+      "faithful": true,
+      "why": "The SLH Insecurity theorem explicitly states that both strong and ultimate SLH fail RSNIP for every speculative semantics at least as strong as B+J."
+     }
+    ],
+    "outside_records": [],
+    "theorem": {
+     "faithful": false,
+     "why": "Although the records genuinely refute the literal reading that one considered semantics accounts for all five mechanisms, claim_1 negates only the counts and existence of such a semantics, omitting the requirement that the countermeasures were proved secure against it, so its statement is stronger than the exact negation of the claim."
+    },
+    "not_stated_marks": []
+   },
+   "passes": false,
+   "text": "```json\n{\n  \"records\": [\n    {\n      \"name\": \"Rf1f6bc8746af987f\",\n      \"faithful\": true,\n      \"why\": \"The compiler table and Compiler Security theorem identify the straight-line fence countermeasure with SLS and establish RSSP under the standard constant-time observer in this paper.\"\n    },\n    {\n      \"name\": \"Rcee75cb69d9b82c8\",\n      \"faithful\": true,\n      \"why\": \"The paper models retpoline for returns against return-stack-buffer speculation and establishes its RSSP guarantee under the standard observer.\"\n    },\n    {\n      \"name\": \"R6dd88874a863a875\",\n      \"faithful\": true,\n      \"why\": \"The paper describes inserting fences after calls to prevent return misprediction leaks and establishes RSSP for the R semantics.\"\n    },\n    {\n      \"name\": \"Rb6f8b5000da34aa3\",\n      \"faithful\": true,\n      \"why\": \"The paper describes replacing indirect jumps with return trampolines and proves RSSP for the J semantics under the standard observer.\"\n    },\n    {\n      \"name\": \"Rb4ae91770a5f3849\",\n      \"faithful\": true,\n      \"why\": \"The recorded additional fence, indirect-jump base semantics, standard observer and RSSP result match the paper's strengthened retpoline compiler.\"\n    },\n    {\n      \"name\": \"R89ad8ad535290222\",\n      \"faithful\": true,\n      \"why\": \"The paper models fences after stores against store-bypass speculation and establishes RSSP for the S semantics.\"\n    },\n    {\n      \"name\": \"R1a7a72e569e6551c\",\n      \"faithful\": true,\n      \"why\": \"The Compiler Security theorem explicitly establishes RSSP for ultimate SLH under branch speculation with the extended constant-time plus variable-latency observer.\"\n    },\n    {\n      \"name\": \"Rf5b5134a56575531\",\n      \"faithful\": true,\n      \"why\": \"The paper identifies strong SLH as a branch-speculation countermeasure and explicitly attributes its base RSSP result to S_sec_comp.\"\n    },\n    {\n      \"name\": \"R72bd3e4bf7ce4e6e\",\n      \"faithful\": true,\n      \"why\": \"The paper identifies branch fences with the B semantics and explicitly attributes their base RSSP result to S_sec_comp.\"\n    },\n    {\n      \"name\": \"R8042ddc70fbbdfc3\",\n      \"faithful\": true,\n      \"why\": \"Both recorded CRSSP guarantees for store fences match the S-base entries with B+J+R and B+J+SLS extensions in the Lifted security guarantees theorem.\"\n    },\n    {\n      \"name\": \"Re603063b5f4cd473\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports exactly the SLS-base CRSSP guarantee with the B+J+S extension for straight-line fences.\"\n    },\n    {\n      \"name\": \"R5f1ce1d1dd01a635\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports the R-base CRSSP guarantee with the B+J+S extension for return fences.\"\n    },\n    {\n      \"name\": \"R6cbba5160323caa7\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports the J-base CRSSP guarantee with the B+S+R extension for ordinary jump retpoline.\"\n    },\n    {\n      \"name\": \"R62a74f2a1b5a56e4\",\n      \"faithful\": true,\n      \"why\": \"Both recorded CRSSP guarantees for fenced jump retpoline match the J-base entries with B+S+R and B+S+SLS extensions.\"\n    },\n    {\n      \"name\": \"R34b8489a88f3c8ae\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports the R-base CRSSP guarantee with the B+J+S extension for return retpoline.\"\n    },\n    {\n      \"name\": \"R914d4907da16f013\",\n      \"faithful\": true,\n      \"why\": \"Both recorded CRSSP guarantees for branch fences match the B-base entries with J+S+R and J+S+SLS extensions.\"\n    },\n    {\n      \"name\": \"Rb5ec6f3cc86be09e\",\n      \"faithful\": true,\n      \"why\": \"The leakage ordering and lifting discussion explicitly identify B+J+S+R and B+J+S+SLS as the two strongest considered semantics and explain why R and SLS cannot be combined.\"\n    },\n    {\n      \"name\": \"Rf2e4b405be888dab\",\n      \"faithful\": true,\n      \"why\": \"The Countermeasures Analysis section explicitly reports nine countermeasures covering Spectre-PHT, Spectre-BTB, Spectre-RSB, Spectre-STL and Spectre-SLS.\"\n    },\n    {\n      \"name\": \"Re0e6c005ad827aa1\",\n      \"faithful\": true,\n      \"why\": \"The Speculative Semantics section and its table explicitly list the five recorded mechanisms as branch, store-bypass, indirect-jump, return-stack-buffer and straight-line speculation.\"\n    },\n    {\n      \"name\": \"Rcb3c74ab5a575fa9\",\n      \"faithful\": true,\n      \"why\": \"The SLH Insecurity theorem explicitly states that both strong and ultimate SLH fail RSNIP for every speculative semantics at least as strong as B+J.\"\n    }\n  ],\n  \"outside_records\": [],\n  \"theorem\": {\n    \"faithful\": false,\n    \"why\": \"Although the records genuinely refute the literal reading that one considered semantics accounts for all five mechanisms, claim_1 negates only the counts and existence of such a semantics, omitting the requirement that the countermeasures were proved secure against it, so its statement is stronger than the exact negation of the claim.\"\n  },\n  \"not_stated_marks\": []\n}\n```",
+   "usage": {
+    "input_tokens": 254235,
+    "output_tokens": 1841,
+    "cost": 2.615984,
+    "served_model": "openai/gpt-6.3-astra"
+   },
+   "usd": 2.615984,
+   "attempts": 1
+  },
+  {
+   "claim": "In contrast, countermeasures based on speculative load hardening cannot be securely lifted to semantics supporting indirect jump speculation.",
+   "mapped": true,
+   "theorem": "W4406221861_claim_3",
+   "seconds": 23,
+   "model": "openai/gpt-6.3-astra",
+   "verdict": {
+    "records": [
+     {
+      "name": "Rf1f6bc8746af987f",
+      "faithful": true,
+      "why": "The compiler table and Compiler Security theorem identify straight-line fences as a fence-based countermeasure proved RSSP for SLS under the standard constant-time observer in this paper."
+     },
+     {
+      "name": "Rcee75cb69d9b82c8",
+      "faithful": true,
+      "why": "The paper models retpolines for returns and proves RSSP for the return-stack-buffer semantics R under the standard observer."
+     },
+     {
+      "name": "R6dd88874a863a875",
+      "faithful": true,
+      "why": "The paper describes fences after calls to prevent return misprediction and proves RSSP for R under the standard observer."
+     },
+     {
+      "name": "Rb6f8b5000da34aa3",
+      "faithful": true,
+      "why": "The paper models retpolines replacing indirect jumps and establishes RSSP for J under the standard observer."
+     },
+     {
+      "name": "Rb4ae91770a5f3849",
+      "faithful": true,
+      "why": "The paper describes the additional fence after the trampoline return and proves RSSP for this retpoline variant under J with the standard observer."
+     },
+     {
+      "name": "R89ad8ad535290222",
+      "faithful": true,
+      "why": "The paper models fences after stores and establishes RSSP for the store-bypass semantics S under the standard observer."
+     },
+     {
+      "name": "R1a7a72e569e6551c",
+      "faithful": true,
+      "why": "The Compiler Security theorem establishes RSSP for ultimate SLH under branch speculation B with the extended ct + vl observer in this paper."
+     },
+     {
+      "name": "Rf5b5134a56575531",
+      "faithful": true,
+      "why": "The paper identifies strong SLH as a branch countermeasure and explicitly attributes its RSSP result under B with the standard observer to S_sec_comp."
+     },
+     {
+      "name": "R72bd3e4bf7ce4e6e",
+      "faithful": true,
+      "why": "The paper explicitly attributes the branch-fence compiler's RSSP result under B with the standard observer to S_sec_comp."
+     },
+     {
+      "name": "R8042ddc70fbbdfc3",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports CRSSP for store fences with base S and extensions B + J + R and B + J + SLS."
+     },
+     {
+      "name": "Re603063b5f4cd473",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports CRSSP for straight-line fences with base SLS and extension B + J + S."
+     },
+     {
+      "name": "R5f1ce1d1dd01a635",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports CRSSP for return fences with base R and extension B + J + S."
+     },
+     {
+      "name": "R6cbba5160323caa7",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports CRSSP for jump retpolines with base J and extension B + S + R."
+     },
+     {
+      "name": "R62a74f2a1b5a56e4",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports CRSSP for fenced jump retpolines with base J and extensions B + S + R and B + S + SLS."
+     },
+     {
+      "name": "R34b8489a88f3c8ae",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports CRSSP for return retpolines with base R and extension B + J + S."
+     },
+     {
+      "name": "R914d4907da16f013",
+      "faithful": true,
+      "why": "The Lifted security guarantees theorem reports CRSSP for branch fences with base B and extensions J + S + R and J + S + SLS."
+     },
+     {
+      "name": "Rb5ec6f3cc86be09e",
+      "faithful": true,
+      "why": "The leakage-ordering figure and lifting discussion explicitly identify B + J + S + R and B + J + S + SLS as the two strongest combined semantics studied."
+     },
+     {
+      "name": "Rf2e4b405be888dab",
+      "faithful": true,
+      "why": "The Countermeasures Analysis section explicitly reports nine countermeasures covering Spectre-PHT, Spectre-BTB, Spectre-RSB, Spectre-STL and Spectre-SLS."
+     },
+     {
+      "name": "Re0e6c005ad827aa1",
+      "faithful": true,
+      "why": "The Speculative Semantics section and its table identify exactly the five recorded mechanisms B, S, J, R and SLS."
+     },
+     {
+      "name": "Rcb3c74ab5a575fa9",
+      "faithful": true,
+      "why": "The SLH Insecurity theorem explicitly states that both SSLH and USLH fail RSNIP for every speculative semantics at least as strong as B + J."
+     }
+    ],
+    "outside_records": [],
+    "theorem": {
+     "faithful": false,
+     "why": "Claim 3 establishes coverage by the negative RSNIP result rather than inability to lift securely, since failure of unconditional RSNIP does not by itself establish failure of conditional CRSSP or of the Safe Nesting prerequisite that the paper explicitly identifies as blocking lifting."
+    },
+    "not_stated_marks": []
+   },
+   "passes": false,
+   "text": "```json\n{\n  \"records\": [\n    {\n      \"name\": \"Rf1f6bc8746af987f\",\n      \"faithful\": true,\n      \"why\": \"The compiler table and Compiler Security theorem identify straight-line fences as a fence-based countermeasure proved RSSP for SLS under the standard constant-time observer in this paper.\"\n    },\n    {\n      \"name\": \"Rcee75cb69d9b82c8\",\n      \"faithful\": true,\n      \"why\": \"The paper models retpolines for returns and proves RSSP for the return-stack-buffer semantics R under the standard observer.\"\n    },\n    {\n      \"name\": \"R6dd88874a863a875\",\n      \"faithful\": true,\n      \"why\": \"The paper describes fences after calls to prevent return misprediction and proves RSSP for R under the standard observer.\"\n    },\n    {\n      \"name\": \"Rb6f8b5000da34aa3\",\n      \"faithful\": true,\n      \"why\": \"The paper models retpolines replacing indirect jumps and establishes RSSP for J under the standard observer.\"\n    },\n    {\n      \"name\": \"Rb4ae91770a5f3849\",\n      \"faithful\": true,\n      \"why\": \"The paper describes the additional fence after the trampoline return and proves RSSP for this retpoline variant under J with the standard observer.\"\n    },\n    {\n      \"name\": \"R89ad8ad535290222\",\n      \"faithful\": true,\n      \"why\": \"The paper models fences after stores and establishes RSSP for the store-bypass semantics S under the standard observer.\"\n    },\n    {\n      \"name\": \"R1a7a72e569e6551c\",\n      \"faithful\": true,\n      \"why\": \"The Compiler Security theorem establishes RSSP for ultimate SLH under branch speculation B with the extended ct + vl observer in this paper.\"\n    },\n    {\n      \"name\": \"Rf5b5134a56575531\",\n      \"faithful\": true,\n      \"why\": \"The paper identifies strong SLH as a branch countermeasure and explicitly attributes its RSSP result under B with the standard observer to S_sec_comp.\"\n    },\n    {\n      \"name\": \"R72bd3e4bf7ce4e6e\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly attributes the branch-fence compiler's RSSP result under B with the standard observer to S_sec_comp.\"\n    },\n    {\n      \"name\": \"R8042ddc70fbbdfc3\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports CRSSP for store fences with base S and extensions B + J + R and B + J + SLS.\"\n    },\n    {\n      \"name\": \"Re603063b5f4cd473\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports CRSSP for straight-line fences with base SLS and extension B + J + S.\"\n    },\n    {\n      \"name\": \"R5f1ce1d1dd01a635\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports CRSSP for return fences with base R and extension B + J + S.\"\n    },\n    {\n      \"name\": \"R6cbba5160323caa7\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports CRSSP for jump retpolines with base J and extension B + S + R.\"\n    },\n    {\n      \"name\": \"R62a74f2a1b5a56e4\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports CRSSP for fenced jump retpolines with base J and extensions B + S + R and B + S + SLS.\"\n    },\n    {\n      \"name\": \"R34b8489a88f3c8ae\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports CRSSP for return retpolines with base R and extension B + J + S.\"\n    },\n    {\n      \"name\": \"R914d4907da16f013\",\n      \"faithful\": true,\n      \"why\": \"The Lifted security guarantees theorem reports CRSSP for branch fences with base B and extensions J + S + R and J + S + SLS.\"\n    },\n    {\n      \"name\": \"Rb5ec6f3cc86be09e\",\n      \"faithful\": true,\n      \"why\": \"The leakage-ordering figure and lifting discussion explicitly identify B + J + S + R and B + J + S + SLS as the two strongest combined semantics studied.\"\n    },\n    {\n      \"name\": \"Rf2e4b405be888dab\",\n      \"faithful\": true,\n      \"why\": \"The Countermeasures Analysis section explicitly reports nine countermeasures covering Spectre-PHT, Spectre-BTB, Spectre-RSB, Spectre-STL and Spectre-SLS.\"\n    },\n    {\n      \"name\": \"Re0e6c005ad827aa1\",\n      \"faithful\": true,\n      \"why\": \"The Speculative Semantics section and its table identify exactly the five recorded mechanisms B, S, J, R and SLS.\"\n    },\n    {\n      \"name\": \"Rcb3c74ab5a575fa9\",\n      \"faithful\": true,\n      \"why\": \"The SLH Insecurity theorem explicitly states that both SSLH and USLH fail RSNIP for every speculative semantics at least as strong as B + J.\"\n    }\n  ],\n  \"outside_records\": [],\n  \"theorem\": {\n    \"faithful\": false,\n    \"why\": \"Claim 3 establishes coverage by the negative RSNIP result rather than inability to lift securely, since failure of unconditional RSNIP does not by itself establish failure of conditional CRSSP or of the Safe Nesting prerequisite that the paper explicitly identifies as blocking lifting.\"\n  },\n  \"not_stated_marks\": []\n}\n```",
+   "usage": {
+    "input_tokens": 254224,
+    "output_tokens": 1393,
+    "cost": 2.597954,
+    "served_model": "openai/gpt-6.3-astra"
+   },
+   "usd": 2.597954,
+   "attempts": 1
+  }
+ ],
+ "passes": false,
+ "usd": 5.213938000000001,
+ "usage": {
+  "input_tokens": 508459,
+  "output_tokens": 3234,
+  "cost": 5.213938000000001
+ },
+ "seconds": 57,
+ "judge": {
+  "model": "openai/gpt-6.3-astra",
+  "route": "openrouter",
+  "settings": {
+   "reasoning_effort": "high",
+   "max_tokens": 8000,
+   "sampling": "provider default",
+   "provider_fallbacks": false
+  },
+  "prompt": "9b5fc7a00dfada92fa9d3bc8ae91d1b35f32e8eec935ae36ccf4e5ef01711121",
+  "client": "OpenRouter chat completions API"
+ }
+}
