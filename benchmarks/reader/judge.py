@@ -334,10 +334,10 @@ def main():
             try:
                 j = judge_file(client, a.model, paper_text, claim, lean)
             except urllib.error.HTTPError as e:
-                if e.code != 402:
+                if e.code not in (402, 403):    # 403: the key's spending limit
                     raise
                 client.stop.set()               # out of credit: start nothing more
-                print("OpenRouter 402: stopped", file=sys.stderr)
+                print(f"OpenRouter {e.code}: stopped", file=sys.stderr)
                 return None
             with lock:
                 spent[0] += j["usd"]
@@ -375,10 +375,10 @@ def main():
             try:
                 j = judge_frozen(client, a.model, t.read_text(), r["frozen"], r["claim_map"], f.read_text())
             except urllib.error.HTTPError as e:
-                if e.code != 402:
+                if e.code not in (402, 403):    # 403: the key's spending limit
                     raise
                 client.stop.set()
-                print("OpenRouter 402: stopped", file=sys.stderr)
+                print(f"OpenRouter {e.code}: stopped", file=sys.stderr)
                 continue
             except llm.UsageLimit as e:
                 sys.exit(f"usage limit ({e}); run the same command later")
