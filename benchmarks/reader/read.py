@@ -646,6 +646,8 @@ def build_setup(a, lib, label, client, reader_prompt, tagger_prompt):
             "reader_prompt": sha(reader_prompt.encode()), "tagger_prompt": sha(tagger_prompt.encode()),
             "lookup_model": a.lookup_model, "lookup_prompt": sha((HERE / "lookup.md").read_bytes()),
             "judge_model": a.judge_model if a.grow else None,
+            # the gate's effort, thinking and environment, named so that --real checks them
+            "judge_settings": llm.settings(a.route, a.effort, client.max_tokens) if a.grow else None,
             "judge_prompt": sha((HERE / "judge.md").read_bytes()) if a.grow else None,
             "code_sha256": sha(b"".join(f.read_bytes() for f in sorted(HERE.glob("*.py")))),
             "library": a.library, "library_commit": version(["git", "rev-parse", "HEAD"], lib),

@@ -19,6 +19,14 @@ PRICE = {"claude-opus-5-5": (4e-6, 20e-6, 5e-6, 0.20e-6),
          "claude-haiku-5-5": (0.10e-6, 0.50e-6, 0.125e-6, 0.010e-6)}
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 CREDENTIALS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# The CLI's whole environment on route sub: nothing else of the launching shell reaches it (a shell inside another
+# Claude Code session carries CLAUDE_* variables). HOME and USER find the subscription sign-in.
+ENV_PASSED = ("HOME", "USER")
+ENV_SET = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "DISABLE_AUTOUPDATER": "1"}
+
+
+def clean_env(environ):
+    return {**{k: environ[k] for k in ENV_PASSED if k in environ}, **ENV_SET}
 # the CLI's usage-limit notices arrive as the reply text
 LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?resets|resets \d{1,2}(?::\d{2})?\s*(?:am|pm)", re.I)
 
@@ -45,6 +53,7 @@ def settings(route, effort, max_tokens):
     return {"thinking": "CLI default (adaptive)", "effort": effort, "max_tokens": "CLI default",
             "sampling": "provider default", "system": "--system-prompt-file (replaces the CLI's own prompt)",
             "tools": "none (--tools '')", "settings": "none (--setting-sources '', --strict-mcp-config)",
+            "environment": {"passed": list(ENV_PASSED), "set": dict(ENV_SET)},
             "cwd": "fresh empty temp dir", "fallback": "none"}
 
 
@@ -71,8 +80,7 @@ class LLM:
             if not self.exe:
                 raise RuntimeError("route sub: no `claude` on PATH and no READER_CLAUDE")
             self.exe = os.path.realpath(self.exe)
-            self.env = {k: v for k, v in os.environ.items() if k not in CREDENTIALS}
-            self.env["DISABLE_AUTOUPDATER"] = "1"      # the pinned binary must not update itself
+            self.env = clean_env(os.environ)           # DISABLE_AUTOUPDATER: the pinned binary must not update itself
             v = subprocess.run([self.exe, "--version"], capture_output=True, text=True, env=self.env)
             self.version = "claude CLI " + v.stdout.strip()
         elif route == "openrouter":
