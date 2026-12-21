@@ -73,7 +73,8 @@ def main():
     n = len(rows)
     status = collections.Counter(r["status"] for r in rows)
     compiled = [r for r in rows if r["compiled"]]
-    theorem = [r for r in rows if r["status"] in ("proved", "negation proved")]
+    theorem = [r for r in rows if r["status"] in ("proved", "negation proved")
+               or any(e.get("theorem") for e in r.get("claim_map") or [])]      # a full read: any claim's theorem
     read = [r for r in rows if r["status"] not in NOT_READ]
     outside = sum(r["status"] in ("outside frame", "unretrievable") for r in rows) + m.get("unfetchable_at_draw", m.get("outside_frame_at_draw", 0))
     usd = sum(r["usd"] for r in rows)
