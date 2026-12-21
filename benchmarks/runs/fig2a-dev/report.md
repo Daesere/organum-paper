@@ -1,0 +1,30 @@
+# FIG2A-DEV (2026-12-21)
+
+Dev cut-off 2026-01-01: earlier = results posted before it; dev window = Jan-Jun 2026 (180 trials,
+all before the real cut-off, so none is a test trial). Conformal calibration: trials posted
+2025-07-01 to 2025-12-31 (200), scored with base rates from trials before 2025-07-01.
+
+## Pool (snapshot of 2026-12-18)
+37,425 trials; 29,176 without a two-group CI on the first primary; 840 with a CI that is not
+two-sided 95%; 233 with a measure that is neither a ratio nor a difference; 3 with unordered ends.
+7,173 rows. Real test window (posted 2026-07-01 or later): **185 trials**, earlier 6,988. So the
+real run uses every test trial, not a draw of 200.
+
+## Extraction check
+For the 30 dev trials in `dev30.json` (seeded draw from the dev window) I read each row's parameter type, CI and assigned null. One rule
+fix came out of it: a parameter type naming a difference ("Median posterior RR difference") is a
+difference even if it also names a ratio. CI levels other than 95% (80%, 90%, 97.5%) are now
+dropped, so every outcome is the same event.
+
+## Lean
+30 certificates (`Fig2aDev.lean`, 6,988-record list) check in 14 s, axioms propext,
+Classical.choice, Quot.sound.
+
+## Scores on the dev window (no stated arm yet)
+Brier: Organum base rate 0.236, registry regression 0.217 (difference +0.019, 95% bootstrap
+-0.003 to +0.041, permutation p = 0.10); constant 0.5 = 0.25. Conformal 90% sets: coverage 0.92,
+69% of sets hold both labels. Stated-confidence calls not run: the CLI is not signed in here.
+
+## Disclosure
+While counting the pool, the overall share of test-window trials whose CI excluded the null was
+printed once (about 0.52, before the 95% rule). No arm has been scored on test trials.

@@ -379,6 +379,67 @@ structure RegistryFields where
 def similar (a b : RegistryFields) : Bool :=
   a.phase == b.phase && a.condition == b.condition && a.intervention == b.intervention
 
+/-- a trial's posted two-group analysis of its first primary outcome: the ends of
+    the CI and the null value of its measure (1 for a ratio, 0 for a
+    difference). -/
+structure PostedCI where
+  lo    : Rat
+  hi    : Rat
+  null  : Rat
+  deriving Repr, DecidableEq
+
+/-- the posted result excludes the null: the CI lies wholly above or below it. -/
+def excludesNull (c : PostedCI) : Bool := decide (c.null < c.lo) || decide (c.hi < c.null)
+
+/-- an earlier trial as recorded: its registry fields and whether its posted
+    result excluded the null. -/
+structure TrialRecord where
+  fields   : RegistryFields
+  excluded : Bool
+  deriving Repr, DecidableEq
+
+/-- the share of the given records whose result excluded the null (0 when there
+    are none). -/
+def excludedShare (l : List TrialRecord) : Rat :=
+  if l.length = 0 then 0 else ((l.filter (·.excluded)).length : Rat) / l.length
+
+/-- Organum's likelihood that a new trial's result excludes the null: the share
+    among earlier similar trials, or among all earlier trials when none is
+    similar. -/
+def baseRate (earlier : List TrialRecord) (x : RegistryFields) : Rat :=
+  let sim := earlier.filter (fun r => similar r.fields x)
+  if sim.length = 0 then excludedShare earlier else excludedShare sim
+
+/-- A share of records lies in [0, 1]. -/
+theorem excludedShare_unit (l : List TrialRecord) :
+    0 ≤ excludedShare l ∧ excludedShare l ≤ 1 := by
+  unfold excludedShare
+  by_cases hl : l.length = 0
+  · simp only [hl, ite_true]; exact ⟨Rat.le_refl, by decide⟩
+  · simp only [hl, ite_false]
+    have hn : (0 : Rat) < (l.length : Rat) := by
+      have : 0 < l.length := Nat.pos_of_ne_zero hl
+      exact_mod_cast this
+    have hle : ((l.filter (·.excluded)).length : Rat) ≤ (l.length : Rat) := by
+      exact_mod_cast List.length_filter_le _ _
+    have h0 : (0 : Rat) ≤ ((l.filter (·.excluded)).length : Rat) := by exact_mod_cast Nat.zero_le _
+    have hi : (0 : Rat) ≤ (l.length : Rat)⁻¹ := Rat.le_of_lt (Rat.inv_pos.mpr hn)
+    simp only [Rat.div_def]
+    refine ⟨Rat.mul_nonneg h0 hi, ?_⟩
+    have := Rat.mul_le_mul_of_nonneg_right hle hi
+    rwa [Rat.mul_inv_cancel _ (Rat.ne_of_gt hn)] at this
+
+/-- Organum's likelihood is a probability. -/
+theorem baseRate_unit (earlier : List TrialRecord) (x : RegistryFields) :
+    0 ≤ baseRate earlier x ∧ baseRate earlier x ≤ 1 := by
+  unfold baseRate
+  by_cases h : (earlier.filter (fun r => similar r.fields x)).length = 0
+  · simp only [h, ite_true]; exact excludedShare_unit _
+  · simp only [h, ite_false]; exact excludedShare_unit _
+
+/-- the Brier score of a prediction p against a binary outcome. -/
+def brier (p : Rat) (y : Bool) : Rat := (p - if y then 1 else 0) ^ 2
+
 /-! ## 1.11 The connected chain -/
 
 /-- a Setting whose formal requirement on an action is the statement of the
