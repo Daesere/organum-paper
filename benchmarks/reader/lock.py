@@ -69,8 +69,8 @@ def main():
                       "matches, from a clean checkout. Written by reader/lock.py.",
               "setup": setup, "client": env["client"], "client_path": env["client_path"], "python": env["python"], "lean": env["lean"],
               "headline_judge": headline,
-              "draw": {"seed": a.draw_seed, "n": 60},
-              "claims": {"n_claims": 2},
+              "draw": {"seed": a.draw_seed, "n": 60, "drawn": 90},       # 90 drawn, the first 60 with a claim are read
+              "claims": {"n_claims": 2, "no_claim": "skipped and replaced by the next paper of the draw"},
               "plants": {"run": a.plant_run, "seed": a.plant_seed, "n": 40, "controls": 20, "wrong_source": 10, "real": True},
               "library_start_files": start}
     Path(a.out).write_text(json.dumps(frozen, indent=1) + "\n")

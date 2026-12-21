@@ -606,8 +606,12 @@ def frozen_guard(setup, env, lib_files, papers_file, first_launch):
     if len(drawn["papers"]) != frozen["draw"]["n"]:
         diff["draw.n"] = (frozen["draw"]["n"], len(drawn["papers"]))
     cf = drawn.get("claims_frozen") or {}
-    if cf.get("n_claims") != frozen["claims"]["n_claims"]:
-        diff["claims.n_claims"] = (frozen["claims"]["n_claims"], cf.get("n_claims"))
+    for k, v in (("n_claims", frozen["claims"]["n_claims"]), ("n_papers", frozen["draw"]["n"]),
+                 ("n_drawn", frozen["draw"]["drawn"])):
+        if cf.get(k) != v:
+            diff[f"claims.{k}"] = (v, cf.get(k))
+    if not all(p.get("claims") for p in drawn["papers"]):
+        diff["claims.every_paper"] = ("at least one claim", "a paper has none")
     if (not all(p.get("claims") is not None for p in drawn["papers"]) or cf.get("tagger_prompt") != setup["tagger_prompt"]
             or cf.get("tagger_model") != setup["tagger_model"] or cf.get("seed") != setup["claim_seed"]):
         diff["claims"] = ("fixed by freeze.py with the frozen tagger, prompt and seed", "not so")

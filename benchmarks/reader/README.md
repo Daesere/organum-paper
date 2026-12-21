@@ -136,8 +136,8 @@ python3 report.py --run dev1
 
 # real: frozen.json is committed first (python3 lock.py ...). Then draw with its seed, excluding every
 # earlier list, fix the claims, commit test.json, read
-python3 draw.py --seed <draw.seed in frozen.json> --n 60 --out ../test-drawn.json --exclude ../dev*.json
-python3 freeze.py --papers ../test-drawn.json --out ../test.json --route sub --n-claims 2
+python3 draw.py --seed <draw.seed in frozen.json> --n 90 --out ../test-drawn.json --exclude ../dev*.json
+python3 freeze.py --papers ../test-drawn.json --out ../test.json --route sub --n-claims 2 --n-papers 60
 #   commit ../test.json (a clean checkout is required), then:
 python3 read.py --run fig1 --papers ../test.json --route sub --grow --full --real
 python3 report.py --run fig1
