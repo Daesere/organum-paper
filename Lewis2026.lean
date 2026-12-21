@@ -1507,6 +1507,42 @@ theorem toy_text_span :
     toyText.gen = .unknown := by
   refine ⟨⟨by decide, by decide +kernel, by decide +kernel⟩, rfl⟩
 
+/-! ## 3.17 Fig. 1 run: the reported figures -/
+
+/-- The corrected bound at the run's figures: lower bound 0.069 and plant miss
+    upper bound 0.309 give (0.069 - 0.309)/(1 - 0.309) = -240/691, about -0.347.
+    It is negative, so at this size the plant miss rate is too high for the
+    bound to inform. -/
+theorem fig1_corrected_bound :
+    ((69 : Rat) / 1000 - 309 / 1000) / (1 - 309 / 1000) = -240 / 691 ∧
+    (-348 : Rat) / 1000 < -240 / 691 ∧ (-240 : Rat) / 691 < -347 / 1000 := by
+  decide +kernel
+
+/-- Reported counts of the Fig. 1 run: 28 of 114 frozen claims passed both
+    judges, 29 were "not stated" (about 25%), 9 of 51 plants were missed by
+    both judges (about 0.176), and 57 of 59 papers compiled. -/
+theorem fig1_counts :
+    28 ≤ 114 ∧ (253 : Rat) / 1000 < 29 / 114 ∧ (29 : Rat) / 114 < 255 / 1000 ∧
+    (175 : Rat) / 1000 < 9 / 51 ∧ (9 : Rat) / 51 < 177 / 1000 ∧ 57 ≤ 59 := by
+  decide +kernel
+
+/-- One overall rate mixes the rates of the groups it pools: it is the weighted
+    average of the group rates, with the groups' shares as weights. Hence a rate
+    means something only for a stated frame. -/
+theorem pooled_rate_is_mixture (k₁ n₁ k₂ n₂ : Nat) (h₁ : 0 < n₁) (h₂ : 0 < n₂) :
+    ((k₁ + k₂ : Nat) : Rat) / ((n₁ + n₂ : Nat) : Rat) =
+      ((n₁ : Rat) / (n₁ + n₂)) * ((k₁ : Rat) / n₁) +
+      ((n₂ : Rat) / (n₁ + n₂)) * ((k₂ : Rat) / n₂) := by
+  have a : (n₁ : Rat) ≠ 0 := by exact_mod_cast Nat.pos_iff_ne_zero.mp h₁
+  have b : (n₂ : Rat) ≠ 0 := by exact_mod_cast Nat.pos_iff_ne_zero.mp h₂
+  have c : ((n₁ : Rat) + n₂) ≠ 0 := by
+    have h1 : (0 : Rat) < n₁ := by exact_mod_cast h₁
+    have h2 : (0 : Rat) < n₂ := by exact_mod_cast h₂
+    have : (0:Rat) < (n₁:Rat) + n₂ := by grind
+    grind
+  push_cast
+  grind
+
 end Lewis2026
 
 end Organum
