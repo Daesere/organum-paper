@@ -43,6 +43,23 @@ class Bound(unittest.TestCase):
         self.assertEqual(bound.azuma_lower([]), 0.0)
         self.assertEqual(bound.azuma_lower([0, 0.5]), 0.0)          # never below 0
 
+    def test_primary_pass_rate_interval_and_miss_rate(self):
+        r = bound.primary([1] * 30 + [0.5] * 12 + [0] * 18, 3, 60)          # mean 36/60 = 0.6
+        w = math.sqrt(math.log(40) / 120)
+        self.assertEqual((r["papers"], r["pass_rate"], r["missed_by_both"], r["miss_rate"]), (60, 0.6, 3, 0.05))
+        self.assertAlmostEqual(r["interval_95"][0], 0.6 - w, places=4)
+        self.assertAlmostEqual(r["interval_95"][1], 0.6 + w, places=4)
+        self.assertEqual(r["m_hi"], round(bound.cp_upper(3, 60), 4))
+
+    def test_primary_interval_stays_in_0_1_and_needs_no_plants(self):
+        self.assertEqual(bound.primary([0, 0])["interval_95"][0], 0.0)
+        self.assertEqual(bound.primary([1, 1])["interval_95"][1], 1.0)
+        self.assertNotIn("m_hi", bound.primary([1]))
+
+    def test_secondary_bound_is_given_when_negative(self):
+        r = bound.summary([0.2] * 60, 11, 51)
+        self.assertLess(r["bound"], 0)
+
     def test_none_pass(self):
         r = bound.summary([0] * 114, 2, 60)
         self.assertLess(r["bound"], 0)

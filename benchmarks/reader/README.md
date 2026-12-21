@@ -104,9 +104,11 @@ it is a stated premise.
   only the old or new word or number counts, and only if the base reason lacks it. A control is
   a false alarm only for a fault at a place the base verdict did not fault. So judge the run
   before its plants.
-- The bound is (pass lower bound − miss upper bound)/(1 − miss upper bound), each at 97.5% one-sided,
-  with no pass/fail threshold (targets item 17). The premise, stated in the paper: the two judges
-  together miss real reader errors no more often than planted ones.
+- The primary result is the both-judges pass rate over the papers (mean paper score) with a two-sided 95% fixed-n
+  Azuma-Hoeffding interval, beside the plant miss rate and its exact 97.5% upper bound, each judge's rate alone and
+  the share of "not stated" answers. The corrected bound (P_lo - m_hi)/(1 - m_hi) is secondary and printed even if
+  negative (targets item 17). No pass/fail threshold. The premise of the corrected bound, stated in the paper: the two
+  judges together miss real reader errors no more often than planted ones.
 - The gate judge's agreement with the headline judge is reported (its false-accept rate is
   the rate at which pollution enters).
 

@@ -1,6 +1,11 @@
-"""The pre-registered bound of Fig. 1 (targets.md items 16 and 17), written as registered:
+"""The pre-registered figures of Fig. 1 (targets.md items 16 and 17), written as registered.
 
-    t >= (P_lo - m_hi) / (1 - m_hi)
+Primary: the both-judges pass rate over the n papers (mean paper score) with a two-sided 95% fixed-n
+Azuma-Hoeffding interval, mean +- sqrt(ln(2/0.05) / (2 n)), clipped to [0, 1]; beside it the plant miss rate
+(missed by both over plants judged) with its exact one-sided 97.5% upper bound m_hi; also each judge's rate
+alone and the share of "not stated" answers. Secondary, printed even if negative:
+
+    (P_lo - m_hi) / (1 - m_hi)
 
 DEV-6 (full-paper reads): the unit is the paper. A paper's score is the share of its frozen claims (2 per paper)
 that both judges pass; a paper whose file did not compile, or whose frozen claim maps to nothing, scores 0 on
@@ -135,6 +140,23 @@ def azuma_lower(xs):
     return 0.0 if n == 0 else max(0.0, sum(xs) / n - math.sqrt(math.log(1 / ALPHA) / (2 * n)))
 
 
+def azuma_upper(xs):
+    """The other end of the two-sided 95% interval (each side at 97.5%)."""
+    n = len(xs)
+    return 1.0 if n == 0 else min(1.0, sum(xs) / n + math.sqrt(math.log(1 / ALPHA) / (2 * n)))
+
+
+def primary(xs, missed=None, judged=None):
+    """The primary result. xs: one score in [0,1] per paper."""
+    n = len(xs)
+    out = {"papers": n, "pass_rate": round(sum(xs) / n, 4) if n else None,
+           "interval_95": [round(azuma_lower(xs), 4), round(azuma_upper(xs), 4)]}
+    if judged:
+        out.update(plants_judged=judged, missed_by_both=missed, miss_rate=round(missed / judged, 4),
+                   m_hi=round(cp_upper(missed, judged), 4))
+    return out
+
+
 def bound(p_lo, m_hi):
     return (p_lo - m_hi) / (1 - m_hi)
 
@@ -156,31 +178,54 @@ def main():
         missed, judged = plant_counts(Path(a.plants)) if a.plants else (a.plants_missed, a.plants_judged)
     else:
         xs, missed, judged = [float(x) for x in a.pass_seq.split(",")], a.plants_missed, a.plants_judged
-    print(json.dumps(summary(xs, missed, judged, claims), indent=1))
+    print(json.dumps({"primary": primary(xs, missed, judged), "secondary": summary(xs, missed, judged, claims)}, indent=1))
 
 
-def full_results(rundir, headline="headline"):
-    """A full-read run: [(paper id, frozen claims passed by both judges, frozen claims)] in drawn order. A claim
-    counts as passed only if both judges ruled on it and passed it; a paper whose file did not compile, or a claim
-    that maps to nothing, passes none. Papers with no claim are left out."""
+def full_results(rundir, headline="headline", judges=("gate", "headline")):
+    """A full-read run: [(paper id, frozen claims passed by every judge in `judges`, frozen claims)] in drawn order.
+    A claim counts as passed only if each of them ruled on it and passed it; a paper whose file did not compile, or
+    a claim that maps to nothing, passes none. Papers with no claim are left out."""
+    out = []
+    for pid, d, r in read_results(rundir):
+        n = len(r["frozen"])
+        fs = [judge.gate_file(d) if w == "gate" else d / f"judge-{headline}.json" for w in judges]
+        js = [json.loads(f.read_text()) if f.exists() else None for f in fs]
+        if r["status"] != "full" or not all(js) or not all("claims" in j for j in js):
+            out.append((pid, 0, n))
+            continue
+        out.append((pid, sum(all(i < len(j["claims"]) and bool(j["claims"][i].get("passes")) for j in js)
+                             for i in range(n)), n))
+    return out
+
+
+def read_results(rundir):
+    """(paper id, its folder, result.json) of every fetched read with a claim, in the drawn order."""
     m = json.loads((rundir / "manifest.json").read_text())
     pf = (rundir / m["sessions"][-1]["papers_file"]).resolve()
-    out = []
     for p in json.loads(pf.read_text())["papers"]:
         d = rundir / "papers" / p["id"]
         if not (d / "result.json").exists():
             continue
         r = json.loads((d / "result.json").read_text())
-        if r["status"] in ("outside frame", "unretrievable", "no claim", "tagger failed"):
-            continue
-        n = len(r["frozen"])
-        js = [json.loads(f.read_text()) if f.exists() else None for f in (judge.gate_file(d), d / f"judge-{headline}.json")]
-        if r["status"] != "full" or not all(js) or not all("claims" in j for j in js):
-            out.append((p["id"], 0, n))
-            continue
-        out.append((p["id"], sum(all(j["claims"][i].get("passes") for j in js if i < len(j["claims"])) and
-                                 all(i < len(j["claims"]) for j in js) for i in range(n)), n))
-    return out
+        if r["status"] not in ("outside frame", "unretrievable", "no claim", "tagger failed"):
+            yield p["id"], d, r
+
+
+def alone(rundir, which, headline="headline"):
+    """One judge's mean paper score (a full-read run)."""
+    r = full_results(rundir, headline, (which,))
+    return sum(k / n for _, k, n in r) / len(r) if r else None
+
+
+def not_stated(rundir):
+    """(frozen claims the reader answered "not stated", frozen claims) of a full-read run. A claim of a file that did
+    not compile, or one that maps to nothing, is not an answer."""
+    k = total = 0
+    for _, _, r in read_results(rundir):
+        answers = {judge.norm(e["claim"]): e.get("status") for e in r.get("claim_map") or []}
+        total += len(r["frozen"])
+        k += sum(answers.get(judge.norm(c)) == "not stated" for c in r["frozen"])
+    return k, total
 
 
 def is_full(rundir):
@@ -201,17 +246,8 @@ def pass_sequence(rundir, headline="headline"):
     claims both judges pass."""
     if is_full(rundir):
         return [k / n for _, k, n in full_results(rundir, headline)]
-    m = json.loads((rundir / "manifest.json").read_text())
-    pf = (rundir / m["sessions"][-1]["papers_file"]).resolve()
-    order = [p["id"] for p in json.loads(pf.read_text())["papers"]]
     out = []
-    for pid in order:
-        d = rundir / "papers" / pid
-        if not (d / "result.json").exists():
-            continue
-        r = json.loads((d / "result.json").read_text())
-        if r["status"] in ("outside frame", "unretrievable", "no claim", "tagger failed"):
-            continue
+    for _, d, r in read_results(rundir):
         js = [json.loads(f.read_text()) if f.exists() else None for f in (judge.gate_file(d), d / f"judge-{headline}.json")]
         out.append(int(all(j and j.get("verdict") and j["passes"] for j in js)))
     return out

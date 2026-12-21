@@ -117,9 +117,15 @@ def main():
             f"verdicts (not counted faithful).", ""]
     if cfg.get("full"):
         per = bound.full_results(data, a.headline)
-        out += [f"Frozen claims passing both judges: {sum(k for _, k, _ in per)} of {sum(c for _, _, c in per)}; "
-                f"mean paper score {sum(k / c for _, k, c in per) / max(1, len(per)):.3f} over {len(per)} papers. "
-                f"A paper's read is counted above only if all its frozen claims pass.", ""]
+        first = bound.primary([k / c for _, k, c in per])
+        ns, total = bound.not_stated(data)
+        if per:
+            out += [f"**Primary result (targets item 17): both-judges pass rate {first['pass_rate']:.3f}** over {first['papers']} "
+                    f"papers (mean paper score; {sum(k for _, k, _ in per)} of {sum(c for _, _, c in per)} frozen claims), "
+                    f"95% interval {first['interval_95'][0]:.3f} to {first['interval_95'][1]:.3f} (two-sided, fixed-n "
+                    f"Azuma-Hoeffding). Each judge alone: gate {bound.alone(data, 'gate', a.headline):.3f}, headline "
+                    f"{bound.alone(data, 'headline', a.headline):.3f}. \"Not stated\" answers: {ns} of {total} frozen claims "
+                    f"({ns / max(1, total):.0%}). A paper's read is counted above only if all its frozen claims pass.", ""]
     for which, title in (("headline", "Headline judge"), ("gate", "Gate judge")):
         judged, thm, allrec, passing, outs = verdict_counts(read, which)
         if not judged:
@@ -151,13 +157,14 @@ def main():
         if (Path(p) / "score-combined.json").exists():
             xs = bound.pass_sequence(data, a.headline)
             missed, judged = bound.plant_counts(Path(p))
+            m = bound.primary(xs, missed, judged)
             b = bound.summary(xs, missed, judged, bound.claim_counts(data, a.headline))
-            out += [f"**Bound (targets item 17), plants `{Path(p).name}`: t >= {b['bound']:.3f}** = (P_lo - m_hi)/(1 - m_hi) with "
-                    f"P_lo {b['P_lo_azuma_hoeffding']:.3f} (fixed-n Azuma-Hoeffding over {b['papers']} papers, mean score "
-                    f"{b['mean_score']}, {b['claims_passed']} of {b['frozen_claims']} frozen claims pass both judges) and m_hi {b['m_hi']:.3f} ({missed} of {judged} plants missed by both, "
-                    f"exact 97.5% upper). Reference, not registered: independent claims would give P_lo "
-                    f"{b['P_lo_clopper_pearson_claims_reference']:.3f} and t >= {b['bound_if_claims_independent']:.3f}; confidence sequence "
-                    f"P_lo {b['P_lo_confidence_sequence_reference']:.3f}; stitched sub-Gaussian P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
+            out += [f"**Plant miss rate (both judges), plants `{Path(p).name}`: {m['miss_rate']:.3f}** ({missed} of {judged} "
+                    f"missed by both), exact one-sided 97.5% upper bound {m['m_hi']:.3f}.", "",
+                    f"Secondary, corrected bound: (P_lo - m_hi)/(1 - m_hi) = {b['bound']:.3f}, with P_lo "
+                    f"{b['P_lo_azuma_hoeffding']:.3f}. References, not registered: independent claims "
+                    f"{b['bound_if_claims_independent']:.3f}; confidence sequence P_lo {b['P_lo_confidence_sequence_reference']:.3f}; "
+                    f"stitched sub-Gaussian P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
     out += ["| Paper | Outcome | Tries | $ | Gate | Headline judge | Claim |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         claim = (r.get("claim") or (r.get("frozen") or [""])[0] or r.get("reason") or "").replace("|", "/")[:90]
