@@ -1,6 +1,6 @@
 {
  "experiment": "Fig. 2(a)",
- "status": "DRAFT, not locked (needs Thoma's approval)",
+ "status": "LOCKED 2026-12-21 (Thoma: yes, 23:37 UTC)",
  "snapshot": {
   "source": "ClinicalTrials.gov API v2",
   "dataTimestamp": "2026-12-18T10:00:05",
@@ -29,7 +29,8 @@
    "effort": "high",
    "prompt": "fig2a/stated.md",
    "prompt_sha256": "0d28d3a80d8f00d414b768ce406dd55e1ed7e7dafd46489bf41f7f222fc17124",
-   "no_answer": "counts as 0.5"
+   "no_answer": "counts as 0.5",
+   "client": "claude CLI 2.1.353, READER_CLAUDE=/home/thoma/organum-data/claude-2.1.353/claude"
   }
  },
  "code_sha256": {
@@ -42,7 +43,7 @@
   "python3 fig2a/arms.py base fig2a/rows.jsonl 2026-07-01 runs/fig2a/base.json",
   "python3 fig2a/arms.py reg fig2a/rows.jsonl 2026-07-01 runs/fig2a/reg.json",
   "python3 fig2a/arms.py lean fig2a/rows.jsonl 2026-07-01 runs/fig2a/base.json runs/fig2a/Fig2a.lean && lake env lean benchmarks/runs/fig2a/Fig2a.lean",
-  "(Thoma's machine) python3 fig2a/arms.py stated fig2a/rows.jsonl 2026-07-01 fig2a/registrations.json.gz runs/fig2a/stated",
+  "(Thoma's machine) env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE=/home/thoma/organum-data/claude-2.1.353/claude python3 fig2a/arms.py stated fig2a/rows.jsonl 2026-07-01 fig2a/registrations.json.gz runs/fig2a/stated",
   "python3 fig2a/score.py fig2a/rows.jsonl 2026-07-01 2026-01-01 runs/fig2a/base.json runs/fig2a/reg.json runs/fig2a/stated/stated.json runs/fig2a/score.json"
  ],
  "expected_cost_usd": "about 185 x 0.06 = 11 (subscription)"
