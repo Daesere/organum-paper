@@ -606,6 +606,8 @@ def frozen_guard(setup, env, lib_files, papers_file, first_launch):
     if len(drawn["papers"]) != frozen["draw"]["n"]:
         diff["draw.n"] = (frozen["draw"]["n"], len(drawn["papers"]))
     cf = drawn.get("claims_frozen") or {}
+    if cf.get("n_claims") != frozen["claims"]["n_claims"]:
+        diff["claims.n_claims"] = (frozen["claims"]["n_claims"], cf.get("n_claims"))
     if (not all(p.get("claims") is not None for p in drawn["papers"]) or cf.get("tagger_prompt") != setup["tagger_prompt"]
             or cf.get("tagger_model") != setup["tagger_model"] or cf.get("seed") != setup["claim_seed"]):
         diff["claims"] = ("fixed by freeze.py with the frozen tagger, prompt and seed", "not so")
@@ -613,6 +615,12 @@ def frozen_guard(setup, env, lib_files, papers_file, first_launch):
         sys.exit(f"--real: setup differs from benchmarks/frozen.json (frozen, now): {diff}")
     if env["code_dirty"] or env["repo_dirty"]:
         sys.exit("--real: the checkout has uncommitted changes")
+
+
+def reader_prompts(full):
+    """(reader prompt, tagger prompt); a full read adds full.md to rules.md."""
+    rules = (HERE / "rules.md").read_text() + ((HERE / "full.md").read_text() if full else "")
+    return rules, (HERE / "tagger.md").read_text()
 
 
 def version(cmd, cwd=None):
@@ -680,7 +688,7 @@ def parser():
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
     ap.add_argument("--full", action="store_true",
                     help="a full read: every claim of papers' \"claims_all\" in one file (full.md added to rules.md); "
-                         "the frozen \"claims\" are judged by both judges and scored (dev runs only)")
+                         "the frozen \"claims\" are judged by both judges and scored")
     ap.add_argument("--real", action="store_true", help="the pre-registered run")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     return ap
@@ -696,11 +704,7 @@ def main():
     test_guard(a, papers)
     data = Path(a.data) / a.run
     (data / "lake").mkdir(parents=True, exist_ok=True)
-    if a.full and a.real:
-        sys.exit("--full is for dev runs: frozen.json does not pin it yet")
-    reader_prompt, tagger_prompt = (HERE / "rules.md").read_text(), (HERE / "tagger.md").read_text()
-    if a.full:
-        reader_prompt += (HERE / "full.md").read_text()
+    reader_prompt, tagger_prompt = reader_prompts(a.full)
     lib = library(data, a.library, a.add)
     lib_view = describe(lib, a.library)
     label = lib_view["label"]

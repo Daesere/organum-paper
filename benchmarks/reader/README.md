@@ -59,14 +59,14 @@ judge.md    the judge's prompt (gate and headline)
 Each record's route is `formaliser:<model>+<rules.md hash>+organum@<library label>`: the
 setup, and the library that read saw.
 
-## Fig. 1: 114 papers on a growing library
+## Fig. 1: 60 papers on a growing library
 
-The plan (Thoma, Dec 20): the 114 random OpenAlex papers are read in their drawn order,
-each on the library grown from the papers before it, through the same gate production
-will use. Reads are not independent, so the bound is the time-uniform confidence sequence
-(targets item 17): the average success chance of each read given those before it, along
-this one path. The claim covers libraries grown this way from random papers, up to about
-114 files; beyond that, or for papers people choose, it is a stated premise.
+60 random OpenAlex papers are read in their drawn order, each on the library grown from the papers before it,
+through the same gate production will use. Each read is a full read (`--full`): one file for all the claim
+sentences of the abstract. `freeze.py` fixes 2 of them per paper before any read, and those are judged and
+scored. Reads are not independent, so the unit is the paper and the bound is targets item 17. The claim covers
+libraries grown this way from random papers, up to about 60 files; beyond that, or for papers people choose,
+it is a stated premise.
 
 ### Judges, and how circularity is kept out
 
@@ -74,16 +74,17 @@ this one path. The claim covers libraries grown this way from random papers, up 
 |---|---|---|---|
 | reader | Opus | paper, claim, library entries | the file |
 | gate judge | Sonnet | paper, claim, file | whether the file joins the library |
-| headline judge | another family, via OpenRouter (`judge.py --route openrouter`; DEV-6: `google/gemini-helium`, effort high, cap 16000, in place of `openai/gpt-6.3-astra`) | paper, claim, file | the headline, with the gate judge |
+| headline judge | another family: `openai/gpt-6.3-astra` via OpenRouter (`judge.py --route openrouter`), effort high, cap 8000 | paper, claim, file | the headline, with the gate judge |
 | plant maker | `plant.py`, no model | a compiled dev file, a kind of error, a seed | planted files |
 
 - A read counts as faithful in the headline only if the gate judge **and** the headline judge
-  both pass it, over all 114 reads, joined or not. A read with no theorem ("not stated") is
+  both pass it, over all reads, joined or not. A read with no theorem ("not stated") is
   faithful only if both agree the paper gives no criterion for the claim (and fault no record):
   every read stays in the rate. Where the reader proves the part of a claim the paper supports and
   marks a word with no test in the paper "not stated" (a `not stated: <word>: <why>` line in the theorem's
   docstring), each judge rules on each mark and the read is faithful only if both accept every mark.
   The report gives each judge's rate alone beside the headline rate. `judge.py` refuses a headline model of the gate judge's family.
+- A judge call with no parseable verdict is retried once; then it is a failure for a read and a miss for a plant.
 - The miss rate is the share of plants that **both** judges miss. It is measured on plants: dev files with one error put in by
   script, cycling eight kinds (value, unit, subject, condition, source, stronger claim,
   weaker claim, value outside a record), made by editing the file's structure (fields, literals, constructors, the theorem's statement;
@@ -110,12 +111,12 @@ this one path. The claim covers libraries grown this way from random papers, up 
   the rate at which pollution enters).
 
 ```
-# dev check of the scoring: 16 plants, 8 controls (the real run: `plant.py --run dev3 --out DIR --final`, which
-# takes 40 plants, 10 wrong-source, the real-error templates, 20 controls and the seed from frozen.json)
+# dev check of the scoring: 16 plants, 8 controls (the real run's plants: `plant.py --run dev6 --out DIR --final`,
+# which takes 40 plants, 10 wrong-source, the real-error templates, 20 controls and the seed from frozen.json)
 python3 plant.py --run dev1 --out ~/organum-data/reader/plants2 --n 16 --controls 8 --wrong-source 2 --real
-python3 judge.py --plants ~/organum-data/reader/plants2 --route sub --model claude-sonnet-5-5 --name gate
-OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter --model <id>
-OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants2 --route openrouter --model <id>
+python3 judge.py --plants ~/organum-data/reader/plants2 --route sub --model claude-sonnet-5-5 --name gate --jobs 1
+OPENROUTER_API_KEY=... python3 judge.py --run dev1 --route openrouter
+OPENROUTER_API_KEY=... python3 judge.py --plants ~/organum-data/reader/plants2 --route openrouter --jobs 1
 python3 judge.py --plants ~/organum-data/reader/plants2 --combine
 python3 report.py --run dev1 --plants ~/organum-data/reader/plants2
 ```
@@ -135,10 +136,10 @@ python3 report.py --run dev1
 
 # real: frozen.json is committed first (python3 lock.py ...). Then draw with its seed, excluding every
 # earlier list, fix the claims, commit test.json, read
-python3 draw.py --seed <draw.seed in frozen.json> --n 114 --out ../test-drawn.json --exclude ../dev*.json
-python3 freeze.py --papers ../test-drawn.json --out ../test.json --route sub
+python3 draw.py --seed <draw.seed in frozen.json> --n 60 --out ../test-drawn.json --exclude ../dev*.json
+python3 freeze.py --papers ../test-drawn.json --out ../test.json --route sub --n-claims 2
 #   commit ../test.json (a clean checkout is required), then:
-python3 read.py --run fig1 --papers ../test.json --route sub --grow --real
+python3 read.py --run fig1 --papers ../test.json --route sub --grow --full --real
 python3 report.py --run fig1
 ```
 
@@ -176,7 +177,7 @@ the bytes (kept under `lake/`). Its records' `Intake.source` is the sha256 of th
 
 What cannot be pinned, and how it is handled:
 - **Sampling.** These models take no temperature, so two reads of one paper can differ.
-  That variation is part of the method, and it is what the 114 drawn reads measure.
+  That variation is part of the method, and it is what the 60 drawn reads measure.
 - **The subscription route.** The CLI chooses its own output limit and may wrap the
   prompt. `route` is part of the setup, and a real read must use the route `frozen.json` pins.
 - **The CLI version.** A standalone binary (`READER_CLAUDE`, path in `frozen.json` `client_path`) with auto-update off. It is
@@ -201,7 +202,7 @@ and n), `plants` (run, seed, counts) and `library_start_files` (Core alone: no d
 refuses unless every one of these matches (the paper list is checked by its draw seed, size and
 frozen claims) and the checkout has no uncommitted changes, so the gate judge, the lookup step and
 every prompt are frozen with it. `frozen.json` also holds
-`headline_judge` (model, route, effort, output cap of 16000 tokens, `judge.md` hash); `judge.py` refuses a real run
+`headline_judge` (model, route, effort, output cap of 8000 tokens, `judge.md` hash); `judge.py` refuses a real run
 whose headline judge differs.
 
 On the API, a refusal is recorded as the paper's outcome. It is not retried on another

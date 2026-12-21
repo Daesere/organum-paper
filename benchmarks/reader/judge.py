@@ -36,7 +36,11 @@ rated unfaithful, or an entry of outside_records; its place is the record's name
   word ("swapped", "reversed", ...), and the base reason there does not do both.
 - A control is a false alarm only if it has a fault at a place where the base verdict has none
   ("outside" counts as one place).
-A verdict that could not be parsed is left out of both counts and reported.
+A judge call with no parseable verdict is retried once. If the second has none either, it is a failure for a
+read and a miss for a plant; a control without a verdict is left out and reported.
+
+A plant made from a full read carries one frozen claim of its paper: it is judged against that claim and the
+whole planted file, and its base verdict is the same judge's verdict on that claim.
 """
 import argparse
 import concurrent.futures
@@ -53,19 +57,29 @@ import llm
 
 HERE = Path(__file__).resolve().parent
 PROMPT = HERE / "judge.md"
-MAX_TOKENS = 16000       # output cap of the headline judge, reasoning included; part of its frozen setup
+MAX_TOKENS = 8000        # output cap of the headline judge, reasoning included; part of its frozen setup
+HEADLINE_MODEL = "openai/gpt-6.3-astra"      # the headline judge, through OpenRouter
 
 
 def judge_file(client, model, paper_text, claim, lean):
     """The judge sees the paper, the claim and the final file: never the reader's notes."""
     user = f"## The paper\n\n{paper_text}\n\n## The claim\n\n{claim}\n\n## The file\n\n```lean\n{lean}\n```"
-    text, usage = client.call(model, PROMPT.read_text(), [{"role": "user", "content": user}])
-    try:
-        verdict = llm.parse_json(text)
-    except ValueError:
+    system, turns = PROMPT.read_text(), [{"role": "user", "content": user}]
+    usage, usd = {}, 0.0
+    for attempt in (1, 2):                      # no parseable verdict: asked once more
+        text, u = client.call(model, system, turns)
+        usd += llm.usd(model, u)
+        for k, v in u.items():
+            usage[k] = usage.get(k, 0) + v if isinstance(v, (int, float)) else v
+        try:
+            verdict = llm.parse_json(text)
+        except ValueError:
+            verdict = None
+        if faults(verdict) is not None:
+            break
         verdict = None
     return {"model": model, "verdict": verdict, "passes": passes(verdict), "text": text, "usage": usage,
-            "usd": llm.usd(model, usage)}
+            "usd": usd, "attempts": attempt}
 
 
 def norm(s):
@@ -182,10 +196,13 @@ def score(results):
     """results: [(item, verdict, base verdict)]."""
     out = {"caught": 0, "planted": 0, "false_alarms": 0, "controls": 0, "no_verdict": [], "by_kind": {}, "items": {}}
     for item, verdict, base in results:
-        if faults(verdict) is None or faults(base) is None:
+        unread = faults(verdict) is None or faults(base) is None
+        if unread:
             out["no_verdict"].append(item["id"])
-        elif item["planted"]:
-            hit = caught(item, verdict, base)
+        if unread and not item["planted"]:
+            continue
+        if item["planted"]:
+            hit = not unread and caught(item, verdict, base)
             out["caught"] += hit
             out["planted"] += 1
             k = out["by_kind"].setdefault(item["kind"], [0, 0])
@@ -245,7 +262,13 @@ def base_verdicts(items, data, name, want):
             j["judge"] = {"prompt": setup["judge_prompt"]}
         if j["model"] != want["model"] or j["judge"]["prompt"] != want["prompt"]:
             sys.exit(f"the base verdict on {i['paper']} is from another judge model or prompt")
-        out[i["paper"]] = j["verdict"]
+        if "claims" in j:                       # a full read: the verdict on the item's claim
+            entry = next((c for c in j["claims"] if norm(c["claim"]) == norm(i["claim"])), None)
+            if entry is None:
+                sys.exit(f"no base verdict on the claim of {i['id']}: judge the run first (--run {i['run']})")
+            out[i["id"]] = entry["verdict"]
+        else:
+            out[i["id"]] = j["verdict"]
     return out
 
 
@@ -271,6 +294,8 @@ def main():
     ap.add_argument("--allow-same-family", action="store_true")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
+    if a.route == "openrouter" and not a.model:
+        a.model = HEADLINE_MODEL
     if bool(a.run) == bool(a.plants):
         sys.exit("give --run or --plants")
     if a.combine:
@@ -370,7 +395,7 @@ def main():
                 sys.exit(f"usage limit ({e}); run the same command later")
     if a.plants:
         results.sort(key=lambda r: r[0]["id"])
-        summary = {**meta, **score([(i, j["verdict"], CLEAN if i.get("kind") == "real error" else base[i["paper"]])
+        summary = {**meta, **score([(i, j["verdict"], CLEAN if i.get("kind") == "real error" else base[i["id"]])
                                     for i, j in results])}
         (Path(a.plants) / f"score-{a.name}.json").write_text(json.dumps(summary, indent=1))
         print(json.dumps({k: v for k, v in summary.items() if k != "items"}, indent=1))
