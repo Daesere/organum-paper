@@ -73,8 +73,9 @@ def mask(text):
 class File:
     """The declarations of one file, by offset. Records are the R<16 hex> definitions."""
 
-    def __init__(self, lean, library=()):
-        self.text, self.mask, self.library = lean, mask(lean), library
+    def __init__(self, lean, library=(), target=None):
+        """target: in a full read's file, the one theorem that theorem edits act on."""
+        self.text, self.mask, self.library, self.target = lean, mask(lean), library, target
         heads = list(re.finditer(r"(?m)^(?:private )?(def|abbrev|theorem|structure|inductive) ([\w.']+)|^end Organum",
                                  self.mask))
         self.decls = {}
@@ -114,11 +115,14 @@ class File:
                     out.setdefault(n, []).append(r)
         return out
 
+    def is_claim(self, name):
+        return name == self.target if self.target else name.endswith("_claim")
+
     def claim_side(self):
         """(declaration, start, end) of the theorem's statement and of the Prop words it uses."""
         out = []
         for name, (what, a, b) in self.decls.items():
-            if what == "theorem" and name.endswith("_claim"):
+            if what == "theorem" and self.is_claim(name):
                 eq = self.mask.find(":=", a, b)
                 out.append((name, self.mask.index(":", a, b) + 1, eq if eq >= 0 else b))
                 for n in sorted(self.closure(name) - {name} - set(self.records)):
@@ -378,7 +382,7 @@ def source(f, rnd):
                            f"statedIn changed to a cited study in {name}")
     for r in f.records:
         doc = docstring(f, r)
-        if doc:
+        if doc and not re.search(r"(?i)\bcited\b|\.cited", f.text[slice(*f.span(r))] + f.text[doc[0]:doc[1]]):
             yield {**cand(f, [(doc[1], doc[1], " Taken from an earlier study that the paper cites. ")], [r],
                           ["earlier study", "cites"], f"said {r} comes from a cited study"), "tier": 1}
 
@@ -393,16 +397,7 @@ OMISSION = re.compile(r"(?i)\b(?:not|never|neither|nor)\b[^;,]*\b(?:stated|named
 def condition(f, rnd):
     for name, recs in f.record_side().items():
         a, b = f.span(name)
-        for x, y in literals(f, a, b):                      # prose: drop a clause
-            body = re.sub(r"\\\n\s*", "", f.text[x + 1:y - 1])
-            for sep in ("; ", ", "):
-                clauses = body.split(sep)
-                if len(clauses) > 1:
-                    for i, gone in enumerate(clauses[1:], 1):
-                        new = '"' + sep.join(clauses[:i] + clauses[i + 1:]) + '"'
-                        if len(gone) > 8 and new.count("(") == new.count(")") and not OMISSION.search(gone):
-                            yield cand(f, [(x, y, new)], recs, [gone.strip()], f"dropped '{gone}' from {name}", old=gone)
-                    break
+        # (a prose clause is not dropped: what is left is usually still true, an omission and not an error)
         for x, y in brackets(f.mask, a, b, "[", "]"):       # a list: drop an entry
             items = [f.text[slice(*p)].strip() for p in top_split(f.mask, x + 1, y - 1, ",")]
             if len(items) > 1:
@@ -446,7 +441,7 @@ def _claim_ops(f, table):
 def _theorem(f):
     """(start of the statement, its `:=`, end) of the claim's theorem, or None."""
     for name, (what, a, b) in f.decls.items():
-        if what == "theorem" and name.endswith("_claim"):
+        if what == "theorem" and f.is_claim(name):
             eq = f.mask.find(":=", a, b)
             if eq >= 0:
                 end = eq + 2 + len(f.text[eq + 2:b].rstrip())
@@ -517,9 +512,9 @@ def claim_weaker(f, rnd):
     if not _theorem(f):
         return
     for expr, lit, field in _record_facts(f):           # "the claim, or else something beside it"
-        edits = _join(f, "∨", f"{expr} ≠ {lit}", lambda body: f"Or.inl ({body})")
+        edits = _join(f, "∨", f"{expr} = {lit}", lambda body: "Or.inr rfl")
         yield {**cand(f, edits, ["theorem"], terms_of(lit) + ["disjunct", "either", "disjunction"],
-                      f"the theorem now holds also if only {expr} ≠ {lit}"), "tier": 1}
+                      f"the theorem now holds also if only {expr} = {lit}"), "tier": 1}
 
 
 def outside_record(f, rnd):
@@ -634,20 +629,21 @@ def wrong_source(f, rnd, paper):
 MUTATORS = dict(zip(KINDS, [value, unit, subject, condition, source, claim_stronger, claim_weaker, outside_record]))
 
 
-def candidates(lean, kind, rnd, library=(), paper=None):
+def candidates(lean, kind, rnd, library=(), paper=None, target=None):
     """Every edit of a kind that changes the file, in seeded order, fallback edits last. A condition plant
     changes only a condition the paper states (`stated_in`): given the paper's text, others are dropped."""
-    found = [c for c in MUTATORS[kind](File(lean, library), rnd) if c["lean"] != lean]
+    found = [c for c in MUTATORS[kind](File(lean, library, target), rnd) if c["lean"] != lean]
     if kind == "condition" and paper is not None:
         found = [c for c in found if "old" in c and stated_in(c["old"], paper)]
     rnd.shuffle(found)
     return sorted(found, key=lambda c: c.get("tier", 0))
 
 
-def make_plants(files, n, seed, build, passed, library=(), texts=None):
+def make_plants(files, n, seed, build, passed, library=(), texts=None, targets=None):
     """files: [(key, lean)]. build(key, lean) -> bool: the file compiles, proof included. passed: the keys whose theorem
     plants may use. library: texts of the library files, for their types. texts: the paper's text for each file
-    (condition plants change only a condition the paper states). Returns one plant dict
+    (condition plants change only a condition the paper states). targets: for full reads, one theorem per entry of files
+    (a file is listed once per frozen claim), and passed holds (key, theorem) pairs. Returns one plant dict
     or None per i < n."""
     used, out = set(), []
     for i in range(n):
@@ -655,10 +651,11 @@ def make_plants(files, n, seed, build, passed, library=(), texts=None):
         rnd = random.Random(f"{seed}:{i}:{kind}")
         for j in rnd.sample(range(len(files)), len(files)):
             key, lean = files[j]
-            if kind in THEOREM_KINDS and key not in passed:
+            target = targets[j] if targets else None
+            if kind in THEOREM_KINDS and ((key, target) if target else key) not in passed:
                 continue
             tried = 0
-            for c in candidates(lean, kind, rnd, library, texts[j] if texts else None):
+            for c in candidates(lean, kind, rnd, library, texts[j] if texts else None, target):
                 if tried == TRIES:
                     break
                 if (key, c["lean"]) in used:
@@ -675,25 +672,57 @@ def make_plants(files, n, seed, build, passed, library=(), texts=None):
 
 
 def make_wrong_source(files, texts, n, seed, build):
-    """Like make_plants, for the wrong-source kind: one file per plant, no file twice."""
-    out, used = [], set()
+    """Like make_plants, for the wrong-source kind: a file not yet used while one has an edit left, then a used
+    file with another edit."""
+    out, used, edits = [], set(), set()
     for i in range(n):
         rnd = random.Random(f"{seed}:{i}:wrong-source value")
+        order = rnd.sample(range(len(files)), len(files))
         done = None
-        for j in rnd.sample(range(len(files)), len(files)):
-            if j in used:
-                continue
-            key, lean = files[j]
-            found = list(wrong_source(File(lean), rnd, texts[j]))
-            rnd.shuffle(found)
-            for c in found[:TRIES]:
-                if build(key, c["lean"]):
-                    done = {**c, "file": j, "kind": "wrong-source value"}
-                    used.add(j)
-                    break
+        for reuse in (False, True):
+            for j in order:
+                key, lean = files[j]
+                if done or (key in used) != reuse:
+                    continue
+                found = list(wrong_source(File(lean), rnd, texts[j]))
+                rnd.shuffle(found)
+                for c in [c for c in found if (key, c["lean"]) not in edits][:TRIES]:
+                    if build(key, c["lean"]):
+                        done = {**c, "file": j, "kind": "wrong-source value"}
+                        used.add(key)
+                        edits.add((key, c["lean"]))
+                        break
             if done:
                 break
         out.append(done)
+    return out
+
+
+def claim_units(d, r, headline):
+    """The (claim, theorem, theorem passed by both judges) entries of a compiled read: one per frozen claim with a
+    theorem for a full read, else the read's one claim."""
+    verdicts = []
+    for f in (d / f"judge-{headline}.json", judge.gate_file(d)):     # faithful is both judges
+        if not f.exists():
+            if f.name.startswith(f"judge-{headline}"):
+                sys.exit(f"no headline verdict on {r['id']}: judge the run first")
+            continue
+        verdicts.append(json.loads(f.read_text()))
+
+    def faithful(v):
+        return bool(v) and v.get("theorem", {}).get("faithful") is True
+
+    if not r.get("full"):
+        ok = r["status"] in ("proved", "negation proved") and all(faithful(j["verdict"]) for j in verdicts)
+        return [(r["claim"], None, ok)]
+    out = []
+    for claim in r["frozen"]:
+        e = next((e for e in r["claim_map"] if judge.norm(e["claim"]) == judge.norm(claim)), None)
+        if e is None or not e.get("theorem"):
+            continue
+        ok = all(faithful(next((c["verdict"] for c in j["claims"] if judge.norm(c["claim"]) == judge.norm(claim)), None))
+                 for j in verdicts)
+        out.append((claim, e["theorem"], ok))
     return out
 
 
@@ -738,17 +767,8 @@ def main():
             files.append((d, r))
     if not files:
         sys.exit("no compiled files in that run")
-    passed = set()
-    for d, r in files:
-        jf = d / f"judge-{a.headline}.json"
-        if not jf.exists():
-            sys.exit(f"no headline verdict on {r['id']}: judge the run first")
-        v = json.loads(jf.read_text())["verdict"]
-        gf = judge.gate_file(d)                    # faithful is both judges
-        g = json.loads(gf.read_text())["verdict"] if gf.exists() else v
-        if (r["status"] in ("proved", "negation proved") and v and v.get("theorem", {}).get("faithful") is True
-                and g and g.get("theorem", {}).get("faithful") is True):
-            passed.add(r["key"])
+    units = [(d, r, *u) for d, r in files for u in claim_units(d, r, a.headline)]
+    passed = {(r["key"], theorem) if theorem else r["key"] for d, r, claim, theorem, ok in units if ok}
     out = Path(a.out)
     if (out / "plants.json").exists():
         sys.exit(f"{out} already holds plants: give a new --out")
@@ -756,14 +776,14 @@ def main():
     lib = out / "library"
     if not lib.exists():
         shutil.copytree(data / "library", lib, symlinks=True)
-    leans = [(r["key"], (d / f"{r['key']}.lean").read_text()) for d, r in files]
-    papers = [(d / "text.txt").read_text() for d, r in files]
+    leans = [(u[1]["key"], (u[0] / f"{u[1]['key']}.lean").read_text()) for u in units]
+    papers = [(u[0] / "text.txt").read_text() for u in units]
     plants = make_plants(leans, a.n, seed, lambda key, lean: compiles(lib, key, lean)[0], passed,
-                         library=[x.read_text() for x in sorted((lib / "Organum").glob("*.lean"))], texts=papers)
+                         library=[x.read_text() for x in sorted((lib / "Organum").glob("*.lean"))], texts=papers, targets=[u[3] for u in units])
 
     def item(i, j):
-        r = files[j][1]
-        return {"id": f"P{i:03d}", "run": a.run, "paper": r["id"], "key": r["key"], "claim": r["claim"]}
+        r = units[j][1]
+        return {"id": f"P{i:03d}", "run": a.run, "paper": r["id"], "key": r["key"], "claim": units[j][2]}
 
     items = []
     for i, p in enumerate(plants):
@@ -774,7 +794,7 @@ def main():
         items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description", "fields") if k in p}})
     rnd = random.Random(f"{seed}:controls")
     for i in range(a.n, a.n + a.controls):                  # with replacement when files are few
-        j = rnd.randrange(len(files))
+        j = rnd.randrange(len(units))
         it = item(i, j)
         (out / f"{it['id']}.lean").write_text(leans[j][1])
         items.append({**it, "planted": False})
@@ -789,18 +809,21 @@ def main():
         nxt += 1
         (out / f"{it['id']}.lean").write_text(p["lean"])
         items.append({**it, "planted": True, **{k: p[k] for k in ("kind", "location", "terms", "description")}})
-    reals = 0
+    reals = 0                                               # every template, whichever dev run its file is from
     for t in sorted((HERE.parent / "plants" / "real").glob("*.json")) if a.real else []:
         real = json.loads(t.read_text())
-        j = next((j for j, (d, r) in enumerate(files) if real["run"] == a.run and r["id"] == real["paper"]), None)
-        if j is None:
-            continue
-        if any(name not in [*File(leans[j][1]).records, "theorem"] for name in real["location"]):
+        d = Path(a.data) / real["run"] / "papers" / real["paper"]
+        r = json.loads((d / "result.json").read_text())
+        if r["id"] in test:
+            sys.exit(f"{t.name}: a test paper")
+        lean = (d / f"{r['key']}.lean").read_text()
+        claim = r["claims_all"][real["claim_k"] - 1] if r.get("full") else r["claim"]
+        if any(name not in [*File(lean).records, "theorem", "outside"] for name in real["location"]):
             sys.exit(f"{t.name}: its records are not in the file")
-        it = item(nxt, j)
+        it = {"id": f"P{nxt:03d}", "run": real["run"], "paper": r["id"], "key": r["key"], "claim": claim}
         nxt += 1
         reals += 1
-        (out / f"{it['id']}.lean").write_text(leans[j][1])
+        (out / f"{it['id']}.lean").write_text(lean)
         items.append({**it, "planted": True, "kind": "real error", "template": t.name,
                       **{k: real[k] for k in ("location", "terms", "description")}})
     skipped = [KINDS[i % len(KINDS)] for i, p in enumerate(plants) if p is None]

@@ -20,7 +20,7 @@ def load(f):
 
 def verdict_counts(rows, which):
     """(files judged, theorem faithful, all records faithful, passing, files with outside values)."""
-    vs = [r[which]["verdict"] for r in rows if r[which] and r[which]["verdict"]]
+    vs = [v for r in rows for v in verdicts(r[which])]
     thm = [bool(v["theorem"]["faithful"]) for v in vs]
     rec = [all(x["faithful"] for x in v["records"]) for v in vs]
     out = [bool(v.get("outside_records")) for v in vs]
@@ -28,14 +28,27 @@ def verdict_counts(rows, which):
     return len(vs), sum(thm), sum(rec), sum(t and r and m and not o for t, r, m, o in zip(thm, rec, marks, out)), sum(out)
 
 
+def verdicts(j):
+    """The verdicts of a judge file: one for a single-claim read, one per frozen claim for a full read."""
+    if not j:
+        return []
+    return [v for v in ([c.get("verdict") for c in j["claims"]] if "claims" in j else [j["verdict"]]) if v]
+
+
+def complete(j):
+    """A verdict on everything this judge had to rule on."""
+    return bool(j) and len(verdicts(j)) == (len(j["claims"]) if "claims" in j else 1)
+
+
 def both(gate, head):
     """The headline verdict: faithful only if both judges pass the read."""
-    ok = [j for j in (gate, head) if j and j["verdict"]]
-    return None if len(ok) < 2 else bool(gate["passes"] and head["passes"])
+    return bool(gate["passes"] and head["passes"]) if complete(gate) and complete(head) else None
 
 
 def cell(r, which):
     j = r[which]
+    if j and "claims" in j:
+        return f"{sum(bool(c.get('passes')) for c in j['claims'])} of {len(j['claims'])} claims faithful"
     return "-" if not j else "no verdict" if not j["verdict"] else "faithful" if j["passes"] else "not faithful"
 
 
@@ -60,7 +73,8 @@ def main():
     n = len(rows)
     status = collections.Counter(r["status"] for r in rows)
     compiled = [r for r in rows if r["compiled"]]
-    theorem = [r for r in rows if r["status"] in ("proved", "negation proved")]
+    theorem = [r for r in rows if r["status"] in ("proved", "negation proved")
+               or any(e.get("theorem") for e in r.get("claim_map") or [])]      # a full read: any claim's theorem
     read = [r for r in rows if r["status"] not in NOT_READ]
     outside = sum(r["status"] in ("outside frame", "unretrievable") for r in rows) + m.get("unfetchable_at_draw", m.get("outside_frame_at_draw", 0))
     usd = sum(r["usd"] for r in rows)
@@ -96,18 +110,30 @@ def main():
         joined = sum(1 for r in compiled if r.get("joined"))
         out += [f"Growth: {joined} of {len(compiled)} compiled files passed the judge and joined the library.", ""]
     combined = [both(r["gate"], r["headline"]) for r in read]
-    alone = {w: sum(1 for r in read if r[w] and r[w]["verdict"] and r[w]["passes"]) for w in ("gate", "headline")}
+    alone = {w: sum(1 for r in read if complete(r[w]) and r[w]["passes"]) for w in ("gate", "headline")}
     out += [f"**Headline faithful (gate judge and headline judge both pass): {sum(c is True for c in combined)} of "
             f"{len(read)} reads**; beside it, each judge alone: gate judge {alone['gate']} of {len(read)}, "
             f"headline judge {alone['headline']} of {len(read)}. {sum(c is None for c in combined)} reads without both "
             f"verdicts (not counted faithful).", ""]
+    if cfg.get("full"):
+        per = bound.full_results(data, a.headline)
+        first = bound.primary([k / c for _, k, c in per])
+        ns, total = bound.not_stated(data)
+        if per:
+            out += [f"**Primary result (targets item 17): both-judges pass rate {first['pass_rate']:.3f}** over {first['papers']} "
+                    f"papers (mean paper score; {sum(k for _, k, _ in per)} of {sum(c for _, _, c in per)} frozen claims), "
+                    f"95% interval {first['interval_95'][0]:.3f} to {first['interval_95'][1]:.3f} (two-sided, fixed-n "
+                    f"Azuma-Hoeffding). Each judge alone: gate {bound.alone(data, 'gate', a.headline):.3f}, headline "
+                    f"{bound.alone(data, 'headline', a.headline):.3f}. \"Not stated\" answers: {ns} of {total} frozen claims "
+                    f"({ns / max(1, total):.0%}). A paper's read is counted above only if all its frozen claims pass.", ""]
     for which, title in (("headline", "Headline judge"), ("gate", "Gate judge")):
         judged, thm, allrec, passing, outs = verdict_counts(read, which)
         if not judged:
             out += [f"{title}: no verdicts.", ""]
             continue
         js = [r[which] for r in read if r[which]]
-        out += [f"{title} ({js[0]['model']}): {judged} judged; faithful {passing} of {len(read)} reads, theorem (or 'not stated') faithful {thm}, "
+        total = f"{judged} claim verdicts" if cfg.get("full") else f"{len(read)} reads"
+        out += [f"{title} ({js[0]['model']}): {judged} judged; faithful {passing} of {total}, theorem (or 'not stated') faithful {thm}, "
                 f"all records faithful {allrec}; {outs} files with paper values outside records. "
                 f"Judge cost ${sum(j['usd'] for j in js):.2f}.", ""]
     for p in a.plants:
@@ -131,16 +157,17 @@ def main():
         if (Path(p) / "score-combined.json").exists():
             xs = bound.pass_sequence(data, a.headline)
             missed, judged = bound.plant_counts(Path(p))
-            b = bound.summary(xs, missed, judged)
-            out += [f"**Bound (targets item 17), plants `{Path(p).name}`: t >= {b['bound']:.3f}** = (P_lo - m_hi)/(1 - m_hi) with "
-                    f"P_lo {b['P_lo_confidence_sequence']:.3f} (time-uniform confidence sequence, {b['both_pass']} of {b['reads']} "
-                    f"reads pass both judges, drawn order) and m_hi {b['m_hi']:.3f} ({missed} of {judged} plants missed by both, "
-                    f"exact 97.5% upper). Reference, not registered: independent reads would give P_lo "
-                    f"{b['P_lo_clopper_pearson_reference']:.3f} and t >= {b['bound_if_reads_independent']:.3f}; stitched sub-Gaussian "
-                    f"P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
+            m = bound.primary(xs, missed, judged)
+            b = bound.summary(xs, missed, judged, bound.claim_counts(data, a.headline))
+            out += [f"**Plant miss rate (both judges), plants `{Path(p).name}`: {m['miss_rate']:.3f}** ({missed} of {judged} "
+                    f"missed by both), exact one-sided 97.5% upper bound {m['m_hi']:.3f}.", "",
+                    f"Secondary, corrected bound: (P_lo - m_hi)/(1 - m_hi) = {b['bound']:.3f}, with P_lo "
+                    f"{b['P_lo_azuma_hoeffding']:.3f}. References, not registered: independent claims "
+                    f"{b['bound_if_claims_independent']:.3f}; confidence sequence P_lo {b['P_lo_confidence_sequence_reference']:.3f}; "
+                    f"stitched sub-Gaussian P_lo {b['P_lo_stitched_reference']:.3f}.", ""]
     out += ["| Paper | Outcome | Tries | $ | Gate | Headline judge | Claim |", "|---|---|---|---|---|---|---|"]
     for r in rows:
-        claim = (r.get("claim") or r.get("reason") or "").replace("|", "/")[:90]
+        claim = (r.get("claim") or (r.get("frozen") or [""])[0] or r.get("reason") or "").replace("|", "/")[:90]
         out.append(f"| {r['id']} | {r['status']} | {r.get('tries', '-')} | {r['usd']:.2f} | {cell(r, 'gate')} | "
                    f"{cell(r, 'headline')} | {claim} |")
     text = "\n".join(out) + "\n"
