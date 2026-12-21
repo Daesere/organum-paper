@@ -1,0 +1,49 @@
+{
+ "experiment": "Fig. 2(a)",
+ "status": "DRAFT, not locked (needs Thoma's approval)",
+ "snapshot": {
+  "source": "ClinicalTrials.gov API v2",
+  "dataTimestamp": "2026-12-18T10:00:05",
+  "manifest_sha256": "da091c1fb53f51089a4af9bbfacfe796aa8d0679df204623514935de4ca8e16a",
+  "pages": "project files fig2a/snapshot-2026-12-18/"
+ },
+ "rows": {
+  "file": "fig2a/rows.jsonl",
+  "sha256": "c9ef9f5461bce7df2ed71c269d19c8ba0635040fb6b798ba74a74ad4b90f9afe",
+  "extract_py_sha256": "08bd09c38f4971d89c4f632d10fa0100b6d3191f63a7babf471a4a6f2a0713b6"
+ },
+ "registrations": {
+  "file": "fig2a/registrations.json.gz",
+  "sha256": "34b576715bda9a6d3237344a23fc82f7d3638df37b44527420a3da789ba4e59f"
+ },
+ "cutoff": "2026-07-01",
+ "conformal_calibration_from": "2026-01-01",
+ "test_trials": 185,
+ "earlier_trials": 6988,
+ "arms": {
+  "organum": "Lewis2026.baseRate, one decide +kernel certificate per test trial",
+  "registry": "L2 logistic regression, scikit-learn 1.10.0, alpha=1.0, fit on all earlier trials",
+  "stated": {
+   "model": "claude-opus-5-5",
+   "route": "sub (claude CLI, Thoma's machine)",
+   "effort": "high",
+   "prompt": "fig2a/stated.md",
+   "prompt_sha256": "0d28d3a80d8f00d414b768ce406dd55e1ed7e7dafd46489bf41f7f222fc17124",
+   "no_answer": "counts as 0.5"
+  }
+ },
+ "code_sha256": {
+  "arms.py": "8254816f3cf6744b20e30d308bcf44e3987916f47aab6c3640f1c5596749990d",
+  "score.py": "2394bc6beece497fc5bac5db5520acedeecc42a24d505cc81fed9643e59c25e9",
+  "fetch.py": "5b8afe0f39d627958927bcc727986fa6f99f3c9e3a2375566208b3eaf27a42b9"
+ },
+ "scoring": "fig2a/score.py: Brier per arm; Organum minus each baseline, two-sided sign-flip permutation p (10,000, seed 20261221) and 95% paired bootstrap; reliability in 5 equal-mass bins; 90% split conformal on the Organum arm; secondary split by the model's recognition flag. No pass/fail threshold.",
+ "run_order": [
+  "python3 fig2a/arms.py base fig2a/rows.jsonl 2026-07-01 runs/fig2a/base.json",
+  "python3 fig2a/arms.py reg fig2a/rows.jsonl 2026-07-01 runs/fig2a/reg.json",
+  "python3 fig2a/arms.py lean fig2a/rows.jsonl 2026-07-01 runs/fig2a/base.json runs/fig2a/Fig2a.lean && lake env lean benchmarks/runs/fig2a/Fig2a.lean",
+  "(Thoma's machine) python3 fig2a/arms.py stated fig2a/rows.jsonl 2026-07-01 fig2a/registrations.json.gz runs/fig2a/stated",
+  "python3 fig2a/score.py fig2a/rows.jsonl 2026-07-01 2026-01-01 runs/fig2a/base.json runs/fig2a/reg.json runs/fig2a/stated/stated.json runs/fig2a/score.json"
+ ],
+ "expected_cost_usd": "about 185 x 0.06 = 11 (subscription)"
+}

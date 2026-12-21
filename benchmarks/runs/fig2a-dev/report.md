@@ -34,6 +34,14 @@ model's cut-off. Change (pending Thoma): the record is anonymised by fixed rules
 (`arms.registration`) and the model says whether it recognises the trial; scores are reported
 split by that flag. Drug and condition still identify some trials.
 
+## Stated arm, anonymised prompt (Thoma, 2026-12-21: "Anonymise and flag recall"; 30 calls, $1.74, all parsed)
+Brier: stated 0.082, Organum 0.184, registry 0.232 (Organum minus stated +0.102, 95% -> +0.047
+to +0.157, p = 0.002). The model says it recognises 18 of 30 trials from drug, condition and design.
+Recognised: stated 0.078, Organum 0.229 (n = 18). Not recognised: stated 0.088, Organum 0.117
+(n = 12); some of these replies still hint at memory ("I have a faint impression it was reported
+as favourable"). The dev window precedes the cut-off, so more recall is expected here than on the
+test window; the split is how the run will show it.
+
 ## Disclosure
 While counting the pool, the overall share of test-window trials whose CI excluded the null was
 printed once (about 0.52, before the 95% rule). No arm has been scored on test trials.
