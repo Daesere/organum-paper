@@ -10,7 +10,8 @@ python fetch.py SNAP                         # ClinicalTrials.gov API v2, gzippe
 python extract.py SNAP rows.jsonl            # one row per usable trial, drop counts printed
 python arms.py base   rows.jsonl CUTOFF base.json
 python arms.py reg    rows.jsonl CUTOFF reg.json
-python arms.py stated rows.jsonl CUTOFF SNAP OUT_DIR [--only ids.json]   # needs the claude CLI signed in
+python arms.py regs   rows.jsonl SNAP registrations.json.gz   # registration records, committed
+python arms.py stated rows.jsonl CUTOFF registrations.json.gz OUT_DIR [--only ids.json]   # needs the claude CLI signed in
 python arms.py lean   rows.jsonl CUTOFF base.json Fig2a.lean [--only ids.json]
 lake env lean Fig2a.lean                     # from the repo root: kernel-checks every prediction
 python score.py rows.jsonl CUTOFF CAL_FROM base.json reg.json OUT_DIR/stated.json score.json
@@ -27,3 +28,6 @@ python score.py rows.jsonl CUTOFF CAL_FROM base.json reg.json OUT_DIR/stated.jso
   class, intervention, enrolment bin, sponsor class and masking, fit on all earlier trials.
 - Stated confidence: Opus, `stated.md`, the registration record only (protocol section without
   post-start status dates and references), CLI default sampling (the model takes no temperature).
+- `registrations.json.gz`: the registration record of each of the 365 rows posted from 2026-01-01
+  on (dev window and test), as the API serves it now (fields can be updated after registration,
+  e.g. actual enrolment); the stated arm sees only this.

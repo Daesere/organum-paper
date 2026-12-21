@@ -2,7 +2,8 @@
 
     python arms.py base   ROWS CUTOFF OUT.json       Organum: base rate over earlier similar trials
     python arms.py reg    ROWS CUTOFF OUT.json       registry baseline: L2 logistic regression
-    python arms.py stated ROWS CUTOFF SNAP OUT_DIR [--only IDS.json]   the model's stated probability
+    python arms.py regs   ROWS SNAP REGS.json.gz         registration records of the dev window and test
+    python arms.py stated ROWS CUTOFF REGS.json.gz OUT_DIR [--only IDS.json]   the model's stated probability
     python arms.py lean   ROWS CUTOFF BASE.json OUT.lean [--only IDS.json]   Lean records and certificates
 
 Earlier = results first posted before CUTOFF; test = on or after it. A row is one trial (extract.py).
@@ -70,19 +71,27 @@ def registration(study):
     return ps
 
 
-def arm_stated(rows, cutoff, snap, out_dir, only=None):
+def arm_regs(rows, snap, out):
+    """The registration records (registration() of each study) of every row posted on or after
+    2026-01-01 (dev window and test), gzipped, so the stated arm needs no snapshot pages."""
+    keep = {json.loads(l)["nct"] for l in open(rows) if json.loads(l)["results_posted"] >= "2026-01-01"}
+    regs = {}
+    snap = Path(snap)
+    for pg in json.loads((snap / "manifest.json").read_text())["pages"]:
+        for s in json.loads(gzip.decompress((snap / "pages" / pg["file"]).read_bytes()))["studies"]:
+            n = s["protocolSection"]["identificationModule"]["nctId"]
+            if n in keep:
+                regs[n] = registration(s)
+    Path(out).write_bytes(gzip.compress(json.dumps(regs, sort_keys=True).encode(), mtime=0))
+
+
+def arm_stated(rows, cutoff, regs, out_dir, only=None):
     here = Path(__file__).resolve().parent
     sys.path.insert(0, str(here.parent / "reader"))
     import llm
     E, T = load(rows, cutoff)
     want = {t["nct"] for t in T} if only is None else set(json.loads(Path(only).read_text()))
-    studies = {}
-    snap = Path(snap)
-    for pg in json.loads((snap / "manifest.json").read_text())["pages"]:
-        for s in json.loads(gzip.decompress((snap / "pages" / pg["file"]).read_bytes()))["studies"]:
-            n = s["protocolSection"]["identificationModule"]["nctId"]
-            if n in want:
-                studies[n] = s
+    records = json.loads(gzip.decompress(Path(regs).read_bytes()))
     prompt = (here / "stated.md").read_text()
     client = llm.LLM("sub", effort="high")
     out = Path(out_dir)
@@ -94,7 +103,7 @@ def arm_stated(rows, cutoff, snap, out_dir, only=None):
             r = json.loads(f.read_text())
         else:
             text, usage = client.call("claude-opus-5-5", prompt, [{"role": "user", "content":
-                                      "```json\n" + json.dumps(registration(studies[n]), indent=1) + "\n```"}])
+                                      "```json\n" + json.dumps(records[n], indent=1) + "\n```"}])
             r = {"text": text, "usage": usage, "usd": llm.usd("claude-opus-5-5", usage)}
             f.write_text(json.dumps(r, indent=1))
         try:
@@ -103,6 +112,7 @@ def arm_stated(rows, cutoff, snap, out_dir, only=None):
         except (ValueError, KeyError, TypeError):
             ok = False
         preds[n] = {"p": p if ok else None, "usd": r["usd"]}
+        print(n, preds[n]["p"], file=sys.stderr)
     (out / "stated.json").write_text(json.dumps(preds, indent=1))
     print(json.dumps({"trials": len(preds), "no answer": sum(v["p"] is None for v in preds.values()),
                       "usd": round(sum(v["usd"] for v in preds.values()), 4), "client": client.version}))
@@ -141,6 +151,8 @@ if __name__ == "__main__":
         arm_base(*a[1:4])
     elif a[0] == "reg":
         arm_reg(*a[1:4])
+    elif a[0] == "regs":
+        arm_regs(*a[1:4])
     elif a[0] == "stated":
         arm_stated(a[1], a[2], a[3], a[4], a[6] if len(a) > 6 and a[5] == "--only" else None)
     elif a[0] == "lean":
