@@ -1543,6 +1543,15 @@ theorem pooled_rate_is_mixture (k₁ n₁ k₂ n₂ : Nat) (h₁ : 0 < n₁) (h�
   push_cast
   grind
 
+/-- The group rates determine the pooled rate, and the pooled rate does not
+    determine them: two ways of splitting the same 4 claims into two groups of 2
+    pool to the same 2/4, yet one has group rates 1 and 0 and the other 1/2 and
+    1/2. So finer frames carry information that the pooled rate cannot. -/
+theorem pooled_rate_underdetermines :
+    ((2 + 0 : Nat) : Rat) / ((2 + 2 : Nat) : Rat) = ((1 + 1 : Nat) : Rat) / ((2 + 2 : Nat) : Rat) ∧
+    ((2 : Rat) / 2 ≠ (1 : Rat) / 2) := by
+  decide +kernel
+
 end Lewis2026
 
 end Organum
