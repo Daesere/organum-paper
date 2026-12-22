@@ -1,6 +1,8 @@
-# Fig. 2(b) complexity test: pre-registration (READY TO LOCK, not locked)
+# Fig. 2(b) complexity test: pre-registration
 
-Status: written 22 Dec 2026. Thomas confirms before any model call. Once confirmed, this file, `tasks.json`
+Status: READY TO LOCK (written 22 Dec 2026; not locked)
+
+Thomas locks it with `lock.sh` before any model call. At the lock commit this file, `tasks.json`
 (sha256 starts 15321c7c26b4bb3c), `cx.py`, `cx_fit.py`, `scale_run.py`, `scale.py` and the prompts are
 frozen at the lock commit, and every result is reported.
 
@@ -45,6 +47,7 @@ where the gate helps most (Thomas, 22 Dec).
   uses the same options.
 
 ## Stages (staging rule)
+("Passes" is defined under Analysis: it predicts the held-out levels and beats a flat line.)
 1. **Haiku** (claude-haiku-5-5): all 6 levels, 10 per kind per level (360 tasks), all three arms.
 2. **Only if Haiku's curve passes the held-out test** (below):
    - Sonnet (claude-sonnet-5-5): all levels, the first 5 tasks per kind per level (180), three arms.
@@ -60,11 +63,29 @@ where the gate helps most (Thomas, 22 Dec).
 - **Held-out tests.**
   - Interpolation: fit on 100, 400 and 1,600; predict 200, 800 and 3,200.
   - Extrapolation: fit on 100, 200 and 400; predict 800, 1,600 and 3,200.
-  - A curve passes a test if the number right at every held-out level but at most one falls inside
-    its 95% prediction interval. The interval comes from a bootstrap of the fit, then a binomial draw.
-  - "The curve passes" means it passes both tests.
-  - The primary curve is the one with the higher held-out log-likelihood.
-  - The staging rule uses "either curve passes".
+  - A curve *predicts* if, across all six held-out levels of both tests together, at most one
+    level's number right falls outside its 95% prediction interval. The interval comes from a
+    bootstrap of the fit, then a binomial draw.
+  - A **flat line** (the same right rate at every level) is fitted and tested the same way.
+  - A curve **passes** if it predicts AND its held-out log-likelihood, summed over both tests,
+    beats the flat line's by at least 2. If the flat line does about as well, no relationship with
+    complexity has been shown.
+  - The primary curve is whichever of geometric and logistic has the higher held-out log-likelihood.
+  - **The staging rule** needs the geometric or the logistic curve to pass.
+- **Simulated pass rates** (`cx_passrule_sim.py`, 100 runs each, on these 360 tasks' complexities;
+  prompt-only answers drawn from a known true curve):
+
+  | true curve | geometric predicts (≤1 miss per test / ≤1 of 6) | logistic predicts | staging passes |
+  |---|---|---|---|
+  | geometric, e = 4·10⁻⁴ (Haiku-like) | 0.98 / 0.98 | 0.97 | 1.00 |
+  | geometric, e = 1·10⁻⁴ (weak slope) | 0.90 / 0.90 | 0.78 | 0.92 |
+  | logistic, midpoint 800 | 0.00 / 0.00 | 0.74 | 0.73 |
+  | flat, 0.8 at every level | 0.00 / 0.00 | 0.91 | 0.04 |
+  | near misses only, no effect of C_all | 0.00 / 0.00 | 0.95 | 0.04 |
+
+  The tighter miss rule changes nothing in these cases. The flat-line comparison is what stops a
+  logistic curve that has gone flat from passing: without it, flat data would pass about 91% of
+  the time; with it, 4%.
 - **Reported for every level and arm:**
   - right answers, wrong accepted answers, abstentions and wrong abstentions;
   - net effect (gated minus alone, and gated minus self-check);
@@ -91,6 +112,17 @@ where the gate helps most (Thomas, 22 Dec).
 
 The gated arm's kernel checks run locally, about 7 s each at 356 records (measured), so the Haiku
 gated arm adds about an hour.
+
+## Changes before the lock
+- 22 Dec: the pass rule was tightened before any model call, at the coordinator's suggestion. Up to
+  one miss *per test* (so 4 of 6 could pass) became up to one miss *across all six* held-out levels,
+  and a curve must now also beat a flat line. Simulated pass rates are under Analysis.
+
+## Running it
+- `lock.sh` marks this file locked, commits it and pushes it.
+- `run_haiku.sh` refuses to run unless this file says LOCKED, the lock commit is pushed, the frozen
+  files (this file, tasks.json, the generator, harness, fit, prompts and the model client) are
+  unchanged since that commit, and tasks.json matches the hash above.
 
 ## Deviations
 (none yet)

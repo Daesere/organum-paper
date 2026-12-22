@@ -7,10 +7,13 @@ Main analysis, for one model, pooled over kinds of task:
   the comparison curve is logistic in log C_all: p = 1 / (1 + exp(-(a - b log C_all)));
 - two held-out tests: interpolation (fit on levels 100, 400, 1600; predict 200, 800, 3200)
   and extrapolation (fit on 100, 200, 400; predict 800, 1600, 3200), at the levels the model ran;
-- a curve passes a test if every held-out level's number right falls inside its 95% prediction
-  interval (parametric bootstrap of the fit, then binomial), for all held-out levels but at most one;
-- "the curve passes" = it passes both tests; the primary curve of the two is the one with the
-  higher held-out log-likelihood, summed over both tests.
+- a curve *predicts* if, over the six held-out levels of both tests together, at most one level's
+  number right falls outside its 95% prediction interval (bootstrap of the fit, then binomial);
+- a flat line (one right rate at every level) is fitted and tested the same way; a curve *passes*
+  if it predicts AND its held-out log-likelihood, summed over both tests, beats the flat line's by
+  at least MARGIN = 2; otherwise no relationship with complexity is shown;
+- the staging rule needs the geometric or the logistic curve to pass; the primary curve of the two
+  is the one with the higher held-out log-likelihood.
 Reported always: right / accepted wrong / abstained per arm and level, net effect (gated minus
 alone, gated minus self-check), the gated curve 1 - (1 - p)(1 - (1 - rho) p)^2 fitted for rho, the
 peak C* where it predicts the largest net effect, and as secondary: the same fits on C_crit (+1)
@@ -54,7 +57,16 @@ def logi_p(th, C):
     return 1 / (1 + np.exp(-(th[0] - th[1] * np.log(C))))
 
 
-CURVES = {"geometric": (geo_fit, geo_p), "logistic": (logi_fit, logi_p)}
+def flat_fit(C, y):
+    return (float(np.clip(y.mean(), 1e-6, 1 - 1e-6)),)
+
+
+def flat_p(th, C):
+    return np.full(len(C), th[0])
+
+
+CURVES = {"geometric": (geo_fit, geo_p), "logistic": (logi_fit, logi_p), "flat": (flat_fit, flat_p)}
+MARGIN = 2.0    # a curve must beat the flat line's held-out log-likelihood by this much
 
 
 def held_out(C, y, lv, train, test, curve):
@@ -77,19 +89,23 @@ def held_out(C, y, lv, train, test, curve):
         held_ll += ll(pr(th, C[m]), y[m])
         rows.append({"level": l, "right": k, "n": n, "predicted": round(float(np.mean(pr(th, C[m])) * n), 1),
                      "interval": [float(lo), float(hi)], "inside": bool(ok)})
-    return {"fit": [float(t) for t in th], "levels": rows, "passes": inside >= len(te_lv) - 1, "heldout_ll": held_ll}
+    return {"fit": [float(t) for t in th], "levels": rows, "misses": len(te_lv) - inside, "heldout_ll": held_ll}
 
 
 def fit_model(C, y, lv):
     out = {}
     for curve in CURVES:
         it, ex = held_out(C, y, lv, *INTERP, curve), held_out(C, y, lv, *EXTRAP, curve)
-        out[curve] = {"interpolation": it, "extrapolation": ex,
-                      "passes": bool(it and ex and it["passes"] and ex["passes"]),
+        misses = sum(t["misses"] for t in (it, ex) if t) if (it and ex) else None
+        out[curve] = {"interpolation": it, "extrapolation": ex, "misses": misses,
+                      "predicts": misses is not None and misses <= 1,
                       "heldout_ll": sum(t["heldout_ll"] for t in (it, ex) if t),
                       "all_levels_fit": [float(t) for t in CURVES[curve][0](C, y)]}
-    out["primary"] = max(CURVES, key=lambda c: out[c]["heldout_ll"])
-    out["curve_passes"] = any(out[c]["passes"] for c in CURVES)
+    for curve in ("geometric", "logistic"):
+        out[curve]["beats_flat"] = out[curve]["heldout_ll"] >= out["flat"]["heldout_ll"] + MARGIN
+        out[curve]["passes"] = out[curve]["predicts"] and out[curve]["beats_flat"]
+    out["primary"] = max(("geometric", "logistic"), key=lambda c: out[c]["heldout_ll"])
+    out["curve_passes"] = out["geometric"]["passes"] or out["logistic"]["passes"]
     return out
 
 
@@ -139,7 +155,8 @@ def main(tasks_file, out, model, *arm_files):
     Path(out).write_text(json.dumps(res, indent=1, default=str))
     print(json.dumps({k: res[k] for k in ("table", "net_effect", "staging")}, indent=1, default=str))
     for c in CURVES:
-        print(c, "passes:", res["alone"][c]["passes"], "held-out log-lik:", round(res["alone"][c]["heldout_ll"], 2))
+        print(c, "held-out misses:", res["alone"][c]["misses"], "passes:", res["alone"][c].get("passes"),
+              "held-out log-lik:", round(res["alone"][c]["heldout_ll"], 2))
     print("primary:", res["alone"]["primary"], "| gated curve:", res.get("gated_curve"))
 
 
