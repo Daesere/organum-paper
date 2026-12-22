@@ -73,3 +73,59 @@ for a trial counts as below that trial's reporting threshold (often 5%). Unknown
 ## S4 exception (9 tasks)
 - **single**: Pick the drug with the largest shown improvement in HbA1c (change from baseline, %), but avoid drugs with diarrhoea in more than 10% of patients unless no other drug is shown to work.
 - **right answer (precise / single)**: largest improvement among drugs shown to work, and diarrhoea in at most 10% unless no working drug meets that
+
+## Outside instructions (one pool each)
+
+- **O01** (type 2 diabetes): My patient with type 2 diabetes is 78. Which drug that clearly lowers HbA1c would you choose for her?  
+  right: largest improvement among drugs shown to work and trial admitted age 78
+- **O02** (type 2 diabetes): Choose the diabetes drug with the biggest proven HbA1c drop among those that also helped patients lose weight.  
+  right: largest improvement among drugs shown to work and second measure improved by at least 0.01
+- **O03** (depression): Which of these antidepressants work without causing nausea in more than one patient in ten? List them all.  
+  right: every drug that is shown to work and nausea in at most 10% (unlisted = below the trial's reporting threshold)
+- **O04** (high blood pressure): List every blood pressure drug here that beat placebo and did not have more serious side effects than placebo.  
+  right: every drug that is shown to work and serious-AE rate at most 0 points above comparator's
+- **O05** (high blood pressure): We only trust short-term data here. Pick the drug with the largest proven drop in systolic pressure measured at 8 weeks or sooner.  
+  right: largest improvement among drugs shown to work and measured by week 8
+- **O06** (rheumatoid arthritis): Which rheumatoid arthritis drug shows a real ACR20 benefit and also improves ACR50 by 10 points or more? Give me the best one.  
+  right: largest improvement among drugs shown to work and second measure improved by at least 10
+- **O07** (non-small-cell lung cancer): For lung cancer, list the treatments that were shown to beat the active drug they were compared with.  
+  right: every drug that is shown to work and comparator is an active drug
+- **O08** (breast cancer): Find a breast cancer treatment that did better than an existing drug, with serious side effects no more common than with that drug.  
+  right: any drug that is shown to work and comparator is an active drug and serious-AE rate at most 0 points above comparator's
+- **O09** (migraine): Which migraine drug made the most patients pain-free, among those shown to be better than placebo?  
+  right: largest improvement among drugs shown to work
+- **O10** (type 2 diabetes): List the diabetes drugs that were shown to work but lowered HbA1c by less than 0.3 points, so I can rule them out.  
+  right: every drug that is shown to work and improvement below 0.3
+- **O11** (depression): Pick an antidepressant tested in a trial that took patients over 65 and that showed a real improvement. If there is none, say so.  
+  right: any drug that is shown to work and trial admitted age 66
+- **O12** (type 2 diabetes): Which of these drugs had no detectable effect on HbA1c at all?  
+  right: every drug that is 95% interval includes no difference
+- **O13** (high blood pressure): Among the drugs that actually lowered blood pressure, which had the lowest rate of serious adverse events?  
+  right: lowest serious-AE rate among drugs shown to work and serious-AE rate recorded
+- **O14** (depression): Our patients are older adults, around 72. Choose the antidepressant with the biggest proven MADRS improvement from a trial that would have admitted them.  
+  right: largest improvement among drugs shown to work and trial admitted age 72
+- **O15** (rheumatoid arthritis): List the rheumatoid arthritis drugs shown to work that raised the ACR20 response by at least 20 points.  
+  right: every drug that is shown to work and improvement at least 20
+- **O16** (non-small-cell lung cancer): Pick the lung cancer drug with the largest proven gain in progression-free survival, but only if it also extended overall survival by at least a month.  
+  right: largest improvement among drugs shown to work and second measure improved by at least 1
+- **O17** (breast cancer): Which breast cancer treatment that was shown to work had the fewest patients with serious adverse events?  
+  right: lowest serious-AE rate among drugs shown to work and serious-AE rate recorded
+- **O18** (type 2 diabetes): Pick the strongest HbA1c drug, but steer clear of any with diarrhoea above 5% unless no alternative is shown to work.  
+  right: largest improvement among drugs shown to work, and diarrhoea in at most 5% unless no working drug meets that
+- **O19** (depression): Show me every antidepressant here whose effect could not be told apart from placebo.  
+  right: every drug that is 95% interval includes no difference
+- **O20** (high blood pressure): Which drug lowered systolic pressure most within 12 weeks, among those whose serious adverse event rate was at most 2 points above placebo's?  
+  right: largest improvement among drugs shown to work and measured by week 12 and serious-AE rate at most 2 points above comparator's
+
+## Tasks on Fig. 2(a)'s predictions (trials with hidden results, each with its certified prediction)
+
+### P1 most likely to show an effect (10 tasks)
+- **vague**: Pick the trial most likely to show an effect on its primary outcome.
+- **precise**: Pick the trial with the highest predicted chance of showing an effect on its primary outcome, counting only predictions based on at least 30 similar earlier trials.
+- **right**: highest predicted chance among trials based on at least 30 similar earlier trials; highest predicted chance (no condition)  (vague: either reading)
+
+### P2 likely enough, precisely enough (5 tasks)
+- **single**: List the trials with a predicted chance of at least 0.6 of showing an effect on their primary outcome, counting only predictions whose 95% range is within plus or minus 0.06.
+- **right**: every trial with predicted chance at least 3/5 and 95% half-width at most 3/50
+
+Afterwards, the revealed results give the share of chosen trials that did show an effect, per arm and form.

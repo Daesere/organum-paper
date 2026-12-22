@@ -22,7 +22,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "reader"))
 sys.path.insert(0, str(HERE))
 import llm  # noqa: E402
-from reference import lean_arm  # noqa: E402
+from reference import PREDS, lean_arm, lean_pred  # noqa: E402
+from fractions import Fraction  # noqa: E402
 
 MODEL = "claude-opus-5-5"
 TRIES = 3
@@ -47,7 +48,19 @@ def show(r):
     }
 
 
+def show_pred(t):
+    """A Fig. 2(a) test trial as the model sees it: registry fields and Organum's prediction, never its result."""
+    return {"id": t["id"], "phase": t["phase"], "condition_class": t["condition"], "intervention_class": t["intervention"],
+            "enrolment": t["enrolment"], "masking": t["masking"], "allocation": t["allocation"],
+            "primary_outcome": t["outcome_title"], "predicted_chance": round(float(Fraction(t["p"])), 6),
+            "similar_earlier_trials": t["similar"], "half_width_95": float(Fraction(t["half"]))}
+
+
 def user_text(x, D, gated):
+    if x.get("kind") == "pred":
+        recs = [show_pred(PREDS[i]) for i in x["pool"]]
+        return (f"Instruction: {x['instruction']}\n\nTrials ({len(recs)}, results not yet known to you):\n```json\n"
+                f"{json.dumps(recs, indent=1)}\n```\n" + ("\nIn Lean the pool is `pool : List PredRecord`, in the order above.\n" if gated else ""))
     recs = [show(D["arms"][i]) for i in x["pool"]]
     s = (f"Instruction: {x['instruction']}\n\nTrial records ({len(recs)} drug arms, each against its comparator arm"
          f" in the same trial):\n```json\n{json.dumps(recs, indent=1)}\n```\n")
@@ -61,6 +74,19 @@ def lean_check_text(D, x, rep):
     if not f or FORBIDDEN.search(f) or "\n\n" in f:
         return None, "the requirement must be one Lean Bool expression in `a` (no commands, tactics or `:=`)"
     goal, act = rep.get("goal"), rep.get("action") or {}
+    if x.get("kind") == "pred":
+        P = f"(fun (t : PredRecord) => ({f}))"
+        if goal == "best":
+            stmt = f"pickMostLikelyId pool {P} {json.dumps(str(act.get('pick')))} = true"
+        elif goal == "set":
+            stmt = f"setMeetsPred pool {P} {json.dumps([str(i) for i in act.get('set') or []])} = true"
+        elif goal == "abstain":
+            stmt = f"abstainRightPred pool {P} = true"
+        else:
+            return None, "goal must be best, set or abstain"
+        pool = "[" + ", ".join(lean_pred(PREDS[i]) for i in x["pool"]) + "]"
+        return ("import Lewis2026\nopen Organum\n\n" f"def pool : List PredRecord := {pool}\n\n"
+                f"theorem gate : {stmt} := by decide +kernel\n\n#print axioms gate\n"), None
     P = f"(fun (a : ArmRecord) => ({f}))"
     if goal == "best":
         s = (rep.get("score") or "").strip()
@@ -137,11 +163,10 @@ def main():
     T = [x for x in D["tasks"] if not a.ids or x["id"] in a.ids.split(",")]
     out = Path(a.out)
     (out / "replies").mkdir(parents=True, exist_ok=True)
-    system = (HERE / "prompts" / "common.md").read_text()
-    if a.arm == "gated":
-        system += "\n\n" + (HERE / "prompts" / "gated.md").read_text()
-    else:
-        system += "\n\n" + (HERE / "prompts" / "prompt_only.md").read_text()
+    def system_for(x):
+        pre = "pred_" if x.get("kind") == "pred" else ""
+        s = (HERE / "prompts" / f"{pre}common.md").read_text()
+        return s + "\n\n" + (HERE / "prompts" / (f"{pre}gated.md" if a.arm == "gated" else "prompt_only.md")).read_text()
     client = llm.LLM(a.route, effort="high")
     acts_f = out / "actions.json"
     acts = json.loads(acts_f.read_text()) if acts_f.exists() else {}
@@ -155,7 +180,7 @@ def main():
         turns = [{"role": "user", "content": user_text(x, D, a.arm == "gated")}]
         action = {"abstain": True, "why": f"no proved action after {TRIES} attempts"}
         for k in range(TRIES if a.arm == "gated" else 1):
-            text, u = client.call(MODEL, system, turns)
+            text, u = client.call(MODEL, system_for(x), turns)
             usd += llm.usd(MODEL, u)
             rep = parse(text)
             att = {"reply": text, "usage": u}

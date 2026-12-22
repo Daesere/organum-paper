@@ -672,6 +672,39 @@ def setMeets (pool : List ArmRecord) (P : ArmRecord → Bool) (s : List String) 
 /-- abstaining is right exactly when no arm of the pool passes P. -/
 def abstainRight (pool : List ArmRecord) (P : ArmRecord → Bool) : Bool := !(pool.any P)
 
+/-- a trial whose result is hidden, with Organum's certified prediction from
+    Fig. 2(a) (benchmarks/runs/fig2a-retest): `p` = shrunkRate of the primary
+    result excluding the null, `similar` = similarCount, `half` = a half-width
+    with WidthWithin p (similar + 50) half. -/
+structure PredRecord where
+  id      : String
+  p       : Rat
+  similar : Nat
+  half    : Rat
+  deriving Repr, DecidableEq
+
+namespace PredRecord
+/-- the predicted chance is at least q. -/
+def atLeast (q : Rat) (t : PredRecord) : Bool := decide (q ≤ t.p)
+/-- the prediction rests on at least k similar earlier trials. -/
+def basedOn (k : Nat) (t : PredRecord) : Bool := decide (k ≤ t.similar)
+/-- the prediction's 95% half-width is at most h. -/
+def narrowerThan (h : Rat) (t : PredRecord) : Bool := decide (t.half ≤ h)
+end PredRecord
+
+/-- a picked trial meets "the most likely among those that pass P". -/
+def pickMostLikelyId (pool : List PredRecord) (P : PredRecord → Bool) (i : String) : Bool :=
+  match pool.find? (·.id == i) with
+  | some a => P a && pool.all (fun b => !P b || decide (b.p ≤ a.p))
+  | none => false
+
+/-- a list of ids names exactly the trials of the pool that pass P. -/
+def setMeetsPred (pool : List PredRecord) (P : PredRecord → Bool) (s : List String) : Bool :=
+  s.all (fun i => (pool.filter P).any (·.id == i)) && (pool.filter P).all (fun b => s.contains b.id)
+
+/-- abstaining is right exactly when no trial of the pool passes P. -/
+def abstainRightPred (pool : List PredRecord) (P : PredRecord → Bool) : Bool := !(pool.any P)
+
 /-! ## 1.11 The connected chain -/
 
 /-- a Setting whose formal requirement on an action is the statement of the

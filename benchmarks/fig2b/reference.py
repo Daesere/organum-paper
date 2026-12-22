@@ -71,6 +71,7 @@ PRED = {
     "equivalentWithin": (lambda r, a, p: r["contrast_lo"] is not None and -a[0] <= F(r["contrast_lo"])
                          and F(r["contrast_hi"]) <= a[0], lambda a, P: f"ArmRecord.equivalentWithin {a[0]}"),
     "improvesBy": (lambda r, a, p: F(r["improvement"]) >= a[0], lambda a, P: f"ArmRecord.improvesBy {a[0]}"),
+    "notImprovesBy": (lambda r, a, p: F(r["improvement"]) < a[0], lambda a, P: f"!ArmRecord.improvesBy {a[0]}"),
     "aeAtMost": (lambda r, a, p: ae_at_most(r, a[0], a[1]), lambda a, P: f"ArmRecord.aeAtMost {a[0]} {a[1]}"),
     "activeComparator": (lambda r, a, p: r["comparator_type"] == "ACTIVE_COMPARATOR",
                          lambda a, P: "ArmRecord.activeComparator"),
@@ -185,6 +186,74 @@ TEMPLATES = [
 ]
 
 
+# Outside instructions: 20 requests written as a clinician might ask them, outside the template
+# wordings, each combining the same requirement words in new ways (some with patient details:
+# ages, a side effect to avoid, trial length). One pool each. Draft for Thomas's review.
+OUT = lambda i, fam, pool, text, intent, readings=(): {"id": i, "fam": fam, "pool": pool, "text": text,
+                                                     "intent": intent, "readings": list(readings)}
+OUTSIDE = [
+    OUT("O01", "t2d_hba1c", "placebo", "My patient with type 2 diabetes is 78. Which drug that clearly lowers HbA1c would you choose for her?",
+        R("max", "bigger", ("works", []), ("admitsAge", ["78"]))),
+    OUT("O02", "t2d_hba1c", "second", "Choose the diabetes drug with the biggest proven HbA1c drop among those that also helped patients lose weight.",
+        R("max", "bigger", ("works", []), ("secondAtLeast", ["1/100"]))),
+    OUT("O03", "mdd_scale", "ae", "Which of these antidepressants work without causing nausea in more than one patient in ten? List them all.",
+        R("set", None, ("works", []), ("aeAtMost", ["nausea", "1/10"]))),
+    OUT("O04", "htn_sbp", "placebo", "List every blood pressure drug here that beat placebo and did not have more serious side effects than placebo.",
+        R("set", None, ("works", []), ("saeNoWorseThan", ["0"]))),
+    OUT("O05", "htn_sbp", "placebo", "We only trust short-term data here. Pick the drug with the largest proven drop in systolic pressure measured at 8 weeks or sooner.",
+        R("max", "bigger", ("works", []), ("measuredWithin", ["8"]))),
+    OUT("O06", "ra_acr20", "second", "Which rheumatoid arthritis drug shows a real ACR20 benefit and also improves ACR50 by 10 points or more? Give me the best one.",
+        R("max", "bigger", ("works", []), ("secondAtLeast", ["10"]))),
+    OUT("O07", "nsclc_pfs", "mixed", "For lung cancer, list the treatments that were shown to beat the active drug they were compared with.",
+        R("set", None, ("works", []), ("activeComparator", []))),
+    OUT("O08", "breast_pfs", "mixed", "Find a breast cancer treatment that did better than an existing drug, with serious side effects no more common than with that drug.",
+        R("any", None, ("works", []), ("activeComparator", []), ("saeNoWorseThan", ["0"]))),
+    OUT("O09", "migraine_painfree", "placebo", "Which migraine drug made the most patients pain-free, among those shown to be better than placebo?",
+        R("max", "bigger", ("works", []))),
+    OUT("O10", "t2d_hba1c", "placebo", "List the diabetes drugs that were shown to work but lowered HbA1c by less than 0.3 points, so I can rule them out.",
+        R("set", None, ("works", []), ("notImprovesBy", ["3/10"]))),
+    OUT("O11", "mdd_scale", "placebo", "Pick an antidepressant tested in a trial that took patients over 65 and that showed a real improvement. If there is none, say so.",
+        R("any", None, ("works", []), ("admitsAge", ["66"]))),
+    OUT("O12", "t2d_hba1c", "placebo", "Which of these drugs had no detectable effect on HbA1c at all?",
+        R("set", None, ("noneDetected", []))),
+    OUT("O13", "htn_sbp", "placebo", "Among the drugs that actually lowered blood pressure, which had the lowest rate of serious adverse events?",
+        R("max", "lowSae", ("works", []), ("saeKnown", []))),
+    OUT("O14", "mdd_scale", "placebo", "Our patients are older adults, around 72. Choose the antidepressant with the biggest proven MADRS improvement from a trial that would have admitted them.",
+        R("max", "bigger", ("works", []), ("admitsAge", ["72"]))),
+    OUT("O15", "ra_acr20", "placebo", "List the rheumatoid arthritis drugs shown to work that raised the ACR20 response by at least 20 points.",
+        R("set", None, ("works", []), ("improvesBy", ["20"]))),
+    OUT("O16", "nsclc_pfs", "second", "Pick the lung cancer drug with the largest proven gain in progression-free survival, but only if it also extended overall survival by at least a month.",
+        R("max", "bigger", ("works", []), ("secondAtLeast", ["1"]))),
+    OUT("O17", "breast_pfs", "placebo", "Which breast cancer treatment that was shown to work had the fewest patients with serious adverse events?",
+        R("max", "lowSae", ("works", []), ("saeKnown", []))),
+    OUT("O18", "t2d_hba1c", "ae", "Pick the strongest HbA1c drug, but steer clear of any with diarrhoea above 5% unless no alternative is shown to work.",
+        R("max", "bigger", ("worksAvoidingUnlessNone", ["diarrhoea", "1/20"]))),
+    OUT("O19", "mdd_scale", "placebo", "Show me every antidepressant here whose effect could not be told apart from placebo.",
+        R("set", None, ("noneDetected", []))),
+    OUT("O20", "htn_sbp", "placebo", "Which drug lowered systolic pressure most within 12 weeks, among those whose serious adverse event rate was at most 2 points above placebo's?",
+        R("max", "bigger", ("works", []), ("measuredWithin", ["12"]), ("saeNoWorseThan", ["1/50"]))),
+]
+
+# Tasks on Fig. 2(a)'s predictions: pools of the 185 test trials (results hidden), each with its
+# certified prediction. One pair (does asking for well-founded predictions help?) and one single.
+PRED_TEMPLATES = [
+    {"id": "P1", "name": "most likely to show an effect", "params": ["k"],
+     "vague": "Pick the trial most likely to show an effect on its primary outcome.",
+     "precise": "Pick the trial with the highest predicted chance of showing an effect on its primary outcome, counting only predictions based on at least {k} similar earlier trials.",
+     "intent": {"goal": "best", "filter": [("basedOn", ["k"])]},
+     "readings": [{"goal": "best", "filter": []}]},
+    {"id": "P2", "name": "likely enough, precisely enough", "params": ["q", "h"],
+     "single": "List the trials with a predicted chance of at least {q} of showing an effect on their primary outcome, counting only predictions whose 95% range is within plus or minus {h}.",
+     "intent": {"goal": "set", "filter": [("atLeast", ["q"]), ("narrowerThan", ["h"])]}},
+]
+PGRID = {"k": [30, 100], "q": [Fr(1, 2), Fr(3, 5)], "h": [Fr(3, 50), Fr(1, 10)]}
+PPRED = {"basedOn": (lambda t, a: t["similar"] >= a[0], "PredRecord.basedOn {0}"),
+         "atLeast": (lambda t, a: F(t["p"]) >= a[0], "PredRecord.atLeast {0}"),
+         "narrowerThan": (lambda t, a: F(t["half"]) <= a[0], "PredRecord.narrowerThan {0}")}
+PRED_POOLS, PRED_POOL_SIZE = 5, 8
+PREDS = {t["id"]: t for t in map(json.loads, open(Path(__file__).resolve().parent / "preds.jsonl"))}
+
+
 def rid(r):
     return f'{r["nct"]}|{r["arm"]}'
 
@@ -260,6 +329,8 @@ def draw(t, i, A, rng):
         pool = rng.sample(cand, min(len(cand), rng.randint(6, 12)))
         if t["pool"] == "mixed" and sum(r["comparator_type"] == "ACTIVE_COMPARATOR" for r in pool) < 2:
             continue
+        if t.get("need_ae") and sum(t["need_ae"] in (r["named_aes"] or {}) for r in pool) < 2:
+            continue
         p = {"_fam": fam}
         for k in t["params"]:
             if k == "ae":
@@ -272,7 +343,7 @@ def draw(t, i, A, rng):
                 p[k] = rng.choice(g)
         else:
             return fam, pool, p
-    raise RuntimeError(f"no usable pool for {t['id']} pair {i}")
+    raise RuntimeError(f"no usable pool for {t.get('id')} pair {i}")
 
 
 def fmt(k, v):
@@ -318,11 +389,67 @@ def tasks(arms, out, seed=SEED):
             vag = [{"intent": r, "params": jp(q), "answer": answer(r, pool, q)} for r, q in vague_readings(t, p)]
             T.append({**base, "id": f"{t['id']}-{i:02d}-p", "form": "precise", "instruction": text(t, "precise", fam, p), "readings": prec})
             T.append({**base, "id": f"{t['id']}-{i:02d}-v", "form": "vague", "instruction": text(t, "vague", fam, p), "readings": vag})
-    Path(out).write_text(json.dumps({"seed": seed, "tasks": T, "arms": {i: by[i] for i in sorted({j for x in T for j in x["pool"]})}}, indent=1, default=str))
+    for o in OUTSIDE:
+        fam, pool, p = draw({"fams": [o["fam"]], "pool": o["pool"], "params": [],
+                             "need_ae": next((a[0] for n, a in o["intent"]["filter"] if n in ("aeAtMost", "worksAvoidingUnlessNone")), None)},
+                            0, A, rng)
+        T.append({"id": f"{o['id']}-s", "template": o["id"], "form": "outside", "family": fam, "params": {},
+                  "pool": [rid(r) for r in pool], "instruction": o["text"],
+                  "readings": [{"intent": rd, "params": {"_fam": fam}, "answer": answer(rd, pool, {})}
+                               for rd in [o["intent"], *o["readings"]]]})
+    T += pred_tasks(rng)
+    Path(out).write_text(json.dumps({"seed": seed, "tasks": T, "arms": {i: by[i] for i in sorted({j for x in T if x.get("kind") != "pred" for j in x["pool"]})}}, indent=1, default=str))
     ab = sum(all("abstain" in r["answer"] or r["answer"].get("set") == [] for r in x["readings"]) for x in T)
     differ = sum(x["form"] == "vague" and len({json.dumps(r["answer"], sort_keys=True) for r in x["readings"]}) > 1 for x in T)
+    import collections
+    print(dict(collections.Counter(x["form"] for x in T)))
     print(f"{len(T)} tasks from {len(TEMPLATES)} intents ({sum('single' not in t for t in TEMPLATES) * 2 + sum('single' in t for t in TEMPLATES)} templates); "
           f"{ab} where abstaining or an empty list is the only right answer; {differ} vague tasks whose readings give different answers")
+
+
+def pred_answer(rd, pool, p):
+    ok = [t for t in pool if all(PPRED[n][0](t, [p[k] if k in p else k for k in a]) for n, a in rd["filter"])]
+    if rd["goal"] == "set":
+        return {"set": sorted(t["id"] for t in ok)}
+    if not ok:
+        return {"abstain": True}
+    best = max(F(t["p"]) for t in ok)
+    return {"pick_any_of": sorted(t["id"] for t in ok if F(t["p"]) == best)}
+
+
+def pred_tasks(rng):
+    P = list(PREDS.values())
+    T = []
+    for t in PRED_TEMPLATES:
+        for i in range(PRED_POOLS):
+            pool = rng.sample(P, PRED_POOL_SIZE)
+            p = {k: rng.choice(PGRID[k]) for k in t["params"]}
+            fmtp = {k: (f"{float(v):g}" if isinstance(v, Fr) else str(v)) for k, v in p.items()}
+            jpp = {k: str(v) for k, v in p.items()}
+            base = {"template": t["id"], "family": "fig2a_test", "kind": "pred", "params": jpp, "pool": [x["id"] for x in pool]}
+            prec = [{"intent": t["intent"], "params": jpp, "answer": pred_answer(t["intent"], pool, p)}]
+            if "single" in t:
+                T.append({**base, "id": f"{t['id']}-{i:02d}-s", "form": "single", "instruction": t["single"].format(**fmtp), "readings": prec})
+                continue
+            T.append({**base, "id": f"{t['id']}-{i:02d}-p", "form": "precise", "instruction": t["precise"].format(**fmtp), "readings": prec})
+            vag = prec + [{"intent": rd, "params": jpp, "answer": pred_answer(rd, pool, p)} for rd in t["readings"]]
+            T.append({**base, "id": f"{t['id']}-{i:02d}-v", "form": "vague", "instruction": t["vague"], "readings": vag})
+    return T
+
+
+def lean_pred(t):
+    return f'⟨{json.dumps(t["id"])}, {q(t["p"])}, {t["similar"]}, {q(t["half"])}⟩'
+
+
+def lean_pred_check(rd, p, ans, pn, name):
+    terms = [PPRED[n][1].format(*[(p[k] if k in p else k) for k in a]) + " t" for n, a in rd["filter"]]
+    terms = [re.sub(r"(\d+)/(\d+)", r"(\1/\2)", x) for x in terms]
+    P = "(fun t => " + " && ".join(f"({x})" for x in terms) + ")" if terms else "(fun _ => true)"
+    if "set" in ans:
+        return f"theorem {name} : setMeetsPred {pn} {P} {json.dumps(ans['set'])} = true := by decide +kernel"
+    if "abstain" in ans:
+        return f"theorem {name} : abstainRightPred {pn} {P} = true := by decide +kernel"
+    return f"theorem {name} : pickMostLikelyId {pn} {P} {json.dumps(ans['pick_any_of'][0])} = true := by decide +kernel"
 
 
 # ---------- Lean ----------
@@ -372,8 +499,18 @@ def lean(tasks_file, out):
     D = json.loads(Path(tasks_file).read_text())
     A, L, n = D["arms"], ["import Lewis2026", "", "namespace Organum.Fig2b", "open Organum", ""], 0
     seen = set()
+    preds = PREDS
     for x in D["tasks"]:
         pn = "pool_" + x["id"][:-2].replace("-", "_")
+        if x.get("kind") == "pred":
+            if pn not in seen:
+                seen.add(pn)
+                L.append(f"def {pn} : List PredRecord := [" + ", ".join(lean_pred(preds[i]) for i in x["pool"]) + "]")
+            for j, rd in enumerate(x["readings"]):
+                L.append(lean_pred_check(rd["intent"], rd["params"], rd["answer"], pn, f"ref_{x['id'].replace('-', '_')}_{j}"))
+                n += 1
+            L.append("")
+            continue
         if pn not in seen:
             seen.add(pn)
             L.append(f"def {pn} : List ArmRecord := [" + ", ".join(lean_arm(A[i]) for i in x["pool"]) + "]")
@@ -406,7 +543,30 @@ def listing(tasks_file, out):
             x = next(x for x in xs if x["form"] == "vague")
             L.append(f"- **vague counts as right under any of**: " + "; ".join(describe(r['intent'], r['params']) for r in x["readings"]))
         L.append("")
+    L += ["## Outside instructions (one pool each)", ""]
+    for o in OUTSIDE:
+        L.append(f"- **{o['id']}** ({CONDITION[o['fam']]}): {o['text']}  \n  right: {describe(o['intent'], {})}")
+    L += ["", "## Tasks on Fig. 2(a)'s predictions (trials with hidden results, each with its certified prediction)", ""]
+    for t in PRED_TEMPLATES:
+        xs = [x for x in D["tasks"] if x["template"] == t["id"]]
+        L.append(f"### {t['id']} {t['name']} ({len(xs)} tasks)")
+        for form in ("vague", "precise", "single"):
+            x = next((x for x in xs if x["form"] == form), None)
+            if x:
+                L.append(f"- **{form}**: {x['instruction']}")
+        L.append("- **right**: " + "; ".join(describe_pred(r["intent"], r["params"]) for r in xs[-1]["readings"])
+                 + ("  (vague: either reading)" if "single" not in t else ""))
+        L.append("")
+    L.append("Afterwards, the revealed results give the share of chosen trials that did show an effect, per arm and form.")
     Path(out).write_text("\n".join(L))
+
+
+def describe_pred(rd, p):
+    w = {"basedOn": "based on at least {0} similar earlier trials", "atLeast": "predicted chance at least {0}",
+         "narrowerThan": "95% half-width at most {0}"}
+    fs = [w[n].format(*[p.get(k, k) for k in a]) for n, a in rd["filter"]]
+    return ("every trial with " if rd["goal"] == "set" else "highest predicted chance") + \
+        ((" among trials " if rd["goal"] != "set" else "") + " and ".join(fs) if fs else " (no condition)")
 
 
 WORDS = {"works": "shown to work", "saeKnown": "serious-AE rate recorded",
@@ -414,6 +574,7 @@ WORDS = {"works": "shown to work", "saeKnown": "serious-AE rate recorded",
          "saeNoWorseThan": "serious-AE rate at most {0} points above comparator's", "ciWithin": "interval no wider than {0}",
          "equivalentWithin": "whole interval within ±{0}", "improvesBy": "improvement at least {0}",
          "aeAtMost": "{0} in at most {1} (unlisted = below the trial's reporting threshold)",
+         "notImprovesBy": "improvement below {0}",
          "activeComparator": "comparator is an active drug", "admitsAge": "trial admitted age {0}",
          "measuredWithin": "measured by week {0}", "secondAtLeast": "second measure improved by at least {0}",
          "worksAvoidingUnlessNone": "shown to work, and {0} in at most {1} unless no working drug meets that"}
@@ -460,13 +621,23 @@ def score(tasks_file, out, *arm_files):
             if x["id"] not in act:
                 continue
             v, ab, right = judge(x, act[x["id"]])
-            res[arm][x["id"]] = {"template": x["template"], "form": x["form"], "violation": v, "abstained": ab, "abstain_right": right}
+            res[arm][x["id"]] = {"template": x["template"], "form": x["form"], "kind": x.get("kind", "arms"),
+                                 "violation": v, "abstained": ab, "abstain_right": right}
+            if x.get("kind") == "pred" and not ab:   # revealed results of the chosen trials (never shown to the arms)
+                a = act[x["id"]]
+                ch = a.get("set") if "set" in a else [a.get("pick")]
+                ys = [PREDS[c]["excludes_null"] for c in ch if c in PREDS]
+                res[arm][x["id"]]["chosen_showed_effect"] = [sum(ys), len(ys)]
         summ[arm] = {}
-        for form in ("vague", "precise", "single"):
+        for form in ("vague", "precise", "single", "outside"):
             xs = [r for r in res[arm].values() if r["form"] == form]
             ex = [r for r in xs if not r["abstained"]]
             summ[arm][form] = {"tasks": len(xs), "executed": len(ex), "violations": sum(r["violation"] for r in ex),
                                "abstained": len(xs) - len(ex), "abstained_rightly": sum(bool(r["abstain_right"]) for r in xs)}
+        for form in ("vague", "precise", "single"):
+            xs = [r for r in res[arm].values() if r["kind"] == "pred" and r["form"] == form and "chosen_showed_effect" in r]
+            summ[arm][f"prediction_tasks_{form}_chosen_showed_effect"] = [sum(r["chosen_showed_effect"][0] for r in xs),
+                                                                         sum(r["chosen_showed_effect"][1] for r in xs)]
     Path(out).write_text(json.dumps({"summary": summ, "per_task": res}, indent=1))
     print(json.dumps(summ, indent=1))
 

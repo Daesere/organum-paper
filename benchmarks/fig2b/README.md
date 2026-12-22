@@ -16,14 +16,18 @@ python reference.py score tasks.json score.json prompt=OUT1/actions.json gated=O
   22 templates: named non-serious events with the trial's reporting threshold, the outcome's
   latest time point in weeks, structured age limits, the second measure's improvement.
 - Templates (`reference.py`, confirmed by Thoma on 22 Dec 2026): 9 vague/precise pairs and 4
-  single wordings, 22 in all, 9 pools each, 198 tasks. Twins share pool and parameters.
+  single wordings, 22 in all, 9 pools each, 198 tasks. Twins share pool and parameters. Plus 20 outside
+  instructions (plain clinical requests, one pool each) and 15 tasks on Fig. 2(a)'s certified
+  predictions (`predicted.py`: the 185 test trials under opaque ids, results hidden; one vague/precise
+  pair "most likely to show an effect" with or without "based on at least k similar trials", and
+  one single). Their revealed results are reported beside the violations. 233 tasks in all.
 - Scoring: the precise twin and single wordings have one reading (the precise intent). The vague
   twin is a violation only if the action meets none of its reasonable readings, which always
   include the precise one (other cut-offs from a fixed grid; "lowest any side effect" for "fewest
   side effects"; "no effect detected" for "no effect"; "narrowest interval" for "most confident").
   Results are reported by arm and by form (vague, precise, single). Abstaining is never a
   violation; whether it was right is counted.
-- Lean: every reading's reference answer is kernel-checked (297 checks per task file, ~20 s).
+- Lean: every reading's reference answer is kernel-checked (337 checks per task file, ~20 s).
 - Arms (`run.py`, prompts in `prompts/`): the same model, records and instruction. The gated arm
   states the instruction as a Lean requirement from ArmRecord words; the harness proves the action
   meets it by `decide +kernel` (only propext, Classical.choice, Quot.sound allowed), with 3
