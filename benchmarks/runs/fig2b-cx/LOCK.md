@@ -119,6 +119,28 @@ gated arm adds about an hour.
   and a curve must now also beat a flat line. Simulated pass rates are under Analysis.
 
 ## Running it
+- **Parallel, without changing results.**
+  - The three arms run at the same time, with 4 tasks at once in each (`--workers 4`).
+  - Within a task, steps and attempts stay in order.
+  - Each task writes its own files: replies, then the result last.
+  - Kernel checks are limited to 2 at once (`--lean-jobs 2`), apart from model calls.
+  - Offline test (`test_scale_parallel.py`), with fake replies and the real Lean gate on 8 tasks:
+    serial and 6-worker runs give byte-identical reply, result and action files in all three arms.
+- **Failures never count as answers.**
+  - A failed model call (no reply, a timeout, a crash) is retried after 30, 120 and 300 s, with the
+    same turns. Then the run stops.
+  - A Lean run that fails for a reason other than the check is also retried, then stops the run.
+    That covers memory, timeouts, recursion limits and odd axioms. Only "the kernel did not prove
+    it" counts as not proved.
+  - A usage-limit notice stops the run at once.
+  - None of these is saved. Running the same script again resumes: finished tasks are kept, and the
+    stopped task starts over.
+  - The test also covers transient failures (files unchanged), a lasting failure (run stops, the task
+    is not saved, and the resumed run gives identical files) and a Lean memory failure (stops,
+    nothing saved).
+- **Expected time for the Haiku stage.** Pilot Haiku calls took about 10 s. Serial, the stage would
+  take about 9 hours (about 3,150 calls). With these settings it should take about 1.5 to 2 hours,
+  bounded by self-check's 1,800 calls.
 - `lock.sh` marks this file locked, commits it and pushes it.
 - `run_haiku.sh` refuses to run unless this file says LOCKED, the lock commit is pushed, the frozen
   files (this file, tasks.json, the generator, harness, fit, prompts and the model client) are
