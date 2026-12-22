@@ -1,0 +1,137 @@
+"""Fig. 2(b) record table: one row per (trial, drug arm, comparator arm) of a family trial, by fixed
+rules and no model. Reads the Fig. 2(a) snapshot (outcomes, protocol) and fetch_safety.py's pages.
+
+    python tables.py SNAP_DIR SAFETY_DIR arms.jsonl
+
+Arm roles come from the protocol's arm types, matched to outcome and adverse-event groups by
+normalised title (equal, else one contains the other); an unmatched group is left out. A drug arm is
+EXPERIMENTAL; its comparator is a PLACEBO_COMPARATOR (preferred) or ACTIVE_COMPARATOR arm of the
+same trial. improvement = drug value minus comparator value, signed so that positive is better by
+the family's rule. The contrast is the posted two-group analysis between the two, if its CI is a
+two-sided 95% one; effect_detected = that CI excludes the null; favours_drug = effect detected and
+improvement > 0 (the sign comes from the arms' own values, so no analysis orientation is needed).
+"""
+import collections, gzip, json, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from families import CHANGE_BOUNDS, FAMILIES, family_of, norm  # noqa: E402
+
+
+def num(x):
+    """A posted number, rounded to 6 decimals so it reads back as the decimal that was posted."""
+    try:
+        v = float(x)
+        return round(v, 6) if v == v else None
+    except (TypeError, ValueError):
+        return None
+
+
+def pages(d):
+    d = Path(d)
+    for pg in json.loads((d / "manifest.json").read_text())["pages"]:
+        yield from json.loads(gzip.decompress((d / pg["file"] if (d / pg["file"]).exists() else d / "pages" / pg["file"]).read_bytes()))["studies"]
+
+
+def match(title, arms):
+    t = norm(title)
+    if t in arms:
+        return t
+    hits = [k for k in arms if k and (k in t or t in k)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def rows_for(s, safety, drops):
+    ps = s["protocolSection"]
+    nct = ps["identificationModule"]["nctId"]
+    fam, o = family_of(s)
+    arms = {norm(a["label"]): a for a in ps.get("armsInterventionsModule", {}).get("armGroups") or []}
+    og, hits = {}, collections.Counter()
+    for g in o.get("groups") or []:
+        k = match(g.get("title"), arms)
+        if k:
+            og[g["id"]] = arms[k]
+            hits[k] += 1
+    for g in [g for g, a in og.items() if hits[norm(a["label"])] > 1]:
+        drops["outcome group matched to an arm another group also matched"] += 1
+        del og[g]
+    vals = {}
+    for cl in (o.get("classes") or [])[:1]:
+        for cat in (cl.get("categories") or [])[:1]:
+            for m in cat.get("measurements") or []:
+                vals[m["groupId"]] = m
+    denom = {c["groupId"]: num(c.get("value")) for d in (o.get("denoms") or [])[:1] for c in d.get("counts") or []}
+    drugs = [g for g, a in og.items() if a.get("type") == "EXPERIMENTAL" and num((vals.get(g) or {}).get("value")) is not None]
+    comps = [g for g, a in og.items() if a.get("type") == "PLACEBO_COMPARATOR"] or \
+            [g for g, a in og.items() if a.get("type") == "ACTIVE_COMPARATOR"]
+    comps = [g for g in comps if num((vals.get(g) or {}).get("value")) is not None]
+    if not drugs or not comps:
+        drops["no drug arm and comparator with values"] += 1
+        return []
+    comp = comps[0]
+    better = FAMILIES[fam][3]
+    ae = (safety.get(nct) or {}).get("resultsSection", {}).get("adverseEventsModule") or {}
+    eg = {}
+    for g in ae.get("eventGroups") or []:
+        k = match(g.get("title"), arms)
+        if k:
+            eg[k] = g
+    el = ps.get("eligibilityModule", {})
+    out = []
+    for g in drugs:
+        dv, cv = num(vals[g]["value"]), num(vals[comp]["value"])
+        b = CHANGE_BOUNDS.get(fam)
+        if b and not (b[0] <= dv <= b[1] and b[0] <= cv <= b[1]):
+            drops["change value outside bounds"] += 1
+            continue
+        imp = round((dv - cv) if better == "higher" else (cv - dv), 6)
+        an = next((a for a in o.get("analyses") or [] if set(a.get("groupIds") or []) == {g, comp}
+                   and num(a.get("ciPctValue")) == 95.0 and a.get("ciNumSides") != "ONE_SIDED"
+                   and num(a.get("ciLowerLimit")) is not None and num(a.get("ciUpperLimit")) is not None), None)
+        lo = hi = None
+        detected = None
+        if an:
+            lo, hi = num(an["ciLowerLimit"]), num(an["ciUpperLimit"])
+            p = an.get("paramType") or ""
+            import re
+            null = 0.0 if re.search(r"differ", p, re.I) else 1.0 if re.search(r"ratio|hazard|odds", p, re.I) else 0.0
+            detected = lo > null or hi < null
+        a = og[g]
+        ag = eg.get(norm(a["label"])) or {}
+        cg = eg.get(norm(og[comp]["label"])) or {}
+        def rate(gr, key):
+            n, k = num(gr.get(key + "NumAtRisk")), num(gr.get(key + "NumAffected"))
+            return k / n if n and k is not None else None
+        out.append({
+            "nct": nct, "family": fam, "arm": a["label"], "drugs": a.get("interventionNames") or [],
+            "comparator": og[comp]["label"], "comparator_type": og[comp].get("type"),
+            "outcome": o.get("title"), "unit": o.get("unitOfMeasure"), "time_frame": o.get("timeFrame"),
+            "param": o.get("paramType"), "dispersion": o.get("dispersionType"),
+            "value": dv, "comparator_value": cv, "n": denom.get(g), "comparator_n": denom.get(comp),
+            "improvement": imp, "contrast_lo": lo, "contrast_hi": hi, "contrast_param": an.get("paramType") if an else None,
+            "effect_detected": detected, "favours_drug": (detected and imp > 0) if detected is not None else None,
+            "sae_rate": rate(ag, "serious"), "comparator_sae_rate": rate(cg, "serious"),
+            "other_ae_rate": rate(ag, "other"), "deaths": num(ag.get("deathsNumAffected")),
+            "ae_threshold": num(ae.get("frequencyThreshold")),
+            "min_age": el.get("minimumAge"), "max_age": el.get("maximumAge"), "sex": el.get("sex"),
+        })
+    return out
+
+
+def main(snap, safety_dir, out):
+    safety = {s["protocolSection"]["identificationModule"]["nctId"]: s for s in pages(safety_dir)}
+    drops, rows = collections.Counter(), []
+    for s in pages(snap):
+        if family_of(s)[0]:
+            rows += rows_for(s, safety, drops)
+    with open(out, "w") as f:
+        for r in sorted(rows, key=lambda r: (r["family"], r["nct"], r["arm"])):
+            f.write(json.dumps(r) + "\n")
+    c = collections.Counter(r["family"] for r in rows)
+    print(json.dumps({"rows": len(rows), "trials": len({r["nct"] for r in rows}), "per_family": c, "dropped": drops,
+                      "with_contrast": sum(r["contrast_lo"] is not None for r in rows),
+                      "with_sae": sum(r["sae_rate"] is not None for r in rows)}, indent=1))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])

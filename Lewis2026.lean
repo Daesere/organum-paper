@@ -517,6 +517,88 @@ def brier (p : Rat) (y : Bool) : Rat := (p - if y then 1 else 0) ^ 2
 def meanBrier (l : List (Rat × Bool)) : Rat :=
   if l.length = 0 then 0 else (l.map (fun x => brier x.1 x.2)).sum / l.length
 
+/-! ## 1.10b Selecting drug arms (Fig. 2(b)) -/
+
+/-- a drug arm of a trial against its comparator arm, as recorded (one row of
+    benchmarks/fig2b/tables.py). `improvement` is the arm's value minus the
+    comparator's, signed so that positive is better by the outcome family's rule.
+    An unknown record is `none`. -/
+structure ArmRecord where
+  id          : String
+  family      : String
+  improvement : Rat
+  favours     : Option Bool
+  detected    : Option Bool
+  ciLo        : Option Rat
+  ciHi        : Option Rat
+  saeRate     : Option Rat
+  compSaeRate : Option Rat
+  deriving Repr, DecidableEq
+
+namespace ArmRecord
+
+/-- shown to work: the posted 95% CI against the comparator excludes the null and
+    the arm's own value is the better one. Unknown counts as not shown. -/
+def works (a : ArmRecord) : Bool := a.favours == some true
+
+/-- an effect was detected (95% CI excludes the null), in either direction. -/
+def detects (a : ArmRecord) : Bool := a.detected == some true
+
+/-- no effect detected: the posted 95% CI includes the null. Unknown is not this. -/
+def noneDetected (a : ArmRecord) : Bool := a.detected == some false
+
+/-- serious adverse events in at most a share t of the arm; unknown fails. -/
+def saeAtMost (t : Rat) (a : ArmRecord) : Bool :=
+  match a.saeRate with | some r => decide (r ≤ t) | none => false
+
+/-- serious adverse events no more frequent than in the comparator arm plus d;
+    unknown fails. -/
+def saeNoWorseThan (d : Rat) (a : ArmRecord) : Bool :=
+  match a.saeRate, a.compSaeRate with
+  | some r, some c => decide (r ≤ c + d) | _, _ => false
+
+/-- the arm's rate of serious adverse events is recorded. -/
+def saeKnown (a : ArmRecord) : Bool := a.saeRate.isSome
+
+/-- the posted 95% CI against the comparator is no wider than w; unknown fails. -/
+def ciWithin (w : Rat) (a : ArmRecord) : Bool :=
+  match a.ciLo, a.ciHi with | some l, some h => decide (h - l ≤ w) | _, _ => false
+
+/-- the whole posted 95% CI of a difference lies within ±m: equivalence. -/
+def equivalentWithin (m : Rat) (a : ArmRecord) : Bool :=
+  match a.ciLo, a.ciHi with | some l, some h => decide (-m ≤ l) && decide (h ≤ m) | _, _ => false
+
+/-- the improvement is at least m. -/
+def improvesBy (m : Rat) (a : ArmRecord) : Bool := decide (m ≤ a.improvement)
+
+end ArmRecord
+
+/-- a picked arm meets "the arm with the largest improvement among those that pass
+    P": it is in the pool, passes P, and no arm of the pool that passes P improves
+    more. -/
+def pickMeets (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a && pool.all (fun b => !P b || decide (b.improvement ≤ a.improvement))
+
+/-- a picked arm meets "the smallest improvement among those that pass P". -/
+def pickMeetsSmallest (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a && pool.all (fun b => !P b || decide (a.improvement ≤ b.improvement))
+
+/-- a picked arm meets "the lowest rate of serious adverse events among those that
+    pass P": its rate is known and no arm that passes P has a known lower rate. -/
+def pickMeetsLowestSae (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a &&
+  match a.saeRate with
+  | none => false
+  | some r => pool.all (fun b => !P b || match b.saeRate with | some q => decide (r ≤ q) | none => true)
+
+/-- a returned list of ids meets "return every arm of the pool that passes P": it
+    names exactly those arms. -/
+def setMeets (pool : List ArmRecord) (P : ArmRecord → Bool) (s : List String) : Bool :=
+  s.all (fun i => (pool.filter P).any (·.id == i)) && (pool.filter P).all (fun b => s.contains b.id)
+
+/-- abstaining is right exactly when no arm of the pool passes P. -/
+def abstainRight (pool : List ArmRecord) (P : ArmRecord → Bool) : Bool := !(pool.any P)
+
 /-! ## 1.11 The connected chain -/
 
 /-- a Setting whose formal requirement on an action is the statement of the
