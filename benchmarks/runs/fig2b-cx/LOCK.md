@@ -1,6 +1,6 @@
 # Fig. 2(b) complexity test: pre-registration
 
-Status: READY TO LOCK (written 22 Dec 2026; not locked)
+Status: LOCKED by Thomas Lewis, 2026-12-22T23:45Z
 
 Thomas locks it with `lock.sh` before any model call. At the lock commit this file, `tasks.json`
 (sha256 starts 15321c7c26b4bb3c), `cx.py`, `cx_fit.py`, `scale_run.py`, `scale.py` and the prompts are
