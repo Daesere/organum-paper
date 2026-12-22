@@ -9,8 +9,8 @@ stated conditions.
 ## Task
 One shape for every task, to change one thing at a time: "Pick the drug with the largest shown
 improvement in HbA1c among the drugs that meet R; abstain if none does". R is a conjunction of
-ArmRecord words (Lewis2026). Diabetes, placebo-controlled arms only (208 records, 116 shown to
-work), so improvements are comparable.
+ArmRecord words (Lewis2026). Diabetes, placebo-controlled arms with posted serious adverse event counts only (194
+records), so improvements are comparable.
 
 - **The English is generated from the Lean** with one fixed sentence per word (the `WORDS` table in
   reference.py), never by a model.
@@ -21,7 +21,7 @@ work), so improvements are comparable.
 ## Axes (one varied at a time; the others at the base level)
 | axis | levels | base | what the records allow |
 |---|---|---|---|
-| records in the pool | 10, 25, 50, 100, 208 | 25 | 208 is every diabetes placebo arm |
+| records in the pool | 10, 25, 50, 100, 194 | 25 | 194 is every diabetes placebo arm with posted serious adverse event counts |
 | chain length (steps, each using the previous step's result) | 1, 2, 4, 6 | 1 | 194 arms have the serious-AE counts every step needs; over 300 draws of 40 records, every step's list was non-empty in 84% of chains |
 | conflict: top-ranked drugs that break a condition | 0, 1, 3, 10 | the natural count | the 62 working arms that fail at least one of the 4 base conditions allow 10 above the best passing one |
 
@@ -64,8 +64,7 @@ a slip carries forward the same way in every arm.
 3. **Gated:** the harness proves `pickBestId pool R bigger pick` (or `abstainRight pool R`) by
    `decide +kernel`. A failed check is reported only as "not proved right", with no hint, for up to 3
    attempts; after that the task is abstained. (`pickBestId` also fails when the pick meets R but is
-   not the largest, so "does not meet R" would sometimes be false.) 208 records with 8 conditions
-   check in about 6 s.
+   not the largest, so "does not meet R" would sometimes be false.) 194 records check in a few seconds.
 
 Models: Opus, and Haiku if Thomas wants it here too (the switch exists).
 
@@ -99,7 +98,7 @@ loses 2% (abstentions).
   primary analysis**, with intervals per level shown beside it.
 - **Proposal:** 30 tasks per level on every axis: 5 + 4 + 4 levels, with the base level shared, so
   about 360 tasks, each in 3 arms.
-- **At 208 records every task uses the same pool** (all of them), and 100 records is half of the
+- **At 194 records every task uses the same pool** (all of them), and 100 records is half of the
   pool. Tasks there differ only in R's conditions and cut-offs, so those levels show the effect of
   size on one fixed set of records, not over many draws of records. Their intervals do not cover
   that.
@@ -123,6 +122,14 @@ Compact rows are about 60 tokens per record.
 
 Rule: tasks change only because they are too easy or don't test the idea, never until Organum
 wins. Once the test is locked, every result is reported. The paper gives this list.
+
+## Built (scale.py, scale_run.py; 22 Dec)
+- 390 run tasks (30 per level, seed 20261224) and 30 pilot tasks (5 per level at 100 and 194
+  records, conflict 3 and 10, chains of 4 and 6; seed 20261225, none repeating a run task). Every
+  task has its own cut-offs (serious-AE margin, week limit, named event and share).
+- Every step's reference answer is kernel-checked (pilot 70 steps, run 660 steps). Ties at a top-5
+  boundary are never drawn.
+- Go/no-go rule and pilot log: runs/fig2b-scale/pilot-log.md.
 
 ## Open
 - The pilot sets the range of each axis before the lock. After the lock, every locked level is
