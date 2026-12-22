@@ -1,5 +1,10 @@
 # Fig. 2(b) reframed: Organum's effect on a model's answers as task complexity grows (draft, 22 Dec 2026)
 
+> **Built 22 Dec (see `benchmarks/runs/fig2b-cx/LOCK.md`, which supersedes the numbers below):**
+> pooled slip rate per model as the main analysis (Thomas); C_all main, C_crit secondary; levels
+> 100 to 3,200 (6,400 can't hold the same mix in 673 records); 360 Haiku tasks; staged Sonnet and Opus.
+
+
 Not built, not locked, no model calls. Thomas, 22 Dec: show "the effect of organum on these model's
 answers, which will be lower for simpler tasks and larger for more complex ones … the ideal would be
 finding a relationship in the complexity of a task and the effect on the answer's correctness".

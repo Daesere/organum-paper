@@ -24,6 +24,8 @@ TRIES = 3
 
 
 def rows(D, ids):
+    if D.get("cols"):
+        return rows_cx(D, ids)
     out = ["id,improvement,favours_drug,serious_ae,comparator_serious_ae,weeks,listed_aes,ae_threshold"]
     for i in ids:
         r = D["arms"][i]
@@ -33,6 +35,20 @@ def rows(D, ids):
                              f"{r['sae_counts'][0]}/{r['sae_counts'][1]}", f"{r['comparator_sae_counts'][0]}/{r['comparator_sae_counts'][1]}",
                              "" if r["weeks"] is None else f"{r['weeks']:g}", json.dumps(aes),
                              "" if r["ae_threshold"] is None else f"{r['ae_threshold']:g}"]))
+    return "\n".join(out)
+
+
+def rows_cx(D, ids):
+    """Complexity-test rows: only fields that mean the same for every outcome."""
+    f = lambda v: "" if v is None else f"{float(v):g}"
+    out = ["id,favours_drug,serious_ae,comparator_serious_ae,weeks,listed_aes,ae_threshold,min_age,max_age"]
+    for i in ids:
+        r = D["arms"][i]
+        aes = ("no event table" if r["named_aes"] is None else
+               ";".join(f"{k} {float(v) * 100:.1f}%" for k, v in r["named_aes"].items()) or "nothing listed")
+        out.append(",".join([json.dumps(i), {True: "true", False: "false", None: "unknown"}[r["favours_drug"]],
+                             f"{r['sae_counts'][0]}/{r['sae_counts'][1]}", f"{r['comparator_sae_counts'][0]}/{r['comparator_sae_counts'][1]}",
+                             f(r["weeks"]), json.dumps(aes), f(r["ae_threshold"]), f(r["min_age_years"]), f(r["max_age_years"])]))
     return "\n".join(out)
 
 
@@ -58,7 +74,7 @@ def check(D, prev, st, a, repo):
     if a is None:
         return False
     arg = a["keep"] if "keep" in a else (None if a.get("abstain") else a["pick"])
-    text = ("import Lewis2026\nopen Organum\n\n" f"def prev : List ArmRecord := {lean_prev(D, prev)}\n\n"
+    text = ("import Lewis2026\nopen Organum\nset_option maxRecDepth 200000\n\n" f"def prev : List ArmRecord := {lean_prev(D, prev)}\n\n"
             f"theorem gate : {step_check(st, 'prev', arg)} := by decide +kernel\n\n#print axioms gate\n")
     return run_lean(repo, text)[0]
 
@@ -72,12 +88,31 @@ def main():
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--route", default="sub")
     ap.add_argument("--repo", default=str(HERE.parent.parent))
+    ap.add_argument("--smoke", action="store_true",
+                    help="first prove every reference step through the gate's own check, then stop with an error "
+                         "on any unreadable reply or harness failure")
+    ap.add_argument("--stage", help="complexity test: run only this model's stage (its levels and tasks per cell)")
     a = ap.parse_args()
     D = json.loads(Path(a.tasks).read_text())
     T = [x for x in D["tasks"] if not a.ids or x["id"] in a.ids.split(",")]
+    if a.stage:
+        lvs, per, arms = D["stages"][a.stage]
+        if a.arm not in arms:
+            sys.exit(f"arm {a.arm} is not in stage {a.stage}")
+        T = [x for x in T if x["level"] in lvs and x["rank"] < per]
+    if a.smoke:
+        for x in T:   # the gate must accept every reference answer, or the harness is wrong
+            prev = x["pool"]
+            for st, ref in zip(x["steps"], x["reference"]):
+                ans = ({"keep": ref["keep"]} if "keep" in ref else {"abstain": True} if "abstain" in ref
+                       else {"pick": ref["pick_any_of"][0]})
+                if not check(D, prev, st, ans, a.repo):
+                    sys.exit(f"SMOKE FAIL: the gate rejects the reference answer of {x['id']} step {st}")
+                prev = ref.get("keep", prev)
+        print(f"smoke: the gate accepts all {len(T)} reference answers", flush=True)
     out = Path(a.out)
     (out / "replies").mkdir(parents=True, exist_ok=True)
-    system = (HERE / "prompts" / "scale_common.md").read_text()
+    system = (HERE / "prompts" / ("cx_common.md" if D.get("cols") else "scale_common.md")).read_text()
     if a.arm != "prompt":
         system += (HERE / "prompts" / f"scale_{a.arm}.md").read_text()
     client = llm.LLM(a.route, effort="high")
@@ -130,6 +165,10 @@ def main():
         (out / "replies" / f"{x['id']}.json").write_text(json.dumps(log, indent=1))
         acts_f.write_text(json.dumps(acts, indent=1))
         print(x["id"], json.dumps(acts[x["id"]]), f"(${usd:.2f})", flush=True)
+        if a.smoke:
+            bad = [at["reply"][-300:] for s_ in log["steps"] for at in s_["attempts"] if at["answer"] is None]
+            if bad or (ended and "no usable answer" in ended and a.arm != "gated"):
+                sys.exit(f"SMOKE FAIL on {x['id']}: unreadable reply (harness or prompt problem). Last part:\n{bad[:1]}")
     meta.update(finished=time.strftime("%FT%T"), usd_list_price=round(usd, 4))
     (out / "run.json").write_text(json.dumps(meta, indent=1))
 

@@ -48,8 +48,12 @@ PER_LEVEL = {"run": 30, "pilot": 5}
 EN = {"works": "shown to work (favours_drug is true)",
       "saeNoWorseThan": "serious adverse event share at most {0} percentage points above the comparator's (from the counts)",
       "measuredWithin": "outcome measured no later than week {0}",
-      "aeAtMost": "{0} in at most {1}% of patients (not listed = below the trial's reporting threshold; no event table = fails)"}
-SCORE_EN = {"bigger": "the largest improvement", "lowExcessSae": "the smallest excess of serious adverse event share over the comparator's (it can be negative)"}
+      "aeAtMost": "{0} in at most {1}% of patients (not listed = below the trial's reporting threshold; no event table = fails)",
+      "admitsAge": "the trial admitted patients aged {0} (unknown age limits = no limit)",
+      "saeAtMost": "serious adverse event share at most {0}% (from the counts)",
+      "compSaeAtMost": "the comparator's serious adverse event share at most {0}% (from the counts)",
+      "noneDetected": "no effect detected (effect_detected is false)"}
+SCORE_EN = {"bigger": "the largest improvement", "lowSae": "the smallest serious adverse event share (from the counts)", "lowExcessSae": "the smallest excess of serious adverse event share over the comparator's (it can be negative)"}
 
 
 def q(v):
@@ -58,11 +62,17 @@ def q(v):
 
 
 def lean_cond(n, a):
+    if n.startswith("!"):
+        return f"!({lean_cond(n[1:], a)})"
     args = [json.dumps(x) if not any(c.isdigit() for c in x) else q(x) for x in a]
     return f"ArmRecord.{n} " + " ".join(args) + " a" if args else f"ArmRecord.{n} a"
 
 
 def en_cond(n, a):
+    if n.startswith("!"):
+        return "NOT (" + en_cond(n[1:], a) + ")"
+    if n in ("saeAtMost", "compSaeAtMost"):
+        return EN[n].format(f"{float(Fr(a[0]) * 100):g}")
     if n == "saeNoWorseThan":
         return EN[n].format(f"{float(Fr(a[0]) * 100):g}")
     if n == "aeAtMost":
@@ -90,8 +100,14 @@ def step_text(st):
     return (f"pickBestId prev {P(conds)} ArmRecord.{st[2]} answer = true   (abstaining: abstainRight prev {P(conds)} = true)", en)
 
 
+def holds(n, a, r, pool):
+    if n.startswith("!"):
+        return not holds(n[1:], a, r, pool)
+    return PRED[n][0](r, [Fr(x) if any(c.isdigit() for c in x) else x for x in a], pool)
+
+
 def passes(conds, r, pool):
-    return all(PRED[n][0](r, [Fr(x) if any(c.isdigit() for c in x) else x for x in a], pool) for n, a in conds)
+    return all(holds(n, a, r, pool) for n, a in conds)
 
 
 def run_step(st, prev):
