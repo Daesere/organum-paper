@@ -74,7 +74,7 @@ def check(D, prev, st, a, repo):
     if a is None:
         return False
     arg = a["keep"] if "keep" in a else (None if a.get("abstain") else a["pick"])
-    text = ("import Lewis2026\nopen Organum\nset_option maxRecDepth 200000\n\n" f"def prev : List ArmRecord := {lean_prev(D, prev)}\n\n"
+    text = ("import Lewis2026\nopen Organum\nset_option maxRecDepth 200000\nset_option maxHeartbeats 0\n\n" f"def prev : List ArmRecord := {lean_prev(D, prev)}\n\n"
             f"theorem gate : {step_check(st, 'prev', arg)} := by decide +kernel\n\n#print axioms gate\n")
     return run_lean(repo, text)[0]
 

@@ -39,8 +39,10 @@ where the gate helps most (Thomas, 22 Dec).
   - gated: each answer is kernel-checked against the fixed Lean; up to 3 tries, and the only
     feedback is "not proved right".
   - Every arm gets the same rows, Lean and English.
-- **References.** Every step's reference answer is kernel-checked (`decide +kernel`, 600 step checks
-  in `lean/`).
+- **References.** Every step's reference answer is kernel-checked (`decide +kernel`). All 600 step
+  checks in `lean/` pass, regenerated with `python cx.py lean tasks.json lean 24`.
+  The checks need `maxRecDepth` and `maxHeartbeats` raised for pools of up to 356 records; the gate
+  uses the same options.
 
 ## Stages (staging rule)
 1. **Haiku** (claude-haiku-5-5): all 6 levels, 10 per kind per level (360 tasks), all three arms.
@@ -87,8 +89,8 @@ where the gate helps most (Thomas, 22 Dec).
 - Opus: 90 tasks, about $45.
 - All three stages: about $115.
 
-The gated arm's kernel checks run locally. At 300 records each check takes about 20 s, so the Haiku
-gated arm takes a few hours.
+The gated arm's kernel checks run locally, about 7 s each at 356 records (measured), so the Haiku
+gated arm adds about an hour.
 
 ## Deviations
 (none yet)

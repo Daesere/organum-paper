@@ -301,7 +301,7 @@ def lean(tasks_file, out_dir, parts="8"):
     chunks = [D["tasks"][i::int(parts)] for i in range(int(parts))]
     total = 0
     for k, ch in enumerate(chunks):
-        L = ["import Lewis2026", "open Organum", "", "set_option maxRecDepth 200000", "", f"namespace Organum.Fig2bCx{k}", ""]
+        L = ["import Lewis2026", "open Organum", "", "set_option maxRecDepth 200000", "set_option maxHeartbeats 0", "", f"namespace Organum.Fig2bCx{k}", ""]
         for x in ch:
             nm = x["id"].replace("-", "_")
             prev = x["pool"]
