@@ -151,7 +151,7 @@ def parse(text):
         if text[i] == "{":
             try:
                 o, n = dec.raw_decode(text[i:])
-                if isinstance(o, dict) and ("action" in o or "pick" in o or "set" in o or "abstain" in o):
+                if isinstance(o, dict) and ("action" in o or "pick" in o or "set" in o or "keep" in o or "abstain" in o):
                     last = o
                 i += n      # skip the object, so a nested action is not taken for the reply
                 continue
