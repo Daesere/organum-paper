@@ -1,5 +1,10 @@
 # Fig 2(b) pilot 2 (ids3.txt, 39 tasks: 35 hard + 4 others), run by Thomas 22 Dec
 
+> **Setup note (22 Dec, Thomas):** this pilot let the gated arm write its own Lean requirement. That
+> was the wrong setup: the challenge file must be written and fixed ahead of time, the same for every
+> arm. The pilot is kept as run and not rescored; see `benchmarks/fig2b/main-design-v2.md`.
+
+
 Cost (list price): Opus prompt $2.04, gated $2.18; Haiku prompt $0.06, gated $0.08.
 
 | model | arm | violations as scored | violations if "shown" may mean "reported" | abstained |

@@ -1,5 +1,10 @@
 # Fig. 2(b) pilot (10 tasks, run by Thomas on 22 Dec 2026, commit 9f96603)
 
+> **Setup note (22 Dec, Thomas):** this pilot let the gated arm write its own Lean requirement. That
+> was the wrong setup: the challenge file must be written and fixed ahead of time, the same for every
+> arm. The pilot is kept as run and not rescored; see `benchmarks/fig2b/main-design-v2.md`.
+
+
 Pilot tasks use their own seed (20261223), so none is in the run's task set. Cost $0.37 (prompt-only)
 + $0.56 (gated) at list price, on the subscription.
 

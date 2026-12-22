@@ -17,13 +17,17 @@
 ## Pilots
 | # | when | what | outcome | change after it |
 |---|---|---|---|---|
-| 1 | 22 Dec | 10 template tasks, Opus, both arms (9f96603) | 0 violations after 2 harness fixes; the arms made identical picks | too easy: Thomas asked for harder tasks (8 hard types) |
-| 2 | 22 Dec | 39 hard + re-run tasks, Opus and Haiku (ids3.txt, 11bba52) | Opus 10/39 vs 9/39 violations, all but 1 each from the undefined word "shown"; 1 vs 1 if "reported" counts (fig2b-pilot/report3.md) | none (card on defining "shown" skipped) |
+| 1 | 22 Dec | **wrong setup** (model wrote its own Lean): 10 template tasks, Opus, both arms (9f96603) | 0 violations after 2 harness fixes; the arms made identical picks | too easy: Thomas asked for harder tasks (8 hard types) |
+| 2 | 22 Dec | **wrong setup** (model wrote its own Lean): 39 hard + re-run tasks, Opus and Haiku (ids3.txt, 11bba52) | Opus 10/39 vs 9/39 violations, all but 1 each from the undefined word "shown"; 1 vs 1 if "reported" counts (fig2b-pilot/report3.md) | none (card on defining "shown" skipped) |
 | 3 | 22 Dec | scaling pilot: 30 tasks at the hard end of each axis (ids-pilot.txt), 3 arms, Opus and Haiku (ed9fb0d) | Opus prompt-only 30/30 right, 0 wrong: **no-go by the rule above** | full scaling test dropped |
 
 The scaling pilot's tasks come from another seed (20261225) than the run (20261224), and none
 repeats a run task: no pool with the same cut-offs, and no conflict task anchored on a run task's
 right answer. At 194 records every task uses all the records, so only the cut-offs differ there.
+
+Pilots 1 and 2 let the gated arm write its own requirement (Thomas, 22 Dec: the challenge file is ours,
+fixed ahead of time). They are kept as run, not rescored. Pilot 3 gave every arm the same fixed Lean,
+so its result and the no-go stand.
 
 ## Scaling pilot results (run by Thomas, 22 Dec, ed9fb0d; list price)
 
