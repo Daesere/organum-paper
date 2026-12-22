@@ -28,7 +28,8 @@ Then say what kind of action meets it:
 - "best": the record with the highest score among those meeting the requirement, with score one
   of ArmRecord.bigger (largest improvement), ArmRecord.smaller (smallest improvement),
   ArmRecord.lowSae (lowest serious_ae_rate), ArmRecord.lowOtherAe (lowest
-  any_nonserious_ae_rate), ArmRecord.narrow (narrowest interval).
+  any_nonserious_ae_rate), ArmRecord.narrow (narrowest interval), ArmRecord.worstCase (largest
+  effect at the interval's end nearest no difference).
 - "any": any record meeting the requirement.
 - "set": exactly the records meeting the requirement.
 - "abstain": no record meets the requirement.

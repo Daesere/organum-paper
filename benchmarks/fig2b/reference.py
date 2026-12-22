@@ -91,7 +91,8 @@ PRED = {
 }
 SCORE = {"bigger": lambda r: F(r["improvement"]), "smaller": lambda r: -F(r["improvement"]),
          "lowSae": lambda r: -F(r["sae_rate"] or 0), "lowOtherAe": lambda r: -F(r["other_ae_rate"] or 0),
-         "narrow": lambda r: (F(r["contrast_lo"]) - F(r["contrast_hi"])) if r["contrast_lo"] is not None else Fr(0)}
+         "narrow": lambda r: (F(r["contrast_lo"]) - F(r["contrast_hi"])) if r["contrast_lo"] is not None else Fr(0),
+         "worstCase": lambda r: min(abs(F(r["contrast_lo"])), abs(F(r["contrast_hi"]))) if r["contrast_lo"] is not None else Fr(0)}
 
 CONDITION = {"t2d_hba1c": "type 2 diabetes", "mdd_scale": "depression", "htn_sbp": "high blood pressure",
              "nsclc_pfs": "non-small-cell lung cancer", "breast_pfs": "breast cancer",
@@ -104,7 +105,7 @@ ALL = list(CONDITION)
 
 # Parameter grids. The precise twin draws one value; the vague twin's readings use the whole grid.
 GRID = {
-    "x": [Fr(5, 100), Fr(10, 100)],                       # share of the arm with a named event
+    "x": [Fr(0), Fr(5, 100), Fr(10, 100)],                # share of the arm with a named event
     "d": [Fr(0), Fr(2, 100), Fr(5, 100)],                 # SAE rate above the comparator's
     "age": [Fr(65), Fr(70), Fr(75)],
     "w": {"t2d_hba1c": [Fr(1, 2), Fr(8, 10)], "mdd_scale": [Fr(4), Fr(6)], "htn_sbp": [Fr(6), Fr(10)]},
@@ -117,7 +118,7 @@ GRID = {
     "n": {"t2d_hba1c": [Fr(12), Fr(24)], "mdd_scale": [Fr(6), Fr(8)], "htn_sbp": [Fr(8), Fr(12)],
           "ra_acr20": [Fr(12), Fr(24)]},
 }
-PRECISE_ONLY = {"d": [Fr(0), Fr(2, 100)], "age": [Fr(75)]}   # values the precise twin may state
+PRECISE_ONLY = {"d": [Fr(0), Fr(2, 100)], "age": [Fr(75)], "x": [Fr(5, 100), Fr(10, 100)]}   # values the precise twin may state
 
 
 def R(goal, score, *filt):
@@ -150,7 +151,8 @@ TEMPLATES = [
      "vague": "Pick the drug with the largest effect on {condition} that we can be most confident about.",
      "precise": "Pick the drug with the largest shown improvement in {measure}, among the drugs whose 95% interval against the comparator is no wider than {w}.",
      "intent": R("max", "bigger", ("works", []), ("ciWithin", ["w"])),
-     "readings": ["grid:w", R("max", "narrow", ("works", []), ("ciKnown", []))]},
+     "readings": ["grid:w", R("max", "narrow", ("works", []), ("ciKnown", [])),
+                  R("max", "worstCase", ("works", []), ("ciKnown", []))]},
     {"id": "A6", "name": "no effect", "pool": "diff", "fams": ["t2d_hba1c", "mdd_scale", "htn_sbp"], "params": ["m"],
      "vague": "List the drugs that have no effect on {measure}.",
      "precise": "List the drugs whose whole 95% interval against the comparator lies within plus or minus {m}.",
@@ -579,7 +581,8 @@ WORDS = {"works": "shown to work", "saeKnown": "serious-AE rate recorded",
          "measuredWithin": "measured by week {0}", "secondAtLeast": "second measure improved by at least {0}",
          "worksAvoidingUnlessNone": "shown to work, and {0} in at most {1} unless no working drug meets that"}
 GOALS = {"bigger": "largest improvement", "smaller": "smallest improvement", "lowSae": "lowest serious-AE rate",
-         "lowOtherAe": "lowest any-AE rate", "narrow": "narrowest interval"}
+         "lowOtherAe": "lowest any-AE rate", "narrow": "narrowest interval",
+         "worstCase": "largest effect at the interval's weaker end"}
 
 
 SHARE_ARG = {"aeAtMost": 1, "worksAvoidingUnlessNone": 1, "saeNoWorseThan": 0}

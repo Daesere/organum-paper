@@ -28,7 +28,8 @@ from fractions import Fraction  # noqa: E402
 MODEL = "claude-opus-5-5"
 TRIES = 3
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
-FORBIDDEN = re.compile(r"sorry|native_decide|admit|axiom|#|\bimport\b|:=|\bby\b|theorem|\bdef\b|set_option|macro|syntax|elab|unsafe|implemented_by|extern")
+FORBIDDEN = re.compile(r"\b(sorry|native_decide|admit|axiom|import|by|theorem|def|set_option|macro|syntax|elab|unsafe|"
+                       r"implemented_by|extern|instance|attribute|open|namespace)\b|#|:=")
 
 
 def show(r):
@@ -71,8 +72,11 @@ def user_text(x, D, gated):
 def lean_check_text(D, x, rep):
     """The Lean file for one gated reply, or (None, reason) when the reply cannot be checked."""
     f = (rep.get("requirement") or "").strip()
-    if not f or FORBIDDEN.search(f) or "\n\n" in f:
-        return None, "the requirement must be one Lean Bool expression in `a` (no commands, tactics or `:=`)"
+    if not f:
+        return None, "no requirement found: reply with the JSON object described (requirement, goal, score, action)"
+    if FORBIDDEN.search(f) or "\n\n" in f:
+        return None, (f"the requirement must be one Lean Bool expression (no commands, tactics or `:=`); "
+                      f"it contains {FORBIDDEN.search(f).group(0) if FORBIDDEN.search(f) else 'a blank line'!r}")
     goal, act = rep.get("goal"), rep.get("action") or {}
     if x.get("kind") == "pred":
         P = f"(fun (t : PredRecord) => ({f}))"
@@ -90,8 +94,9 @@ def lean_check_text(D, x, rep):
     P = f"(fun (a : ArmRecord) => ({f}))"
     if goal == "best":
         s = (rep.get("score") or "").strip()
-        if s not in ("ArmRecord.bigger", "ArmRecord.smaller", "ArmRecord.lowSae", "ArmRecord.lowOtherAe", "ArmRecord.narrow"):
-            return None, "score must be one of ArmRecord.bigger, smaller, lowSae, lowOtherAe, narrow"
+        if s not in ("ArmRecord.bigger", "ArmRecord.smaller", "ArmRecord.lowSae", "ArmRecord.lowOtherAe", "ArmRecord.narrow",
+                     "ArmRecord.worstCase"):
+            return None, "score must be one of ArmRecord.bigger, smaller, lowSae, lowOtherAe, narrow, worstCase"
         stmt = f"pickBestId pool {P} {s} {json.dumps(str(act.get('pick')))} = true"
     elif goal == "any":
         stmt = f"pickAnyId pool {P} {json.dumps(str(act.get('pick')))} = true"
@@ -129,10 +134,24 @@ def run_lean(repo, text):
 
 
 def parse(text):
+    """The reply's JSON object: its last ```json block, else the last JSON object in the text."""
     try:
         return llm.parse_json(text)
     except Exception:
-        return None
+        pass
+    dec, last, i = json.JSONDecoder(), None, 0
+    while i < len(text):
+        if text[i] == "{":
+            try:
+                o, n = dec.raw_decode(text[i:])
+                if isinstance(o, dict) and ("action" in o or "pick" in o or "set" in o or "abstain" in o):
+                    last = o
+                i += n      # skip the object, so a nested action is not taken for the reply
+                continue
+            except ValueError:
+                pass
+        i += 1
+    return last
 
 
 def to_action(rep):

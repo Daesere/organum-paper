@@ -626,6 +626,12 @@ def lowSae (a : ArmRecord) : Rat := -(a.saeRate.getD 0)
 def lowOtherAe (a : ArmRecord) : Rat := -(a.otherAeRate.getD 0)
 def narrow (a : ArmRecord) : Rat :=
   match a.ciLo, a.ciHi with | some l, some h => l - h | _, _ => 0
+/-- the size of the posted interval's end nearest no difference: the smallest
+    effect the interval allows, for an interval of a difference that excludes 0. -/
+def worstCase (a : ArmRecord) : Rat :=
+  match a.ciLo, a.ciHi with
+  | some l, some h => min (if l < 0 then -l else l) (if h < 0 then -h else h)
+  | _, _ => 0
 
 end ArmRecord
 

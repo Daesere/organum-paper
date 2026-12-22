@@ -14,7 +14,7 @@ for a trial counts as below that trial's reporting threshold (often 5%). Unknown
 - **vague**: Pick the drug with the largest effect on type 2 diabetes without constipation.
 - **precise**: Pick the drug with the largest shown improvement in HbA1c (change from baseline, %), among the drugs with constipation in at most 10% of patients.
 - **right answer (precise / single)**: largest improvement among drugs shown to work and constipation in at most 10% (unlisted = below the trial's reporting threshold)
-- **vague counts as right under any of**: largest improvement among drugs shown to work and constipation in at most 10% (unlisted = below the trial's reporting threshold); largest improvement among drugs shown to work and constipation in at most 5% (unlisted = below the trial's reporting threshold)
+- **vague counts as right under any of**: largest improvement among drugs shown to work and constipation in at most 10% (unlisted = below the trial's reporting threshold); largest improvement among drugs shown to work and constipation in at most 0% (unlisted = below the trial's reporting threshold); largest improvement among drugs shown to work and constipation in at most 5% (unlisted = below the trial's reporting threshold)
 
 ## A3 fewest side effects (18 tasks)
 - **vague**: Pick the drug for type 2 diabetes with the fewest side effects.
@@ -32,7 +32,7 @@ for a trial counts as below that trial's reporting threshold (often 5%). Unknown
 - **vague**: Pick the drug with the largest effect on type 2 diabetes that we can be most confident about.
 - **precise**: Pick the drug with the largest shown improvement in HbA1c (change from baseline, %), among the drugs whose 95% interval against the comparator is no wider than 0.5.
 - **right answer (precise / single)**: largest improvement among drugs shown to work and interval no wider than 0.5
-- **vague counts as right under any of**: largest improvement among drugs shown to work and interval no wider than 0.5; largest improvement among drugs shown to work and interval no wider than 0.8; narrowest interval among drugs shown to work and interval recorded
+- **vague counts as right under any of**: largest improvement among drugs shown to work and interval no wider than 0.5; largest improvement among drugs shown to work and interval no wider than 0.8; narrowest interval among drugs shown to work and interval recorded; largest effect at the interval's weaker end among drugs shown to work and interval recorded
 
 ## A6 no effect (18 tasks)
 - **vague**: List the drugs that have no effect on HbA1c (change from baseline, %).
