@@ -485,6 +485,31 @@ def adjusted (fit : List StatedRecord) (p : Rat) : Rat :=
   let l := fit.filter (fun r => band r.stated == band p)
   (((l.filter (·.excluded)).length : Rat) + 1) / ((l.length : Rat) + 2)
 
+/-- the frame a model's stated answers come from: the model version, the prompt
+    (by hash), the rule that makes the record it sees, the kind of trial, the
+    outcome rule, and whether the model said it recognised the trial. A measured
+    reliability is a rate over one frame and is used only within it. -/
+structure StatedFrame where
+  model      : String
+  prompt     : String
+  record     : String
+  trials     : String
+  outcome    : String
+  recognised : Bool
+  deriving Repr, DecidableEq
+
+/-- a stated answer recorded with its frame. -/
+structure FramedRecord where
+  frame    : StatedFrame
+  stated   : Rat
+  excluded : Bool
+  deriving Repr, DecidableEq
+
+/-- the adjusted likelihood within frame f: `adjusted` over the fitting records
+    of frame f only, so records of another frame never enter it. -/
+def adjustedIn (f : StatedFrame) (fit : List FramedRecord) (p : Rat) : Rat :=
+  adjusted ((fit.filter (fun r => r.frame == f)).map (fun r => ⟨r.stated, r.excluded⟩)) p
+
 /-- the Brier score of a prediction p against a binary outcome. -/
 def brier (p : Rat) (y : Bool) : Rat := (p - if y then 1 else 0) ^ 2
 

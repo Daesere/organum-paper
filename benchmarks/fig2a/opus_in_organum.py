@@ -10,6 +10,8 @@ this prompt (stated.md, anonymised record), this kind of trial (the 2(a) frame).
     python opus_in_organum.py split ROWS STATED.json SPLIT.json    fix the folds
     python opus_in_organum.py lean  ROWS STATED.json SPLIT.json OUT.lean
     python opus_in_organum.py score ROWS STATED.json SPLIT.json SHRUNK.json REG.json OUT.json
+    python opus_in_organum.py frames-lean ROWS STATED.json SPLIT.json OUT.lean
+    python opus_in_organum.py frames ROWS STATED.json SPLIT.json SHRUNK.json REG.json OUT.json OUT.lean
 """
 import json, random, sys
 from fractions import Fraction
@@ -52,6 +54,71 @@ def predictions(R, F):
     return out
 
 
+FRAME = {"model": "claude-opus-5-5 (claude CLI 2.1.353)", "prompt": "fig2a/stated.md sha256 0d28d3a80d8f00d4",
+         "record": "arms.registration (anonymised registration record)",
+         "trials": "Fig. 2(a) frame: completed interventional Phase 2-4, results first posted 2026-07-01..2026-12-18",
+         "outcome": "first primary two-group two-sided 95% CI excludes the null (extract.py)"}
+
+
+def lean_frame(rec):
+    q = json.dumps
+    return ("⟨" + ", ".join(q(FRAME[k]) for k in ("model", "prompt", "record", "trials", "outcome")) +
+            f", {'true' if rec else 'false'}⟩")
+
+
+def frames(R, F, shr, reg, out_json, out_lean):
+    """Separately labelled analysis (Thoma: the frame must be equivalent). Recognised and not
+    recognised are separate frames; each trial is predicted only from the other fold's trials of
+    its own frame. Every arm is scored on the same trials."""
+    P = {}
+    for k in (0, 1):
+        for rec in (True, False):
+            fit = [(p, y) for n, p, y, r in R if F[n] != k and r is rec]
+            for n, p, y, r in R:
+                if F[n] == k and r is rec:
+                    P[n] = adjusted(fit, p)
+    L = ["import Lewis2026", "", "namespace Organum.Fig2aOpusFrames", "open Organum", "",
+         f"def recognisedFrame : StatedFrame := {lean_frame(True)}",
+         f"def unrecognisedFrame : StatedFrame := {lean_frame(False)}", ""]
+    for k in (0, 1):
+        fit = [(p, y, r) for n, p, y, r in R if F[n] != k]
+        L.append(f"def fitFor{k} : List FramedRecord := [" + ", ".join(
+            f"⟨{'recognisedFrame' if r else 'unrecognisedFrame'}, {p.numerator}/{p.denominator}, {'true' if y else 'false'}⟩"
+            for p, y, r in fit) + "]\n")
+        for n, p, y, r in R:
+            if F[n] == k:
+                q = P[n]
+                fr = "recognisedFrame" if r else "unrecognisedFrame"
+                L.append(f"theorem f_{n} : adjustedIn {fr} fitFor{k} ({p.numerator}/{p.denominator}) = "
+                         f"{q.numerator}/{q.denominator} := by decide +kernel")
+    for rec, fr in ((True, "recognisedFrame"), (False, "unrecognisedFrame")):
+        sc = [(n, y) for n, p, y, r in R if r is rec]
+        mb = sum((P[n] - y) ** 2 for n, y in sc) / len(sc)
+        L.append(f"\n/-- held-out mean Brier of the framed adjusted predictions, frame {fr}. -/")
+        L.append(f"theorem brier_{fr} : meanBrier [" + ", ".join(
+            f"({P[n].numerator}/{P[n].denominator}, {'true' if y else 'false'})" for n, y in sc) +
+            f"] = {mb.numerator}/{mb.denominator} := by decide +kernel")
+    L.append("\nend Organum.Fig2aOpusFrames")
+    Path(out_lean).write_text("\n".join(L))
+    if out_json is None:
+        return
+    rng = random.Random(SEED)
+    res = {"exploratory": True, "frame": FRAME, "frames": {}}
+    for key, rec in (("not_recognised", False), ("recognised", True), ("pooled", None)):
+        idx = [i for i, x in enumerate(R) if rec is None or x[3] is rec]
+        ys = [R[i][2] for i in idx]
+        arms = {"organum_framed_adjusted_opus": [float(P[R[i][0]]) for i in idx],
+                "raw_stated": [float(R[i][1]) for i in idx],
+                "organum_shrunk_rate": [shr[R[i][0]]["p"] for i in idx], "registry": [reg[R[i][0]]["p"] for i in idx]}
+        d = {a: report(ps, ys) for a, ps in arms.items()}
+        for a, ps in arms.items():
+            b = [(p - y) ** 2 for p, y in zip(ps, ys)]
+            bt = sorted(sum(b[rng.randrange(len(b))] for _ in b) / len(b) for _ in range(5000))
+            d[a]["brier_ci95"] = [bt[124], bt[4874]]
+        res["frames"][key] = d
+    Path(out_json).write_text(json.dumps(res, indent=1))
+
+
 def main():
     mode = sys.argv[1]
     if mode == "split":
@@ -63,6 +130,11 @@ def main():
     R = records(sys.argv[2], sys.argv[3])
     F = folds(sys.argv[4])
     P = predictions(R, F)
+    if mode in ("frames-lean", "frames"):
+        shr = json.loads(Path(sys.argv[5]).read_text()) if mode == "frames" else None
+        reg = json.loads(Path(sys.argv[6]).read_text()) if mode == "frames" else None
+        return frames(R, F, shr, reg, sys.argv[7] if mode == "frames" else None,
+                      sys.argv[8] if mode == "frames" else sys.argv[5])
     if mode == "lean":
         L = ["import Lewis2026", "", "namespace Organum.Fig2aOpus", "open Organum", ""]
         for k in (0, 1):
