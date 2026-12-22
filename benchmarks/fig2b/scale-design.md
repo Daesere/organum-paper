@@ -128,5 +128,3 @@ wins. Once the test is locked, every result is reported. The paper gives this li
 - The pilot sets the range of each axis before the lock. After the lock, every locked level is
   reported, including easy, flat ones: the claim is about a trend, so the flat part must stay
   visible.
-- People at large scale would ask the model for a script. The paper must say this tests a model
-  answering directly, not every alternative.
