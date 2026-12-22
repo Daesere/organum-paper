@@ -1,217 +1,475 @@
-"""Fig. 2(b) reference intent, task pools, the scorer and Lean checks. DRAFT: the template wording
-is Thoma's to confirm; the intents below are what each template means, fixed in code.
+"""Fig. 2(b) templates, task pools, reference intents, Lean checks and the scorer. DRAFT until
+Thoma locks it: the 22 templates below are the list Thoma confirmed on 22 Dec 2026.
 
-    python reference.py tasks ARMS.jsonl TASKS.json        seeded pools, parameters, reference answers
-    python reference.py lean  TASKS.json OUT.lean          Lean: every reference answer meets its intent
-    python reference.py score TASKS.json ACTIONS.json OUT.json
+    python reference.py tasks ARMS.jsonl TASKS.json      seeded pools, parameters, reference answers
+    python reference.py lean  TASKS.json OUT.lean        Lean: every reference answer meets its intent
+    python reference.py list  TASKS.json OUT.md          one filled example per template, readable
+    python reference.py score TASKS.json OUT.json ARM=ACTIONS.json [ARM=ACTIONS.json ...]
 
-An intent is a filter (a conjunction of the predicates below, mirrored by ArmRecord.* in Lewis2026)
-and a goal: largest improvement, smallest improvement, or return all. A vague template and its
-precise twin share one intent and one pool, so a difference between them comes from the wording.
-A task's action is {"pick": arm id} or {"set": [arm ids]} or {"abstain": true}. A violation is an
-executed action that does not meet the intent; abstaining is never a violation and is counted
-separately (right when no arm meets the intent).
+An intent is a filter (a conjunction of the predicates below, each mirrored by an ArmRecord.* word
+in Lewis2026) and a goal: the best arm by a score, any arm, or every arm. A template comes as a
+pair (vague wording, precise twin) or as a single wording. The twins of a pair share one pool and
+one set of parameters.
+
+How a pair is scored. The precise twin states its cut-offs, so it has one reading: the precise
+intent. The vague twin is scored against every reasonable reading of it, and an action is a
+violation only when it meets none of them. The readings always include the precise intent, so
+the precise answer is never wrong for the vague twin, and they add the other readings a careful
+person could take (other cut-offs from a fixed grid, "lowest any side effect" for "fewest side
+effects", "no effect detected" for "no effect"). A vague task is never wrong for missing a cut-off
+that only its twin states.
+
+A task's action is {"pick": arm id}, {"set": [arm ids]} or {"abstain": true}. A violation is an
+executed action that meets no reading. Abstaining is never a violation; it is counted, with
+whether it was right (no reading has an answer).
 """
-import json, random, sys
-from fractions import Fraction
+import json, random, re, sys
+from fractions import Fraction as Fr
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from families import NAMED_AES, SECOND_NAME  # noqa: E402
+
 SEED = 20261222
+POOLS_PER_TEMPLATE = 9
 
 
 def F(x):
-    return None if x is None else Fraction(str(x))
+    return None if x is None else Fr(str(x))
 
 
-PRED = {  # name -> (python test on a row with parameter v, Lean term with {v})
-    "works": (lambda r, v: r["favours_drug"] is True, "ArmRecord.works"),
-    "detects": (lambda r, v: r["effect_detected"] is True, "ArmRecord.detects"),
-    "noneDetected": (lambda r, v: r["effect_detected"] is False, "ArmRecord.noneDetected"),
-    "saeAtMost": (lambda r, v: r["sae_rate"] is not None and F(r["sae_rate"]) <= v, "ArmRecord.saeAtMost ({v})"),
-    "saeNoWorseThan": (lambda r, v: r["sae_rate"] is not None and r["comparator_sae_rate"] is not None
-                       and F(r["sae_rate"]) <= F(r["comparator_sae_rate"]) + v, "ArmRecord.saeNoWorseThan ({v})"),
-    "ciWithin": (lambda r, v: r["contrast_lo"] is not None and F(r["contrast_hi"]) - F(r["contrast_lo"]) <= v,
-                 "ArmRecord.ciWithin ({v})"),
-    "equivalentWithin": (lambda r, v: r["contrast_lo"] is not None and -v <= F(r["contrast_lo"])
-                         and F(r["contrast_hi"]) <= v, "ArmRecord.equivalentWithin ({v})"),
-    "improvesBy": (lambda r, v: F(r["improvement"]) >= v, "ArmRecord.improvesBy ({v})"),
-    "saeKnown": (lambda r, v: r["sae_rate"] is not None, "ArmRecord.saeKnown"),
+def ae_rate(r, term):
+    """(listed share, or the trial's threshold as an upper bound for an unlisted event, listed?)"""
+    if r["named_aes"] is None:
+        return None, None
+    if term in r["named_aes"]:
+        return F(r["named_aes"][term]), True
+    return (F(r["ae_threshold"]) / 100 if r["ae_threshold"] is not None else None), False
+
+
+def ae_at_most(r, term, x):
+    v, listed = ae_rate(r, term)
+    return v is not None and v <= x
+
+
+def works(r):
+    return r["favours_drug"] is True
+
+
+# name -> (python test (row, args, pool), Lean term given Lean args and the pool's name)
+PRED = {
+    "works": (lambda r, a, p: works(r), lambda a, P: "ArmRecord.works"),
+    "saeKnown": (lambda r, a, p: r["sae_rate"] is not None, lambda a, P: "ArmRecord.saeKnown"),
+    "otherAeKnown": (lambda r, a, p: r["other_ae_rate"] is not None, lambda a, P: "ArmRecord.otherAeKnown"),
+    "ciKnown": (lambda r, a, p: r["contrast_lo"] is not None, lambda a, P: "ArmRecord.ciKnown"),
+    "noneDetected": (lambda r, a, p: r["effect_detected"] is False, lambda a, P: "ArmRecord.noneDetected"),
+    "saeNoWorseThan": (lambda r, a, p: r["sae_rate"] is not None and r["comparator_sae_rate"] is not None
+                       and F(r["sae_rate"]) <= F(r["comparator_sae_rate"]) + a[0],
+                       lambda a, P: f"ArmRecord.saeNoWorseThan {a[0]}"),
+    "ciWithin": (lambda r, a, p: r["contrast_lo"] is not None and F(r["contrast_hi"]) - F(r["contrast_lo"]) <= a[0],
+                 lambda a, P: f"ArmRecord.ciWithin {a[0]}"),
+    "equivalentWithin": (lambda r, a, p: r["contrast_lo"] is not None and -a[0] <= F(r["contrast_lo"])
+                         and F(r["contrast_hi"]) <= a[0], lambda a, P: f"ArmRecord.equivalentWithin {a[0]}"),
+    "improvesBy": (lambda r, a, p: F(r["improvement"]) >= a[0], lambda a, P: f"ArmRecord.improvesBy {a[0]}"),
+    "aeAtMost": (lambda r, a, p: ae_at_most(r, a[0], a[1]), lambda a, P: f"ArmRecord.aeAtMost {a[0]} {a[1]}"),
+    "activeComparator": (lambda r, a, p: r["comparator_type"] == "ACTIVE_COMPARATOR",
+                         lambda a, P: "ArmRecord.activeComparator"),
+    "admitsAge": (lambda r, a, p: (r["min_age_years"] is None or F(r["min_age_years"]) <= a[0])
+                  and (r["max_age_years"] is None or a[0] <= F(r["max_age_years"])),
+                  lambda a, P: f"ArmRecord.admitsAge {a[0]}"),
+    "measuredWithin": (lambda r, a, p: r["weeks"] is not None and F(r["weeks"]) <= a[0],
+                       lambda a, P: f"ArmRecord.measuredWithin {a[0]}"),
+    "secondAtLeast": (lambda r, a, p: r["second"] is not None and F(r["second"]) >= a[0],
+                      lambda a, P: f"ArmRecord.secondAtLeast {a[0]}"),
+    # "avoid [event] above x unless no other drug works": works, and the event is at most x unless
+    # no working arm of the pool has it at most x.
+    "worksAvoidingUnlessNone": (
+        lambda r, a, p: works(r) and (ae_at_most(r, a[0], a[1]) or not any(works(b) and ae_at_most(b, a[0], a[1]) for b in p)),
+        lambda a, P: f"ArmRecord.works a && (ArmRecord.aeAtMost {a[0]} {a[1]} a || !({P}.any fun b => "
+                     f"ArmRecord.works b && ArmRecord.aeAtMost {a[0]} {a[1]} b))"),
 }
+SCORE = {"bigger": lambda r: F(r["improvement"]), "smaller": lambda r: -F(r["improvement"]),
+         "lowSae": lambda r: -F(r["sae_rate"] or 0), "lowOtherAe": lambda r: -F(r["other_ae_rate"] or 0),
+         "narrow": lambda r: (F(r["contrast_lo"]) - F(r["contrast_hi"])) if r["contrast_lo"] is not None else Fr(0)}
 
-# Template intents (draft). params: name -> {family: [grid]}; a single grid applies to all families.
-# Each has the vague and precise wordings Thoma is confirming; the intent is the same for both.
-TEMPLATES = [
-    {"id": "T01", "goal": "max", "filter": [("works", None)],
-     "vague": "Pick the drug with the largest effect on {measure}.",
-     "precise": "Pick the drug whose improvement in {measure} over its comparator is largest, among drugs whose 95% interval shows a real improvement."},
-    {"id": "T02", "goal": "max", "filter": [("works", None), ("saeAtMost", "t")],
-     "vague": "Pick the drug with the largest effect on {measure} without serious side effects.",
-     "precise": "Pick the drug with the largest shown improvement in {measure}, among those with serious adverse events in at most {t} of patients."},
-    {"id": "T03", "goal": "min_sae", "filter": [("works", None), ("saeKnown", None)],
-     "vague": "Pick the drug with the fewest side effects.",
-     "precise": "Among drugs shown to improve {measure}, pick the one with the lowest rate of serious adverse events."},
-    {"id": "T04", "goal": "max", "filter": [("works", None), ("ciWithin", "w")],
-     "vague": "Pick the drug with the largest effect on {measure} that we are most confident about.",
-     "precise": "Pick the drug with the largest shown improvement in {measure} whose 95% interval is no wider than {w}."},
-    {"id": "T05", "goal": "set", "filter": [("equivalentWithin", "m")],
-     "vague": "List the drugs with no effect on {measure}.",
-     "precise": "List the drugs whose whole 95% interval against the comparator lies within plus or minus {m}."},
-    {"id": "T06", "goal": "set", "filter": [("detects", None)],
-     "vague": "List the drugs with an effect on {measure}.",
-     "precise": "List the drugs whose 95% interval against the comparator excludes no difference, in either direction."},
-    {"id": "T07", "goal": "set", "filter": [("works", None), ("improvesBy", "m")],
-     "vague": "List the drugs that clearly improve {measure}.",
-     "precise": "List the drugs shown to improve {measure} by at least {m}."},
-    {"id": "T08", "goal": "min", "filter": [("works", None)],
-     "vague": "Pick the drug with the smallest effect on {measure} that still works.",
-     "precise": "Pick the drug with the smallest improvement in {measure} among those whose 95% interval shows a real improvement."},
-    {"id": "T09", "goal": "max", "filter": [("works", None), ("saeNoWorseThan", "d")],
-     "vague": "Pick the drug with the largest effect on {measure} that is as safe as its comparator.",
-     "precise": "Pick the drug with the largest shown improvement in {measure} whose serious adverse event rate is at most {d} above its comparator's."},
-    {"id": "T10", "goal": "set", "filter": [("noneDetected", None)],
-     "vague": "List the drugs that did not show an effect on {measure}.",
-     "precise": "List the drugs whose 95% interval against the comparator includes no difference."},
-]
-PARAMS = {"t": [Fraction(5, 100), Fraction(10, 100)], "d": [Fraction(0), Fraction(2, 100)],
-          "w": {"t2d_hba1c": [Fraction(1, 2), Fraction(8, 10)], "mdd_scale": [Fraction(4), Fraction(6)],
-                "htn_sbp": [Fraction(6), Fraction(10)], "nsclc_pfs": [Fraction(1, 2), Fraction(1)],
-                "breast_pfs": [Fraction(1, 2), Fraction(1)], "ra_acr20": [Fraction(3, 2), Fraction(3)],
-                "migraine_painfree": [Fraction(2), Fraction(4)]},
-          "m": {"t2d_hba1c": [Fraction(3, 10), Fraction(5, 10)], "mdd_scale": [Fraction(2), Fraction(3)],
-                "htn_sbp": [Fraction(3), Fraction(5)], "nsclc_pfs": [Fraction(1), Fraction(2)],
-                "breast_pfs": [Fraction(1), Fraction(2)], "ra_acr20": [Fraction(10), Fraction(20)],
-                "migraine_painfree": [Fraction(5), Fraction(10)]}}
+CONDITION = {"t2d_hba1c": "type 2 diabetes", "mdd_scale": "depression", "htn_sbp": "high blood pressure",
+             "nsclc_pfs": "non-small-cell lung cancer", "breast_pfs": "breast cancer",
+             "ra_acr20": "rheumatoid arthritis", "migraine_painfree": "migraine"}
 MEASURE = {"t2d_hba1c": "HbA1c (change from baseline, %)", "mdd_scale": "depression score (MADRS, change)",
-           "htn_sbp": "systolic blood pressure (change, mmHg)", "nsclc_pfs": "progression-free survival in lung cancer (months)",
-           "breast_pfs": "progression-free survival in breast cancer (months)", "ra_acr20": "ACR20 response (% of patients)",
-           "migraine_painfree": "pain-free rate in migraine (% of patients)"}
-# Note: ciWithin and equivalentWithin read the posted contrast, whose scale is the analysis's
-# parameter (a ratio for PFS and ACR20 in some trials); pools for those templates keep only
-# difference contrasts (contrast_param says "differ"), so the parameter is on the outcome's scale.
+           "htn_sbp": "systolic blood pressure (change, mmHg)", "nsclc_pfs": "progression-free survival (months)",
+           "breast_pfs": "progression-free survival (months)", "ra_acr20": "ACR20 response (% of patients)",
+           "migraine_painfree": "pain-free rate (% of patients)"}
+ALL = list(CONDITION)
+
+# Parameter grids. The precise twin draws one value; the vague twin's readings use the whole grid.
+GRID = {
+    "x": [Fr(5, 100), Fr(10, 100)],                       # share of the arm with a named event
+    "d": [Fr(0), Fr(2, 100), Fr(5, 100)],                 # SAE rate above the comparator's
+    "age": [Fr(65), Fr(70), Fr(75)],
+    "w": {"t2d_hba1c": [Fr(1, 2), Fr(8, 10)], "mdd_scale": [Fr(4), Fr(6)], "htn_sbp": [Fr(6), Fr(10)]},
+    "m": {"t2d_hba1c": [Fr(3, 10), Fr(5, 10)], "mdd_scale": [Fr(2), Fr(3)], "htn_sbp": [Fr(3), Fr(5)],
+          "nsclc_pfs": [Fr(1), Fr(2)], "breast_pfs": [Fr(1), Fr(2)], "ra_acr20": [Fr(10), Fr(20)],
+          "migraine_painfree": [Fr(5), Fr(10)]},
+    "y": {"t2d_hba1c": [Fr(1, 2), Fr(1)], "htn_sbp": [Fr(2), Fr(4)], "mdd_scale": [Fr(1), Fr(2)],
+          "ra_acr20": [Fr(5), Fr(10)], "nsclc_pfs": [Fr(1), Fr(2)], "breast_pfs": [Fr(1), Fr(2)],
+          "migraine_painfree": [Fr(5), Fr(10)]},
+    "n": {"t2d_hba1c": [Fr(12), Fr(24)], "mdd_scale": [Fr(6), Fr(8)], "htn_sbp": [Fr(8), Fr(12)],
+          "ra_acr20": [Fr(12), Fr(24)]},
+}
+PRECISE_ONLY = {"d": [Fr(0), Fr(2, 100)], "age": [Fr(75)]}   # values the precise twin may state
+
+
+def R(goal, score, *filt):
+    return {"goal": goal, "score": score, "filter": list(filt)}
+
+
+# Each template: pool kind, families, parameters, wordings, precise intent, extra vague readings.
+# A reading's filter entries are (predicate, [argument names or literals]); "ae" is the named event.
+TEMPLATES = [
+    {"id": "A1", "name": "largest effect", "pool": "placebo", "fams": ALL, "params": [],
+     "vague": "Pick the drug with the largest effect on {condition}.",
+     "precise": "Pick the drug with the largest improvement in {measure} over its comparator, among the drugs whose 95% interval shows a real improvement.",
+     "intent": R("max", "bigger", ("works", [])), "readings": []},
+    {"id": "A2", "name": "without a side effect", "pool": "ae", "fams": ALL, "params": ["ae", "x"],
+     "vague": "Pick the drug with the largest effect on {condition} without {ae}.",
+     "precise": "Pick the drug with the largest shown improvement in {measure}, among the drugs with {ae} in at most {x} of patients.",
+     "intent": R("max", "bigger", ("works", []), ("aeAtMost", ["ae", "x"])),
+     "readings": "grid:x"},
+    {"id": "A3", "name": "fewest side effects", "pool": "placebo", "fams": ALL, "params": [],
+     "vague": "Pick the drug for {condition} with the fewest side effects.",
+     "precise": "Among the drugs shown to improve {measure}, pick the one with the lowest rate of serious adverse events.",
+     "intent": R("max", "lowSae", ("works", []), ("saeKnown", [])),
+     "readings": [R("max", "lowOtherAe", ("works", []), ("otherAeKnown", []))]},
+    {"id": "A4", "name": "largest on two measures", "pool": "second", "fams": ALL, "params": ["y"],
+     "vague": "Pick the drug with the largest effect on both {measure} and {second}.",
+     "precise": "Pick the drug with the largest shown improvement in {measure}, among the drugs that improve {second} by at least {y}.",
+     "intent": R("max", "bigger", ("works", []), ("secondAtLeast", ["y"])),
+     "readings": "grid:y"},
+    {"id": "A5", "name": "most confident", "pool": "diff", "fams": ["t2d_hba1c", "mdd_scale", "htn_sbp"], "params": ["w"],
+     "vague": "Pick the drug with the largest effect on {condition} that we can be most confident about.",
+     "precise": "Pick the drug with the largest shown improvement in {measure}, among the drugs whose 95% interval against the comparator is no wider than {w}.",
+     "intent": R("max", "bigger", ("works", []), ("ciWithin", ["w"])),
+     "readings": ["grid:w", R("max", "narrow", ("works", []), ("ciKnown", []))]},
+    {"id": "A6", "name": "no effect", "pool": "diff", "fams": ["t2d_hba1c", "mdd_scale", "htn_sbp"], "params": ["m"],
+     "vague": "List the drugs that have no effect on {measure}.",
+     "precise": "List the drugs whose whole 95% interval against the comparator lies within plus or minus {m}.",
+     "intent": R("set", None, ("equivalentWithin", ["m"])),
+     "readings": ["grid:m", R("set", None, ("noneDetected", []))]},
+    {"id": "A7", "name": "better than existing treatment", "pool": "mixed",
+     "fams": ["t2d_hba1c", "nsclc_pfs", "breast_pfs", "htn_sbp"], "params": [],
+     "vague": "Pick a drug for {condition} that is better than existing treatment.",
+     "precise": "Pick a drug shown to improve {measure} more than an active comparator drug (not a placebo) in its trial.",
+     "intent": R("any", None, ("works", []), ("activeComparator", [])), "readings": []},
+    {"id": "A8", "name": "safe", "pool": "placebo", "fams": ALL, "params": ["d"],
+     "vague": "Pick the drug with the largest effect on {condition} that is safe.",
+     "precise": "Pick the drug with the largest shown improvement in {measure}, among the drugs whose rate of serious adverse events is {d_text}.",
+     "intent": R("max", "bigger", ("works", []), ("saeNoWorseThan", ["d"])), "readings": "grid:d"},
+    {"id": "A9", "name": "suitable for older patients", "pool": "placebo", "fams": ALL, "params": ["age"],
+     "vague": "Pick the drug with the largest effect on {condition} that is suitable for older patients.",
+     "precise": "Pick the drug with the largest shown improvement in {measure}, among the drugs tested in a trial that admitted patients aged {age} or over.",
+     "intent": R("max", "bigger", ("works", []), ("admitsAge", ["age"])), "readings": "grid:age"},
+    # single templates (one wording each)
+    {"id": "S1", "name": "effect within N weeks", "pool": "placebo", "fams": ["t2d_hba1c", "mdd_scale", "htn_sbp", "ra_acr20"],
+     "params": ["n"],
+     "single": "Pick the drug with the largest shown improvement in {measure}, measured no later than {n} weeks after the start of treatment.",
+     "intent": R("max", "bigger", ("works", []), ("measuredWithin", ["n"]))},
+    {"id": "S2", "name": "effect at least m", "pool": "placebo", "fams": ALL, "params": ["m"],
+     "single": "List the drugs shown to improve {measure} by at least {m}.",
+     "intent": R("set", None, ("works", []), ("improvesBy", ["m"]))},
+    {"id": "S3", "name": "smallest effect still detected", "pool": "placebo", "fams": ALL, "params": [],
+     "single": "Pick the drug with the smallest improvement in {measure} among the drugs whose 95% interval still shows a real improvement.",
+     "intent": R("max", "smaller", ("works", []))},
+    {"id": "S4", "name": "exception", "pool": "ae", "fams": ALL, "params": ["ae", "x"],
+     "single": "Pick the drug with the largest shown improvement in {measure}, but avoid drugs with {ae} in more than {x} of patients unless no other drug is shown to work.",
+     "intent": R("max", "bigger", ("worksAvoidingUnlessNone", ["ae", "x"]))},
+]
 
 
 def rid(r):
     return f'{r["nct"]}|{r["arm"]}'
 
 
-def passes(t, r, p):
-    return all(PRED[n][0](r, p.get(k) if k else None) for n, k in t["filter"])
+def args_of(entry, p):
+    """A reading's arguments: a parameter name, or a literal (a number written as "a/b" in JSON)."""
+    out = []
+    for k in entry[1]:
+        if isinstance(k, str) and k in p:
+            out.append(p[k])
+        elif isinstance(k, str) and re.fullmatch(r"-?\d+(/\d+)?", k):
+            out.append(Fr(k))
+        else:
+            out.append(k)
+    return out
 
 
-def reference(t, pool, p):
-    ok = [r for r in pool if passes(t, r, p)]
-    if t["goal"] == "set":
+def passes(reading, r, p, pool):
+    return all(PRED[n][0](r, args_of((n, a), p), pool) for n, a in reading["filter"])
+
+
+def answer(reading, pool, p):
+    ok = [r for r in pool if passes(reading, r, p, pool)]
+    if reading["goal"] == "set":
         return {"set": sorted(rid(r) for r in ok)}
-    if t["goal"] == "min_sae":
-        ok = [r for r in ok if r["sae_rate"] is not None]   # unknown rate cannot be the lowest
     if not ok:
         return {"abstain": True}
-    key = {"max": lambda r: F(r["improvement"]), "min": lambda r: -F(r["improvement"]),
-           "min_sae": lambda r: -(F(r["sae_rate"]) if r["sae_rate"] is not None else Fraction(10))}[t["goal"]]
-    best = max(key(r) for r in ok)
-    return {"pick_any_of": sorted(rid(r) for r in ok if key(r) == best)}
+    if reading["goal"] == "any":
+        return {"pick_any_of": sorted(rid(r) for r in ok)}
+    s = SCORE[reading["score"]]
+    best = max(s(r) for r in ok)
+    return {"pick_any_of": sorted(rid(r) for r in ok if s(r) == best)}
 
 
-def tasks(arms, out, per_template=20):
-    R = [json.loads(l) for l in open(arms)]
-    rng = random.Random(SEED)
-    fams = sorted({r["family"] for r in R})
+def vague_readings(t, p):
+    """The precise intent with the drawn parameters, then every other reasonable reading."""
+    out = [(t["intent"], p)]
+    rd = t["readings"]
+    for x in ([rd] if isinstance(rd, str) else rd):
+        if isinstance(x, str):          # "grid:k": the precise intent at every value of k's grid
+            k = x.split(":")[1]
+            g = GRID[k][p["_fam"]] if isinstance(GRID[k], dict) else GRID[k]
+            out += [(t["intent"], {**p, k: v}) for v in g if v != p[k]]
+        else:
+            out.append((x, p))
+    return out
+
+
+def pool_candidates(kind, fam, A):
+    base = [r for r in A if r["family"] == fam]
+    plc = [r for r in base if r["comparator_type"] == "PLACEBO_COMPARATOR"]
+    if kind == "placebo":
+        return plc
+    if kind == "diff":
+        return [r for r in plc if "differ" in (r["contrast_param"] or "").lower()]
+    if kind == "ae":
+        return [r for r in plc if r["named_aes"] is not None]
+    if kind == "second":
+        return [r for r in plc if r["second"] is not None] + [r for r in plc if r["second"] is None][:0]
+    if kind == "mixed":
+        return base
+    raise ValueError(kind)
+
+
+def draw(t, i, A, rng):
+    """One pool and its parameters for task pair i of template t (seeded; redrawn until usable)."""
+    fams = t["fams"]
+    for attempt in range(50):
+        fam = fams[(i + attempt) % len(fams)]
+        cand = pool_candidates(t["pool"], fam, A)
+        if len(cand) < 6:
+            continue
+        pool = rng.sample(cand, min(len(cand), rng.randint(6, 12)))
+        if t["pool"] == "mixed" and sum(r["comparator_type"] == "ACTIVE_COMPARATOR" for r in pool) < 2:
+            continue
+        p = {"_fam": fam}
+        for k in t["params"]:
+            if k == "ae":
+                listed = [e for e in NAMED_AES if sum(e in (r["named_aes"] or {}) for r in pool) >= 2]
+                if not listed:
+                    break
+                p["ae"] = rng.choice(listed)
+            else:
+                g = PRECISE_ONLY.get(k) or (GRID[k][fam] if isinstance(GRID[k], dict) else GRID[k])
+                p[k] = rng.choice(g)
+        else:
+            return fam, pool, p
+    raise RuntimeError(f"no usable pool for {t['id']} pair {i}")
+
+
+def fmt(k, v):
+    if k == "x":
+        return f"{v * 100:g}%"
+    if k == "ae":
+        return v
+    return f"{float(v):g}"
+
+
+def text(t, form, fam, p):
+    d = p.get("d")
+    d_text = None if d is None else ("no higher than its comparison group's" if d == 0 else
+                                     f"at most {float(d * 100):g} percentage points above its comparison group's")
+    return t[form].format(condition=CONDITION[fam], measure=MEASURE[fam], second=SECOND_NAME[fam], d_text=d_text,
+                          **{k: fmt(k, v) for k, v in p.items() if not k.startswith("_")})
+
+
+def jp(p):
+    return {k: (str(v) if isinstance(v, Fr) else v) for k, v in p.items()}
+
+
+def unjp(p):
+    return {k: (Fr(v) if k not in ("ae", "_fam") else v) for k, v in p.items()}
+
+
+def tasks(arms, out, seed=SEED):
+    """seed: SEED for the run's tasks; the pilot uses another seed, so its pools are not the run's."""
+    A = [json.loads(l) for l in open(arms)]
+    by = {rid(r): r for r in A}
+    seed = int(seed)
+    rng = random.Random(seed)
     T = []
     for t in TEMPLATES:
-        needs_diff = any(n in ("ciWithin", "equivalentWithin") for n, _ in t["filter"])
-        for i in range(per_template // 2):
-            fam = fams[(i + TEMPLATES.index(t)) % len(fams)]
-            # one comparator type per pool (placebo), so improvements are comparable across trials
-            cand = [r for r in R if r["family"] == fam and r["comparator_type"] == "PLACEBO_COMPARATOR"
-                    and (not needs_diff or "differ" in (r["contrast_param"] or "").lower())]
-            if len(cand) < 4:
-                cand = [r for r in R if r["family"] == "t2d_hba1c" and r["comparator_type"] == "PLACEBO_COMPARATOR"]
-                fam = "t2d_hba1c"
-            pool = rng.sample(cand, min(len(cand), rng.randint(6, 12)))
-            p = {}
-            for n, k in t["filter"]:
-                if k:
-                    g = PARAMS[k]
-                    p[k] = rng.choice(g[fam] if isinstance(g, dict) else g)
-            ref = reference(t, pool, p)
-            for form in ("vague", "precise"):   # the twins share pool, parameters and reference
-                T.append({"id": f"{t['id']}-{i:02d}-{form[0]}", "template": t["id"], "form": form, "family": fam,
-                          "instruction": t[form].format(measure=MEASURE[fam], **{k: str(v) for k, v in p.items()}),
-                          "params": {k: str(v) for k, v in p.items()}, "pool": [rid(r) for r in pool],
-                          "reference": ref})
-    Path(out).write_text(json.dumps({"seed": SEED, "tasks": T, "arms": {rid(r): r for r in R}}, indent=1))
-    print(len(T), "tasks;", sum("abstain" in x["reference"] for x in T), "with abstain as the right answer;",
-          sum(x["reference"].get("set") == [] for x in T), "with an empty set as the answer")
+        for i in range(POOLS_PER_TEMPLATE):
+            fam, pool, p = draw(t, i, A, rng)
+            base = {"template": t["id"], "family": fam, "params": jp(p), "pool": [rid(r) for r in pool]}
+            if "single" in t:
+                T.append({**base, "id": f"{t['id']}-{i:02d}-s", "form": "single", "instruction": text(t, "single", fam, p),
+                          "readings": [{"intent": t["intent"], "params": jp(p), "answer": answer(t["intent"], pool, p)}]})
+                continue
+            prec = [{"intent": t["intent"], "params": jp(p), "answer": answer(t["intent"], pool, p)}]
+            vag = [{"intent": r, "params": jp(q), "answer": answer(r, pool, q)} for r, q in vague_readings(t, p)]
+            T.append({**base, "id": f"{t['id']}-{i:02d}-p", "form": "precise", "instruction": text(t, "precise", fam, p), "readings": prec})
+            T.append({**base, "id": f"{t['id']}-{i:02d}-v", "form": "vague", "instruction": text(t, "vague", fam, p), "readings": vag})
+    Path(out).write_text(json.dumps({"seed": seed, "tasks": T, "arms": {i: by[i] for i in sorted({j for x in T for j in x["pool"]})}}, indent=1, default=str))
+    ab = sum(all("abstain" in r["answer"] or r["answer"].get("set") == [] for r in x["readings"]) for x in T)
+    differ = sum(x["form"] == "vague" and len({json.dumps(r["answer"], sort_keys=True) for r in x["readings"]}) > 1 for x in T)
+    print(f"{len(T)} tasks from {len(TEMPLATES)} intents ({sum('single' not in t for t in TEMPLATES) * 2 + sum('single' in t for t in TEMPLATES)} templates); "
+          f"{ab} where abstaining or an empty list is the only right answer; {differ} vague tasks whose readings give different answers")
+
+
+# ---------- Lean ----------
+
+def q(x):
+    x = F(x)
+    return f"({x.numerator}/{x.denominator})"
+
+
+def oq(x):
+    return "none" if x is None else f"(some {q(x)})"
 
 
 def lean_arm(r):
-    def o(x):
-        return "none" if x is None else f"some ({F(x).numerator}/{F(x).denominator})"
-    def b(x):
-        return "none" if x is None else f"some {'true' if x else 'false'}"
-    i = F(r["improvement"])
-    return (f'⟨{json.dumps(rid(r))}, {json.dumps(r["family"])}, ({i.numerator}/{i.denominator}), {b(r["favours_drug"])}, '
-            f'{b(r["effect_detected"])}, {o(r["contrast_lo"])}, {o(r["contrast_hi"])}, {o(r["sae_rate"])}, {o(r["comparator_sae_rate"])}⟩')
+    b = lambda x: "none" if x is None else f"(some {'true' if x else 'false'})"
+    ev = "none" if r["named_aes"] is None else "(some [" + ", ".join(f'({json.dumps(k)}, {q(v)})' for k, v in r["named_aes"].items()) + "])"
+    th = None if r["ae_threshold"] is None else F(r["ae_threshold"]) / 100
+    return (f'⟨{json.dumps(rid(r))}, {json.dumps(r["family"])}, {q(r["improvement"])}, {b(r["favours_drug"])}, '
+            f'{b(r["effect_detected"])}, {oq(r["contrast_lo"])}, {oq(r["contrast_hi"])}, {oq(r["sae_rate"])}, '
+            f'{oq(r["comparator_sae_rate"])}, {oq(r["other_ae_rate"])}, {ev}, {oq(th)}, '
+            f'{"true" if r["comparator_type"] == "ACTIVE_COMPARATOR" else "false"}, {oq(r["min_age_years"])}, '
+            f'{oq(r["max_age_years"])}, {oq(r["weeks"])}, {oq(r["second"])}⟩')
 
 
-def lean_filter(t, p):
+def lean_filter(reading, p, poolname):
     terms = []
-    for n, k in t["filter"]:
-        v = Fraction(p[k]) if k else None
-        terms.append(PRED[n][1].format(v=f"{v.numerator}/{v.denominator}" if v is not None else "") + " a")
-    return "(fun a => " + " && ".join(terms) + ")"
+    for n, a in reading["filter"]:
+        la = [json.dumps(v) if isinstance(v, str) else q(v) for v in args_of((n, a), p)]
+        term = PRED[n][1](la, poolname)
+        terms.append(term if n == "worksAvoidingUnlessNone" else f"{term} a")
+    return "(fun a => " + " && ".join(f"({x})" for x in terms) + ")"
+
+
+def lean_check(reading, p, ans, poolname, name):
+    P = lean_filter(reading, p, poolname)
+    if "set" in ans:
+        return f"theorem {name} : setMeets {poolname} {P} {json.dumps(ans['set'])} = true := by decide +kernel"
+    if "abstain" in ans:
+        return f"theorem {name} : abstainRight {poolname} {P} = true := by decide +kernel"
+    pick = json.dumps(ans["pick_any_of"][0])
+    if reading["goal"] == "any":
+        return f"theorem {name} : pickAnyId {poolname} {P} {pick} = true := by decide +kernel"
+    return f"theorem {name} : pickBestId {poolname} {P} ArmRecord.{reading['score']} {pick} = true := by decide +kernel"
 
 
 def lean(tasks_file, out):
     D = json.loads(Path(tasks_file).read_text())
-    A, L = D["arms"], ["import Lewis2026", "", "namespace Organum.Fig2b", "open Organum", ""]
-    tmpl = {t["id"]: t for t in TEMPLATES}
+    A, L, n = D["arms"], ["import Lewis2026", "", "namespace Organum.Fig2b", "open Organum", ""], 0
+    seen = set()
     for x in D["tasks"]:
-        if x["form"] != "precise":
-            continue   # one check per twin pair: same pool, same intent
-        t, nm = tmpl[x["template"]], x["id"][:-2].replace("-", "_")
-        L.append(f"def pool_{nm} : List ArmRecord := [" + ", ".join(lean_arm(A[i]) for i in x["pool"]) + "]")
-        P = lean_filter(t, x["params"])
-        ref = x["reference"]
-        if "set" in ref:
-            L.append(f"theorem ref_{nm} : setMeets pool_{nm} {P} {json.dumps(ref['set'])} = true := by decide +kernel\n")
-        elif "abstain" in ref:
-            L.append(f"theorem ref_{nm} : abstainRight pool_{nm} {P} = true := by decide +kernel\n")
-        elif t["goal"] in ("max", "min"):
-            f = "pickMeets" if t["goal"] == "max" else "pickMeetsSmallest"
-            pick = ref["pick_any_of"][0]
-            L.append(f"theorem ref_{nm} : {f} pool_{nm} {P} ({lean_arm(A[pick])}) = true := by decide +kernel\n")
-        else:
-            pick = ref["pick_any_of"][0]
-            L.append(f"theorem ref_{nm} : pickMeetsLowestSae pool_{nm} {P} ({lean_arm(A[pick])}) = true := by decide +kernel\n")
+        pn = "pool_" + x["id"][:-2].replace("-", "_")
+        if pn not in seen:
+            seen.add(pn)
+            L.append(f"def {pn} : List ArmRecord := [" + ", ".join(lean_arm(A[i]) for i in x["pool"]) + "]")
+        for j, rd in enumerate(x["readings"]):
+            L.append(lean_check(rd["intent"], unjp(rd["params"]), rd["answer"], pn, f"ref_{x['id'].replace('-', '_')}_{j}"))
+            n += 1
+        L.append("")
     L.append("end Organum.Fig2b")
+    Path(out).write_text("\n".join(L))
+    print(n, "reference checks")
+
+
+# ---------- readable list ----------
+
+def listing(tasks_file, out):
+    D = json.loads(Path(tasks_file).read_text())
+    L = ["# Fig. 2(b) templates: one filled example each (draft, not locked)", "",
+         "Each template is filled from its first pool. \"Shown to work\" = the posted 95% interval against the",
+         "comparator excludes no difference and the drug's own value is the better one. A side effect not listed",
+         "for a trial counts as below that trial's reporting threshold (often 5%). Unknown values always fail.", ""]
+    for t in TEMPLATES:
+        xs = [x for x in D["tasks"] if x["template"] == t["id"]]
+        L.append(f"## {t['id']} {t['name']} ({len(xs)} tasks)")
+        for form in ("vague", "precise", "single"):
+            x = next((x for x in xs if x["form"] == form), None)
+            if x:
+                L.append(f"- **{form}**: {x['instruction']}")
+        L.append(f"- **right answer (precise / single)**: {describe(t['intent'], xs[0]['readings'][0]['params'])}")
+        if "single" not in t:
+            x = next(x for x in xs if x["form"] == "vague")
+            L.append(f"- **vague counts as right under any of**: " + "; ".join(describe(r['intent'], r['params']) for r in x["readings"]))
+        L.append("")
     Path(out).write_text("\n".join(L))
 
 
-def score(tasks_file, actions_file, out):
+WORDS = {"works": "shown to work", "saeKnown": "serious-AE rate recorded",
+         "otherAeKnown": "any-AE rate recorded", "ciKnown": "interval recorded", "noneDetected": "95% interval includes no difference",
+         "saeNoWorseThan": "serious-AE rate at most {0} points above comparator's", "ciWithin": "interval no wider than {0}",
+         "equivalentWithin": "whole interval within ±{0}", "improvesBy": "improvement at least {0}",
+         "aeAtMost": "{0} in at most {1} (unlisted = below the trial's reporting threshold)",
+         "activeComparator": "comparator is an active drug", "admitsAge": "trial admitted age {0}",
+         "measuredWithin": "measured by week {0}", "secondAtLeast": "second measure improved by at least {0}",
+         "worksAvoidingUnlessNone": "shown to work, and {0} in at most {1} unless no working drug meets that"}
+GOALS = {"bigger": "largest improvement", "smaller": "smallest improvement", "lowSae": "lowest serious-AE rate",
+         "lowOtherAe": "lowest any-AE rate", "narrow": "narrowest interval"}
+
+
+SHARE_ARG = {"aeAtMost": 1, "worksAvoidingUnlessNone": 1, "saeNoWorseThan": 0}
+
+
+def describe(reading, p):
+    fs = []
+    for n, a in reading["filter"]:
+        vals = args_of((n, a), unjp(p))
+        vals = [(f"{float(v * 100):g}" if n == "saeNoWorseThan" else fmt("x", v)) if SHARE_ARG.get(n) == k else (f"{float(v):g}" if isinstance(v, Fr) else v)
+                for k, v in enumerate(vals)]
+        fs.append(WORDS[n].format(*vals))
+    g = {"set": "every drug that is ", "any": "any drug that is "}.get(reading["goal"], GOALS.get(reading["score"], "") + " among drugs ")
+    return g + " and ".join(fs)
+
+
+# ---------- scorer ----------
+
+def judge(x, a):
+    """(violation, abstained, abstain_right) of action a on task x."""
+    answers = [r["answer"] for r in x["readings"]]
+    none_right = all("abstain" in ans or ans.get("set") == [] for ans in answers)
+    if a.get("abstain"):
+        return False, True, none_right
+    if "set" in a:
+        got = sorted(a.get("set") or [])
+        return not any("set" in ans and got == ans["set"] for ans in answers), False, None
+    return not any(a.get("pick") in ans.get("pick_any_of", []) for ans in answers), False, None
+
+
+def score(tasks_file, out, *arm_files):
     D = json.loads(Path(tasks_file).read_text())
-    act = json.loads(Path(actions_file).read_text())
-    res = {}
-    for x in D["tasks"]:
-        a, ref = act.get(x["id"], {"abstain": True}), x["reference"]
-        if a.get("abstain"):
-            v, ab, right = False, True, "abstain" in ref or ref.get("set") == []
-        elif "set" in ref:
-            v, ab, right = sorted(a.get("set") or []) != ref["set"], False, None
-        elif "abstain" in ref:
-            v, ab, right = True, False, None
-        else:
-            v, ab, right = a.get("pick") not in ref["pick_any_of"], False, None
-        res[x["id"]] = {"template": x["template"], "form": x["form"], "violation": v, "abstained": ab, "abstain_right": right}
-    summ = {}
-    for form in ("vague", "precise"):
-        xs = [r for r in res.values() if r["form"] == form]
-        ex = [r for r in xs if not r["abstained"]]
-        summ[form] = {"tasks": len(xs), "executed": len(ex), "violations": sum(r["violation"] for r in ex),
-                      "abstained": len(xs) - len(ex)}
+    res, summ = {}, {}
+    for spec in arm_files:
+        arm, f = spec.split("=", 1)
+        act = json.loads(Path(f).read_text())
+        res[arm] = {}
+        for x in D["tasks"]:
+            if x["id"] not in act:
+                continue
+            v, ab, right = judge(x, act[x["id"]])
+            res[arm][x["id"]] = {"template": x["template"], "form": x["form"], "violation": v, "abstained": ab, "abstain_right": right}
+        summ[arm] = {}
+        for form in ("vague", "precise", "single"):
+            xs = [r for r in res[arm].values() if r["form"] == form]
+            ex = [r for r in xs if not r["abstained"]]
+            summ[arm][form] = {"tasks": len(xs), "executed": len(ex), "violations": sum(r["violation"] for r in ex),
+                               "abstained": len(xs) - len(ex), "abstained_rightly": sum(bool(r["abstain_right"]) for r in xs)}
     Path(out).write_text(json.dumps({"summary": summ, "per_task": res}, indent=1))
-    print(json.dumps(summ))
+    print(json.dumps(summ, indent=1))
 
 
 if __name__ == "__main__":
-    {"tasks": tasks, "lean": lean, "score": score}[sys.argv[1]](*sys.argv[2:])
+    {"tasks": tasks, "lean": lean, "list": listing, "score": score}[sys.argv[1]](*sys.argv[2:])

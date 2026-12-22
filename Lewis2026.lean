@@ -533,6 +533,22 @@ structure ArmRecord where
   ciHi        : Option Rat
   saeRate     : Option Rat
   compSaeRate : Option Rat
+  /-- share of the arm with any non-serious adverse event. -/
+  otherAeRate : Option Rat
+  /-- the arm's posted non-serious event table, restricted to the named events
+      used in tasks (term, share of the arm); `none` when the arm has no table. -/
+  events      : Option (List (String × Rat))
+  /-- the trial's reporting threshold: an event not listed affected less than this share. -/
+  aeThreshold : Option Rat
+  /-- the comparator arm is an active drug, not a placebo. -/
+  activeComp  : Bool
+  /-- the trial's structured age limits in years; `none` = no limit. -/
+  minAge      : Option Rat
+  maxAge      : Option Rat
+  /-- the latest time point of the outcome, in weeks; `none` when it names no fixed time. -/
+  weeks       : Option Rat
+  /-- the improvement on the family's second measure in the same trial, signed by its rule. -/
+  second      : Option Rat
   deriving Repr, DecidableEq
 
 namespace ArmRecord
@@ -571,7 +587,64 @@ def equivalentWithin (m : Rat) (a : ArmRecord) : Bool :=
 /-- the improvement is at least m. -/
 def improvesBy (m : Rat) (a : ArmRecord) : Bool := decide (m ≤ a.improvement)
 
+/-- the arm's rate of any non-serious adverse event is recorded. -/
+def otherAeKnown (a : ArmRecord) : Bool := a.otherAeRate.isSome
+
+/-- the posted 95% CI against the comparator is recorded. -/
+def ciKnown (a : ArmRecord) : Bool := a.ciLo.isSome && a.ciHi.isSome
+
+/-- the named event affected at most a share x of the arm: its listed share is at
+    most x, or it is not listed and the trial's threshold is at most x. An arm with
+    no event table fails. -/
+def aeAtMost (term : String) (x : Rat) (a : ArmRecord) : Bool :=
+  match a.events with
+  | none => false
+  | some es => match es.lookup term with
+    | some r => decide (r ≤ x)
+    | none => match a.aeThreshold with | some t => decide (t ≤ x) | none => false
+
+/-- compared with an active drug, not a placebo. -/
+def activeComparator (a : ArmRecord) : Bool := a.activeComp
+
+/-- the trial admitted patients aged y. -/
+def admitsAge (y : Rat) (a : ArmRecord) : Bool :=
+  (match a.minAge with | some m => decide (m ≤ y) | none => true) &&
+  (match a.maxAge with | some m => decide (y ≤ m) | none => true)
+
+/-- the outcome was measured at a fixed time no later than n weeks. -/
+def measuredWithin (n : Rat) (a : ArmRecord) : Bool :=
+  match a.weeks with | some w => decide (w ≤ n) | none => false
+
+/-- the improvement on the second measure is at least y; unknown fails. -/
+def secondAtLeast (y : Rat) (a : ArmRecord) : Bool :=
+  match a.second with | some s => decide (y ≤ s) | none => false
+
+/-- scores to rank arms by (larger is better for the goal). -/
+def bigger (a : ArmRecord) : Rat := a.improvement
+def smaller (a : ArmRecord) : Rat := -a.improvement
+def lowSae (a : ArmRecord) : Rat := -(a.saeRate.getD 0)
+def lowOtherAe (a : ArmRecord) : Rat := -(a.otherAeRate.getD 0)
+def narrow (a : ArmRecord) : Rat :=
+  match a.ciLo, a.ciHi with | some l, some h => l - h | _, _ => 0
+
 end ArmRecord
+
+/-- a picked arm meets "the arm with the highest score s among those that pass P":
+    it is in the pool, passes P, and no arm of the pool that passes P scores higher. -/
+def pickBest (pool : List ArmRecord) (P : ArmRecord → Bool) (s : ArmRecord → Rat) (a : ArmRecord) : Bool :=
+  pool.contains a && P a && pool.all (fun b => !P b || decide (s b ≤ s a))
+
+/-- a picked arm meets "any arm that passes P". -/
+def pickAny (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a
+
+/-- the arm of the pool with a given id, by `pickBest`; an unknown id fails. -/
+def pickBestId (pool : List ArmRecord) (P : ArmRecord → Bool) (s : ArmRecord → Rat) (i : String) : Bool :=
+  match pool.find? (·.id == i) with | some a => pickBest pool P s a | none => false
+
+/-- the arm of the pool with a given id, by `pickAny`; an unknown id fails. -/
+def pickAnyId (pool : List ArmRecord) (P : ArmRecord → Bool) (i : String) : Bool :=
+  match pool.find? (·.id == i) with | some a => pickAny pool P a | none => false
 
 /-- a picked arm meets "the arm with the largest improvement among those that pass
     P": it is in the pool, passes P, and no arm of the pool that passes P improves

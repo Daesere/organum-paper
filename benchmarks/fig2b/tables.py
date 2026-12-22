@@ -15,7 +15,8 @@ import collections, gzip, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from families import CHANGE_BOUNDS, FAMILIES, family_of, norm  # noqa: E402
+from families import AE_ALIAS, CHANGE_BOUNDS, FAMILIES, NAMED_AES, SECOND, family_of, norm  # noqa: E402
+import re  # noqa: E402
 
 
 def num(x):
@@ -39,6 +40,59 @@ def match(title, arms):
         return t
     hits = [k for k in arms if k and (k in t or t in k)]
     return hits[0] if len(hits) == 1 else None
+
+
+UNIT_WEEKS = {"week": 1, "wk": 1, "month": 4.345, "mo": 4.345, "day": 1 / 7, "year": 52.18, "hour": 1 / 168}
+
+
+def weeks(tf):
+    """The latest time point named in a time frame, in weeks: every "N weeks", "week N", "N months",
+    "month N", "N days", "day N", "N years", "N hours" is read and the largest kept. A time frame
+    with "until", "up to" or "end of study" names no fixed time, so it is unknown (None)."""
+    t = (tf or "").lower()
+    if re.search(r"until|up to|end of (the )?study|approximately|maximum of", t):
+        return None
+    vals = []
+    for n, u in re.findall(r"(\d+(?:\.\d+)?)[ -]*(weeks?|wks?|months?|days?|years?|hours?)\b", t):
+        vals.append(float(n) * UNIT_WEEKS[re.sub(r"s$", "", u)])
+    for u, n in re.findall(r"\b(weeks?|wks?|months?|days?|years?|hours?)[ -]*(\d+(?:\.\d+)?)", t):
+        vals.append(float(n) * UNIT_WEEKS[re.sub(r"s$", "", u)])
+    for u, n in re.findall(r"\b(weeks?|wks?|months?|days?|years?)[ -]*\d+(?:\.\d+)? *(?:-|to|through) *(\d+(?:\.\d+)?)", t):
+        vals.append(float(n) * UNIT_WEEKS[re.sub(r"s$", "", u)])
+    return round(max(vals), 6) if vals else None
+
+
+def years(a):
+    """A structured age limit ("75 Years", "18 Months") in years; None when there is none."""
+    m = re.match(r"(\d+(?:\.\d+)?) (year|month|week|day)", (a or "").lower())
+    return round(float(m.group(1)) * {"year": 1, "month": 1 / 12, "week": 1 / 52.18, "day": 1 / 365.25}[m.group(2)], 6) if m else None
+
+
+def second_measure(s, o, fam, arms, ga, gc):
+    """The improvement of arm label ga over gc on the family's second measure in the same trial,
+    signed by its own rule; None when no such outcome has values for both arms."""
+    tr, mr, better, ur = SECOND[fam]
+    for om in s.get("resultsSection", {}).get("outcomeMeasuresModule", {}).get("outcomeMeasures") or []:
+        if om is o or not re.search(tr, om.get("title", ""), re.I) or not re.search(mr, om.get("title", ""), re.I) \
+                or not re.search(ur, (om.get("unitOfMeasure") or "").lower().strip(), re.I):
+            continue
+        gid = {}
+        for g in om.get("groups") or []:
+            k = match(g.get("title"), arms)
+            if k:
+                gid.setdefault(k, []).append(g["id"])
+        if len(gid.get(ga, [])) != 1 or len(gid.get(gc, [])) != 1:
+            continue
+        v = {}
+        for cl in (om.get("classes") or [])[:1]:
+            for cat in (cl.get("categories") or [])[:1]:
+                for m in cat.get("measurements") or []:
+                    v[m["groupId"]] = num(m.get("value"))
+        a, c = v.get(gid[ga][0]), v.get(gid[gc][0])
+        if a is None or c is None:
+            continue
+        return round((a - c) if better == "higher" else (c - a), 6)
+    return None
 
 
 def rows_for(s, safety, drops):
@@ -76,6 +130,15 @@ def rows_for(s, safety, drops):
         k = match(g.get("title"), arms)
         if k:
             eg[k] = g
+    named = collections.defaultdict(dict)   # event group id -> {named AE: rate}
+    for e in ae.get("otherEvents") or []:
+        t = (e.get("term") or "").lower().strip()
+        t = AE_ALIAS.get(t, t)
+        if t in NAMED_AES:
+            for st in e.get("stats") or []:
+                n, k = num(st.get("numAtRisk")), num(st.get("numAffected"))
+                if n and k is not None:
+                    named[st["groupId"]][t] = max(named[st["groupId"]].get(t, 0), round(k / n, 6))
     el = ps.get("eligibilityModule", {})
     out = []
     for g in drugs:
@@ -93,7 +156,6 @@ def rows_for(s, safety, drops):
         if an:
             lo, hi = num(an["ciLowerLimit"]), num(an["ciUpperLimit"])
             p = an.get("paramType") or ""
-            import re
             null = 0.0 if re.search(r"differ", p, re.I) else 1.0 if re.search(r"ratio|hazard|odds", p, re.I) else 0.0
             detected = lo > null or hi < null
         a = og[g]
@@ -113,7 +175,11 @@ def rows_for(s, safety, drops):
             "sae_rate": rate(ag, "serious"), "comparator_sae_rate": rate(cg, "serious"),
             "other_ae_rate": rate(ag, "other"), "deaths": num(ag.get("deathsNumAffected")),
             "ae_threshold": num(ae.get("frequencyThreshold")),
+            "named_aes": dict(sorted(named.get(ag.get("id"), {}).items())) if ag else None,
+            "weeks": weeks(o.get("timeFrame")),
+            "second": second_measure(s, o, fam, arms, norm(a["label"]), norm(og[comp]["label"])),
             "min_age": el.get("minimumAge"), "max_age": el.get("maximumAge"), "sex": el.get("sex"),
+            "min_age_years": years(el.get("minimumAge")), "max_age_years": years(el.get("maximumAge")),
         })
     return out
 

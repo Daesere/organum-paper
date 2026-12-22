@@ -40,3 +40,24 @@ def family_of(study):
 # A change-from-baseline value outside these bounds is a baseline or a mislabelled value, not a
 # change; such arms are dropped and counted (fixed bounds, wide on purpose).
 CHANGE_BOUNDS = {"t2d_hba1c": (-6, 3), "mdd_scale": (-45, 15), "htn_sbp": (-70, 40)}
+
+# Second measure per family, for "both A and B" tasks: (title pattern, title must also match,
+# better, unit pattern). Read from any other outcome of the same trial, same arms; fixed here.
+SECOND = {
+    "t2d_hba1c": (r"body weight", r"change", "lower", r"^(kg|kilogram|kilograms)( \(kg\))?$"),
+    "htn_sbp": (r"diastolic", r"change", "lower", r"mm ?hg|millimet(er|re)s? of mercury"),
+    "mdd_scale": (r"hamilton|ham-?d\b", r"change", "lower", r"scale|score|units|points"),
+    "ra_acr20": (r"acr ?50", r"", "higher", r"^percent(age)? of (participants|patients|subjects)$"),
+    "nsclc_pfs": (r"overall survival", r"", "higher", r"^months$"),
+    "breast_pfs": (r"overall survival", r"", "higher", r"^months$"),
+    "migraine_painfree": (r"pain relief", r"", "higher", r"^percent(age)? of (participants|patients|subjects)$"),
+}
+SECOND_NAME = {"t2d_hba1c": "body weight (change, kg)", "htn_sbp": "diastolic blood pressure (change, mmHg)",
+               "mdd_scale": "Hamilton depression score (change)", "ra_acr20": "ACR50 response (% of patients)",
+               "nsclc_pfs": "overall survival (months)", "breast_pfs": "overall survival (months)",
+               "migraine_painfree": "pain relief (% of patients)"}
+
+# Adverse events named in tasks: the most often listed non-serious events in the family trials,
+# with US/UK spellings merged. A rate is the arm's share in the posted non-serious event table.
+NAMED_AES = ["nausea", "headache", "dizziness", "diarrhoea", "vomiting", "constipation", "fatigue", "rash"]
+AE_ALIAS = {"diarrhea": "diarrhoea"}
