@@ -465,8 +465,32 @@ def WidthWithin (p neff h : Rat) : Prop := 38416 / 10000 * p * (1 - p) ≤ h ^ 2
 instance (p neff h : Rat) : Decidable (WidthWithin p neff h) := by
   unfold WidthWithin; infer_instance
 
+/-- a model's stated probability for a trial, recorded as an observation, with
+    whether the trial's result excluded the null. -/
+structure StatedRecord where
+  stated   : Rat
+  excluded : Bool
+  deriving Repr, DecidableEq
+
+/-- the band of a stated probability: 0 for [0, 1/5), 1 for [1/5, 2/5), …, 4 for
+    [4/5, 1]. -/
+def band (p : Rat) : Nat :=
+  if p < 1/5 then 0 else if p < 2/5 then 1 else if p < 3/5 then 2 else if p < 4/5 then 3 else 4
+
+/-- the adjusted likelihood for a new stated probability p: among the fitting
+    records whose stated probability lies in p's band, (excluded + 1)/(count + 2).
+    It measures how often such answers came true, on records other than the
+    ones it is scored on. -/
+def adjusted (fit : List StatedRecord) (p : Rat) : Rat :=
+  let l := fit.filter (fun r => band r.stated == band p)
+  (((l.filter (·.excluded)).length : Rat) + 1) / ((l.length : Rat) + 2)
+
 /-- the Brier score of a prediction p against a binary outcome. -/
 def brier (p : Rat) (y : Bool) : Rat := (p - if y then 1 else 0) ^ 2
+
+/-- the mean Brier score of predictions on scored records (0 when there are none). -/
+def meanBrier (l : List (Rat × Bool)) : Rat :=
+  if l.length = 0 then 0 else (l.map (fun x => brier x.1 x.2)).sum / l.length
 
 /-! ## 1.11 The connected chain -/
 
