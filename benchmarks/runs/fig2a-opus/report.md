@@ -30,3 +30,22 @@ model version, prompt or field needs measuring again.
 
 Lean: `Fig2aOpus.lean` has 185 adjusted values and two held-out fold Brier scores, all
 `decide +kernel`. It checks in 13 s.
+
+## Framed analysis (separately labelled; setup 219fe9d committed before scoring)
+
+Recognised and unrecognised are separate frames (`StatedFrame`, `adjustedIn`). Each trial is
+predicted only from its own frame's trials in the other fold, and all arms are scored on the same
+trials. Brier with 95% bootstrap interval:
+
+| Frame | Organum carrying Opus | Opus raw | Shrunk base rate | Registry |
+|---|---|---|---|---|
+| Not recognised (67) | 0.157 (0.111-0.208) | 0.138 (0.096-0.183) | 0.217 (0.187-0.248) | 0.216 (0.178-0.255) |
+| Recognised (118) | 0.068 (0.041-0.098) | 0.063 (0.041-0.089) | 0.222 | 0.207 |
+| Pooled (185) | 0.100 (0.075-0.127) | 0.090 (0.069-0.115) | 0.220 | 0.210 |
+
+In the unrecognised frame, the closer match to new trials, the measured reliability of Opus
+inside Organum is a Brier of 0.157 (interval 0.111 to 0.208). That is still better than the
+shrunk base rate (0.217), but the intervals come close. The calibration test passes in every
+frame for the framed arm (p 0.48, 0.21, 0.16); raw Opus fails in the recognised frame (p =
+0.008). Adjusting again does not beat raw Opus on Brier. Lean: `Fig2aOpusFrames.lean`, 185
+`adjustedIn` certificates and two per-frame held-out Brier scores, 22 s.
