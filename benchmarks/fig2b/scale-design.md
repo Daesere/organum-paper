@@ -33,8 +33,10 @@ and the pools are drawn with a seed of their own.
    against every condition and give a final answer. It gets no feedback, so it has the same number of
    attempts as the gate.
 3. **Gated:** the harness proves `pickBestId pool R bigger pick` (or `abstainRight pool R`) by
-   `decide +kernel`. A failed check is reported as "does not meet R", with no hint, for up to 3 attempts;
-   after that the task is abstained. 208 records with 8 conditions check in about 6 s.
+   `decide +kernel`. A failed check is reported only as "not proved right", with no hint, for up to 3
+   attempts; after that the task is abstained. (`pickBestId` also fails when the pick meets R but is
+   not the largest, so "does not meet R" would sometimes be false.) 208 records with 8 conditions
+   check in about 6 s.
 
 Models: Opus, and Haiku if Thomas wants it here too (the switch exists).
 
@@ -49,16 +51,38 @@ Models: Opus, and Haiku if Thomas wants it here too (the switch exists).
 with records and with conflict. With conditions it is less certain. The paper reports what happens
 either way, and calls scale a hypothesis if the lines stay together.
 
-## Size and cost (list prices; on the subscription it is quota instead)
-- 12 distinct levels x 10 tasks = 120 tasks, each run in 3 arms.
+## What it tests, and what it does not
+Here the right pick is decidable, so a short program could compute it directly. The test measures
+whether a kernel check catches a model's slips when the model answers directly. It does not test
+whether a model is needed for these tasks, and it does not compare Organum with every alternative
+(for example a model writing its own script).
+
+## How many tasks (simulated power, paired by task)
+Assumptions: prompt-only is right in 85% of tasks, and the gated arm fixes a share g of tasks and
+loses 2% (abstentions).
+- **A single level** (exact McNemar test, two-sided 5%): 10 tasks detect nothing. 30 tasks detect a
+  20-point gap 40% of the time, and 50 tasks 76% of the time. So no single level settles anything
+  alone.
+- **The trend** across 5 levels (slope of the paired difference, with gaps rising 0, 5, 10, 15, 20
+  points): power is 32% at 10 tasks per level, 60% at 20 and 78% at 30. **The trend test is the
+  primary analysis**, with intervals per level shown beside it.
+- **Proposal:** 30 tasks per level on the records and conflict axes (where the prediction is), 20 on
+  conditions. That is about 340 tasks, each in 3 arms.
+- **At 208 records every task uses the same pool** (all of them), and 100 records is half of the
+  pool. Tasks there differ only in R's conditions and cut-offs, so those levels show the effect of
+  size on one fixed set of records, not over many draws of records. Their intervals do not cover
+  that.
+
+## Cost (list prices; on the subscription it is quota instead)
 - Compact rows are about 60 tokens per record, so the average pool (about 50 records) is about 3k
   tokens.
-- **Opus:** about $0.05 per prompt-only task, $0.15 with self-check and $0.08 gated, so about $35
-  for all 120 tasks in 3 arms.
-- **Haiku:** under $2 at the prices in reader/llm.py.
+- **Opus:** about $0.05 per prompt-only task, $0.15 with self-check and $0.08 gated, so about $0.28
+  per task across the 3 arms, and about **$95 for 340 tasks**. 120 tasks would be about $35.
+- **Haiku:** under $5 at the prices in reader/llm.py.
 
 ## Open
-- Final levels are set once pilot 3 shows where prompt-only starts to fail. A level where both arms
-  are always right is dropped, decided only by the prompt-only failure rate.
+- The pilot sets the range of each axis before the lock. After the lock, every locked level is
+  reported, including easy, flat ones: the claim is about a trend, so the flat part must stay
+  visible.
 - People at large scale would ask the model for a script. The paper must say this tests a model
   answering directly, not every alternative.
