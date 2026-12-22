@@ -1,8 +1,11 @@
 # Fig. 2(b) scaling test: pilot log
 
 ## Go/no-go rule (agreed by Thomas, 22 Dec 2026, before the scaling pilot runs)
-- **Prompt-only rarely slips** (it is right on nearly every pilot task, at the hard end of every
-  axis): the tasks cannot show anything either way. The full scaling test is dropped.
+- **Prompt-only rarely slips**, defined as: prompt-only on Opus gives a wrong final answer (a wrong
+  pick, or an abstention when an answer exists) on at most 3 of the 30 pilot tasks. Then the tasks
+  cannot show anything either way, and the full scaling test is dropped. (Threshold suggested by the
+  coordinator on 22 Dec; it can be changed only before the pilot runs.) Haiku is reported beside it
+  and does not decide go/no-go.
 - **Prompt-only slips, but the gate does not give more right answers** (for example because it
   abstains too often): that is a finding about Organum. It is reported in the paper, even if the full
   test is skipped.
