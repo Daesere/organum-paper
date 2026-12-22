@@ -437,6 +437,34 @@ theorem baseRate_unit (earlier : List TrialRecord) (x : RegistryFields) :
   · simp only [h, ite_true]; exact excludedShare_unit _
   · simp only [h, ite_false]; exact excludedShare_unit _
 
+/-- one step of shrinkage: the share k/n pulled toward a parent rate with weight m,
+    (k + m·parent)/(n + m); the parent alone when n + m = 0. -/
+def shrinkStep (l : List TrialRecord) (m parent : Rat) : Rat :=
+  if (l.length : Rat) + m = 0 then parent
+  else (((l.filter (·.excluded)).length : Rat) + m * parent) / ((l.length : Rat) + m)
+
+/-- Organum's shrunk likelihood that a new trial's result excludes the null: from
+    the share over all earlier trials, shrink in turn toward the trials of the
+    same phase, then also the same condition class, then also the same
+    intervention type (the similar trials), each with weight m. -/
+def shrunkRate (earlier : List TrialRecord) (x : RegistryFields) (m : Rat) : Rat :=
+  let l1 := earlier.filter (fun r => r.fields.phase == x.phase)
+  let l2 := l1.filter (fun r => r.fields.condition == x.condition)
+  let l3 := earlier.filter (fun r => similar r.fields x)
+  shrinkStep l3 m (shrinkStep l2 m (shrinkStep l1 m (excludedShare earlier)))
+
+/-- the number of earlier trials similar to x. -/
+def similarCount (earlier : List TrialRecord) (x : RegistryFields) : Nat :=
+  (earlier.filter (fun r => similar r.fields x)).length
+
+/-- h is at least the normal 95% half-width of a rate p resting on neff trials:
+    1.96² p (1 − p) ≤ h² · neff, with 1.96² written as 38416/10000. It is the
+    stated uncertainty of the rate, not a property of any one new trial. -/
+def WidthWithin (p neff h : Rat) : Prop := 38416 / 10000 * p * (1 - p) ≤ h ^ 2 * neff
+
+instance (p neff h : Rat) : Decidable (WidthWithin p neff h) := by
+  unfold WidthWithin; infer_instance
+
 /-- the Brier score of a prediction p against a binary outcome. -/
 def brier (p : Rat) (y : Bool) : Rat := (p - if y then 1 else 0) ^ 2
 
