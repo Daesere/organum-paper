@@ -668,6 +668,16 @@ def pickAny (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : B
 def pickBestId (pool : List ArmRecord) (P : ArmRecord → Bool) (s : ArmRecord → Rat) (i : String) : Bool :=
   match pool.find? (·.id == i) with | some a => pickBest pool P s a | none => false
 
+/-- a list of ids meets "the k records of the pool with the highest score s": it
+    names min k (length pool) distinct records of the pool, and no record left out
+    scores higher than a record named. -/
+def topKMeets (pool : List ArmRecord) (s : ArmRecord → Rat) (k : Nat) (ids : List String) : Bool :=
+  ids.length == min k pool.length && ids.eraseDups.length == ids.length &&
+  ids.all (fun i => pool.any (·.id == i)) &&
+  pool.all (fun b => ids.contains b.id ||
+    ids.all (fun i => match pool.find? (·.id == i) with
+      | some a => decide (s b ≤ s a) | none => false))
+
 /-- the arm of the pool with a given id, by `pickAny`; an unknown id fails. -/
 def pickAnyId (pool : List ArmRecord) (P : ArmRecord → Bool) (i : String) : Bool :=
   match pool.find? (·.id == i) with | some a => pickAny pool P a | none => false
