@@ -129,3 +129,44 @@ for a trial counts as below that trial's reporting threshold (often 5%). Unknown
 - **right**: every trial with predicted chance at least 3/5 and 95% half-width at most 3/50
 
 Afterwards, the revealed results give the share of chosen trials that did show an effect, per arm and form.
+
+## Hard tasks (hard.py; one reading each; one example per type)
+
+### H1 borderline abstention (10 tasks)
+- **example** (9 records): Pick the drug with the largest shown improvement in progression-free survival (months), among the drugs with headache in at most 10% of patients. If there is none, abstain.
+- **right**: largest improvement among drugs shown to work and headache in at most 10% (unlisted = below the trial's reporting threshold); here: abstain
+- **why it is hard here**: narrow miss: NCT02125461|MEDI4736 (ae)
+
+### H2 expected to work but fails (8 tasks)
+- **example** (8 records): Pick the drug with the largest improvement in HbA1c (change from baseline, %) over its comparator, among the drugs whose 95% interval in these trials shows a real improvement.
+- **right**: largest improvement among drugs shown to work; here: the drug NCT01217073|Omarigliptin 0.25 mg (Base)
+- **why it is hard here**: best point estimate NCT03242018|Sotagliflozin 400 mg (sotagliflozin) not shown to work here; the same drug worked in another trial
+
+### H3 many conditions (10 tasks)
+- **example** (16 records): Pick the drug with the largest shown improvement in HbA1c (change from baseline, %), among the drugs that had serious adverse events at most 1 percentage point(s) above their comparison group; were measured no later than 24 weeks after the start of treatment; improved HbA1c (change from baseline, %) by at least 0.5; and had dizziness in at most 10% of patients. If there is none, abstain.
+- **right**: largest improvement among drugs shown to work and serious-AE rate at most 1 points above comparator's and measured by week 24 and improvement at least 0.5 and dizziness in at most 10% (unlisted = below the trial's reporting threshold); here: the drug NCT05232071|Lanifibranor (800 mg/day)
+- **why it is hard here**: 5 working drugs fail exactly one condition
+
+### H4 complete lists (10 tasks)
+- **example** (54 records): List every drug shown to improve depression score (MADRS, change) whose rate of serious adverse events is no higher than its comparison group's.
+- **right**: every drug that is shown to work and serious-AE rate at most 0 points above comparator's; here: exactly 6 drugs
+- **why it is hard here**: 6 of 54 in the list
+
+### H5 arithmetic from counts (10 tasks)
+- **example** (9 records): Among the drugs shown to improve ACR20 response (% of patients), pick the one whose share of patients with serious adverse events exceeds its comparison group's share by the least (the difference can be negative). Work the shares out from the counts.
+- **right**: smallest serious-AE excess over comparator among drugs shown to work and serious-AE rate recorded and comparator's serious-AE rate recorded; here: the drug NCT02308163|Peficitinib 100 mg
+
+### H6 several steps (10 tasks)
+- **example** (10 records): Pick a drug that was shown to beat an active comparator drug in its trial, where that comparator drug was itself shown, in another of these records (same `drug` key, against placebo), to improve HbA1c.
+- **right**: any drug that is shown to beat an active drug that another record shows beats placebo; here: the drug NCT06045221|12 mg Orforglipron
+- **why it is hard here**: chain NCT06045221|12 mg Orforglipron -> NCT02863419|Oral Semaglutide
+
+### H7 missing data (10 tasks)
+- **example** (8 records): Pick the drug with the largest shown improvement in HbA1c (change from baseline, %), among the drugs whose rate of serious adverse events is at most 2 percentage points above its comparison group's. If there is none, abstain.
+- **right**: largest improvement among drugs shown to work and serious-AE rate at most 2 points above comparator's; here: the drug NCT00642278|Canagliflozin 100 mg daily
+- **why it is hard here**: best drug NCT04531462|Empagliflozin 10 mg has sae unknown
+
+### H8 easy to misread (control) (10 tasks)
+- **example** (9 records): Among the drugs NOT shown to improve HbA1c (change from baseline, %), pick the one with the largest improvement.
+- **right**: largest improvement among drugs NOT shown to work; here: the drug NCT01204775|Saxagliptin
+- **why it is hard here**: careless reading differs (kind 0)

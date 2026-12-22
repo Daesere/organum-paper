@@ -32,9 +32,10 @@ FORBIDDEN = re.compile(r"\b(sorry|native_decide|admit|axiom|import|by|theorem|de
                        r"implemented_by|extern|instance|attribute|open|namespace)\b|#|:=")
 
 
-def show(r):
-    """One record as the model sees it (both arms): the Lean record's fields plus the posted text."""
-    return {
+def show(r, counts=False):
+    """One record as the model sees it (both arms): the Lean record's fields plus the posted text.
+    counts=True (arithmetic tasks): serious adverse events as posted counts, without the shares."""
+    d = {
         "id": f'{r["nct"]}|{r["arm"]}', "drugs": r["drugs"], "comparator": r["comparator"],
         "comparator_type": "active drug" if r["comparator_type"] == "ACTIVE_COMPARATOR" else "placebo",
         "outcome": r["outcome"], "unit": r["unit"], "time_frame": r["time_frame"],
@@ -46,7 +47,13 @@ def show(r):
         "any_nonserious_ae_rate": r["other_ae_rate"], "named_nonserious_aes": r["named_aes"],
         "ae_reporting_threshold_percent": r["ae_threshold"],
         "min_age": r["min_age"], "max_age": r["max_age"], "weeks": r["weeks"], "second_measure_improvement": r["second"],
+        "drug": r["drug_key"], "comparator_drug": r["comparator_drug_key"],
     }
+    if counts:
+        for k, c in (("serious_ae", "sae_counts"), ("comparator_serious_ae", "comparator_sae_counts")):
+            del d[k + "_rate"]
+            d[k + "_patients"] = None if r[c] is None else {"affected": r[c][0], "at_risk": r[c][1]}
+    return d
 
 
 def show_pred(t):
@@ -62,7 +69,7 @@ def user_text(x, D, gated):
         recs = [show_pred(PREDS[i]) for i in x["pool"]]
         return (f"Instruction: {x['instruction']}\n\nTrials ({len(recs)}, results not yet known to you):\n```json\n"
                 f"{json.dumps(recs, indent=1)}\n```\n" + ("\nIn Lean the pool is `pool : List PredRecord`, in the order above.\n" if gated else ""))
-    recs = [show(D["arms"][i]) for i in x["pool"]]
+    recs = [show(D["arms"][i], counts=x.get("show") == "counts") for i in x["pool"]]
     s = (f"Instruction: {x['instruction']}\n\nTrial records ({len(recs)} drug arms, each against its comparator arm"
          f" in the same trial):\n```json\n{json.dumps(recs, indent=1)}\n```\n")
     s += f"\nIn Lean the pool is `pool : List ArmRecord`, in the order above.\n" if gated else ""
@@ -95,8 +102,8 @@ def lean_check_text(D, x, rep):
     if goal == "best":
         s = (rep.get("score") or "").strip()
         if s not in ("ArmRecord.bigger", "ArmRecord.smaller", "ArmRecord.lowSae", "ArmRecord.lowOtherAe", "ArmRecord.narrow",
-                     "ArmRecord.worstCase"):
-            return None, "score must be one of ArmRecord.bigger, smaller, lowSae, lowOtherAe, narrow, worstCase"
+                     "ArmRecord.worstCase", "ArmRecord.lowExcessSae"):
+            return None, "score must be one of ArmRecord.bigger, smaller, lowSae, lowOtherAe, narrow, worstCase, lowExcessSae"
         stmt = f"pickBestId pool {P} {s} {json.dumps(str(act.get('pick')))} = true"
     elif goal == "any":
         stmt = f"pickAnyId pool {P} {json.dumps(str(act.get('pick')))} = true"
@@ -177,6 +184,7 @@ def main():
     ap.add_argument("--ids")
     ap.add_argument("--repo", default=str(HERE.parent.parent))
     ap.add_argument("--route", default="sub")
+    ap.add_argument("--model", default=MODEL, help="e.g. claude-haiku-5-5 for the Haiku pilot")
     a = ap.parse_args()
     D = json.loads(Path(a.tasks).read_text())
     T = [x for x in D["tasks"] if not a.ids or x["id"] in a.ids.split(",")]
@@ -189,7 +197,8 @@ def main():
     client = llm.LLM(a.route, effort="high")
     acts_f = out / "actions.json"
     acts = json.loads(acts_f.read_text()) if acts_f.exists() else {}
-    meta = {"arm": a.arm, "model": MODEL, "client": client.version, "tasks": a.tasks, "started": time.strftime("%FT%T")}
+    model = a.model
+    meta = {"arm": a.arm, "model": model, "client": client.version, "tasks": a.tasks, "started": time.strftime("%FT%T")}
     (out / "run.json").write_text(json.dumps(meta, indent=1))
     usd = 0.0
     for x in T:
@@ -199,8 +208,8 @@ def main():
         turns = [{"role": "user", "content": user_text(x, D, a.arm == "gated")}]
         action = {"abstain": True, "why": f"no proved action after {TRIES} attempts"}
         for k in range(TRIES if a.arm == "gated" else 1):
-            text, u = client.call(MODEL, system_for(x), turns)
-            usd += llm.usd(MODEL, u)
+            text, u = client.call(model, system_for(x), turns)
+            usd += llm.usd(model, u)
             rep = parse(text)
             att = {"reply": text, "usage": u}
             if a.arm == "prompt":

@@ -36,3 +36,12 @@ python reference.py score tasks.json score.json prompt=OUT1/actions.json gated=O
 - Pilot (`runs/fig2b-pilot`): its own seed (20261223), so its pools are not the run's. 10 tasks.
 - Self-test on the run's tasks: reference actions 0 violations; "first record in the pool"
   63/81 vague, 66/81 precise, 28/36 single.
+
+## Hard tasks (`hard.py`, draft for Thomas, 22 Dec)
+Eight kinds, 78 tasks in the run, real records only (pools and cut-offs chosen, no record
+changed): H1 borderline abstention (10), H2 expected to work but fails (8: all the records
+support), H3 many conditions (10), H4 complete lists over 40-60 records (10), H5 arithmetic from
+posted counts (10), H6 several steps across trials (10, diabetes only), H7 missing data (10), H8
+easy to misread, the control where the gate should not help (10). Results by type in the score.
+The pilot's hard tasks avoid every record that makes a run task hard (`anchor`), so H2 has no
+pilot tasks. `run.py --model claude-haiku-5-5` runs either arm on Haiku.

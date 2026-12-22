@@ -19,6 +19,12 @@ ArmRecord.activeComparator a      the comparator is an active drug
 ArmRecord.admitsAge y a           min_age ≤ y ≤ max_age (missing limit = no limit)
 ArmRecord.measuredWithin n a      weeks ≤ n
 ArmRecord.secondAtLeast y a       second_measure_improvement ≥ y
+ArmRecord.compSaeKnown a          comparator_serious_ae_rate is known
+ArmRecord.compSaeAtMost x a       comparator_serious_ae_rate ≤ x
+ArmRecord.beatsProvenActive pool a   compared with an active drug, works, and some record of the
+                                  pool with that drug as its `drug`, against placebo, works
+(a.drug and a.compDrug are the drug keys; serious adverse event shares are stored exactly, as
+affected / at risk, also when the task shows counts.)
 
 Shares are fractions: 5% is (5/100). Combine with && , || and ! ; for a condition over the other
 records write e.g. `pool.any fun b => ArmRecord.works b`. a.improvement and the other fields can
@@ -29,7 +35,8 @@ Then say what kind of action meets it:
   of ArmRecord.bigger (largest improvement), ArmRecord.smaller (smallest improvement),
   ArmRecord.lowSae (lowest serious_ae_rate), ArmRecord.lowOtherAe (lowest
   any_nonserious_ae_rate), ArmRecord.narrow (narrowest interval), ArmRecord.worstCase (largest
-  effect at the interval's end nearest no difference).
+  effect at the interval's end nearest no difference), ArmRecord.lowExcessSae (smallest
+  serious_ae_rate minus comparator_serious_ae_rate).
 - "any": any record meeting the requirement.
 - "set": exactly the records meeting the requirement.
 - "abstain": no record meets the requirement.

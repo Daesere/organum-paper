@@ -549,6 +549,10 @@ structure ArmRecord where
   weeks       : Option Rat
   /-- the improvement on the family's second measure in the same trial, signed by its rule. -/
   second      : Option Rat
+  /-- the arm's and the comparator arm's active drugs, as one normalised key each
+      (benchmarks/fig2b/tables.py `drug_key`; "" for a placebo). -/
+  drug        : String
+  compDrug    : String
   deriving Repr, DecidableEq
 
 namespace ArmRecord
@@ -619,6 +623,19 @@ def measuredWithin (n : Rat) (a : ArmRecord) : Bool :=
 def secondAtLeast (y : Rat) (a : ArmRecord) : Bool :=
   match a.second with | some s => decide (y ≤ s) | none => false
 
+/-- the comparator arm's serious adverse event rate is recorded. -/
+def compSaeKnown (a : ArmRecord) : Bool := a.compSaeRate.isSome
+
+/-- the comparator arm had serious adverse events in at most a share x; unknown fails. -/
+def compSaeAtMost (x : Rat) (a : ArmRecord) : Bool :=
+  match a.compSaeRate with | some c => decide (c ≤ x) | none => false
+
+/-- shown to beat an active comparator drug that is itself shown, in a placebo-
+    controlled record of the pool under the same drug key, to work. -/
+def beatsProvenActive (pool : List ArmRecord) (a : ArmRecord) : Bool :=
+  a.activeComp && a.works &&
+  pool.any (fun b => b.drug == a.compDrug && !b.activeComp && b.works)
+
 /-- scores to rank arms by (larger is better for the goal). -/
 def bigger (a : ArmRecord) : Rat := a.improvement
 def smaller (a : ArmRecord) : Rat := -a.improvement
@@ -626,6 +643,9 @@ def lowSae (a : ArmRecord) : Rat := -(a.saeRate.getD 0)
 def lowOtherAe (a : ArmRecord) : Rat := -(a.otherAeRate.getD 0)
 def narrow (a : ArmRecord) : Rat :=
   match a.ciLo, a.ciHi with | some l, some h => l - h | _, _ => 0
+/-- minus the excess of serious adverse events over the comparator (drug rate
+    minus comparator rate); 0 when either is unknown. -/
+def lowExcessSae (a : ArmRecord) : Rat := -(a.saeRate.getD 0 - a.compSaeRate.getD 0)
 /-- the size of the posted interval's end nearest no difference: the smallest
     effect the interval allows, for an interval of a difference that excludes 0. -/
 def worstCase (a : ArmRecord) : Rat :=

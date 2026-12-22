@@ -72,6 +72,16 @@ PRED = {
                          and F(r["contrast_hi"]) <= a[0], lambda a, P: f"ArmRecord.equivalentWithin {a[0]}"),
     "improvesBy": (lambda r, a, p: F(r["improvement"]) >= a[0], lambda a, P: f"ArmRecord.improvesBy {a[0]}"),
     "notImprovesBy": (lambda r, a, p: F(r["improvement"]) < a[0], lambda a, P: f"!ArmRecord.improvesBy {a[0]}"),
+    "notWorks": (lambda r, a, p: not works(r), lambda a, P: "!ArmRecord.works"),
+    "notWorksBy": (lambda r, a, p: not (works(r) and F(r["improvement"]) >= a[0]),
+                   lambda a, P: f"!(ArmRecord.works a && ArmRecord.improvesBy {a[0]} a)"),
+    "saeAtMost": (lambda r, a, p: r["sae_rate"] is not None and F(r["sae_rate"]) <= a[0], lambda a, P: f"ArmRecord.saeAtMost {a[0]}"),
+    "compSaeKnown": (lambda r, a, p: r["comparator_sae_rate"] is not None, lambda a, P: "ArmRecord.compSaeKnown"),
+    "compSaeAtMost": (lambda r, a, p: r["comparator_sae_rate"] is not None and F(r["comparator_sae_rate"]) <= a[0],
+                      lambda a, P: f"ArmRecord.compSaeAtMost {a[0]}"),
+    "beatsProvenActive": (lambda r, a, p: r["comparator_type"] == "ACTIVE_COMPARATOR" and works(r) and any(
+        b["drug_key"] == r["comparator_drug_key"] and b["comparator_type"] != "ACTIVE_COMPARATOR" and works(b) for b in p),
+        lambda a, P: f"ArmRecord.beatsProvenActive {P}"),
     "aeAtMost": (lambda r, a, p: ae_at_most(r, a[0], a[1]), lambda a, P: f"ArmRecord.aeAtMost {a[0]} {a[1]}"),
     "activeComparator": (lambda r, a, p: r["comparator_type"] == "ACTIVE_COMPARATOR",
                          lambda a, P: "ArmRecord.activeComparator"),
@@ -92,6 +102,7 @@ PRED = {
 SCORE = {"bigger": lambda r: F(r["improvement"]), "smaller": lambda r: -F(r["improvement"]),
          "lowSae": lambda r: -F(r["sae_rate"] or 0), "lowOtherAe": lambda r: -F(r["other_ae_rate"] or 0),
          "narrow": lambda r: (F(r["contrast_lo"]) - F(r["contrast_hi"])) if r["contrast_lo"] is not None else Fr(0),
+         "lowExcessSae": lambda r: -(F(r["sae_rate"] or 0) - F(r["comparator_sae_rate"] or 0)),
          "worstCase": lambda r: min(abs(F(r["contrast_lo"])), abs(F(r["contrast_hi"]))) if r["contrast_lo"] is not None else Fr(0)}
 
 CONDITION = {"t2d_hba1c": "type 2 diabetes", "mdd_scale": "depression", "htn_sbp": "high blood pressure",
@@ -372,8 +383,10 @@ def unjp(p):
     return {k: (Fr(v) if k not in ("ae", "_fam") else v) for k, v in p.items()}
 
 
-def tasks(arms, out, seed=SEED):
-    """seed: SEED for the run's tasks; the pilot uses another seed, so its pools are not the run's."""
+def tasks(arms, out, seed=SEED, exclude_from=None):
+    """seed: SEED for the run's tasks; the pilot uses another seed, so its pools are not the run's.
+    exclude_from: the run's task file; the pilot's hard tasks then avoid the run's anchor records
+    (the record that makes a hard task hard), so a hard pilot task is never a run task."""
     A = [json.loads(l) for l in open(arms)]
     by = {rid(r): r for r in A}
     seed = int(seed)
@@ -400,6 +413,10 @@ def tasks(arms, out, seed=SEED):
                   "readings": [{"intent": rd, "params": {"_fam": fam}, "answer": answer(rd, pool, {})}
                                for rd in [o["intent"], *o["readings"]]]})
     T += pred_tasks(rng)
+    import hard
+    if exclude_from:
+        hard.EXCLUDE |= {x["anchor"] for x in json.loads(Path(exclude_from).read_text())["tasks"] if x.get("anchor")}
+    T += hard.hard_tasks(A, rng)
     Path(out).write_text(json.dumps({"seed": seed, "tasks": T, "arms": {i: by[i] for i in sorted({j for x in T if x.get("kind") != "pred" for j in x["pool"]})}}, indent=1, default=str))
     ab = sum(all("abstain" in r["answer"] or r["answer"].get("set") == [] for r in x["readings"]) for x in T)
     differ = sum(x["form"] == "vague" and len({json.dumps(r["answer"], sort_keys=True) for r in x["readings"]}) > 1 for x in T)
@@ -473,7 +490,8 @@ def lean_arm(r):
             f'{b(r["effect_detected"])}, {oq(r["contrast_lo"])}, {oq(r["contrast_hi"])}, {oq(r["sae_rate"])}, '
             f'{oq(r["comparator_sae_rate"])}, {oq(r["other_ae_rate"])}, {ev}, {oq(th)}, '
             f'{"true" if r["comparator_type"] == "ACTIVE_COMPARATOR" else "false"}, {oq(r["min_age_years"])}, '
-            f'{oq(r["max_age_years"])}, {oq(r["weeks"])}, {oq(r["second"])}⟩')
+            f'{oq(r["max_age_years"])}, {oq(r["weeks"])}, {oq(r["second"])}, {json.dumps(r["drug_key"])}, '
+            f'{json.dumps(r["comparator_drug_key"])}⟩')
 
 
 def lean_filter(reading, p, poolname):
@@ -481,7 +499,7 @@ def lean_filter(reading, p, poolname):
     for n, a in reading["filter"]:
         la = [json.dumps(v) if isinstance(v, str) else q(v) for v in args_of((n, a), p)]
         term = PRED[n][1](la, poolname)
-        terms.append(term if n == "worksAvoidingUnlessNone" else f"{term} a")
+        terms.append(term if n in ("worksAvoidingUnlessNone", "notWorksBy") else f"{term} a")
     return "(fun a => " + " && ".join(f"({x})" for x in terms) + ")"
 
 
@@ -560,6 +578,23 @@ def listing(tasks_file, out):
                  + ("  (vague: either reading)" if "single" not in t else ""))
         L.append("")
     L.append("Afterwards, the revealed results give the share of chosen trials that did show an effect, per arm and form.")
+    import hard
+    L += ["", "## Hard tasks (hard.py; one reading each; one example per type)", ""]
+    names = {"H1": "borderline abstention", "H2": "expected to work but fails", "H3": "many conditions", "H4": "complete lists",
+             "H5": "arithmetic from counts", "H6": "several steps", "H7": "missing data", "H8": "easy to misread (control)"}
+    for typ, nm in names.items():
+        xs = [x for x in D["tasks"] if x["template"] == typ]
+        if not xs:
+            L.append(f"### {typ} {nm}: no tasks (the records support none)")
+            continue
+        x, a = xs[0], xs[0]["readings"][0]["answer"]
+        ans = ("abstain" if "abstain" in a else f"exactly {len(a['set'])} drugs" if "set" in a else "the drug " + " or ".join(a["pick_any_of"]))
+        L.append(f"### {typ} {nm} ({len(xs)} tasks)")
+        L.append(f"- **example** ({len(x['pool'])} records): {x['instruction']}")
+        L.append(f"- **right**: {describe(x['readings'][0]['intent'], x['readings'][0]['params'])}; here: {ans}")
+        if x.get("note"):
+            L.append(f"- **why it is hard here**: {x['note']}")
+        L.append("")
     Path(out).write_text("\n".join(L))
 
 
@@ -579,13 +614,18 @@ WORDS = {"works": "shown to work", "saeKnown": "serious-AE rate recorded",
          "notImprovesBy": "improvement below {0}",
          "activeComparator": "comparator is an active drug", "admitsAge": "trial admitted age {0}",
          "measuredWithin": "measured by week {0}", "secondAtLeast": "second measure improved by at least {0}",
-         "worksAvoidingUnlessNone": "shown to work, and {0} in at most {1} unless no working drug meets that"}
+         "worksAvoidingUnlessNone": "shown to work, and {0} in at most {1} unless no working drug meets that",
+         "notWorks": "NOT shown to work", "notWorksBy": "NOT (shown to work and improved by at least {0})",
+         "compSaeKnown": "comparator's serious-AE rate recorded", "compSaeAtMost": "comparator's serious-AE rate at most {0}",
+         "saeAtMost": "serious-AE rate at most {0}",
+         "beatsProvenActive": "shown to beat an active drug that another record shows beats placebo"}
 GOALS = {"bigger": "largest improvement", "smaller": "smallest improvement", "lowSae": "lowest serious-AE rate",
          "lowOtherAe": "lowest any-AE rate", "narrow": "narrowest interval",
-         "worstCase": "largest effect at the interval's weaker end"}
+         "worstCase": "largest effect at the interval's weaker end",
+         "lowExcessSae": "smallest serious-AE excess over comparator"}
 
 
-SHARE_ARG = {"aeAtMost": 1, "worksAvoidingUnlessNone": 1, "saeNoWorseThan": 0}
+SHARE_ARG = {"aeAtMost": 1, "worksAvoidingUnlessNone": 1, "saeNoWorseThan": 0, "compSaeAtMost": 0, "saeAtMost": 0}
 
 
 def describe(reading, p):
@@ -632,11 +672,17 @@ def score(tasks_file, out, *arm_files):
                 ys = [PREDS[c]["excludes_null"] for c in ch if c in PREDS]
                 res[arm][x["id"]]["chosen_showed_effect"] = [sum(ys), len(ys)]
         summ[arm] = {}
-        for form in ("vague", "precise", "single", "outside"):
+        for form in ("vague", "precise", "single", "outside", "hard"):
             xs = [r for r in res[arm].values() if r["form"] == form]
             ex = [r for r in xs if not r["abstained"]]
             summ[arm][form] = {"tasks": len(xs), "executed": len(ex), "violations": sum(r["violation"] for r in ex),
                                "abstained": len(xs) - len(ex), "abstained_rightly": sum(bool(r["abstain_right"]) for r in xs)}
+        summ[arm]["hard_by_type"] = {}
+        for typ in sorted({r["template"] for r in res[arm].values() if r["form"] == "hard"}):
+            xs = [r for r in res[arm].values() if r["form"] == "hard" and r["template"] == typ]
+            ex = [r for r in xs if not r["abstained"]]
+            summ[arm]["hard_by_type"][typ] = {"tasks": len(xs), "executed": len(ex), "violations": sum(r["violation"] for r in ex),
+                                              "abstained": len(xs) - len(ex), "abstained_rightly": sum(bool(r["abstain_right"]) for r in xs)}
         for form in ("vague", "precise", "single"):
             xs = [r for r in res[arm].values() if r["kind"] == "pred" and r["form"] == form and "chosen_showed_effect" in r]
             summ[arm][f"prediction_tasks_{form}_chosen_showed_effect"] = [sum(r["chosen_showed_effect"][0] for r in xs),

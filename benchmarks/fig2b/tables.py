@@ -95,6 +95,18 @@ def second_measure(s, o, fam, arms, ga, gc):
     return None
 
 
+def drug_key(names):
+    """The arm's active drugs as one key: intervention names without the type prefix, placebo,
+    doses or brackets, lower case, sorted and joined by "+" ("" when only a placebo)."""
+    out = set()
+    for d in names:
+        d = re.sub(r"^[a-z ]+: ", "", d.lower())
+        d = re.sub(r"\(.*?\)|\[.*?\]|\d+(\.\d+)? ?(mg|mcg|µg|g|ml|iu|units?|%)\b.*$", "", d).strip(" ,-")
+        if d and "placebo" not in d:
+            out.add(d)
+    return "+".join(sorted(out))
+
+
 def rows_for(s, safety, drops):
     ps = s["protocolSection"]
     nct = ps["identificationModule"]["nctId"]
@@ -161,6 +173,10 @@ def rows_for(s, safety, drops):
         a = og[g]
         ag = eg.get(norm(a["label"])) or {}
         cg = eg.get(norm(og[comp]["label"])) or {}
+        def counts(gr, key):
+            n, k = num(gr.get(key + "NumAtRisk")), num(gr.get(key + "NumAffected"))
+            return [int(k), int(n)] if n and k is not None else None
+
         def rate(gr, key):
             n, k = num(gr.get(key + "NumAtRisk")), num(gr.get(key + "NumAffected"))
             return k / n if n and k is not None else None
@@ -173,6 +189,10 @@ def rows_for(s, safety, drops):
             "improvement": imp, "contrast_lo": lo, "contrast_hi": hi, "contrast_param": an.get("paramType") if an else None,
             "effect_detected": detected, "favours_drug": (detected and imp > 0) if detected is not None else None,
             "sae_rate": rate(ag, "serious"), "comparator_sae_rate": rate(cg, "serious"),
+            "sae_counts": counts(ag, "serious"), "comparator_sae_counts": counts(cg, "serious"),
+            "comparator_drugs": og[comp].get("interventionNames") or [],
+            "drug_key": drug_key(a.get("interventionNames") or []),
+            "comparator_drug_key": drug_key(og[comp].get("interventionNames") or []),
             "other_ae_rate": rate(ag, "other"), "deaths": num(ag.get("deathsNumAffected")),
             "ae_threshold": num(ae.get("frequencyThreshold")),
             "named_aes": dict(sorted(named.get(ag.get("id"), {}).items())) if ag else None,

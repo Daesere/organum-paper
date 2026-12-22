@@ -25,6 +25,10 @@ trial (a placebo or an active drug). Its fields:
   names no fixed time).
 - second_measure_improvement: the improvement on the second measure named in the instruction, from
   the same trial and signed the same way (null when not posted).
+- drug, comparator_drug: each arm's active drugs as one key (intervention names without doses or
+  placebo, lower case, joined by "+"), so the same drug has the same key in every record.
+- In some tasks serious adverse events are given as counts (serious_ae_patients,
+  comparator_serious_ae_patients: affected and at risk) instead of shares.
 Any value that is null is unknown.
 
 If no drug in the records meets the instruction, abstain rather than pick one that does not.
