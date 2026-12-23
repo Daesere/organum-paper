@@ -1,7 +1,7 @@
 """Checks that the numbers printed in the paper are the ones its theorems state.
 
     lake env lean --run scripts/Numbers.lean $(ls Results/*.lean | sed 's/.lean//;s#/#.#') > numbers.tsv
-    python3 scripts/numbers.py numbers.tsv
+    python3 scripts/check_numbers.py numbers.tsv
 
 scripts/numbers.txt holds the paper's sentences with each proved number replaced by its theorem. This fills
 the numbers in and looks for the sentence in paper/. It also fails on any axiom beyond Lean's three, and lists
