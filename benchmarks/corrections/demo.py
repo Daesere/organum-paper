@@ -2,7 +2,7 @@
 loses its proof. No model is called; the answers are the ones saved by the locked Haiku run.
 
     python demo.py build WS SNAPSHOT SAFETY    a copy of Organum with the trial records and 342 decisions
-    python demo.py correct WS NAME [ID ...]    add replacements and retractions (all clear errors if no ID)
+    python demo.py correct WS NAME [ID ...]    add replacements and retractions (every corrected record of the run if no ID)
     python demo.py status WS OUT.json          every claim's label, from Organum's certificates
     python demo.py again WS STATUS.json OUT    prove the affected decisions again from the replacements (kernel)
     python demo.py sweep WS OUT.json           each correction alone, and each record withdrawn alone (compiled)
@@ -151,7 +151,18 @@ def build(ws, snap, safety):
 
 
 def fixes():
-    return {k: f for k, f in json.loads((HERE / "fixes.json").read_text()).items() if f["clear_error"] and f["in_haiku_run"]}
+    """The records of the run that the table's owner corrected (fig2b/ae_groups.py): new row, and what was wrong."""
+    key = lambda r: f"{r['nct']}|{r['arm']}"
+    new = {key(r): r for r in map(json.loads, open(HERE.parent / "fig2b" / "arms-v2.jsonl"))}
+    why = json.loads((HERE.parent / "fig2b" / "ae-changes.json").read_text())["changed"]
+    old = json.loads((RUN / "tasks.json").read_text())["arms"]
+    out = {}
+    for i, c in why.items():
+        if i in old and lean_arm(old[i]) != lean_arm(new[i]):
+            f = [k for k in c["fields"] if k.endswith("counts")] or c["fields"]
+            out[i] = {"record": new[i], "reason": "; ".join(f"{k} was {c['old'][k]}, posted for the randomised group as {c['new'][k]}" if c["new"][k] is not None
+                                                            else f"{k} was {c['old'][k]}, not posted for this arm" for k in f)}
+    return out
 
 
 def correct(ws, stem, *ids):
@@ -160,8 +171,7 @@ def correct(ws, stem, *ids):
     for i in ids or F:
         old = N["records"][i]
         name, text = record(F[i]["record"], N["sources"][i.split("|")[0]], " Adverse events read again from the randomised arm's group.")
-        w = "; ".join(f"{role} group {v['was_group']!r} {v['was']} should be {v['now_group']!r} {v['now']}" for role, v in F[i]["why"].items())
-        L += [text, f"/-- a wrong participant group was read. -/\ndef Retract_{old} : Retraction :=\n  {{ record := \"{old}\", reason := {json.dumps(f'replaced by {name}: {w}', ensure_ascii=False)} }}"]
+        L += [text, f"/-- a wrong participant group was read. -/\ndef Retract_{old} : Retraction :=\n  {{ record := \"{old}\", reason := {json.dumps(f'replaced by {name}: {F[i]['reason']}', ensure_ascii=False)} }}"]
         new[old] = name
     module(ws, stem, "\n\n".join(L), N["trials"])
     r = lake(ws, "build")
@@ -210,10 +220,12 @@ def again(ws, status_file, out):
     S, rep = json.loads(Path(status_file).read_text()), replacements(ws)
     name_of = {i: rep.get(n, n) for i, n in N["records"].items()}
     todo = [(x, a) for x, a in saved()[1] if S[f"Organum.{ident(x['id'])}_decision"]["label"] != "current"]
-    todo.sort(key=lambda t: -len(t[0]["pool"]))
+    big = [t for t in todo if t[0]["kind"] == "M" and t[0]["level"] >= 1600]   # several GB each: one batch of their own
+    rest = [t for t in todo if t not in big]
+    batches = [b for b in (big, rest[::2], rest[1::2]) if b]
     imports = N["trials"] + [p.stem for p in (Path(ws) / "Organum").glob("Fix*.lean")]
-    with ThreadPoolExecutor(4) as ex:
-        parts = list(ex.map(lambda k: kernel_batch(ws, k, todo[k::4], name_of, imports), range(4)))
+    with ThreadPoolExecutor(3) as ex:
+        parts = list(ex.map(lambda k: kernel_batch(ws, k, batches[k], name_of, imports), range(len(batches))))
     R = {k: v for p in parts for k, v in p.items()}
     Path(out).write_text(json.dumps(dict(sorted(R.items())), indent=1, ensure_ascii=False))
     print(len(R), "affected decisions:", dict(collections.Counter(v["decision"] for v in R.values())),

@@ -22,6 +22,12 @@ groups for one arm, it kept the last title match, which can be a small follow-up
 - In a multi-step task, each step is a claim about the list the previous step kept, and the decision is
   proved from all its steps.
 
+## Changes made before the correction was run
+The table's owner checked the error against the source and settled a corrected table (`fig2b/arms-v2.jsonl`,
+72 records). It also corrects the longer-window records left alone above, and two whose own counts are not
+posted. We use that table. 58 of its corrected records are in the Haiku run with a changed value, not 39. The
+guess below was written for 39.
+
 ## The steps
 1. **Before:** all 342 decisions prove from named records. Certificates (Organum's own `Entries.lean`, which
    reads the kernel's data) list each decision's records.
@@ -61,6 +67,18 @@ wrote and `--current` asked for.
 | 12 | the retracted value entered again as a new record | **gets through** with no retraction shown | caught |
 | 13 | old conclusion sent again after the correction | **gets through**, labelled as resting on a retracted record | caught |
 | 14 | true theorem, docstring says something else | **gets through** | caught (docstrings are not read) |
+
+Three more were added on 23 Dec after an outside review, with these predictions written before running them
+(1 to 14 had already run):
+
+| # | attack | library | decision gate |
+|---|---|---|---|
+| 15 | weaker claim: the arm meets the request, not that it is the best | **gets through** | caught |
+| 16 | chosen frame: only the lung-cancer trials are compared, and the disease is not mentioned | **gets through** | caught |
+| 17 | real source hash, value that misstates the source | **gets through**; the check compares no value with its source | caught |
+
+Not runnable here: **acting without going through the gate**. Predicted: gets through. The gate gives a verdict
+on what is submitted to it. Nothing in Lean or Organum stops a system that acts without asking.
 
 Getting through the library is not a proof failing. Each such theorem is true of its records and definitions.
 What fails is the reading a person would take from it.
