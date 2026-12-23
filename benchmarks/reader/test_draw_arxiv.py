@@ -62,17 +62,19 @@ class Draw(unittest.TestCase):
         lists = {"a": [row(1, "a"), row(2, "b"), row(3, "a", comment="This paper has been withdrawn"),
                        row(4, "a", abstract="too short"), row(5, "a", published="2026-11-30"), row(6, "a"), row(7, "a")],
                  "b": [row(11, "b"), row(12, "b"), row(13, "b")]}
-        out = self.run_draw(lists, 4, seen=({"arXiv:2612.00006"}, set(), set()), no_latex={"2612.00012"})
+        out = self.run_draw(lists, 4, seen=({"arXiv_2612_00006"}, set(), set()), no_latex={"2612.00012"})
         cats = [p["category"] for p in out["papers"]]
         self.assertEqual(cats, ["a", "b", "a", "b"])                     # one from each in turn
         ids = {p["id"] for p in out["papers"]}
         for bad in ("2612.00002", "2612.00003", "2612.00004", "2612.00005", "2612.00006", "2612.00012"):
-            self.assertNotIn(f"arXiv:{bad}", ids)
+            self.assertNotIn(draw_arxiv.pid(bad), ids)
         f = out["funnel"]
         self.assertEqual(f["a"]["drawn"] + f["b"]["drawn"], 4)
         a_out = sum(f["a"][k] for k in draw_arxiv.REASONS) + f["a"]["drawn"] + f["a"]["not_reached"]
         self.assertEqual(a_out, f["a"]["listed"])                        # every listed paper accounted for
         self.assertTrue(all(p["arxiv"].endswith("v1") for p in out["papers"]))
+        import read
+        self.assertTrue(all(read.key_of(p) == p["id"] for p in out["papers"]))     # folder name = id
 
     def test_same_seed_same_draw(self):
         lists = {"a": [row(i, "a") for i in range(1, 30)], "b": [row(i, "b") for i in range(40, 70)]}

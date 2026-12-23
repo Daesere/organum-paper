@@ -173,12 +173,39 @@ python3 freeze.py --papers ../test-1b-drawn.json --out ../test-1b.json --route s
 python3 read.py --run fig1b --papers ../test-1b.json --route sub --grow --full --real --frozen ../frozen-1b.json
 ```
 
+**Dev check (10 papers, not scored, no lock).** The window Oct 1 to 31, 2026 keeps dev papers out of the
+proposed test window (Nov 1 to Dec 18, 2026). From this folder, with the pinned CLI:
+
+```
+export READER_CLAUDE=~/organum-data/claude-2.1.353/claude; unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+# 1. the CLI takes the flag setting and serves the model asked for (prints OK and ['claude-opus-5-5'])
+env -i HOME="$HOME" USER="$USER" PATH=/usr/local/bin:/usr/bin:/bin DISABLE_AUTOUPDATER=1 "$READER_CLAUDE" -p \
+  --model claude-opus-5-5 --tools "" --setting-sources "" --strict-mcp-config \
+  --settings '{"switchModelsOnFlag": false}' --output-format json --no-session-persistence "Reply OK" \
+  | python3 -c "import json,sys; j=json.load(sys.stdin); print(j.get('result'), sorted(j.get('modelUsage') or {}))"
+# 2. draw, freeze, read, judge, report
+python3 draw_arxiv.py --seed 524871 --n 15 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex \
+  --window 2026-10-01 2026-10-31 --out ../dev1b.json
+python3 freeze.py --papers ../dev1b.json --out ../dev1b-claims.json --route sub --n-claims 2 --n-papers 10 \
+  --claim-rule numbers-or-comparisons
+python3 read.py --run dev1b --papers ../dev1b-claims.json --route sub --grow --full
+OPENROUTER_API_KEY=... python3 judge.py --run dev1b --route openrouter --model openai/gpt-6.3-astra --max-usd 10
+python3 report.py --run dev1b
+```
+
+The report's "served by any other model too" line must read 0 and no run may stop on a mismatch. A flagged
+request is rare (3 of 85 reader calls in Fig. 1), so 10 papers may not show one: step 1 shows the CLI takes
+the setting, and the stop remains the guarantee.
+
 **Served model.** Every call is checked against the model it asked for (the CLI's `modelUsage`, the API's
 and OpenRouter's `model`). A call served wholly or partly by another model stops the run at once, is
 written to `served-mismatch.jsonl` in the run (or plants, or freeze) folder, and nothing starts again
 until someone records it as a deviation and moves the file aside. In Fig. 1, 3 of 85 reader calls listed
 `claude-opus-5` beside `claude-opus-5-5`: Claude Code re-runs a request its safety classifiers flag on a
 fallback model unless `switchModelsOnFlag` is false ([model config](https://code.claude.com/docs/en/model-config)).
+The sub route now passes `--settings '{"switchModelsOnFlag": false}'`, so such a request ends in a refusal,
+which is recorded as the paper's outcome (score 0) as on the API route; the stop stays as a backstop.
+Fig. 1 handled those calls differently (they were switched and kept); the Fig. 1b lock says so.
 
 ## What is pinned
 

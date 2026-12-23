@@ -23,6 +23,7 @@ import datetime
 import hashlib
 import json
 import random
+import re
 import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -53,6 +54,11 @@ def norm_doi(x):
         if x.startswith(p):
             x = x[len(p):]
     return x
+
+
+def pid(arxiv):
+    """The paper's id: also its file and folder name (read.key_of leaves it as it is), e.g. arXiv_2612_01234."""
+    return "arXiv_" + re.sub(r"\W", "_", arxiv)
 
 
 def used(bench=BENCH):
@@ -118,7 +124,7 @@ def reason(r, cat, window, seen):
         return "primary_elsewhere"
     if not (window[0] <= r["published"] <= window[1]):
         return "outside_window"
-    if (r["arxiv"] in arx or f"arXiv:{r['arxiv']}" in ids
+    if (r["arxiv"] in arx or pid(r["arxiv"]) in ids
             or norm_doi(r["doi"]) in dois or f"10.48550/arxiv.{r['arxiv']}".lower() in dois):
         return "already_used"
     if "withdrawn" in r["comment"].lower():
@@ -165,10 +171,10 @@ def draw(cats, window, seed, n, lake, seen, list_fn=listing, latex_fn=latex):
                 if why:
                     funnel[c][why] += 1
                     if why == "unfetchable":
-                        unfetchable.append({"id": f"arXiv:{r['arxiv']}", "reason": info["error"]})
+                        unfetchable.append({"id": pid(r["arxiv"]), "reason": info["error"]})
                     continue
                 funnel[c]["drawn"] += 1
-                papers.append({"id": f"arXiv:{r['arxiv']}", "doi": r["doi"], "title": r["title"],
+                papers.append({"id": pid(r["arxiv"]), "doi": r["doi"], "title": r["title"],
                                "date": r["published"], "abstract": r["abstract"], "arxiv": f"{r['arxiv']}v1",
                                "category": c, "pdf_urls": [], "eprint": info})
                 progressed = True

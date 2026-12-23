@@ -30,6 +30,11 @@ ENV_SET = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "DISABLE_A
 
 def clean_env(environ):
     return {**{k: environ[k] for k in ENV_PASSED if k in environ}, **ENV_SET}
+# Passed as --settings (user settings files are not read): Claude Code would otherwise re-run a request its safety
+# classifiers flag on a fallback model (Fig. 1: 3 of 85 reader calls). With this false, -p ends such a turn with a
+# refusal, recorded as the paper's outcome (as on the API route).
+CLI_SETTINGS = {"switchModelsOnFlag": False}
+REFUSAL = re.compile(r"refus|flagged|usage policy|safety classifier", re.I)
 # the CLI's usage-limit notices arrive as the reply text
 LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?resets|resets \d{1,2}(?::\d{2})?\s*(?:am|pm)", re.I)
 
@@ -66,6 +71,8 @@ def settings(route, effort, max_tokens):
             "tools": "none (--tools '')", "settings": "none (--setting-sources '', --strict-mcp-config)",
             "environment": {"passed": list(ENV_PASSED), "set": dict(ENV_SET)},
             "cwd": "fresh empty temp dir", "fallback": "none asked for",
+            "flag_settings": dict(CLI_SETTINGS),
+            "flagged_request": "no model switch: a refusal, recorded as the paper's outcome",
             "served_model_check": "a call served by any model but the one asked for stops the run"}
 
 
@@ -187,7 +194,7 @@ class LLM:
                 f.write(system)
             cmd = [self.exe, "-p", "--model", model, "--effort", self.effort, "--tools", "",
                    "--system-prompt-file", sf, "--output-format", "json", "--no-session-persistence",
-                   "--setting-sources", "", "--strict-mcp-config"]
+                   "--setting-sources", "", "--strict-mcp-config", "--settings", json.dumps(CLI_SETTINGS)]
             r = subprocess.run(cmd, input=prompt, cwd=cwd, env=self.env, capture_output=True, text=True,
                                timeout=3600)
         try:
@@ -203,6 +210,8 @@ class LLM:
         if LIMIT.search(res[:300]) or (j.get("is_error") and LIMIT.search(json.dumps(j)[:600])):
             self.stop.set()
             raise UsageLimit(res[:160])
+        if j.get("stop_reason") == "refusal" or (j.get("is_error") and REFUSAL.search(json.dumps(j)[:2000])):
+            raise Refused(f"claude -p: {(res or json.dumps(j))[:300]}")
         if j.get("is_error") or not res:
             raise RuntimeError(f"claude -p returned no answer: {json.dumps(j)[:300]}")
         u = j.get("usage") or {}

@@ -96,6 +96,11 @@ def main():
               "draw": draw,
               "claims": {"n_claims": 2, "no_claim": "skipped and replaced by the next paper of the draw",
                          **({"rule": a.claim_rule, "rule_text": freeze.RULE_TEXT[a.claim_rule]} if a.claim_rule != "all" else {})},
+              **({"refusals": "A refused call is the paper's outcome (scores 0), never retried. On route sub, Claude Code is "
+                              "run with switchModelsOnFlag false, so a request its safety classifiers flag is refused "
+                              "instead of re-run on a fallback model. Fig. 1 differs: there the CLI's default switched 3 of "
+                              "85 reader calls to Opus 5 in part. Any call served by another model stops the run."}
+                 if a.figure == "1b" else {}),
               **({"plants": {"run": a.plant_run, "seed": a.plant_seed, "n": 40, "controls": 20, "wrong_source": 10, "real": True}}
                  if a.figure == "1" else
                  {"plants_reused": "Fig. 1's committed plant verdicts (frozen.json plants, benchmarks/runs/dev6)"}),
