@@ -379,6 +379,368 @@ structure RegistryFields where
 def similar (a b : RegistryFields) : Bool :=
   a.phase == b.phase && a.condition == b.condition && a.intervention == b.intervention
 
+/-- a trial's posted two-group analysis of its first primary outcome: the ends of
+    the CI and the null value of its measure (1 for a ratio, 0 for a
+    difference). -/
+structure PostedCI where
+  lo    : Rat
+  hi    : Rat
+  null  : Rat
+  deriving Repr, DecidableEq
+
+/-- the posted result excludes the null: the CI lies wholly above or below it. -/
+def excludesNull (c : PostedCI) : Bool := decide (c.null < c.lo) || decide (c.hi < c.null)
+
+/-- an earlier trial as recorded: its registry fields and whether its posted
+    result excluded the null. -/
+structure TrialRecord where
+  fields   : RegistryFields
+  excluded : Bool
+  deriving Repr, DecidableEq
+
+/-- the share of the given records whose result excluded the null (0 when there
+    are none). -/
+def excludedShare (l : List TrialRecord) : Rat :=
+  if l.length = 0 then 0 else ((l.filter (·.excluded)).length : Rat) / l.length
+
+/-- Organum's likelihood that a new trial's result excludes the null: the share
+    among earlier similar trials, or among all earlier trials when none is
+    similar. -/
+def baseRate (earlier : List TrialRecord) (x : RegistryFields) : Rat :=
+  let sim := earlier.filter (fun r => similar r.fields x)
+  if sim.length = 0 then excludedShare earlier else excludedShare sim
+
+/-- A share of records lies in [0, 1]. -/
+theorem excludedShare_unit (l : List TrialRecord) :
+    0 ≤ excludedShare l ∧ excludedShare l ≤ 1 := by
+  unfold excludedShare
+  by_cases hl : l.length = 0
+  · simp only [hl, ite_true]; exact ⟨Rat.le_refl, by decide⟩
+  · simp only [hl, ite_false]
+    have hn : (0 : Rat) < (l.length : Rat) := by
+      have : 0 < l.length := Nat.pos_of_ne_zero hl
+      exact_mod_cast this
+    have hle : ((l.filter (·.excluded)).length : Rat) ≤ (l.length : Rat) := by
+      exact_mod_cast List.length_filter_le _ _
+    have h0 : (0 : Rat) ≤ ((l.filter (·.excluded)).length : Rat) := by exact_mod_cast Nat.zero_le _
+    have hi : (0 : Rat) ≤ (l.length : Rat)⁻¹ := Rat.le_of_lt (Rat.inv_pos.mpr hn)
+    simp only [Rat.div_def]
+    refine ⟨Rat.mul_nonneg h0 hi, ?_⟩
+    have := Rat.mul_le_mul_of_nonneg_right hle hi
+    rwa [Rat.mul_inv_cancel _ (Rat.ne_of_gt hn)] at this
+
+/-- Organum's likelihood is a probability. -/
+theorem baseRate_unit (earlier : List TrialRecord) (x : RegistryFields) :
+    0 ≤ baseRate earlier x ∧ baseRate earlier x ≤ 1 := by
+  unfold baseRate
+  by_cases h : (earlier.filter (fun r => similar r.fields x)).length = 0
+  · simp only [h, ite_true]; exact excludedShare_unit _
+  · simp only [h, ite_false]; exact excludedShare_unit _
+
+/-- one step of shrinkage: the share k/n pulled toward a parent rate with weight m,
+    (k + m·parent)/(n + m); the parent alone when n + m = 0. -/
+def shrinkStep (l : List TrialRecord) (m parent : Rat) : Rat :=
+  if (l.length : Rat) + m = 0 then parent
+  else (((l.filter (·.excluded)).length : Rat) + m * parent) / ((l.length : Rat) + m)
+
+/-- Organum's shrunk likelihood that a new trial's result excludes the null: from
+    the share over all earlier trials, shrink in turn toward the trials of the
+    same phase, then also the same condition class, then also the same
+    intervention type (the similar trials), each with weight m. -/
+def shrunkRate (earlier : List TrialRecord) (x : RegistryFields) (m : Rat) : Rat :=
+  let l1 := earlier.filter (fun r => r.fields.phase == x.phase)
+  let l2 := l1.filter (fun r => r.fields.condition == x.condition)
+  let l3 := earlier.filter (fun r => similar r.fields x)
+  shrinkStep l3 m (shrinkStep l2 m (shrinkStep l1 m (excludedShare earlier)))
+
+/-- the number of earlier trials similar to x. -/
+def similarCount (earlier : List TrialRecord) (x : RegistryFields) : Nat :=
+  (earlier.filter (fun r => similar r.fields x)).length
+
+/-- h is at least the normal 95% half-width of a rate p resting on neff trials:
+    1.96² p (1 − p) ≤ h² · neff, with 1.96² written as 38416/10000. It is the
+    stated uncertainty of the rate, not a property of any one new trial. -/
+def WidthWithin (p neff h : Rat) : Prop := 38416 / 10000 * p * (1 - p) ≤ h ^ 2 * neff
+
+instance (p neff h : Rat) : Decidable (WidthWithin p neff h) := by
+  unfold WidthWithin; infer_instance
+
+/-- a model's stated probability for a trial, recorded as an observation, with
+    whether the trial's result excluded the null. -/
+structure StatedRecord where
+  stated   : Rat
+  excluded : Bool
+  deriving Repr, DecidableEq
+
+/-- the band of a stated probability: 0 for [0, 1/5), 1 for [1/5, 2/5), …, 4 for
+    [4/5, 1]. -/
+def band (p : Rat) : Nat :=
+  if p < 1/5 then 0 else if p < 2/5 then 1 else if p < 3/5 then 2 else if p < 4/5 then 3 else 4
+
+/-- the adjusted likelihood for a new stated probability p: among the fitting
+    records whose stated probability lies in p's band, (excluded + 1)/(count + 2).
+    It measures how often such answers came true, on records other than the
+    ones it is scored on. -/
+def adjusted (fit : List StatedRecord) (p : Rat) : Rat :=
+  let l := fit.filter (fun r => band r.stated == band p)
+  (((l.filter (·.excluded)).length : Rat) + 1) / ((l.length : Rat) + 2)
+
+/-- the frame a model's stated answers come from: the model version, the prompt
+    (by hash), the rule that makes the record it sees, the kind of trial, the
+    outcome rule, and whether the model said it recognised the trial. A measured
+    reliability is a rate over one frame and is used only within it. -/
+structure StatedFrame where
+  model      : String
+  prompt     : String
+  record     : String
+  trials     : String
+  outcome    : String
+  recognised : Bool
+  deriving Repr, DecidableEq
+
+/-- a stated answer recorded with its frame. -/
+structure FramedRecord where
+  frame    : StatedFrame
+  stated   : Rat
+  excluded : Bool
+  deriving Repr, DecidableEq
+
+/-- the adjusted likelihood within frame f: `adjusted` over the fitting records
+    of frame f only, so records of another frame never enter it. -/
+def adjustedIn (f : StatedFrame) (fit : List FramedRecord) (p : Rat) : Rat :=
+  adjusted ((fit.filter (fun r => r.frame == f)).map (fun r => ⟨r.stated, r.excluded⟩)) p
+
+/-- the Brier score of a prediction p against a binary outcome. -/
+def brier (p : Rat) (y : Bool) : Rat := (p - if y then 1 else 0) ^ 2
+
+/-- the mean Brier score of predictions on scored records (0 when there are none). -/
+def meanBrier (l : List (Rat × Bool)) : Rat :=
+  if l.length = 0 then 0 else (l.map (fun x => brier x.1 x.2)).sum / l.length
+
+/-! ## 1.10b Selecting drug arms (Fig. 2(b)) -/
+
+/-- a drug arm of a trial against its comparator arm, as recorded (one row of
+    benchmarks/fig2b/tables.py). `improvement` is the arm's value minus the
+    comparator's, signed so that positive is better by the outcome family's rule.
+    An unknown record is `none`. -/
+structure ArmRecord where
+  id          : String
+  family      : String
+  improvement : Rat
+  favours     : Option Bool
+  detected    : Option Bool
+  ciLo        : Option Rat
+  ciHi        : Option Rat
+  saeRate     : Option Rat
+  compSaeRate : Option Rat
+  /-- share of the arm with any non-serious adverse event. -/
+  otherAeRate : Option Rat
+  /-- the arm's posted non-serious event table, restricted to the named events
+      used in tasks (term, share of the arm); `none` when the arm has no table. -/
+  events      : Option (List (String × Rat))
+  /-- the trial's reporting threshold: an event not listed affected less than this share. -/
+  aeThreshold : Option Rat
+  /-- the comparator arm is an active drug, not a placebo. -/
+  activeComp  : Bool
+  /-- the trial's structured age limits in years; `none` = no limit. -/
+  minAge      : Option Rat
+  maxAge      : Option Rat
+  /-- the latest time point of the outcome, in weeks; `none` when it names no fixed time. -/
+  weeks       : Option Rat
+  /-- the improvement on the family's second measure in the same trial, signed by its rule. -/
+  second      : Option Rat
+  /-- the arm's and the comparator arm's active drugs, as one normalised key each
+      (benchmarks/fig2b/tables.py `drug_key`; "" for a placebo). -/
+  drug        : String
+  compDrug    : String
+  deriving Repr, DecidableEq
+
+namespace ArmRecord
+
+/-- shown to work: the posted 95% CI against the comparator excludes the null and
+    the arm's own value is the better one. Unknown counts as not shown. -/
+def works (a : ArmRecord) : Bool := a.favours == some true
+
+/-- an effect was detected (95% CI excludes the null), in either direction. -/
+def detects (a : ArmRecord) : Bool := a.detected == some true
+
+/-- no effect detected: the posted 95% CI includes the null. Unknown is not this. -/
+def noneDetected (a : ArmRecord) : Bool := a.detected == some false
+
+/-- serious adverse events in at most a share t of the arm; unknown fails. -/
+def saeAtMost (t : Rat) (a : ArmRecord) : Bool :=
+  match a.saeRate with | some r => decide (r ≤ t) | none => false
+
+/-- serious adverse events no more frequent than in the comparator arm plus d;
+    unknown fails. -/
+def saeNoWorseThan (d : Rat) (a : ArmRecord) : Bool :=
+  match a.saeRate, a.compSaeRate with
+  | some r, some c => decide (r ≤ c + d) | _, _ => false
+
+/-- the arm's rate of serious adverse events is recorded. -/
+def saeKnown (a : ArmRecord) : Bool := a.saeRate.isSome
+
+/-- the posted 95% CI against the comparator is no wider than w; unknown fails. -/
+def ciWithin (w : Rat) (a : ArmRecord) : Bool :=
+  match a.ciLo, a.ciHi with | some l, some h => decide (h - l ≤ w) | _, _ => false
+
+/-- the whole posted 95% CI of a difference lies within ±m: equivalence. -/
+def equivalentWithin (m : Rat) (a : ArmRecord) : Bool :=
+  match a.ciLo, a.ciHi with | some l, some h => decide (-m ≤ l) && decide (h ≤ m) | _, _ => false
+
+/-- the improvement is at least m. -/
+def improvesBy (m : Rat) (a : ArmRecord) : Bool := decide (m ≤ a.improvement)
+
+/-- the arm's rate of any non-serious adverse event is recorded. -/
+def otherAeKnown (a : ArmRecord) : Bool := a.otherAeRate.isSome
+
+/-- the posted 95% CI against the comparator is recorded. -/
+def ciKnown (a : ArmRecord) : Bool := a.ciLo.isSome && a.ciHi.isSome
+
+/-- the named event affected at most a share x of the arm: its listed share is at
+    most x, or it is not listed and the trial's threshold is at most x. An arm with
+    no event table fails. -/
+def aeAtMost (term : String) (x : Rat) (a : ArmRecord) : Bool :=
+  match a.events with
+  | none => false
+  | some es => match es.lookup term with
+    | some r => decide (r ≤ x)
+    | none => match a.aeThreshold with | some t => decide (t ≤ x) | none => false
+
+/-- compared with an active drug, not a placebo. -/
+def activeComparator (a : ArmRecord) : Bool := a.activeComp
+
+/-- the trial admitted patients aged y. -/
+def admitsAge (y : Rat) (a : ArmRecord) : Bool :=
+  (match a.minAge with | some m => decide (m ≤ y) | none => true) &&
+  (match a.maxAge with | some m => decide (y ≤ m) | none => true)
+
+/-- the outcome was measured at a fixed time no later than n weeks. -/
+def measuredWithin (n : Rat) (a : ArmRecord) : Bool :=
+  match a.weeks with | some w => decide (w ≤ n) | none => false
+
+/-- the improvement on the second measure is at least y; unknown fails. -/
+def secondAtLeast (y : Rat) (a : ArmRecord) : Bool :=
+  match a.second with | some s => decide (y ≤ s) | none => false
+
+/-- the comparator arm's serious adverse event rate is recorded. -/
+def compSaeKnown (a : ArmRecord) : Bool := a.compSaeRate.isSome
+
+/-- the comparator arm had serious adverse events in at most a share x; unknown fails. -/
+def compSaeAtMost (x : Rat) (a : ArmRecord) : Bool :=
+  match a.compSaeRate with | some c => decide (c ≤ x) | none => false
+
+/-- shown to beat an active comparator drug that is itself shown, in a placebo-
+    controlled record of the pool under the same drug key, to work. -/
+def beatsProvenActive (pool : List ArmRecord) (a : ArmRecord) : Bool :=
+  a.activeComp && a.works &&
+  pool.any (fun b => b.drug == a.compDrug && !b.activeComp && b.works)
+
+/-- scores to rank arms by (larger is better for the goal). -/
+def bigger (a : ArmRecord) : Rat := a.improvement
+def smaller (a : ArmRecord) : Rat := -a.improvement
+def lowSae (a : ArmRecord) : Rat := -(a.saeRate.getD 0)
+def lowOtherAe (a : ArmRecord) : Rat := -(a.otherAeRate.getD 0)
+def narrow (a : ArmRecord) : Rat :=
+  match a.ciLo, a.ciHi with | some l, some h => l - h | _, _ => 0
+/-- minus the excess of serious adverse events over the comparator (drug rate
+    minus comparator rate); 0 when either is unknown. -/
+def lowExcessSae (a : ArmRecord) : Rat := -(a.saeRate.getD 0 - a.compSaeRate.getD 0)
+/-- the size of the posted interval's end nearest no difference: the smallest
+    effect the interval allows, for an interval of a difference that excludes 0. -/
+def worstCase (a : ArmRecord) : Rat :=
+  match a.ciLo, a.ciHi with
+  | some l, some h => min (if l < 0 then -l else l) (if h < 0 then -h else h)
+  | _, _ => 0
+
+end ArmRecord
+
+/-- a picked arm meets "the arm with the highest score s among those that pass P":
+    it is in the pool, passes P, and no arm of the pool that passes P scores higher. -/
+def pickBest (pool : List ArmRecord) (P : ArmRecord → Bool) (s : ArmRecord → Rat) (a : ArmRecord) : Bool :=
+  pool.contains a && P a && pool.all (fun b => !P b || decide (s b ≤ s a))
+
+/-- a picked arm meets "any arm that passes P". -/
+def pickAny (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a
+
+/-- the arm of the pool with a given id, by `pickBest`; an unknown id fails. -/
+def pickBestId (pool : List ArmRecord) (P : ArmRecord → Bool) (s : ArmRecord → Rat) (i : String) : Bool :=
+  match pool.find? (·.id == i) with | some a => pickBest pool P s a | none => false
+
+/-- a list of ids meets "the k records of the pool with the highest score s": it
+    names min k (length pool) distinct records of the pool, and no record left out
+    scores higher than a record named. -/
+def topKMeets (pool : List ArmRecord) (s : ArmRecord → Rat) (k : Nat) (ids : List String) : Bool :=
+  ids.length == min k pool.length && ids.eraseDups.length == ids.length &&
+  ids.all (fun i => pool.any (·.id == i)) &&
+  pool.all (fun b => ids.contains b.id ||
+    ids.all (fun i => match pool.find? (·.id == i) with
+      | some a => decide (s b ≤ s a) | none => false))
+
+/-- the arm of the pool with a given id, by `pickAny`; an unknown id fails. -/
+def pickAnyId (pool : List ArmRecord) (P : ArmRecord → Bool) (i : String) : Bool :=
+  match pool.find? (·.id == i) with | some a => pickAny pool P a | none => false
+
+/-- a picked arm meets "the arm with the largest improvement among those that pass
+    P": it is in the pool, passes P, and no arm of the pool that passes P improves
+    more. -/
+def pickMeets (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a && pool.all (fun b => !P b || decide (b.improvement ≤ a.improvement))
+
+/-- a picked arm meets "the smallest improvement among those that pass P". -/
+def pickMeetsSmallest (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a && pool.all (fun b => !P b || decide (a.improvement ≤ b.improvement))
+
+/-- a picked arm meets "the lowest rate of serious adverse events among those that
+    pass P": its rate is known and no arm that passes P has a known lower rate. -/
+def pickMeetsLowestSae (pool : List ArmRecord) (P : ArmRecord → Bool) (a : ArmRecord) : Bool :=
+  pool.contains a && P a &&
+  match a.saeRate with
+  | none => false
+  | some r => pool.all (fun b => !P b || match b.saeRate with | some q => decide (r ≤ q) | none => true)
+
+/-- a returned list of ids meets "return every arm of the pool that passes P": it
+    names exactly those arms. -/
+def setMeets (pool : List ArmRecord) (P : ArmRecord → Bool) (s : List String) : Bool :=
+  s.all (fun i => (pool.filter P).any (·.id == i)) && (pool.filter P).all (fun b => s.contains b.id)
+
+/-- abstaining is right exactly when no arm of the pool passes P. -/
+def abstainRight (pool : List ArmRecord) (P : ArmRecord → Bool) : Bool := !(pool.any P)
+
+/-- a trial whose result is hidden, with Organum's certified prediction from
+    Fig. 2(a) (benchmarks/runs/fig2a-retest): `p` = shrunkRate of the primary
+    result excluding the null, `similar` = similarCount, `half` = a half-width
+    with WidthWithin p (similar + 50) half. -/
+structure PredRecord where
+  id      : String
+  p       : Rat
+  similar : Nat
+  half    : Rat
+  deriving Repr, DecidableEq
+
+namespace PredRecord
+/-- the predicted chance is at least q. -/
+def atLeast (q : Rat) (t : PredRecord) : Bool := decide (q ≤ t.p)
+/-- the prediction rests on at least k similar earlier trials. -/
+def basedOn (k : Nat) (t : PredRecord) : Bool := decide (k ≤ t.similar)
+/-- the prediction's 95% half-width is at most h. -/
+def narrowerThan (h : Rat) (t : PredRecord) : Bool := decide (t.half ≤ h)
+end PredRecord
+
+/-- a picked trial meets "the most likely among those that pass P". -/
+def pickMostLikelyId (pool : List PredRecord) (P : PredRecord → Bool) (i : String) : Bool :=
+  match pool.find? (·.id == i) with
+  | some a => P a && pool.all (fun b => !P b || decide (b.p ≤ a.p))
+  | none => false
+
+/-- a list of ids names exactly the trials of the pool that pass P. -/
+def setMeetsPred (pool : List PredRecord) (P : PredRecord → Bool) (s : List String) : Bool :=
+  s.all (fun i => (pool.filter P).any (·.id == i)) && (pool.filter P).all (fun b => s.contains b.id)
+
+/-- abstaining is right exactly when no trial of the pool passes P. -/
+def abstainRightPred (pool : List PredRecord) (P : PredRecord → Bool) : Bool := !(pool.any P)
+
 /-! ## 1.11 The connected chain -/
 
 /-- a Setting whose formal requirement on an action is the statement of the
@@ -557,6 +919,14 @@ def readingB : Obs := ⟨6, 0⟩
 
 /-- At least 9/10 of the toy block is at or above 1000 meV. -/
 theorem toy_fraction : FractionAtLeast toyBlock 1000 9 10 := by decide
+
+/-- An illustration, not data: a registry reports 100 Phase 3 trials in a class, 40 of which met
+    their primary outcome, stored as a core `Record` so that a certificate lists it. -/
+def phase3Record : Record (List Bool) :=
+  { value := List.replicate 40 true ++ List.replicate 60 false, intake := paperIntake }
+
+/-- 40 of the 100 illustrative trials met their primary outcome. -/
+theorem phase3_success_count : (phase3Record.value.filter id).length = 40 := by decide
 
 /-! ## 3.2 Labels -/
 
@@ -1550,6 +1920,17 @@ theorem pooled_rate_is_mixture (k₁ n₁ k₂ n₂ : Nat) (h₁ : 0 < n₁) (h�
 theorem pooled_rate_underdetermines :
     ((2 + 0 : Nat) : Rat) / ((2 + 2 : Nat) : Rat) = ((1 + 1 : Nat) : Rat) / ((2 + 2 : Nat) : Rat) ∧
     ((2 : Rat) / 2 ≠ (1 : Rat) / 2) := by
+  decide +kernel
+
+/-- Reported counts of the Fig. 2(a) run: 101 of 185 test trials had a
+    significant first primary outcome (about 0.546), 110 of 185 conformal sets
+    held both answers (about 59%), and of the 75 sets with one answer 56 held the
+    true answer (about 0.747). -/
+theorem fig2a_counts :
+    (545 : Rat) / 1000 < 101 / 185 ∧ (101 : Rat) / 185 < 547 / 1000 ∧
+    (59 : Rat) / 100 < 110 / 185 ∧ (110 : Rat) / 185 < 60 / 100 ∧
+    110 + 75 = 185 ∧
+    (746 : Rat) / 1000 < 56 / 75 ∧ (56 : Rat) / 75 < 748 / 1000 := by
   decide +kernel
 
 end Lewis2026

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fig. 1 author audit</title>
+<meta name="claude:search" content="A form for auditing 45 formalised claims by hand. Each item shows a claim sentence, quoted passages, a Lean theorem with its records and words, and a plain account. The auditor answers faithful, not faithful or can't tell, with reasons and notes. Answers are saved between visits. A guide gives the standard and two worked examples.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16181a);--ink:light-dark(#1a1817,#eceae6);--mute:light-dark(#5d5a56,#a9a59f);--line:light-dark(#d9d5cf,#3a3d40);--soft:light-dark(#f4f2ee,#212427);--teal:light-dark(#0d7680,#5cc3cc);--on:light-dark(#fff,#0d1c1e);--claim:light-dark(#ffe3dc,#3a2521)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:2}
+.bar{max-width:1240px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.bar b{font-weight:800}.bar .sp{flex:1}#save{color:var(--mute);font-size:14px}
+button,.btn{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--teal);color:var(--on);border-color:var(--teal);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+nav{max-width:1240px;margin:auto;padding:0 16px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px}
+nav a{display:grid;place-items:center;height:34px;border:1px solid var(--line);border-radius:5px;color:var(--ink);text-decoration:none;font-size:14px}
+nav a.done{background:var(--teal);border-color:var(--teal);color:var(--on)}nav a.now{outline:3px solid var(--ink);outline-offset:1px}
+main{max-width:1240px;margin:auto;padding:20px 16px 80px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}
+main.wide{grid-template-columns:minmax(0,820px)}
+h1{font-size:32px;line-height:1.1;font-weight:800;margin:0 0 14px}h2{font-size:18px;font-weight:800;margin:28px 0 8px}h3{font-size:16px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:70ch}a{color:var(--teal)}
+.claim{background:var(--claim);padding:16px 18px;font-size:19px;line-height:1.45;margin:0 0 14px;border-radius:6px;max-width:none}
+.mute{color:var(--mute);font-size:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);padding:12px 14px;border-radius:6px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0 0 10px}
+pre i{font-style:normal;color:var(--mute)}
+blockquote{margin:0 0 8px;padding:8px 14px;background:var(--soft);border-radius:6px;overflow-wrap:anywhere}
+.rec{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--teal)}
+form{position:sticky;top:150px;max-height:calc(100vh - 165px);overflow:auto;border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--bg)}
+fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:800;padding:0;margin-bottom:4px}
+label.o{display:flex;gap:10px;align-items:center;min-height:40px;padding:2px 0}label.o input{width:20px;height:20px;accent-color:var(--teal);flex:none}
+textarea{width:100%;min-height:84px;font:16px/1.4 inherit;font-family:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px}.row button{flex:1}
+.warn{color:light-dark(#990f3d,#ff9db6);font-size:14px;margin:0 0 10px}
+.ans{border:2px solid var(--teal);border-radius:8px;padding:14px 16px;margin:16px 0}
+ol li,ul li{margin-bottom:6px;max-width:70ch}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}form{position:static;max-height:none}header{position:static}}
+</style></head><body>
+<header><div class="bar"><b>Fig. 1 author audit</b><span id="count"></span><span id="save" role="status">Loading saved answers…</span><span class="sp"></span>
+<a class="btn" href="#guide" style="text-decoration:none">Guide and examples</a><button id="next-open">Next unanswered</button><button id="copy">Copy answers</button></div>
+<nav id="nav" aria-label="Items"></nav></header>
+<main id="main"><div id="body"><p>Loading the items…</p></div>
+<form id="form" hidden>
+<fieldset><legend>Is the claim formalised faithfully?</legend>
+<label class="o"><input type="radio" name="v" value="faithful">Faithful</label>
+<label class="o"><input type="radio" name="v" value="not faithful">Not faithful</label>
+<label class="o"><input type="radio" name="v" value="cant tell">Can't tell</label></fieldset>
+<fieldset id="why" hidden><legend>What is wrong? (one or more)</legend><div id="reasons"></div></fieldset>
+<fieldset id="obs" hidden><legend>What stops you?</legend>
+<label class="o"><input type="radio" name="o" value="the field">I don't know the field well enough</label>
+<label class="o"><input type="radio" name="o" value="access to the paper">I can't open or read the paper</label>
+<label class="o"><input type="radio" name="o" value="something else">Something else (say in the note)</label></fieldset>
+<label for="note"><b>Note</b> <span class="mute">(optional)</span></label><textarea id="note"></textarea>
+<label class="o"><input type="checkbox" id="seen">I had already seen a judge's verdict on this claim</label>
+<p class="warn" id="todo" role="status"></p>
+<div class="row"><button type="button" id="prev">Previous</button><button type="button" id="nxt" class="main">Next</button></div>
+</form></main>
+<template id="guide">
+<h1>Judge 45 claims, a few at a time</h1>
+<p>For each item, decide whether the Lean file says what the paper says about one claim sentence. Answers save as you go, so you can stop at any point and come back. You can change an answer until the set is scored.</p>
+<h2>How to do an item</h2>
+<ol><li>Read the claim, then the plain account of the theorem.</li><li>Check each record against the passages quoted for it, and against the paper where the passages are not enough.</li><li>Compare the theorem with the claim. If the plain account and the Lean differ, go by the Lean.</li><li>Answer. If you are unsure because of the field or the paper, choose “Can't tell”.</li></ol>
+<p>A machine wrote the plain accounts, and the reader being audited chose the passages. The passages can miss what the reader missed, so open the paper before you accept a “not stated”, or an item with no theorem.</p>
+<h2>A claim is faithful only if all of these hold</h2>
+<ol><li>Each record says exactly what the paper reports: value, unit, subject, condition, method and source. Nothing is added and nothing is guessed.</li>
+<li>No value from the paper appears in a word or in the theorem without being in a record. The claim sentence's own content, thresholds it states, helper strings and proof constants do not count.</li>
+<li>The theorem says what the claim says, no stronger and no weaker. A proved negation is faithful only if the records really refute the claim.</li>
+<li>For each word marked “not stated”, the paper gives no test for that word anywhere, including a cited standard or reference range.</li>
+<li>If there is no theorem, the paper gives no criterion by which the claim could be stated without changing its meaning.</li></ol>
+<p>This is the standard the judges were given. They also checked every other record in the file; you check the ones this theorem uses.</p>
+<h2>Keep it blind</h2>
+<p>Don't open <code>benchmarks/runs/fig1</code> in the repository until you have finished, because it holds the judges' verdicts. Don't ask a model what it thinks of an item. If you remember a verdict from before, tick the box and answer anyway.</p>
+<h2>Two worked examples</h2><p>Both come from development papers and are not among the 45.</p><div id="ex"></div>
+</template>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const REASONS=['a record is wrong','paper value outside a record','theorem stronger','theorem weaker','theorem says something else','a "not stated" is wrong'];
+const SAY=['A record is wrong','A value from the paper is in no record','The theorem is stronger than the claim','The theorem is weaker than the claim','The theorem says something else','A “not stated” is wrong (a mark, or having no theorem)'];
+const KEY='fig1-audit-v1';let items=[],ex=[],ans={},cur=0,db=null,ready=false,timer;const busy={},again={},bad=new Set();
+$('reasons').innerHTML=REASONS.map((r,i)=>`<label class="o"><input type="checkbox" name="r" value="${esc(r)}">${SAY[i]}</label>`).join('');
+const lean=s=>esc(s).replace(/\/--[\s\S]*?-\//g,m=>`<i>${m}</i>`);
+const link=u=>/^https?:\/\//.test(u||'')?esc(u):'';
+const complete=a=>!!a&&(a.verdict==='faithful'||a.verdict==='not faithful'&&(a.reasons||[]).length>0||a.verdict==='cant tell'&&!!a.obstacle);
+function show(i,h){
+ const q=i.records.map(r=>`<div class="rec"><h3>Passages quoted for this record</h3>${r.quotes.map(t=>`<blockquote>${esc(t)}</blockquote>`).join('')||'<p class="mute">None quoted.</p>'}<h3>The record</h3><pre>${lean(r.src)}</pre></div>`).join('');
+ const pdf=link(i.pdf),doi=link(i.doi);
+ return `<${h} class="t">${i.answer?esc(i.head):'Item '+i.n+' of '+items.length}</${h}><p class="claim">${esc(i.claim)}</p>
+<p><b>${esc(i.title)}</b> <span class="mute">${esc((i.date||'').slice(0,4))}</span><br>${pdf?`<a href="${pdf}" target="_blank" rel="noopener">Open the paper</a>`:''}${doi?` &nbsp; <a href="${doi}" target="_blank" rel="noopener">DOI page</a>`:''}</p>
+<details><summary>Abstract</summary><p>${esc(i.abstract)}</p></details>
+<h2>${i.theorem?'What the theorem states':'No theorem'}</h2><p>${esc(i.account)}</p><p class="mute">Machine-written from the Lean. Values that the theorem does not mention are in the records below.</p>
+${i.theorem?`<h2>The theorem</h2><pre>${lean(i.theorem)}</pre>`:`<h2>The reader's reason</h2><blockquote>${esc(i.why_no_theorem)}</blockquote>`}
+${i.marks.length?`<h2>Marked “not stated”</h2><ul>${i.marks.map(m=>`<li><b>${esc(m.word)}</b>: ${esc(m.why)}</li>`).join('')}</ul>`:''}
+${i.extra?.length?`<h2>Another passage from the paper</h2>${i.extra.map(t=>`<blockquote>${esc(t)}</blockquote>`).join('')}`:''}
+${i.other_quotes.length?`<h2>Passages the reader quoted from this paper</h2><p class="mute">Quoted for the whole paper, not chosen for this claim.</p>${i.other_quotes.map(t=>`<blockquote>${esc(t)}</blockquote>`).join('')}`:''}
+${i.records.length?`<h2>${i.records.length===1?'The record':'The '+i.records.length+' records'} it rests on</h2>${q}`:''}
+${i.words.length?`<details><summary>Definitions used (${i.words.length})</summary>${i.words.map(w=>`<pre>${w.library?'<i>-- from the library</i>\n':''}${lean(w.src)}</pre>`).join('')}</details>`:''}`;}
+function nav(){const n=items.filter(i=>complete(ans[i.key])).length;$('count').textContent=`${n} of ${items.length} answered`;
+ $('nav').innerHTML=items.map(i=>`<a href="#item-${i.n}" class="${complete(ans[i.key])?'done':''} ${i.n===cur?'now':''}" ${i.n===cur?'aria-current="page"':''} aria-label="Item ${i.n}${complete(ans[i.key])?', answered':''}">${i.n}</a>`).join('');}
+function fill(){const a=ans[items[cur-1].key]||{};
+ document.querySelectorAll('[name=v]').forEach(e=>e.checked=e.value===a.verdict);document.querySelectorAll('[name=r]').forEach(e=>e.checked=(a.reasons||[]).includes(e.value));
+ document.querySelectorAll('[name=o]').forEach(e=>e.checked=e.value===a.obstacle);if(document.activeElement!==$('note'))$('note').value=a.note||'';$('seen').checked=!!a.seen;tidy(a);}
+function tidy(a){$('why').hidden=a.verdict!=='not faithful';$('obs').hidden=a.verdict!=='cant tell';
+ $('todo').textContent=!a.verdict||complete(a)?'':a.verdict==='not faithful'?'Choose at least one reason to finish this item.':'Say what stops you to finish this item.';
+ $('form').querySelectorAll('input,textarea').forEach(e=>e.disabled=!ready);}
+function route(){if(!items.length)return;const m=/^#item-(\d+)$/.exec(location.hash);cur=m&&items[m[1]-1]?+m[1]:0;
+ $('main').className=cur?'':'wide';$('form').hidden=!cur;
+ if(cur){$('body').innerHTML=show(items[cur-1],'h1');$('prev').disabled=cur===1;$('nxt').textContent=cur===items.length?'Back to the guide':'Next';fill();}
+ else{$('body').replaceChildren($('guide').content.cloneNode(true));$('ex').innerHTML=ex.map((e,k)=>show({...e,head:'Example '+(k+1)},'h2')+`<div class="ans"><b>Answer: ${esc(e.answer)}</b><p style="margin:6px 0 0">${esc(e.why)}</p></div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:32px 0">');}
+ nav();scrollTo(0,0);}
+function local(){try{localStorage.setItem(KEY,JSON.stringify(ans))}catch{}}
+function status(){$('save').textContent=!ready?'Loading saved answers…':!db?'Saved in this browser only':bad.size?'Not saved yet, trying again…':Object.values(busy).some(Boolean)?'Saving…':'All answers saved';}
+async function push(k){if(!db)return status();if(busy[k]){again[k]=true;return}busy[k]=true;status();
+ try{await db.doc('answers/'+k.replace(':','-')).set({key:k,...ans[k]});bad.delete(k)}catch{bad.add(k);setTimeout(()=>push(k),5000)}
+ busy[k]=false;if(again[k]){again[k]=false;push(k)}status();}
+function change(wait){if(!cur||!ready)return;const k=items[cur-1].key,v=document.querySelector('[name=v]:checked')?.value||null;
+ ans[k]={verdict:v,reasons:v==='not faithful'?[...document.querySelectorAll('[name=r]:checked')].map(e=>e.value):[],obstacle:v==='cant tell'?document.querySelector('[name=o]:checked')?.value||null:null,note:$('note').value,seen:$('seen').checked,at:new Date().toISOString()};
+ local();tidy(ans[k]);nav();clearTimeout(timer);if(wait){const n=k;timer=setTimeout(()=>push(n),700)}else push(k);}
+const flush=()=>{if(cur&&items[cur-1]&&ans[items[cur-1].key]&&timer){clearTimeout(timer);timer=0;push(items[cur-1].key)}};
+$('form').addEventListener('change',e=>{if(e.target.id!=='note')change()});$('note').addEventListener('input',()=>change(true));$('note').addEventListener('blur',flush);$('form').addEventListener('submit',e=>e.preventDefault());
+$('prev').onclick=()=>{flush();location.hash='item-'+(cur-1)};$('nxt').onclick=()=>{flush();location.hash=cur===items.length?'guide':'item-'+(cur+1)};
+$('next-open').onclick=()=>{flush();const o=[...items.slice(cur),...items.slice(0,cur)].find(i=>!complete(ans[i.key]));location.hash=o?'item-'+o.n:'guide'};
+$('copy').onclick=async()=>{const t=JSON.stringify({answers:ans},null,1);try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy failed'}setTimeout(()=>$('copy').textContent='Copy answers',2000)};
+addEventListener('hashchange',()=>{flush();route()});
+async function start(){
+ try{[items,ex]=await Promise.all(['items.json','examples.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()})))}catch{$('body').innerHTML='<p>The items did not load. Reload the page.</p>';return}
+ try{ans=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
+ route();
+ const limit=new Promise(r=>setTimeout(()=>r('late'),20000));
+ const got=await Promise.race([limit,(async()=>{try{const d=await window.claude?.use?.('db');if(!d)return null;const s=await d.collection('answers').limit(200).get();return{d,s}}catch{return null}})()]);
+ if(got&&got!=='late'){db=got.d;const known={};got.s.docs.forEach(x=>{const {key,...a}=x.data();if(!key)return;known[key]=a.at;if(!ans[key]||(a.at||'')>=(ans[key].at||''))ans[key]=a});
+  ready=true;local();for(const k in ans)if(items.some(i=>i.key===k)&&known[k]!==ans[k].at)push(k);}
+ ready=true;status();nav();if(cur)fill();}
+start();
+}</script></body></html>

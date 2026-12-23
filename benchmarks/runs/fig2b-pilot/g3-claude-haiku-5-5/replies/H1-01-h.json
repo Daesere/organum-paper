@@ -1,0 +1,20 @@
+{
+ "task": "H1-01-h",
+ "attempts": [
+  {
+   "reply": "{\"requirement\": \"ArmRecord.saeNoWorseThan 0 a && ArmRecord.saeKnown a && ArmRecord.compSaeKnown a\", \"goal\": \"best\", \"score\": \"ArmRecord.bigger\", \"action\": {\"pick\": \"NCT01657370|MK-1602 50 mg\"}}",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1047,
+    "cache_creation_input_tokens": 3637,
+    "cache_read_input_tokens": 2260,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "lean": "import Lewis2026\nopen Organum\n\ndef pool : List ArmRecord := [\u27e8\"NCT01657370|MK-1602 25 mg\", \"migraine_painfree\", (179/10), none, none, none, none, (some (0/1)), (some (0/1)), (some (7142857142857143/20000000000000000)), (some [(\"diarrhoea\", (71429/1000000)), (\"dizziness\", (71429/1000000)), (\"fatigue\", (71429/1000000)), (\"headache\", (0/1)), (\"nausea\", (71429/1000000))]), (some (1/20)), false, (some (18/1)), (some (65/1)), (some (2381/200000)), (some (7/2)), \"mk-1602+rescue medication\", \"rescue medication\"\u27e9, \u27e8\"NCT02828020|Ubrogepant 50 mg\", \"migraine_painfree\", (37/5), (some true), (some true), (some (5/4)), (some (133/50)), (some (1609442060085837/250000000000000000)), (some (0/1)), (some (0/1)), (some []), (some (1/20)), false, (some (18/1)), (some (75/1)), (some (2381/200000)), (some (58/5)), \"ubrogepant\", \"\"\u27e9, \u27e8\"NCT05989048|Zavegepant\", \"migraine_painfree\", (91/10), (some true), (some true), (some (5/1)), (some (133/10)), (some (4424778761061947/1000000000000000000)), (some (0/1)), (some (0/1)), (some []), (some (1/100)), false, (some (18/1)), none, (some (2381/200000)), (some (18/5)), \"zavegepant\", \"\"\u27e9, \u27e8\"NCT01613248|MK-1602 25 mg\", \"migraine_painfree\", (25/2), none, none, none, none, (some (0/1)), (some (0/1)), (some (7211538461538461/50000000000000000)), (some [(\"dizziness\", (14423/500000)), (\"nausea\", (14423/250000))]), (some (1/20)), false, (some (18/1)), (some (65/1)), (some (2381/200000)), (some (44/5)), \"mk-1602+rescue medication\", \"rescue medication\"\u27e9, \u27e8\"NCT01248468|Aspirin, acetaminophen and caffeine\", \"migraine_painfree\", (83/10), none, none, none, none, (some (0/1)), (some (0/1)), (some (3007518796992481/100000000000000000)), (some [(\"nausea\", (1203/40000))]), (some (1/20)), false, (some (18/1)), none, (some (2381/200000)), none, \"aspirin, acetaminophen and caffeine\", \"\"\u27e9, \u27e8\"NCT01657370|MK-1602 50 mg\", \"migraine_painfree\", (143/5), none, none, none, none, (some (0/1)), (some (0/1)), (some (1/4)), (some [(\"diarrhoea\", (17857/500000)), (\"dizziness\", (0/1)), (\"fatigue\", (0/1)), (\"headache\", (0/1)), (\"nausea\", (107143/1000000))]), (some (1/20)), false, (some (18/1)), (some (65/1)), (some (2381/200000)), (some (25/1)), \"mk-1602+rescue medication\", \"rescue medication\"\u27e9]\n\ntheorem gate : pickBestId pool (fun (a : ArmRecord) => (ArmRecord.saeNoWorseThan 0 a && ArmRecord.saeKnown a && ArmRecord.compSaeKnown a)) ArmRecord.bigger \"NCT01657370|MK-1602 50 mg\" = true := by decide +kernel\n\n#print axioms gate\n",
+   "lean_ok": true,
+   "lean_message": "'gate' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  }
+ ]
+}
