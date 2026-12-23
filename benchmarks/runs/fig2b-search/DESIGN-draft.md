@@ -1,8 +1,106 @@
 # Fig. 2(b) search pilot: a short request whose answer needs search (DRAFT, nothing built, locked or run)
 
-Asked by Thomas on 2026-12-23: chaining that is *needed* to answer, not spelled out. This replaces the
-graph pilot (`runs/fig2b-graph`, paused), whose tasks wrote the steps out.
+Asked by Thomas on 2026-12-23: chaining that is *needed* to answer, not spelled out. On the same day he
+ruled out DDInter, because the evidence must live inside Organum. **This draft now uses option B: only the
+ClinicalTrials.gov records we already have.** Option A (FDA labels) was checked and is compared below. The
+earlier DDInter version is kept at the end, for the record only.
 
+## The task (option B)
+A patient has N conditions. For each condition, the model must choose one of the listed trial arms so
+that:
+- every chosen arm's trial showed the drug works;
+- no two chosen arms both list the **same non-serious side effect** in x% or more of patients (the
+  "stacking" rule; x is 5%, 7.5% or 10%);
+- the **sum of their serious side-effect shares** stays at or under a cap (5% to 20%);
+- among the combinations that qualify, the **sum of shares with any non-serious side effect** is
+  lowest.
+
+If no combination qualifies, it must say so. Every fact used is a field of the trial records already in
+Organum (`events`, `saeRate`, `otherAeRate`, `favours`). The two rules make the search necessary: one
+clashes pairwise and the other caps the whole combination. Neither is spelled out as steps.
+
+## Examples (plain English)
+1. **Broad.** *A patient has type 2 diabetes, high blood pressure, depression and rheumatoid
+   arthritis.* "For each condition, choose one of the listed arms whose trial showed the drug works.
+   Don't choose two that both list the same side effect in 5% or more of patients. The serious
+   side-effect shares of your choices must add up to at most 15%. Of the combinations that qualify,
+   give the one whose shares of patients with any non-serious side effect add up to the least, or say
+   that none qualifies." The model sees 36 arm records, 9 per condition.
+2. **Narrow.** *A patient has migraine and depression.* The request is the same, but at 10% for the
+   shared side effect and at most 10% in total for serious ones. The model sees 36 records, 18 per
+   condition.
+
+## Feasibility of option B (checked here on 300 random draws, no model)
+- **Dead ends**: partial choices that break a rule, in a plain depth-first search in a fixed order.
+  With 36 records shown, they range from 10 to 438 between the 10th and 90th percentiles, and they
+  rise with the number of conditions (median 16, 72, 291 and 207 for 2, 3, 4 and 5 conditions). That
+  is more than the two orders of magnitude we wanted.
+- About 7% of draws have no qualifying combination. The generator will set 1 in 4 on purpose.
+- **Z3 conflicts** (the ZebraLogic measure) stay tiny at this size, at most about 24. The solver's
+  preprocessing resolves most of the search, so Z3 conflicts are reported but are not the main
+  measure. **Dead ends are the branching number.**
+- **Decoys**: whole combinations that score better than the answer but break exactly one rule. Most
+  draws have none, and a few have hundreds, so the generator can vary them.
+- **Realism**: "not two drugs that both commonly cause nausea, keep the total serious risk low, and
+  the fewest everyday side effects" is a question a patient or doctor might ask. The one
+  simplification is adding up shares from different trials. That is the stated requirement, and it
+  is never presented as clinical advice.
+
+## Option A (FDA labels) compared
+- **Licence**: openFDA is CC0. The labels can be fetched here now. I fetched 36 labels for the
+  approved drugs of these five conditions.
+- **Coverage**: under the literal rule ("the interactions, contraindications, boxed warning or
+  warnings section of A's label names B or B's listed class"), only **14 of 513 cross-condition pairs
+  (2.7%)** clash. Labels mostly name classes in their own words, such as "NSAIDs", "serotonergic
+  drugs" or "strong CYP3A4 inhibitors", and those don't match openFDA's class fields word for word.
+  Reaching a useful density needs a mapping from label wording to drug classes. That is a
+  formalisation step of its own, with its own measured faithfulness.
+- **Records**: a search by name can return combination products (metformin returned a
+  metformin–sitagliptin label), so each drug would need its label chosen by fixed rules.
+- **Verdict**: A is possible but needs a reader we haven't built. B needs nothing new, so B comes
+  first. A could follow once a label reader exists inside Organum.
+
+## Measures, named in advance
+These are the dead ends (primary), search space, Z3 conflicts, decoys, the number of conditions, and
+the clashing pairs among qualifying arms. With 36 records shown every time, they vary through the
+number of conditions, the share threshold and the cap.
+
+## Lean (we write the requirement in advance)
+These words are defined in the task file, so `Lewis2026.lean`, frozen by the 2(a) lock, is unchanged:
+- `combos`: every choice of one arm per condition;
+- `stacks x a b`: some event is listed at x or more in both arms;
+- `okC`: no stacking pair, and the serious shares add up to at most the cap;
+- `best`: the answer qualifies, and no qualifying combination has a lower total;
+- `none`: no combination qualifies.
+
+The kernel goes through every combination, using only the standard axioms. On test data it took 9 s for
+7,776 combinations and 39 s for 32,768. Proving "none" costs the same. Tasks here go up to about 2,000
+combinations.
+
+## Arms (Haiku, 60 tasks, one answer per task)
+1. **Alone**: one answer.
+2. **Self-check**: asked twice more to recheck, with no feedback (3 attempts).
+3. **Gated**: each answer is proved against the whole requirement. A failure gets only "not proved
+   right", with up to 3 tries and then abstain.
+
+The gate is expected to help most where dead ends and decoys are many.
+
+## Go / no-go (fixed before the pilot runs; judged only on how often the model alone fails)
+**GO** to a locked test if all three hold:
+- (a) Haiku alone is wrong on 10 to 48 of the 60 tasks.
+- (b) Every reference answer, best or none, is kernel-proved.
+- (c) The source supports the branching: across the 60 tasks, dead ends span at least 100-fold, and
+  15 tasks have no qualifying combination.
+
+Otherwise **NO-GO**: report it in one sentence. Whether more dead ends mean more slips is judged
+only in a locked test.
+
+## Cost
+About 60 tasks × (1 + 3 + up to 3) calls at the locked run's Haiku rates comes to **about $3** at list
+price, and under an hour.
+
+---
+## Earlier version (DDInter; ruled out by Thomas, kept for the record)
 ## The task
 A patient has N conditions. For each condition, the model must choose one of the listed trial arms so
 that:
