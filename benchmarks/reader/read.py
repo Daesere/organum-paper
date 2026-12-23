@@ -361,6 +361,12 @@ class Paper:
         cfg = self.cfg
         hf = self.dir / "judge-headline.json"
         if not hf.exists():
+            cap = cfg.get("headline_max_usd")
+            if cap is not None:
+                spent = sum(json.loads(f.read_text()).get("usd", 0) for f in (cfg["data"] / "papers").glob("*/judge-headline.json"))
+                if spent >= cap:
+                    cfg["headline_llm"].stop.set()
+                    raise llm.UsageLimit(f"headline judge spend ${spent:.2f} reached --headline-max-usd {cap}")
             try:
                 j = judge.judge_frozen(cfg["headline_llm"], cfg["headline_model"], text, frozen, cmap, final)
             except urllib.error.HTTPError as e:
@@ -725,6 +731,9 @@ def parser():
                          "judge passes every scored claim (gate, Fig. 1), or the gate and the headline judge both do "
                          "(both, Fig. 1b; the headline judge then runs inside the read, via OpenRouter)")
     ap.add_argument("--headline-model", default=judge.HEADLINE_MODEL, help="with --join both")
+    ap.add_argument("--headline-max-usd", type=float,
+                    help="with --join both: start no headline call once the run's headline judge files add up to this; "
+                         "the run stops (exit 2) and resumes when started again with a higher cap")
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
     ap.add_argument("--full", action="store_true",
                     help="a full read: every claim of papers' \"claims_all\" in one file (full.md added to rules.md); "
@@ -788,7 +797,7 @@ def main():
             sys.exit("--join both needs --grow and --full")
         h = llm.LLM("openrouter", effort="high", max_tokens=judge.MAX_TOKENS, mismatch_log=data / "served-mismatch.jsonl")
         h.stop = client.stop            # a stop on either route stops the whole run
-        cfg.update(headline_llm=h, headline_model=a.headline_model,
+        cfg.update(headline_llm=h, headline_model=a.headline_model, headline_max_usd=a.headline_max_usd,
                    headline_meta={"model": a.headline_model, "route": "openrouter",
                                   "settings": llm.settings("openrouter", "high", judge.MAX_TOKENS),
                                   "prompt": setup["judge_prompt"], "client": h.version})

@@ -174,33 +174,44 @@ python3 read.py --run fig1b --papers ../test-1b.json --route sub --grow --full -
 ```
 
 **Dev check (10 papers, not scored, no lock).** The window Oct 1 to 31, 2026 keeps dev papers out of the
-proposed test window (Nov 1 to Dec 18, 2026). From this folder, with the pinned CLI:
+proposed test window (Nov 1 to Dec 18, 2026). Nine commands, each run from this folder with the pinned CLI and no
+API key (each line sets what it needs, so each can run in a fresh shell):
 
 ```
-export READER_CLAUDE=~/organum-data/claude-2.1.353/claude; unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 # 1. the CLI takes the flag setting and serves the model asked for (prints OK and ['claude-opus-5-5'])
-env -i HOME="$HOME" USER="$USER" PATH=/usr/local/bin:/usr/bin:/bin DISABLE_AUTOUPDATER=1 "$READER_CLAUDE" -p \
+env -i HOME="$HOME" USER="$USER" PATH=/usr/local/bin:/usr/bin:/bin DISABLE_AUTOUPDATER=1 ~/organum-data/claude-2.1.353/claude -p \
   --model claude-opus-5-5 --tools "" --setting-sources "" --strict-mcp-config \
   --settings '{"switchModelsOnFlag": false}' --output-format json --no-session-persistence "Reply OK" \
   | python3 -c "import json,sys; j=json.load(sys.stdin); print(j.get('result'), sorted(j.get('modelUsage') or {}))"
-# 2. draw, freeze, read, judge, report
+# 2. draw
 python3 draw_arxiv.py --seed 524871 --n 20 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex \
   --window 2026-10-01 2026-10-31 --out ../dev1b.json
-python3 freeze.py --papers ../dev1b.json --out ../dev1b-claims.json --route sub --n-claims 2 --n-papers 10 \
-  --claim-rule numbers-or-comparisons
-python3 read.py --run dev1b --papers ../dev1b-claims.json --route sub --grow --full
-OPENROUTER_API_KEY=... python3 judge.py --run dev1b --route openrouter --model openai/gpt-6.3-astra --max-usd 10
-# 3. the Fig. 1b join rule (both judges inside the read), on 3 of the same papers in a new run: about $3 more
-OPENROUTER_API_KEY=... python3 read.py --run dev1b-join --papers ../dev1b-claims.json --route sub --grow --full \
-  --join both --only $(python3 -c "import json; print(*[p['id'] for p in json.load(open('../dev1b-claims.json'))['papers'][:3]])")
-python3 report.py --run dev1b-join
-python3 ../audit-fig1b/build.py --run ~/organum-data/reader/dev1b-join --no-lock-check --out /tmp/dev1b-set
+# 3. freeze
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 freeze.py \
+  --papers ../dev1b.json --out ../dev1b-claims.json --route sub --n-claims 2 --n-papers 10 --claim-rule numbers-or-comparisons
+# 4. read, gate judge only (Fig. 1's join rule)
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 read.py \
+  --run dev1b --papers ../dev1b-claims.json --route sub --grow --full
+# 5. headline judge after the read, capped at $10 (needs OPENROUTER_API_KEY in the environment)
+python3 judge.py --run dev1b --route openrouter --model openai/gpt-6.3-astra --max-usd 10
+# 6. report
 python3 report.py --run dev1b
+# 7. Fig. 1b's join rule (both judges inside the read) on 3 of the same papers, in a new run: about $3
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 read.py \
+  --run dev1b-join --papers ../dev1b-claims.json --route sub --grow --full --join both --headline-max-usd 5 \
+  --only $(python3 -c "import json; print(*[p['id'] for p in json.load(open('../dev1b-claims.json'))['papers'][:3]])")
+# 8. report
+python3 report.py --run dev1b-join
+# 9. the lock's dry run: writes a lock to /tmp only, makes no model call, and must print the setup without error
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 lock.py \
+  --figure 1b --draw-seed 7714093 --library-dir ~/organum-data/reader/dev1b-join/library --headline-run dev1b-join \
+  --n 100 --drawn 180 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex --window 2026-11-01 2026-12-18 \
+  --claim-rule numbers-or-comparisons --out /tmp/frozen-1b-dry.json
 ```
 
-The report's "served by any other model too" line must read 0 and no run may stop on a mismatch. A flagged
-request is rare (3 of 85 reader calls in Fig. 1), so 10 papers may not show one: step 1 shows the CLI takes
-the setting, and the stop remains the guarantee.
+The reports' "served by any other model too" lines must read 0 and no run may stop on a mismatch. A flagged
+request is rare (3 of 85 reader calls in Fig. 1), so 10 papers may not show one: step 1 shows the CLI takes the
+setting, and the stop remains the guarantee. Commands 7 to 9 need this commit or later.
 
 **Served model.** Every call is checked against the model it asked for (the CLI's `modelUsage`, the API's
 and OpenRouter's `model`). A call served wholly or partly by another model stops the run at once, is

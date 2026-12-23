@@ -109,7 +109,10 @@ def main():
               **({"plants": {"run": a.plant_run, "seed": a.plant_seed, "n": 40, "controls": 20, "wrong_source": 10, "real": True}}
                  if a.figure == "1" else
                  {"plants_reused": "Fig. 1's committed plant verdicts (frozen.json plants, benchmarks/runs/dev6)"}),
-              "library_start_files": start}
+              "library_start_files": start,
+              "library_note": "--library-dir only pins the library's version (its commit, toolchain and Lean); its tag must "
+                              "hold Core alone. The real run clones Organum at that tag into its own folder and starts "
+                              "from Core alone (read.py checks library_start_files), so no dev file enters it."}
     Path(a.out).write_text(json.dumps(frozen, indent=1) + "\n")
     print(json.dumps(frozen, indent=1))
 
