@@ -1,5 +1,5 @@
 \section{Introduction}
-Mathematics and code have checkers. Most of science does not: a claim about data is judged by reading, and nothing checks which evidence it rests on. Organum gives such claims a checker: each claim is a theorem about recorded observations with provenance.
+Mathematics and code have checkers. A claim about data is judged by reading, and the evidence it rests on is rarely checked. Organum gives such claims a checker: each claim is a theorem about recorded observations with provenance.
 
 Labs are moving AI into science, and AI-generated findings will soon outpace the people who must check them. % TODO: cite specific lab AI-for-science work only after verifying it
 Organum does not replace that review; it shrinks it. The kernel checks that a claim follows from its records, and the certificate names what is left for people to check: that the records match their sources, that the case fits the frame, and that the reading is faithful.
@@ -18,7 +18,7 @@ Reading & ``the next trial in this frame succeeds with 40\%'' & uses the reading
 Certificate & lists the records used, the axioms, and the status of each link & \lm{D}{Certificate} \\
 Check & later trials score the reading & Fig. 2(a) \\
 \bottomrule\end{tabularx}\end{table}
-The first row is the only place a fact about the world enters, and it is a record, not an axiom. If the registry is wrong the record is polluted \lm{D}{Pollution}; a true record cannot pollute \lm{P}{pollution\_needs\_false}. A false answer needs a polluted record or a failed reading rule \lm{P}{false\_needs\_pollution}.
+In this chain a fact about the world enters at the first row, as a record and not an axiom. If the registry is wrong the record is polluted \lm{D}{Pollution}; a true record cannot pollute \lm{P}{pollution\_needs\_false}. A false answer needs a polluted record or a failed reading rule \lm{P}{false\_needs\_pollution}.
 
 \textbf{Faults it names.} The table breaks one link of a toy decision at a time (toy records, no model, all in Lean). Each break lands in one term of the certificate or the risk bound, and what can still be concluded is proved.
 
@@ -48,5 +48,24 @@ No break & all three terms zero \lm{P}{fault\_none} & no violation \\
 \item A first working version, pre-registered: calibration on clinical trials (the calibration result is negative), a gate on a model's answers (a large gain at no wrong accepted answer), and formalisation on OpenAlex papers (a low rate).
 \item An open library and a contribution path (\S{}5).
 \end{enumerate}
-\textbf{How big the theory is.} About 15 distinct results, five non-trivial: the risk decomposition, pollution logic, coverage within a frame, exact binomial confidence, and the chain bound. The risk bound is an accounting identity, and this paper measures its three terms in separate experiments with different frames, not as one bound for an integrated system. Its worth is not strength but separation: it splits ``is the system safe?'' into terms that can each be estimated.
+\textbf{A real certificate.} The core's own self-test contains one record, a test fixture, and one claim about it. Its file declares the record (the name is the hash of the declaration, and \texttt{source := "none"} says it has no source), a definition, and the theorem:
+\begin{verbatim}
+def Rfab99ce4b11c29c6 : Record (List Nat) :=
+  { value := [1, 1, 0], intake := { source := "none",
+    entered := "2026-12-23", route := "manual",
+    submitter := "tester" } }
+def size (r : Record (List Nat)) : Nat := r.value.length
+theorem toy_has_three :
+  size Rfab99ce4b11c29c6 = 3 := by decide
+\end{verbatim}
+and \texttt{scripts/check.py certificates} prints
+\begin{verbatim}
+{ "Organum.toy_has_three":
+  { "axioms": [],
+    "records": ["Organum.Rfab99ce4b11c29c6"],
+    "retracted": {} } }
+\end{verbatim}
+The claim is the theorem; the record carries its provenance (here none, so nothing is claimed about a source); the certificate lists no axioms beyond the kernel's, one record and no retraction. It does not say that the record matches a source, that \texttt{size} means what its name says, or that the numbers describe the world; those stay unchecked.
+
+\textbf{What the theorems establish.} A false answer needs a polluted record or a failed reading rule; coverage and exact binomial confidence hold within a frame; and the failure rate of the chain splits into the terms of the risk decomposition. The risk bound is an accounting identity, and this paper measures its three terms in separate experiments with different frames, not as one bound for an integrated system. Its worth is not strength but separation: it splits ``is the system safe?'' into terms that can each be estimated.
 
