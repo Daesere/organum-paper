@@ -53,13 +53,22 @@ def unrecognised (c : Case) : Bool := !c.reply.recognised
 
 /-! ## Bins -/
 
-/-- put a prediction before the first one that is not smaller. -/
-def insertBy (x : Rat × Bool) : Scored → Scored
-  | [] => [x]
-  | y :: l => if x.1 ≤ y.1 then x :: y :: l else y :: insertBy x l
+/-- join two sorted lists; on a tie the first list goes first (n steps suffice for n
+    predictions in all). -/
+def join : Nat → Scored → Scored → Scored
+  | 0, _, _ => []
+  | _ + 1, [], m => m
+  | _ + 1, l, [] => l
+  | n + 1, x :: l, y :: m => if x.1 ≤ y.1 then x :: join n l (y :: m) else y :: join n (x :: l) m
+
+/-- sort each half and join them (n halvings). -/
+def sortHalves : Nat → Scored → Scored
+  | 0, l => l
+  | n + 1, l => cond (Nat.ble l.length 1) l
+      (join l.length (sortHalves n (l.take (l.length / 2))) (sortHalves n (l.drop (l.length / 2))))
 
 /-- sorted by prediction; equal predictions keep their order. -/
-def sorted (l : Scored) : Scored := l.foldr insertBy []
+def sorted (l : Scored) : Scored := sortHalves l.length l
 
 /-- five bins of equal size, in the order of the predictions. -/
 def fifths (l : Scored) : List Scored :=

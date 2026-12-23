@@ -9,6 +9,7 @@ Every record's intake names its source file by hash and says how the values aros
 """
 import hashlib, json, re, sys
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -160,12 +161,22 @@ def outs():
     sys.path.insert(0, str(B / "fig2a"))
     from retest import predict
     from arms import load
+    from opus_in_organum import adjusted
     _, locked, partb = fig2_ids()
     R = {r["nct"]: r for r in rows()}
     base = read("runs/fig2a/base.json")
     old, _ = load(str(B / "fig2a/rows.jsonl"), "2026-07-01")
     older, _ = load(str(B / "fig2a/rows.jsonl"), "2025-09-01")
     fr = lambda f: f"({f.numerator}, {f.denominator})"
+
+    S, F = read("runs/fig2a/stated/stated.json"), read("runs/fig2a-opus/split.json")["folds"]
+    past = read("runs/fig2a-past/opus.json")["predictions"]
+
+    def carried(n, same_frame):
+        fit = [(Fraction(str(S[m]["p"])), int(R[m]["excludes_null"])) for m in locked
+               if F[m] != F[n] and (not same_frame or S[m]["recognised"] is S[n]["recognised"])]
+        return adjusted(fit, Fraction(str(S[n]["p"])))
+    pooled, framed = ({n: carried(n, k) for n in locked} for k in (False, True))
 
     def lit(name, doc, xs):
         chunks = [xs[j:j + 60] for j in range(0, len(xs), 60)]
@@ -174,6 +185,10 @@ def outs():
         "Not observations: predictions written out so that the scores need not work them out again.\nEach list is proved equal to its definition where it is used.", "\n\n".join([
         lit("baseLockedOut", "the base rates for the 185 locked test trials.", ["(" + base[n]["exact"].replace("/", ", ") + ")" for n in locked]),
         lit("shrunkLockedOut", "the shrunk rates for the same trials.", [fr(predict(old, R[n], 50)["p"]) for n in locked]),
+        lit("carriedLockedOut", "Opus 5.5 carried inside Organum on the 185, all trials as one frame.", [fr(pooled[n]) for n in locked]),
+        lit("framedLockedOut", "the same, with recognised and unrecognised trials as separate frames.", [fr(framed[n]) for n in locked]),
+        lit("insidePastOut", "Opus 4.6 inside Organum on the Part B trials.",
+            ["(" + past[n]["exact"].replace("/", ", ") + ")" for n in partb]),
         lit("shrunkPastOut", "the shrunk rates for the Part B trials, from trials posted before September 2025.",
             [fr(predict(older, R[n], 50)["p"]) for n in partb])]))}
 
