@@ -18,8 +18,10 @@ proofs were valid for the records as written. Checking the records against their
 | **lose their proof** | **118 (34%)** |
 | not affected | 15 |
 
-- In 65 of the 118, the final answer is no longer right. In the other 53, the final answer still is, but an
-  earlier step it was proved from is not.
+- In 64 of the 118, the final answer is no longer right. In the other 54, the final answer still is, but an
+  earlier step it was proved from is not. (Corrected 23 Dec 2026: this said 65 and 53. In `cx-1600-R-08`, two records
+  tie for tenth place after the correction and `summary.py` counted that as wrong. Neither is shown to work, so the
+  saved answer, that none qualifies, is right whichever is kept. The Lean proof of these counts found it.)
 - For each of the 118, the kernel also proves that the failing step is false on the corrected records.
 - One record at a time, a correction touches 51 decisions on average and 9% of those lose their proof.
   20 of the 58 corrections change nothing. The largest one takes down 16 decisions.
@@ -30,7 +32,7 @@ proofs were valid for the records as written. Checking the records against their
   was made for 39 corrected records, for which the compiled run gives 73 of 342 (21%).
 
 These counts do not depend on how an id was written. They start from the 342 accepted decisions, and all 5,504 record ids in
-those are complete. Some of the 18 tasks that were not accepted failed only because the model gave a bare trial number; they are not in this demonstration.
+those are complete. In 14 of the 18 tasks without an accepted decision, a reply named the right trials but wrote only their numbers; those are not in this demonstration.
 
 These numbers do not change the locked Haiku result, which scores answers against the records shown.
 

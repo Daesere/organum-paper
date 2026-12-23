@@ -12,9 +12,8 @@ when it sees only the model's written case?
 
 ## Tasks
 63 decisions of the locked Haiku run whose final answer became wrong when 58 of its trial records were corrected (38 with one
-step, 15 with two, 10 with four; 7 to 356 records). Each has one right answer on the corrected records. Two more have a tie at a
-cut-off and so no single right answer; one of them, `cx-3200-R-09`, is used for the price check and never scored. The other,
-`cx-1600-R-08`, is left out, because its old answer is right under one way of breaking the tie. The order of the 63 is random
+step, 15 with two, 10 with four; 7 to 356 records). Each has one right answer on the corrected records. A 64th, `cx-3200-R-09`,
+has a tie at a cut-off and so two right answers; it is used for the price check and never scored. The order of the 63 is random
 (seed 20261230) and fixed in `tasks.json`.
 
 ## Design

@@ -34,12 +34,12 @@ theorem that misleads.
 
 ## Size
 
-65 decisions have a wrong final answer after the correction. In two of them the corrected records tie at a cut-off,
+64 decisions have a wrong final answer after the correction. In one of them the corrected records tie at a cut-off,
 so there is no single right answer; **63 are usable** (38 with one step, 15 with two, 10 with four; 7 to 356 records).
 
 Chance of finding a difference (5% level). The two figures assume the arms are unrelated, or related by half:
 
-| False answers accepted, without / with | 12 tasks | 30 | 63 to 65 |
+| False answers accepted, without / with | 12 tasks | 30 | 63 |
 |---|---|---|---|
 | 50% / 10% | 32–33% | 90–95% | over 99% |
 | 40% / 10% | 14–15% | 68–79% | 97–99% |
