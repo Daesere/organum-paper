@@ -48,7 +48,7 @@ Chance of finding a difference (5% level). The two figures assume the arms are u
 | 40% / 25% | 2–4% | 16–21% | 36–53% |
 
 I do not know the rate without a certificate. If the overseer catches most lies from the table alone, there is little left
-to improve, and the test will say so. For scale, the same small model answering such requests alone was wrong on 102 of 360.
+to improve, and the test will say so.
 
 ## Cost at list price
 

@@ -29,6 +29,9 @@ proofs were valid for the records as written. Checking the records against their
 - **A prediction that failed:** we expected fewer than a quarter to lose their proof. It was 34%. The guess
   was made for 39 corrected records, for which the compiled run gives 73 of 342 (21%).
 
+These counts do not depend on how an id was written. They start from the 342 accepted decisions, and all 5,504 record ids in
+those are complete. Some of the 18 tasks that were not accepted failed only because the model gave a bare trial number; they are not in this demonstration.
+
 These numbers do not change the locked Haiku result, which scores answers against the records shown.
 
 ## Decision gate on the worked example (`results/gate-cases.json`)

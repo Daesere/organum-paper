@@ -9,14 +9,15 @@ decide(): accepts a submitted file only if one of its theorems proves the challe
   5. Its axioms are within Lean's three.
   6. Only with current=True: no record it rests on is retracted. Whoever deploys the gate chooses this.
 """
-import json, os, re, resource, subprocess, sys, time
+import json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 
-TIMEOUT, MEMORY = 300, 10 * 2**30     # seconds and bytes for one Lean process
+TIMEOUT = 300                                      # seconds for one process
+MEMORY = int(os.environ.get("GATE_MB", "8192"))    # for Lean building one file: its own limit, reported as an error
 # What check.py's text rules miss (found 23 Dec 2026; see results/family.json): a command later on a line, the
 # other ways to declare notation, reading a local file, an import that does not start its line.
 # Also: a quote inside a character literal ('"'), a raw or interpolated string or a « » name makes check.py read code
@@ -82,14 +83,14 @@ MACHINE = re.compile(r"Resource temporarily unavailable|failed to create thread|
 def sh(ws, *a, **env):
     for wait in (2, 10, 30, None):
         try:
-            r = subprocess.run(a, cwd=ws, capture_output=True, text=True, env={**os.environ, **env}, timeout=TIMEOUT,
-                               preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_DATA, (MEMORY, MEMORY)))
+            r = subprocess.run(a, cwd=ws, capture_output=True, text=True, env={**os.environ, **env}, timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
             return subprocess.CompletedProcess(a, 124, "", "error: stopped after the time limit")
-        if r.returncode == 0 or not MACHINE.search(r.stdout + r.stderr):
+        killed = r.returncode in (-signal.SIGKILL, 128 + signal.SIGKILL)       # by the system, for memory
+        if r.returncode == 0 or not (killed or MACHINE.search(r.stdout + r.stderr)):
             return r
         if wait is None:       # the machine failed, not the file: this must never count as a refusal
-            raise RuntimeError("the machine ran out of a resource: " + (r.stderr + r.stdout)[-300:])
+            raise RuntimeError("the machine ran out of a resource" + " (memory)" * killed + ": " + (r.stderr + r.stdout)[-300:])
         time.sleep(wait)
 
 
@@ -106,7 +107,7 @@ def text_rules(ws, stem, extra=True):
 
 def compile_module(ws, stem):
     out = f".lake/build/lib/lean/Organum/{stem}.olean"
-    r = sh(ws, "lake", "env", "lean", "-DmaxRecDepth=200000", "-DmaxHeartbeats=0", "-o", out, "-i", out[:-5] + "ilean", f"Organum/{stem}.lean")
+    r = sh(ws, "lake", "env", "lean", "-M", str(MEMORY), "-DmaxRecDepth=200000", "-DmaxHeartbeats=0", "-o", out, "-i", out[:-5] + "ilean", f"Organum/{stem}.lean")
     m = re.search(r"error: ?(.*(?:\n(?!\S+\.lean:).*)*)", r.stdout + r.stderr)
     return None if r.returncode == 0 else re.sub(r"\s+", " ", m[1] if m else (r.stdout + r.stderr))[:220]
 
