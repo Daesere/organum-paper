@@ -150,8 +150,24 @@ def main():
     ex = BENCH / "audit-fig1" / "set" / "examples.json"
     if ex.exists():
         (out / "examples.json").write_text(ex.read_text())
-    (out / "second.json").write_text(json.dumps({"keys": second(draw(claims(run)))}, indent=1) + "\n")
-    print(f"{len(items)} items -> {out}")
+    # the worked examples' theorem readings, from the Fig. 1 audit; parts_todo.py lists what the items still need
+    readings = load(BENCH / "audit-fig1" / "set" / "parts.json") if (BENCH / "audit-fig1" / "set" / "parts.json").exists() else {}
+    shown = {e["key"] for e in json.loads(ex.read_text())} if ex.exists() else set()
+    for f in (out, Path(str(out) + "-second")):
+        f.mkdir(parents=True, exist_ok=True)
+        old = load(f / "parts.json") if (f / "parts.json").exists() else {}
+        (f / "parts.json").write_text(json.dumps({**{k: v for k, v in readings.items() if k in shown}, **old}, indent=1, ensure_ascii=False) + "\n")
+    keys = second(draw(claims(run)))
+    (out / "second.json").write_text(json.dumps({"keys": keys}, indent=1) + "\n")
+    # the second auditor's set: the same items, numbered again, under its own id so answers never mix
+    two = Path(str(out) + "-second")
+    two.mkdir(parents=True, exist_ok=True)
+    (two / "set.json").write_text(json.dumps({"id": (SET_ID if real else SET_ID + "-dev") + "-second",
+                                              "title": "Fig. 1b audit (second auditor)"}, indent=1) + "\n")
+    b.write(two / "items.json", [{**i, "n": n} for n, i in enumerate((i for i in items if i["key"] in keys), 1)])
+    if ex.exists():
+        (two / "examples.json").write_text(ex.read_text())
+    print(f"{len(items)} items -> {out}; {len(keys)} for the second auditor -> {two}")
 
 
 if __name__ == "__main__":
