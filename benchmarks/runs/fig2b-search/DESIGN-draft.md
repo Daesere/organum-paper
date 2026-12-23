@@ -30,7 +30,13 @@ clashes pairwise and the other caps the whole combination. Neither is spelled ou
    shared side effect and at most 10% in total for serious ones. The model sees 36 records, 18 per
    condition.
 
-## Built (2026-12-23, offline only: no model calls, not locked)
+## Rebuilt on corrected records (2026-12-23)
+The first build (runs/fig2b-combo) used arm records whose adverse-event group could be a follow-up,
+extension or switched-over group (tables.py kept the last matching group). Thomas stopped that run;
+it is discarded unscored. The pilot was rebuilt on fig2b/arms-v2.jsonl with a new seed (20261229) in
+runs/fig2b-search2; the rules below are unchanged and its numbers are in runs/fig2b-search2/PILOT.md.
+
+## Built (2026-12-23, offline only: no model calls, not locked; first build, superseded)
 Code: `fig2b/combo.py` (tasks, Lean, plain English), `fig2b/combo_run.py` (the three arms and the score),
 `fig2b/combo_test.py` (offline checks). Tasks: `runs/fig2b-combo/tasks.json` (60 tasks, 485 arm records
 from the complexity test's table, seed 20261228).

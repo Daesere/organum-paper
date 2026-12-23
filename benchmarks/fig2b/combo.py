@@ -2,7 +2,10 @@
 (design: runs/fig2b-search/DESIGN-draft.md, option B). Every fact used is a field of the records already
 in Organum; no outside source.
 
-    python combo.py tasks CX_TASKS.json OUT.json     seeded tasks (records from the complexity test's table)
+    python combo.py tasks CX_TASKS.json OUT.json [ARMS.jsonl]
+                                                      seeded tasks over the complexity test's records; with
+                                                      ARMS.jsonl, each record is replaced by its row there
+                                                      (arms-v2.jsonl: corrected adverse-event groups)
     python combo.py lean  TASKS.json OUT_DIR          every reference answer as a kernel check (one file per task)
     python combo.py show  TASKS.json ID               one task in plain English, with its measures
 
@@ -27,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from reference import F, lean_arm, rid  # noqa: E402
 
-SEED = 20261228
+SEED = 20261229
 FAMS = ["t2d_hba1c", "htn_sbp", "mdd_scale", "ra_acr20", "migraine_painfree"]
 COND_EN = {"t2d_hba1c": "type 2 diabetes", "htn_sbp": "high blood pressure", "mdd_scale": "depression",
            "ra_acr20": "rheumatoid arthritis", "migraine_painfree": "migraine"}
@@ -195,15 +198,18 @@ def build_cell(arg):
     return X
 
 
-def tasks(cx_file, out):
+def tasks(cx_file, out, arms_file=None):
     from multiprocessing import Pool
     C = json.loads(Path(cx_file).read_text())
+    if arms_file:
+        V = {rid(r): r for r in map(json.loads, open(arms_file))}
+        C["arms"] = {i: V[i] for i in C["arms"]}
     T = [C["arms"][i] for i in sorted(C["arms"]) if C["arms"][i]["family"] in FAMS
          and C["arms"][i]["sae_rate"] is not None and C["arms"][i]["other_ae_rate"] is not None]
     with Pool(len(CELLS)) as p:
         X = [x for cell in p.map(build_cell, [(T, N, band) for N, band in CELLS]) for x in cell]
     used = {i for x in X for c in x["candidates"] for i in c}
-    Path(out).write_text(json.dumps({"seed": SEED, "source": cx_file, "arms": {rid(r): r for r in T if rid(r) in used},
+    Path(out).write_text(json.dumps({"seed": SEED, "source": cx_file, "arms_file": arms_file, "arms": {rid(r): r for r in T if rid(r) in used},
                                      "tasks": X}, indent=1))
     print(len(X), "tasks")
 
