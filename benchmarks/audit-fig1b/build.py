@@ -130,12 +130,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", default=str(HERE / "set"))
+    ap.add_argument("--lock", default=str(BENCH / "frozen-1b.json"), help="the lock that fixed protocol.md")
     ap.add_argument("--no-lock-check", action="store_true", help="dev runs only")
     a = ap.parse_args()
     run = Path(a.run).expanduser()
     real = load(run / "manifest.json")["setup"].get("real")
     if real or not a.no_lock_check:
-        protocol_ok()
+        protocol_ok(Path(a.lock).expanduser())
     b = fig1_build()
     b.RUN = run                         # item() and its helpers read this run
     items = []
