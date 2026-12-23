@@ -1,6 +1,6 @@
 # Fig. 2(b) complexity test: REPEAT ON CORRECTED RECORDS (pre-registration)
 
-Status: READY TO LOCK (not locked; nothing has been run)
+Status: LOCKED by Thomas Lewis, 2026-12-23T03:54Z
 
 Thomas locks it with `lock.sh` before any model call. From the lock commit, these files are frozen:
 this file, `tasks.json` (sha256 starts 7863054614d374df), `fig2b/arms-v2.jsonl`, `fig2b/ae_groups.py`,
