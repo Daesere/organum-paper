@@ -46,6 +46,12 @@ def rows(D, ids):
     return "\n".join(out)
 
 
+def cnt(c):
+    """affected/at risk, or "unknown" when the trial posted no adverse-event group for this arm alone
+    (deviation 2026-12-23, Haiku repeat on corrected records: the old code crashed on it)."""
+    return "unknown" if c is None else f"{c[0]}/{c[1]}"
+
+
 def rows_cx(D, ids):
     """Complexity-test rows: only fields that mean the same for every outcome."""
     f = lambda v: "" if v is None else f"{float(v):g}"
@@ -55,7 +61,7 @@ def rows_cx(D, ids):
         aes = ("no event table" if r["named_aes"] is None else
                ";".join(f"{k} {float(v) * 100:.1f}%" for k, v in r["named_aes"].items()) or "nothing listed")
         out.append(",".join([json.dumps(i), {True: "true", False: "false", None: "unknown"}[r["favours_drug"]],
-                             f"{r['sae_counts'][0]}/{r['sae_counts'][1]}", f"{r['comparator_sae_counts'][0]}/{r['comparator_sae_counts'][1]}",
+                             cnt(r["sae_counts"]), cnt(r["comparator_sae_counts"]),
                              f(r["weeks"]), json.dumps(aes), f(r["ae_threshold"]), f(r["min_age_years"]), f(r["max_age_years"])]))
     return "\n".join(out)
 
@@ -224,6 +230,7 @@ def main():
     ap.add_argument("--stage", help="complexity test: run only this model's stage (its levels and tasks per cell)")
     ap.add_argument("--workers", type=int, default=1, help="tasks run at the same time (steps and attempts stay in order)")
     ap.add_argument("--lean-jobs", type=int, default=2, help="kernel checks at the same time (memory)")
+    ap.add_argument("--common", help="the shared prompt file in prompts/ (default: cx_common.md or scale_common.md)")
     ap.add_argument("--backoff", default="30,120,300", help="seconds between retries of a failed model call or Lean run")
     a = ap.parse_args()
     D = json.loads(Path(a.tasks).read_text())
@@ -245,7 +252,7 @@ def main():
         print(f"smoke: the gate accepts all {len(T)} reference answers", flush=True)
     out = Path(a.out)
     (out / "replies").mkdir(parents=True, exist_ok=True)
-    system = (HERE / "prompts" / ("cx_common.md" if D.get("cols") else "scale_common.md")).read_text()
+    system = (HERE / "prompts" / (a.common or ("cx_common.md" if D.get("cols") else "scale_common.md"))).read_text()
     if a.arm != "prompt":
         system += (HERE / "prompts" / f"scale_{a.arm}.md").read_text()
     global LEAN_SEM
