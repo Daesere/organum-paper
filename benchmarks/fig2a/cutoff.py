@@ -2,8 +2,9 @@
 registry rate shrink on trials that completed after its training cutoff?
 
 The model is OpenAI's GPT-4o (snapshot gpt-4o-2024-08-06, knowledge cutoff 1 Oct 2023), called through
-OpenRouter, pinned to the OpenAI provider, fallbacks off, no web search. GPT-4.1 (gpt-4.1-2025-04-14,
-cutoff 1 Jun 2024) is the one fallback, under the rule in the lock. Both are shut down on 14 Jan 2027.
+OpenRouter, pinned to the OpenAI provider, fallbacks off, no web search. It is shut down on 14 Jan 2027. There is no fallback model: GPT-4.1 was
+dropped on 2026-12-23, before the lock, because OpenRouter served it under the undated name openai/gpt-4.1,
+so the pinned snapshot could not be confirmed (lock, "No fallback").
 
 Trials: every usable trial of the frozen 18 Dec rows with results first posted 2023-07-01..2026-12-18,
 less the 30 prompt-development trials. 100 of those completed before the GPT-4o cutoff are drawn (seed)
@@ -16,7 +17,7 @@ for the lead check and are left out of the main test.
     python cutoff.py stated OUT MODEL main [...]         # refuses unless lead-MODEL.json says go
     python cutoff.py inside OUT MODEL                    # MODEL inside Organum (adjustedIn, 2-fold cross-fit) + Lean
     python cutoff.py score  OUT MODEL                    # refuses unless LOCK.md is LOCKED and files unchanged
-    MODEL is gpt-4o or gpt-4.1. --fake (any command that calls the model) uses simulated replies, no network.
+    MODEL is gpt-4o. --fake (any command that calls the model) uses simulated replies, no network.
 """
 import gzip, hashlib, json, math, os, random, statistics as stt, sys, threading, time, urllib.request, urllib.error
 from fractions import Fraction
@@ -41,7 +42,6 @@ LEAD_MIN = 0.04            # go only if the lead on the 100 is >= this and its 9
 B = 10000                  # bootstrap resamples and permutation shuffles
 MODELS = {   # OpenRouter id, knowledge cutoff (maker's docs; month compared with completion YYYY-MM), USD per token in / out
     "gpt-4o": {"id": "openai/gpt-4o-2024-08-06", "cutoff": "2023-10", "price": (2.5e-6, 10e-6)},
-    "gpt-4.1": {"id": "openai/gpt-4.1-2025-04-14", "cutoff": "2024-06", "price": (2e-6, 8e-6)},
 }
 URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_TOKENS, TEMPERATURE = 2000, 0
@@ -233,12 +233,6 @@ def cmd_stated(out, model, phase, smoke=None, workers=8, cap=25.0, use_fake=Fals
     if model not in MODELS:
         sys.exit(f"unknown model {model}")
     clear_crash_damage(d)
-    if model == "gpt-4.1" and phase != "smoke":
-        L4o = out / "lead-gpt-4o.json"
-        failed = L4o.exists() and not json.loads(L4o.read_text())["go"]
-        if not (failed or (out / "GPT4O-UNAVAILABLE.md").exists()):
-            sys.exit("refused: GPT-4.1 runs only if GPT-4o's lead check said stop, or GPT-4o could not be served "
-                     "before any main call (GPT4O-UNAVAILABLE.md); lock, fallback rule")
     records = json.loads(gzip.decompress((out / "registrations.json.gz").read_bytes()))
     lead = json.loads((out / "lead-draw.json").read_text())["trials"]
     if phase == "smoke":                 # before the lock: 3 prompt-development trials (not in the pool), checks the wiring
@@ -386,7 +380,7 @@ def cmd_lead(out, model):
     (out / f"lead-{model}.json").write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1))
     if not go:
         print(f"STOP: {model} has no lead to lose on trials before its cutoff, so the cutoff test cannot be run with it."
-              + (" Under the lock, GPT-4.1 may now run its own lead check." if model == "gpt-4o" else " The test ends here."))
+              + " The test ends here; there is no fallback model (lock, \"No fallback\").")
 
 
 def frame(model, rec):

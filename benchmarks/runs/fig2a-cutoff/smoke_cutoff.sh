@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# BEFORE the lock (Thomas's machine): 3 calls each to GPT-4o and GPT-4.1 on 3 prompt-development trials
+# BEFORE the lock (Thomas's machine): 3 calls to GPT-4o on 3 prompt-development trials (done 2026-12-23)
 # (dev30, not in the pool). Checks the OpenRouter key, the pinned snapshot, the OpenAI provider and the
-# cost per call. About $0.06 in all. Needs OPENROUTER_API_KEY. Push calls/*-smoke afterwards.
+# cost per call. About $0.04 in all. Needs OPENROUTER_API_KEY. Push calls/*-smoke afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/../../fig2a"
 R=../runs/fig2a-cutoff
-for M in gpt-4o gpt-4.1; do python3 cutoff.py stated $R $M smoke; done
+python3 cutoff.py stated $R gpt-4o smoke
 python3 - <<'PY'
 import json
 from pathlib import Path

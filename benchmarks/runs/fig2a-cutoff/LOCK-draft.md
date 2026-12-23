@@ -66,25 +66,20 @@ not depend on the cutoff.
 - **Rule.** **Go** only if the lead is at least **0.04** (about half of Opus 4.6's 0.091) **and** its
   95% lower bound is above 0.
 - **On stop.** The main test does not run with GPT-4o. We report that GPT-4o has no lead to lose
-  before its cutoff, so the drop cannot be tested with it. The fallback rule below then applies.
+  before its cutoff, so the drop cannot be tested with it, and the test ends there (no fallback; below).
 - **Power.** At n = 100 the standard error is about 0.023. A lead like Opus 4.6's (0.09) passes with
   room to spare; a true lead of exactly 0.04 passes a bit under half the time (about 0.4).
 
-## Fallback: GPT-4.1 (named now, its own rule)
-- **When it runs.** GPT-4.1 runs **only** if one of these holds:
-  - GPT-4o's lead check says stop; or
-  - GPT-4o cannot be served by OpenAI on OpenRouter before any GPT-4o main call is made. Thomas then
-    writes `GPT4O-UNAVAILABLE.md` with the error.
-- **When it does not run.** It never runs because of the main test's result.
-- **Model.** `openai/gpt-4.1-2025-04-14`. Its knowledge cutoff is **1 Jun 2024**
-  ([OpenAI model page](https://developers.openai.com/api/docs/models/gpt-4.1)). It also shuts down on
-  14 Jan 2027.
-- **How it runs.** It uses the same 100 lead-check trials (all completed before Oct 2023, so before its
-  cutoff too), the same lead rule, and, on go, the same 1,229 main trials split at Jun 2024: **876
-  before and 353 after**.
-- **If its lead check also says stop,** the test ends there and both stops are reported.
-- **Enforcement.** The code refuses GPT-4.1 unless one of the two conditions holds, and refuses either
-  model's main test unless its own lead check said go.
+## No fallback (decided 2026-12-23, before the lock)
+- **What changed.** An earlier draft named GPT-4.1 (`openai/gpt-4.1-2025-04-14`) as a fallback model. It
+  is dropped.
+- **Why.** In the smoke check on 2026-12-23, OpenRouter served GPT-4.1 under the undated name
+  `openai/gpt-4.1`. The reply does not show which snapshot answered, so the pinned snapshot, and with it
+  the knowledge cutoff, could not be confirmed. The script stopped there, as it should. GPT-4o's three
+  smoke calls were each served as `openai/gpt-4o-2024-08-06` by OpenAI.
+- **So.** If GPT-4o's lead check says stop, or GPT-4o cannot be served as the pinned snapshot by OpenAI,
+  **the test ends there and is reported that way**. No other model is run.
+- **Enforcement.** The code knows only GPT-4o and refuses the main test unless its lead check said go.
 
 ## Primary test
 - **Measure.** For the model that runs the main test: the **drop** = mean lead on trials completed
@@ -93,12 +88,8 @@ not depend on the cutoff.
   two-sided permutation p (10,000 shuffles of the before/after label).
 - **Reading.** A drop with its interval above 0 at 5% confirms the pattern for this model. The drop
   and its interval are the result; the p-value is reported beside them.
-- **Power.** Using the per-trial spread of the lead seen with Opus 4.6 (SD 0.225 before, 0.265 after):
-
-  | model | before / after | drop of 0.088 | drop of 0.044 |
-  |---|---|---|---|
-  | GPT-4o | 675 / 554 | 1.00 | 0.87 |
-  | GPT-4.1 (fallback) | 876 / 353 | 1.00 | 0.78 |
+- **Power.** Using the per-trial spread of the lead seen with Opus 4.6 (SD 0.225 before, 0.265 after),
+  with 675 before and 554 after: 1.00 for a drop of 0.088, and 0.87 for a drop of 0.044.
 
 ## Secondary (all reported)
 1. The same drop for GPT-4o inside Organum.
@@ -113,24 +104,27 @@ not depend on the cutoff.
    of each predictor in each group.
 
 ## Spend cap, cost and time
-- **Cap.** $25 per model, over all its calls. The cap counts saved calls plus $0.03 for each call in
+- **Cap.** $25, over all GPT-4o calls. The cap counts saved calls plus $0.03 for each call in
   flight. Hitting it stops the run, keeping every saved call.
 - **Cost.**
-  - GPT-4o list price is $2.50 in / $10 out per million tokens. At about 1,250 tokens in and 600 out,
-    a call costs about **$0.009**, so the full run is **about $12** (100 + 1,229 calls).
-  - The smoke check measures the real cost per call before the lock.
-  - If the fallback runs, add about $10.
+  - GPT-4o list price is $2.50 in / $10 out per million tokens.
+  - **Measured in the smoke check (2026-12-23).** The 3 calls took 3,863–4,797 tokens in and 340–359
+    out, at $0.013–0.015 each ($0.042 in all). That is about 4.25 characters per input token.
+  - **Estimate from that.** Over the 1,329 records the mean is about 3,600 tokens in. With about 360 out,
+    a call costs about **$0.0125**, so the full run is **about $17** (100 + 1,229 calls). The longest
+    record is about 26,000 tokens in, about $0.07 for that call. The $25 cap leaves room for this.
+  - The earlier estimate (1,250 tokens in, $12) was too low: the records are longer than assumed.
 - **Time.** Under an hour on Thomas's machine (8 parallel calls).
 
 ## Order
 1. **Here (done).** Records, completion dates, the lead draw, the registry rates and their
    certificates (`cutoff.py build`). A full stand-in run with simulated replies, described below.
-2. **Thomas, before the lock.** Run `smoke_cutoff.sh`: 3 calls each to GPT-4o and GPT-4.1, on 3
-   prompt-development trials that are not in the pool, about $0.06. This checks the key, the served
-   snapshot, the provider and the cost per call. Push `calls/*-smoke`.
+2. **Thomas, before the lock (done 2026-12-23).** `smoke_cutoff.sh`: 3 calls to GPT-4o on 3
+   prompt-development trials that are not in the pool, $0.042. Each was served as
+   `openai/gpt-4o-2024-08-06` by OpenAI. (GPT-4.1 was then dropped; see "No fallback".)
 3. **Thomas says LOCKED.** `lock.sh` records the sha256 of the code, the prompt, the rows, the records,
    `completion.json`, `lead-draw.json`, `registry.json` and `run_cutoff.sh`.
-4. **Thomas runs `run_cutoff.sh`.** This runs the lead check, then the main test or the fallback, as
+4. **Thomas runs `run_cutoff.sh`.** This runs the lead check, then the main test only on go, as
    above. Push `runs/fig2a-cutoff`.
 5. **Here.** `cutoff.py inside`, every certificate checked, then `cutoff.py score` once. It refuses
    unless LOCKED and unchanged.
@@ -151,12 +145,11 @@ not depend on the cutoff.
   - no API key.
 - **Refusals checked.**
   - The main test is refused before a go.
-  - GPT-4.1 is refused while GPT-4o's lead check is missing or passed, and allowed after a stop or with
-    `GPT4O-UNAVAILABLE.md`.
   - The scorer is refused without a lock.
 - **Resume.** A resumed run gives answers identical to an uninterrupted one.
 - **After a hard crash.** Any call file left empty or cut off, and any `.tmp` file, is moved to
   `calls/MODEL-crash-quarantine/` and logged there, never deleted. That call is then made again. A
   re-made call is a fresh call: at temperature 0 it is usually, but not certainly, the same reply. The
   count of re-made calls is reported. This was tested with an emptied call file and a stray `.tmp`.
-- **Simulated "no lead".** GPT-4o's lead check says stop, and so does GPT-4.1's.
+- **Simulated "no lead".** GPT-4o's lead check says stop, and the run ends there. (The stand-in was run
+  while GPT-4.1 was still named; GPT-4.1 has since been dropped, and run_cutoff.sh rechecked.)
