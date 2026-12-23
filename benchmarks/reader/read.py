@@ -370,7 +370,8 @@ class Paper:
                 wanted = []
             where = {line.split(" | ")[0]: line.split(" | ")[2][len("Organum/"):-len(".lean")] for line in lib["index"]}
             chosen = closure(lib, {where[n] for n in wanted if n in where})
-            (self.dir / "lookup.json").write_text(json.dumps({"library": lib["label"], "names": wanted, "files": chosen},
+            # its own file: lookup.json is ask()'s saved reply, which a resume must read back
+            (self.dir / "lookup-files.json").write_text(json.dumps({"library": lib["label"], "names": wanted, "files": chosen},
                                                              indent=1))
         return chosen, ("## Library files that may be relevant (Organum " + lib["label"] + ")\n\n" +
                         ("\n\n".join(f"### Organum/{f}.lean\n```lean\n{lib['files'][f]}\n```" for f in chosen)

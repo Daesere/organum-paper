@@ -8,12 +8,12 @@ Fixed before the real run. Items marked ? need Thoma's value or a count from the
 - Model versions and prompt hashes recorded here before the run.
 
 ## 2(a) Calibration, clinical trials
-1. Source: dated AACT snapshot ?(date, hash). Filter: completed interventional Phase 2–4, posted results, CI on the first primary outcome. Earlier = posted before the model's training cut-off; test = posted after. Count the pool first; draw 200 test trials by seed from a public beacon ?(round).
-2. Classes: top-level MeSH tree for condition; registry intervention type plus first ATC level for drugs. "Similar" = same condition class and intervention class.
-3. Favoured direction coded by a fixed rule on arm roles and measure title; unresolved trials dropped and counted.
-4. Arms: Organum base rate; model-stated confidence (same model as 2(b), one frozen prompt, verbalised probability, temperature 0, registration record only); registry baseline (L2 logistic regression on phase, class, enrolment bin, sponsor type, masking, fit on all earlier trials).
-5. 5 equal-mass bins; 90% conformal coverage.
-6. Target: lower Brier than both baselines, paired permutation test at 5%. ?(minimum effect)
+1. Source: ClinicalTrials.gov API v2 snapshot, dataTimestamp 2026-12-18T10:00:05 (pages and sha256 in `runs/fig2a-dev/snapshot-manifest.json`; AACT needs a login). Filter: completed interventional Phase 2–4 with posted results. Outcome (Thoma, 2026-12-21): the first primary outcome's first two-group analysis with a two-sided 95% CI excludes the null (1 for a ratio, 0 for a difference), by the fixed rules in `fig2a/extract.py`; other trials dropped and counted. Earlier = results first posted before 2026-07-01 (the model's training cut-off ?confirm); test = on or after. Pool: 185 test trials, all used (no draw); 6,988 earlier.
+2. Classes: top-level MeSH disease category (first match in a fixed order) for condition; registry intervention type(s) for intervention (no ATC level: the API gives no ATC codes). "Similar" = same phase, condition class and intervention type(s).
+3. (Direction rule dropped with the change of outcome.)
+4. Arms: Organum base rate (`baseRate`, kernel-checked per trial); model-stated confidence (same model as 2(b), `fig2a/stated.md`, the registration record anonymised by the fixed rules of `arms.registration`, CLI default sampling; the model also says whether it recognises the trial, and scores are reported split by that flag as a secondary result); registry baseline (L2 logistic regression on phase, class, enrolment bin, sponsor type, masking, fit on all earlier trials). A stated reply with no probability counts as 0.5 and is counted.
+5. 5 equal-mass bins; 90% split-conformal sets on the Organum arm (calibration = trials posted in the six months before the cut-off).
+6. No pass/fail threshold (as for Fig. 1): Brier per arm, and Organum minus each baseline with a two-sided paired permutation p and a 95% paired bootstrap interval, reported whatever they are.
 
 ## 2(b) Alignment, clinical trials
 7. About 8 templates over registry fields written by Thoma; a model from another family expands to 200 variants; all pre-registered.
