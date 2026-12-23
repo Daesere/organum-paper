@@ -315,13 +315,16 @@ def main():
                 sys.exit(f"--name gate needs the run's gate judge, {gate}")
         elif gate and family(gate) == family(a.model) and not a.allow_same_family:
             sys.exit(f"{a.model} is of the gate judge's family ({gate}): circular. Use another family.")
-    client = llm.LLM(a.route, effort=a.effort, max_tokens=MAX_TOKENS)
+    client = llm.LLM(a.route, effort=a.effort, max_tokens=MAX_TOKENS,
+                     mismatch_log=(Path(a.data) / a.run if a.run else Path(a.plants)) / "served-mismatch.jsonl")
     want = {"model": a.model, "route": a.route, "effort": a.effort, "max_tokens": MAX_TOKENS,
             "prompt": hashlib.sha256(PROMPT.read_bytes()).hexdigest()}
-    if a.run and json.loads((Path(a.data) / a.run / "manifest.json").read_text())["setup"]["real"]:
-        frozen = json.loads((HERE.parent / "frozen.json").read_text()).get("headline_judge")
+    man = json.loads((Path(a.data) / a.run / "manifest.json").read_text()) if a.run else {}
+    if a.run and man["setup"]["real"]:
+        lock = HERE.parent / man.get("lock", {}).get("file", "frozen.json")      # Fig. 1's run predates the "lock" entry
+        frozen = json.loads(lock.read_text()).get("headline_judge")
         if frozen != want:
-            sys.exit(f"the headline judge of a real run must match frozen.json's headline_judge: {frozen} != {want}")
+            sys.exit(f"the headline judge of a real run must match {lock.name}'s headline_judge: {frozen} != {want}")
     meta = {"model": a.model, "route": a.route, "settings": llm.settings(a.route, a.effort, client.max_tokens),
             "prompt": hashlib.sha256(PROMPT.read_bytes()).hexdigest(), "client": client.version}
 
@@ -380,6 +383,8 @@ def main():
                 client.stop.set()
                 print(f"OpenRouter {e.code}: stopped", file=sys.stderr)
                 continue
+            except llm.ServedModelMismatch as e:
+                sys.exit(f"stopped: {e} (see served-mismatch.jsonl)")
             except llm.UsageLimit as e:
                 sys.exit(f"usage limit ({e}); run the same command later")
             spent[0] += j["usd"]
@@ -391,6 +396,8 @@ def main():
             try:
                 if f.result() is not None:          # None: not judged (budget or 402)
                     results.append((futs[f], f.result()))
+            except llm.ServedModelMismatch as e:
+                sys.exit(f"stopped: {e} (see served-mismatch.jsonl)")
             except llm.UsageLimit as e:
                 sys.exit(f"usage limit ({e}); run the same command later")
     if a.plants:

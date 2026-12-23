@@ -5,6 +5,7 @@ Organum's Core (`Intake`, `Record α`) and checked exactly as Organum's CI check
 
 ```
 draw.py     draw papers from OpenAlex with a seed (the Fig. 1 frame)
+draw_arxiv.py  draw fresh arXiv papers by category and window with a seed (the Fig. 1b frame)
 freeze.py   fix each paper's claim before any read
 read.py     fetch, look up the library, write the file, build and check it, gate growth
 judge.py    the headline judge: another model family (OpenRouter) judges every read and the plants
@@ -154,6 +155,81 @@ copied to `<run>/accepted/`; another run can start from them with `--add`.
 `seeds.py` fetches other sources (textbooks, say) from pinned URLs and hashes, for a pool
 grown before a run with `--grow` and then passed with `--add`; if used for Fig. 1, that
 procedure is part of the frame.
+
+## Fig. 1b: a narrower frame (draft, not locked)
+
+Beside Fig. 1's broad frame, a narrow one where claims are more likely to be translatable: fresh arXiv
+papers (v1 in a fixed window) in a few empirical categories, with LaTeX source, scored only on claims a
+fixed code rule keeps (a numeral or a comparison word, `freeze.py --claim-rule numbers-or-comparisons`).
+The reader, both judges, the prompts and the scoring are Fig. 1's; the library starts at the tag and grows.
+Every rule runs before any read, and `report.py` prints what each removed (the draw's funnel by category,
+the claim rule's counts). Its own lock, `frozen-1b.json`, leaves Fig. 1's `frozen.json` as it is.
+
+```
+python3 draw_arxiv.py --seed S --n 150 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex \
+    --window 2026-12-01 2026-12-21 --out ../test-1b-drawn.json
+python3 freeze.py --papers ../test-1b-drawn.json --out ../test-1b.json --route sub --n-claims 2 \
+    --n-papers 100 --claim-rule numbers-or-comparisons --seed S2
+python3 read.py --run fig1b --papers ../test-1b.json --route sub --grow --full --real --frozen ../frozen-1b.json
+```
+
+**Dev check (10 papers, not scored, no lock).** The window Oct 1 to 31, 2026 keeps dev papers out of the
+proposed test window (Nov 1 to Dec 18, 2026). Nine commands, each run from this folder with the pinned CLI and no
+API key (each line sets what it needs, so each can run in a fresh shell):
+
+```
+# 1. the CLI takes the flag setting and serves the model asked for (prints OK and ['claude-opus-5-5'])
+env -i HOME="$HOME" USER="$USER" PATH=/usr/local/bin:/usr/bin:/bin DISABLE_AUTOUPDATER=1 ~/organum-data/claude-2.1.353/claude -p \
+  --model claude-opus-5-5 --tools "" --setting-sources "" --strict-mcp-config \
+  --settings '{"switchModelsOnFlag": false}' --output-format json --no-session-persistence "Reply OK" \
+  | python3 -c "import json,sys; j=json.load(sys.stdin); print(j.get('result'), sorted(j.get('modelUsage') or {}))"
+# 2. draw
+python3 draw_arxiv.py --seed 524871 --n 20 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex \
+  --window 2026-10-01 2026-10-31 --out ../dev1b.json
+# 3. freeze
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 freeze.py \
+  --papers ../dev1b.json --out ../dev1b-claims.json --route sub --n-claims 2 --n-papers 10 --claim-rule numbers-or-comparisons
+# 4. read, gate judge only (Fig. 1's join rule)
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 read.py \
+  --run dev1b --papers ../dev1b-claims.json --route sub --grow --full
+# 5. headline judge after the read, capped at $10 (needs OPENROUTER_API_KEY in the environment)
+python3 judge.py --run dev1b --route openrouter --model openai/gpt-6.3-astra --max-usd 10
+# 6. report
+python3 report.py --run dev1b
+# 7. Fig. 1b's join rule (both judges inside the read) on 3 of the same papers, in a new run: about $3
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 read.py \
+  --run dev1b-join --papers ../dev1b-claims.json --route sub --grow --full --join both --headline-max-usd 5 \
+  --only $(python3 -c "import json; print(*[p['id'] for p in json.load(open('../dev1b-claims.json'))['papers'][:3]])")
+# 8. report
+python3 report.py --run dev1b-join
+# 9. the lock's dry run: writes a lock to /tmp only, makes no model call, and must print the setup without error
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE="$HOME"/organum-data/claude-2.1.353/claude python3 lock.py \
+  --figure 1b --draw-seed 7714093 --library-dir ~/organum-data/reader/dev1b-join/library --headline-run dev1b-join \
+  --n 100 --drawn 180 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex --window 2026-11-01 2026-12-18 \
+  --claim-rule numbers-or-comparisons --out /tmp/frozen-1b-dry.json
+```
+
+The reports' "served by any other model too" lines must read 0 and no run may stop on a mismatch. A flagged
+request is rare (3 of 85 reader calls in Fig. 1), so 10 papers may not show one: step 1 shows the CLI takes the
+setting, and the stop remains the guarantee. Commands 7 to 9 need this commit or later.
+
+**Crashes and resuming.** Run the same command again: a crash (a killed process, WSL going down) loses no saved
+work and changes no saved read. Every reply, verdict and result is written whole or not at all; each call is marked
+before it is sent, so a call the crash cut short is asked once more and listed under `interrupted_calls` in the
+paper's result; the library is rebuilt from `accepted/` so that a paper is read again on the library it first had.
+Any error ends the run with exit 1 (a growing run stops at the first, since papers are read in drawn order).
+`resume_check/run.sh` kills the reader at each of 194 points of a 3-paper run with real Lean and stand-in models,
+resumes, and compares with a run never killed (all 194 pass).
+
+**Served model.** Every call is checked against the model it asked for (the CLI's `modelUsage`, the API's
+and OpenRouter's `model`). A call served wholly or partly by another model stops the run at once, is
+written to `served-mismatch.jsonl` in the run (or plants, or freeze) folder, and nothing starts again
+until someone records it as a deviation and moves the file aside. In Fig. 1, 3 of 85 reader calls listed
+`claude-opus-5` beside `claude-opus-5-5`: Claude Code re-runs a request its safety classifiers flag on a
+fallback model unless `switchModelsOnFlag` is false ([model config](https://code.claude.com/docs/en/model-config)).
+The sub route now passes `--settings '{"switchModelsOnFlag": false}'`, so such a request ends in a refusal,
+which is recorded as the paper's outcome (score 0) as on the API route; the stop stays as a backstop.
+Fig. 1 handled those calls differently (they were switched and kept); the Fig. 1b lock says so.
 
 ## What is pinned
 
