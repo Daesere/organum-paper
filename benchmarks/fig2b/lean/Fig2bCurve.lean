@@ -125,4 +125,53 @@ theorem clean_runs_replicate (C : Nat) (l : List Bool) :
 example : (runs (List.replicate 3 [true, false, false, false, false, false, false, false, false, false])).countP clean = 729 :=
   ((clean_runs_replicate 3 _).1).trans (by decide)
 
+/-! ## Retries (the gated arm)
+
+An attempt either fails (`true`) or succeeds (`false`). With `T` independent attempts, each with
+the same `n` equally likely outcomes of which `f` fail, the runs are every combination, and the step
+is answered right unless all `T` attempts fail: `n^T - f^T` of the `n^T` runs, that is
+`1 - (1 - p)^T` with `p = 1 - f / n` the chance one attempt succeeds. (The gate makes an accepted
+answer right; this counts how often one is accepted.) -/
+
+/-- every attempt of the run failed. -/
+def allFail (w : List Bool) : Bool := w.all id
+
+theorem allFail_runs : ∀ ls : List (List Bool),
+    (runs ls).countP allFail = (ls.map (fun l => l.countP id)).prod
+  | [] => by simp [runs, allFail]
+  | l :: ls => by
+    simp only [runs, countP_flatMap_cons, List.map_cons, List.prod_cons]
+    have hb : ∀ b : Bool, ((runs ls).map (b :: ·)).countP allFail = if b then (runs ls).countP allFail else 0 := by
+      intro b
+      cases b
+      · simp [List.countP_map, allFail, Function.comp_def]
+      · simp [List.countP_map, allFail, Function.comp_def]; rfl
+    have hs : ∀ (l : List Bool) (X : Nat), (l.map (fun b => if b then X else 0)).sum = l.countP id * X := by
+      intro l X
+      induction l with
+      | nil => simp
+      | cons b l ih =>
+        cases b
+        · simp only [List.map_cons, List.sum_cons, List.countP_cons, ih]; simp
+        · simp only [List.map_cons, List.sum_cons, List.countP_cons, ih]; simp [Nat.succ_mul]; omega
+    simp only [hb, hs, allFail_runs ls]
+
+/-- `T` independent attempts: some attempt succeeds in `n^T - f^T` of the `n^T` runs. -/
+theorem retries_succeed (T : Nat) (l : List Bool) :
+    (runs (List.replicate T l)).countP (fun w => !allFail w)
+      = l.length ^ T - (l.countP id) ^ T := by
+  have hlen := (clean_runs_replicate T l).2
+  have hall : (runs (List.replicate T l)).countP allFail = (l.countP id) ^ T := by
+    rw [allFail_runs]; simp only [List.map_replicate]; exact prod_replicate' _ _
+  have hsplit := List.length_eq_countP_add_countP allFail (l := runs (List.replicate T l))
+  have hneg : (runs (List.replicate T l)).countP (fun w => !allFail w)
+      = (runs (List.replicate T l)).countP (fun w => ¬ allFail w = true) := by
+    congr 1
+  rw [hneg]; omega
+
+/-- one attempt in 10 fails 4 times (p = 0.6), three attempts: 936 of 1000 runs succeed (1 - 0.4^3). -/
+example : (runs (List.replicate 3 [true, true, true, true, false, false, false, false, false, false])).countP
+    (fun w => !allFail w) = 936 :=
+  (retries_succeed 3 _).trans (by decide)
+
 end Organum.Fig2bCurve
