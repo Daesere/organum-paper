@@ -5,8 +5,8 @@
 `set` holds set.json {"id", "title"} (answers are stored in the browser under the id, so it must be unique), items.json
 and examples.json (build.item), parts.json {key: {part's Lean: reading}} for the parts of a theorem that parts.py cannot
 read by rule, and optionally translations.json {quote: English} and notes.json {paper: a line shown above its text}.
-DIR holds what the reader's run fetched: papers/<id>/text.txt (the text the reader and the judges had) and
-lake/<sha256> (the bytes it came from). A paper read from LaTeX has no PDF there; put one in DIR/pdf/<id>.pdf.
+DIR/lake holds what the reader's run fetched, named by hash: the text the reader and the judges had, and the bytes it
+came from. A paper read from LaTeX has no PDF there; put one in DIR/pdf/<id>.pdf.
 
 From the run it reads source.json and the Lean file's intake of each paper, to check the text and the bytes against their
 hashes. It reads no verdict. Nothing it writes says how the judges ruled, or that they disagreed.
@@ -50,20 +50,25 @@ class Text:
                     at.append((m.start(), m.end()))
             self.flats.append(("".join(chars), at))
 
-    def find(self, s, within=None, fold=False):
-        """(start, end) of the first place of `s` in the text, inside `within` if given; None if it is not there."""
+    def find(self, s, within=None, fold=False, near=()):
+        """(start, end) of the first place of `s` in the text, inside `within` if given, or of the place closest to one of
+        the places `near`; None if it is not there."""
         want = read.flat(s)
         if fold:
             want = want.lower()
         for flat, at in self.flats if want else []:
             if fold and len(flat.lower()) == len(flat):
                 flat = flat.lower()
-            i = flat.find(want)
+            i, places = flat.find(want), []
             while i >= 0:
                 a, b = at[i][0], at[i + len(want) - 1][1]
                 if not within or within[0] <= a and b <= within[1]:
-                    return a, b
+                    if not near:
+                        return a, b
+                    places.append((a, b))
                 i = flat.find(want, i + 1)
+            if places:
+                return min(places, key=lambda p: min(abs(p[0] - n[0]) for n in near))
         return None
 
     def number(self, literal, within):
@@ -138,7 +143,7 @@ def rows(v, typ, doc, w, defs):
     full = v
     if len(by) == 1 and re.fullmatch(r"(some\s+)?[\w.']+", v):       # a named constant: show what it stands for
         full = by[0].split(":=", 1)[1].strip()
-        reads, by = (parts.one(full), []) if re.fullmatch(r'"(?:[^"\\]|\\.)*"', full) else (reads, by)
+        reads, by = (parts.one(full)[1:-1], []) if re.fullmatch(r'"(?:[^"\\]|\\.)*"', full) else (reads, by)
     if v == "none":
         reads = "none (nothing recorded)"
     return [{"what": " › ".join(doc) or "the value", "lean": v, "reads": reads if reads != parts.one(v) else None, "by": by, "full": full}]
@@ -191,7 +196,7 @@ def page_item(i, by_hand, english, text):
             full = row.pop("full")
             for s in (strings(full) if text else []):
                 near = [(text.find(s, passages[p]["at"], True)) for p in ps if passages[p]["at"]]
-                at = next((x for x in near if x), None) or text.find(s, None, True)
+                at = next((x for x in near if x), None) or text.find(s, None, True, [passages[p]["at"] for p in ps if passages[p]["at"]])
                 if at:
                     row["where"].append({"say": s, "at": at})
             for n in (numbers(full) if text else []):
@@ -227,11 +232,11 @@ def sha(b):
 
 def paper(pid, run, data):
     """(what the page needs of a paper, its Text, its PDF's bytes or None)."""
-    raw_text = (data / "papers" / pid / "text.txt").read_bytes()
     lean = (run / "papers" / pid / f"{pid}.lean").read_text()
     want = re.search(r'source := "sha256:([0-9a-f]{64})"', lean)[1]
+    raw_text = (data / "lake" / want).read_bytes()
     if sha(raw_text) != want:
-        raise SystemExit(f"{pid}: text.txt is not the text the reader had")
+        raise SystemExit(f"{pid}: the saved text does not have its hash")
     text = raw_text.decode("utf-8")
     src = json.loads((run / "papers" / pid / "source.json").read_text())
     raw = (data / "lake" / src["raw_sha256"]).read_bytes()
@@ -240,7 +245,9 @@ def paper(pid, run, data):
     pages, pdf, note = [], None, None
     if raw[:4] == b"%PDF":
         pdf = raw
+        import logging
         from pypdf import PdfReader
+        logging.getLogger("pypdf").setLevel(logging.CRITICAL)
         each = [p.extract_text() or "" for p in PdfReader(data / "lake" / src["raw_sha256"]).pages]
         if "\n".join(each) == text:
             at = 0

@@ -27,6 +27,8 @@ def test_places():
     assert t.find("not there") is None and t.find("the efficacy") is None and cut("the EFFICACY", fold=True)
     a, b = t.find("mice, 1,234 of them")
     assert t.text[slice(*t.number("1234", (a, b)))] == "1,234" and t.number("7", (a, b)) is None
+    u = offline.Text("dose one, then the dose table: dose 5")
+    assert u.find("dose") == (0, 4) and u.find("dose", near=[(30, 36)]) == (31, 35)
     assert t.out((2, 5)) == [3, 6]                      # a browser counts the first letter as two
 
 
