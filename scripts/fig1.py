@@ -93,6 +93,9 @@ def check():
     env = {**os.environ}
     subprocess.run(["lake", "build", "Results.Judged"], cwd=ROOT, check=True, capture_output=True)
     path = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+    # the project's own Lean: in the scratch folder, elan would not know which version to run
+    prefix = subprocess.run(["lean", "--print-prefix"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+    lean = str(Path(prefix) / "bin/lean")
     with tempfile.TemporaryDirectory() as t:          # mode 700, removed at the end
         t = Path(t)
         (t / "Results/Raw").mkdir(parents=True)
@@ -101,10 +104,10 @@ def check():
         env["LEAN_PATH"] = f"{t}:{path}"
         (t / "Results/Raw/Judged.lean").write_text(raw())
         (t / "Results/Meaning.lean").write_text(theorems())
-        r = subprocess.run(["lean", "Results/Raw/Judged.lean", "-o", "Results/Raw/Judged.olean"], cwd=t, env=env, capture_output=True, text=True)
+        r = subprocess.run([lean, "Results/Raw/Judged.lean", "-o", "Results/Raw/Judged.olean"], cwd=t, env=env, capture_output=True, text=True)
         if r.returncode:
             sys.exit("the rulings file did not compile (message withheld)")
-        r = subprocess.run(["lean", "Results/Meaning.lean"], cwd=t, env=env, capture_output=True, text=True)
+        r = subprocess.run([lean, "Results/Meaning.lean"], cwd=t, env=env, capture_output=True, text=True)
         lines = theorems().split("\n")
         bad = set()
         for n in re.findall(r"Meaning\.lean:(\d+):\d+: error", r.stdout):
