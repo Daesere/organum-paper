@@ -21,10 +21,11 @@ spare Windows computer with WSL (see the end). Use the user name `thoma`, so eve
 Each line is one command. Nothing here prints the OpenRouter key or the sign-in.
 
 ```
-sudo apt update && sudo apt install -y git python3 python3-pypdf curl tmux unzip
+sudo apt update && sudo apt install -y git python3 python3-pip curl tmux unzip
 sudo adduser thoma            # only if the machine has no user thoma; then log in as thoma
 curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
 echo 'export PATH="$HOME/.elan/bin:$PATH"' >> ~/.bashrc
+python3 -m pip install --user pypdf==6.17.0 || python3 -m pip install --user --break-system-packages pypdf==6.17.0   # the pin in requirements.txt; lock.py refuses without it
 mkdir -p /home/thoma/organum-data/claude-2.1.353 /home/thoma/organum-data/reader /home/thoma/projects
 ```
 

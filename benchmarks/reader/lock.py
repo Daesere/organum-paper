@@ -38,6 +38,25 @@ def used_seeds():
     return {x for x in out if x is not None}
 
 
+def pins():
+    """What differs from requirements.txt's pins among the packages a sub-route run imports (anthropic is the API
+    route's only), as ["name: pinned X, installed Y"]. A lock is refused while any differs."""
+    import importlib.metadata
+    import re
+    out = []
+    for line in (HERE / "requirements.txt").read_text().splitlines():
+        m = re.match(r"\s*([A-Za-z0-9_.-]+)==(\S+)", line)
+        if not m or m[1] == "anthropic":
+            continue
+        try:
+            have = importlib.metadata.version(m[1])
+        except importlib.metadata.PackageNotFoundError:
+            have = "not installed"
+        if have != m[2]:
+            out.append(f"{m[1]}: pinned {m[2]}, installed {have}")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--draw-seed", type=int, required=True)
@@ -66,6 +85,10 @@ def main():
         sys.exit(f"--claim-rule must be one of {sorted(freeze.RULES)}")
     if a.draw_seed in used_seeds() or a.plant_seed in used_seeds() or a.draw_seed == a.plant_seed:
         sys.exit(f"the seeds must be new: used so far {sorted(used_seeds())}")
+    wrong = pins()
+    if wrong:
+        sys.exit("requirements.txt's pins are not what this Python has (python3 -m pip install --user -r requirements.txt): "
+                 + "; ".join(wrong))
     lib = Path(a.library_dir)
     start = sorted(Path(p).stem for p in subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "Organum/"], cwd=lib, capture_output=True,
                                                       text=True, check=True).stdout.split())
