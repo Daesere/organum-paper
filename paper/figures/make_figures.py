@@ -26,18 +26,26 @@ ax[1].axvline(0, color="0.5", lw=.8); ax[1].set_yticks([2, 1, 0]); ax[1].set_yti
 ax[1].set_xlabel("Brier change after cutoff\n(95% interval)")
 fig.tight_layout(w_pad=2.5); fig.savefig("fig-cutoff.pdf"); plt.close(fig)
 
-# Fig. 3: the three arms
-t = D("fig3-haiku-fit.json")["table"]
-def wilson(k, n, z=1.96):
-    p = k / n; d = 1 + z * z / n; m = (p + z * z / (2 * n)) / d; h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return m - h, m + h
-arms = [("prompt", "model alone", "white", ""), ("selfcheck", "self-check", "0.75", ""), ("gated", "gated", "0.35", "")]
-fig, ax = plt.subplots(figsize=(3.0, 2.1)); cnt = []
-for i, (k, lab, col, h) in enumerate(arms):
-    r = sum(t[s][k]["right"] for s in t); n = sum(t[s][k]["n"] for s in t); lo, hi = wilson(r, n)
-    ax.bar(i, 100 * r / n, 0.6, color=col, edgecolor="k", yerr=[[100 * (r / n - lo)], [100 * (hi - r / n)]], capsize=3)
-    cnt.append(f"{r}/{n}")
-ax.set_xticks(range(3)); ax.set_xticklabels([a[1] + "\n" + c for a, c in zip(arms, cnt)]); ax.set_ylabel("right answers (%)"); ax.set_ylim(0, 102)
+# Fig. 3: the three arms, locked rule and the rule chosen after the results
+r = D("fig3-recount.json")
+arms = [("prompt", "model alone"), ("selfcheck", "self-check"), ("gated", "gated")]
+fig, ax = plt.subplots(1, 2, figsize=(6.4, 1.9))
+w = 0.36
+for i, (k, lab) in enumerate(arms):
+    st, rs = r[k]["strict"]["right"], r[k]["resolved"]["right"]
+    ax[0].bar(i - w / 2, st, w, color="0.75", edgecolor="k", label="locked rule" if i == 0 else None)
+    ax[0].bar(i + w / 2, rs, w, color="white", edgecolor="k", hatch="///", label="rule chosen after results" if i == 0 else None)
+    ax[0].text(i - w / 2, st + 4, str(st), ha="center", fontsize=6.5); ax[0].text(i + w / 2, rs + 4, str(rs), ha="center", fontsize=6.5)
+ax[0].set_xticks(range(3)); ax[0].set_xticklabels([a[1] for a in arms]); ax[0].set_ylim(0, 520); ax[0].set_ylabel("right answers of 360")
+ax[0].legend(frameon=False, fontsize=6.5, loc="upper left")
+wrong = [r["prompt"]["resolved"]["wrong"], r["selfcheck"]["resolved"]["wrong"], 0]
+ended = [0, 0, r["gated"]["resolved"]["ended"]]
+for i in range(3):
+    ax[1].bar(i - w / 2, wrong[i], w, color="0.15", edgecolor="k", label="wrong action" if i == 0 else None)
+    ax[1].bar(i + w / 2, ended[i], w, color="0.8", edgecolor="k", label="ended, no action" if i == 0 else None)
+    ax[1].text(i - w / 2, wrong[i] + .3, str(wrong[i]), ha="center", fontsize=6.5); ax[1].text(i + w / 2, ended[i] + .3, str(ended[i]), ha="center", fontsize=6.5)
+ax[1].set_xticks(range(3)); ax[1].set_xticklabels([a[1] for a in arms]); ax[1].set_ylim(0, 13); ax[1].set_ylabel("tasks (later rule)")
+ax[1].legend(frameon=False, fontsize=6.5, loc="upper left")
 fig.tight_layout(); fig.savefig("fig-arms.pdf"); plt.close(fig)
 
 # Fig. 4: the correction
