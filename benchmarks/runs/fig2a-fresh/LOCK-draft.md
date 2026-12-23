@@ -1,4 +1,4 @@
-# Fig. 2(a) fresh test: draft pre-registration (DRAFT, not locked; Thomas confirms first)
+# Fig. 2(a) fresh test: draft pre-registration (SET ASIDE 2026-12-23: Thomas chose the past-trials test, runs/fig2a-past; kept for a later confirmation)
 
 ## Why
 The locked 2(a) test (50e0467) scored trials whose results were already posted by the 18 Dec
