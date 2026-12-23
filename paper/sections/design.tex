@@ -35,17 +35,7 @@ An audit of what is assumed & \texttt{\#print axioms} lists everything assumed &
 \bottomrule\end{tabularx}\end{table}
 Proofs use core Lean only, with no \texttt{sorry}, \texttt{native\_decide} or custom axiom, and at most the three standard axioms.
 
-\textbf{The map: from a record to an attack (Fig. 0).} Each step is guaranteed, measured, shown on one example, or left open, and the table says which. ``Guaranteed'' holds only on the condition that every action passes the dispatch.
+\textbf{The map.} Figure~0 in the introduction gives the status of each link from record to attack; the sections below say what each assumption is.
 
-\begin{table}[h]\centering\footnotesize\begin{tabularx}{\linewidth}{lXXX}\toprule
-\textbf{Step} & \textbf{What can go wrong} & \textbf{What covers it} & \textbf{Status} \\ \midrule
-1. Record & it does not match its source, or the source is wrong & Fig.~4 (72 of our 722 trial records were wrong); server fetch records provenance & one example, no general error rate; sources assumed right \\
-2. Meaning & the Lean does not say what the paper says & Fig.~1(a), all fields; Fig.~1(b), a narrow frame & (a) measured, weak; (b) pending \\
-3. Proof & the claim does not follow from the records & the Lean kernel \lm{P}{lean\_checker\_sound}; recorded violations stand for actual ones \lm{P}{recorded\_covers\_violation} & guaranteed; the kernel is trusted, and the second needs a complete log and sound records \\
-4. Prediction & it does not hold for new cases & Fig.~2: one base-rate predictor, then Opus inside Organum on past trials & measured, mixed; the reading rule is assumed, and Fig.~2 measures one predictor on its declared trials, not coverage of a new case \\
-5. Action & it breaks the stated requirement & Fig.~3: a gate on Haiku & guaranteed given every action passes the dispatch; deployment assumed; the gate is tested on generated tasks \\
-6. Correction & old conclusions survive a fixed error & Fig.~4: 118 of 342 decisions lost their proof & shown on one example set \\
-7. Attack & a hostile model gets something false through & Fig.~4: 17 attacks written by us & no false proof got in; true but misleading claims did; no model attacked \\
-\bottomrule\end{tabularx}\caption{Fig.~0. The map. Not covered anywhere in this paper: whether the requirement is the right one (normative, stated and never measured), a system that acts without asking the gate, and one error rate for the whole chain, since each step was measured on its own frame.}\end{table}
 \textbf{Expressiveness.} No theorem can say any statement can be written in Lean. The defensible claim: anything a possible record could confirm or refute can be written as a statement about records. The limit is precision and library words, not Lean. Failures in Fig. 1(a) are sorted into too vague (correct to refuse), missing word (fixable) and reader error (the real limit).
 
