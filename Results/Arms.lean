@@ -40,12 +40,16 @@ structure Task where
   s     : ArmRecord → Rat
 
 /-- how a run ended: with no usable or proved answer, by abstaining, with the pick of an
-    arm by its full id, or with a registry number alone, which names a trial and no arm. -/
+    arm by its full id, with a registry number alone, which names a trial and no arm, or
+    with a name that is neither. `unasked` arises only when the gate is run again by the
+    later rule: a step passes that failed in the run, so the next one was never asked. -/
 inductive Final where
   | ended
   | abstain
   | pick (no : Nat)
   | bare (trial : Nat)
+  | other
+  | unasked
 
 /-- one try of the gated arm at a step: nothing readable, a list (arms by full id,
     registry numbers alone, and how many names were neither), or a last answer. -/
@@ -90,6 +94,8 @@ def isBest (c : Bool) (s : ArmRecord → Rat) (l : List Arm) (i : Nat) : Bool :=
 def Final.right (c : Bool) (t : Task) : Final → Bool
   | pick i => isBest c t.s (t.passing c) i
   | bare _ => false
+  | other => false
+  | unasked => false
   | _ => (t.passing c).isEmpty
 
 /-- the arms of the task's records that a registry number could mean. -/
@@ -106,6 +112,7 @@ def Final.rightRead (t : Task) : Final → Bool
 /-- the gate accepted the answer. -/
 def Final.accepted : Final → Bool
   | ended => false
+  | unasked => false
   | _ => true
 
 /-- a set of arm numbers as one number, with bit i for arm i: the kernel then tests
@@ -175,10 +182,12 @@ def Final.read (t : Task) : Final → Final
     | _ => bare n
   | f => f
 
-/-- still a registry number after that: it fits several arms of the task, or none. -/
+/-- still not an arm after that: a registry number that fits several arms of the task or
+    none, or a name that is neither. -/
 def Final.stuck (t : Task) (f : Final) : Bool :=
   match f.read t with
   | bare _ => true
+  | other => true
   | _ => false
 
 /-- a last answer meets the last step on the list kept so far. -/
@@ -186,7 +195,7 @@ def Final.met (t : Task) (l : List Arm) (f : Final) : Bool := holds false t f l 
 
 /-- the gate run again on the saved tries, at most k per step: the first try that meets
     its step on the list kept so far is accepted, and the run ends when no try does or
-    when no later step was reached. Gives the lists kept and the final answer. -/
+    when the next step was never asked. Gives the lists kept and the final answer. -/
 def replay (read : Bool) (k : Nat) (t : Task) : List Arm → List Step → List (List Try) → List (List Nat) × Final
   | l, st :: ss, ts :: rest =>
     match (ts.take k).findSome? (fun x => (x.names read t).bind (fun n => if st.met false l n then some n else none)) with
@@ -202,7 +211,7 @@ def replay (read : Bool) (k : Nat) (t : Task) : List Arm → List Step → List 
         | _ => none) with
     | some f => ([], f)
     | none => ([], .ended)
-  | _, _, _ => ([], .ended)
+  | _, _, _ => ([], .unasked)
 
 /-- what is found about one task. Locked rule: right or not for the three arms, whether
     the gate accepted, and the gated arm had it stopped after one or two tries. Later
@@ -245,7 +254,7 @@ def mark (x : Task × Answers) : Mark :=
     gated2 := (replay false 2 t t.pool t.steps a.gated).2.right false t,
     accepted := ok,
     aloneRead := a.alone.rightRead t, selfRead := a.self.rightRead t,
-    gatedRead := r.2.accepted && r.2.right false t, acceptedRead := r.2.accepted,
+    gatedRead := r.2.right false t, acceptedRead := r.2.accepted,
     affected := ok && t.pool.any (·.fixed.isSome),
     proved := ok && holds false t g.2 t.pool t.steps g.1,
     again := ok && holds true t g.2 t.pool t.steps g.1,
@@ -317,6 +326,63 @@ theorem forceMarks_eq {α : Type} (l : List Mark) (k : List Mark → α) : force
   induction l generalizing k with
   | nil => rfl
   | cons m l ih => simp only [forceMarks, forceBool_eq, ih]
+
+/-- n choose k, worked out from left to right. -/
+def choices (n : Nat) : Nat → Nat
+  | 0 => 1
+  | k + 1 => choices n k * (n - k) / (k + 1)
+
+/-- McNemar's exact two-sided p-value for paired answers: one arm alone is right on a tasks
+    and the other alone on b. Twice the chance of a split at least this uneven, if each of
+    the a + b tasks were a fair coin toss, and at most 1. -/
+def mcnemar (a b : Nat) : Rat :=
+  min 1 (2 * (((List.range (min a b + 1)).map (choices (a + b))).sum : Rat) / 2 ^ (a + b))
+
+/-- the arm with its corrected record in place of a wrong one. -/
+def Arm.corrected (a : Arm) : Arm := { a with run := a.fixed.getD a.run, fixed := none }
+
+/-- the task on the corrected records. -/
+def Task.corrected (t : Task) : Task := { t with pool := t.pool.map Arm.corrected }
+
+/-- the saved answers of the repeat to one task, and whether the task was set aside before
+    the run: it ranks by serious adverse events, and a record's count of them is unknown. -/
+structure Repeated where
+  aside   : Bool
+  answers : Answers
+
+/-- the marks of the repeat's tasks in a file, on the corrected records: the main ones, or
+    those set aside. -/
+def marksAgain (aside : Bool) (t : Record (List Task)) (a : Record (List (Option Repeated))) : List Mark :=
+  (t.value.zip a.value).filterMap fun x => match x.2 with
+    | some r => if r.aside == aside then some (mark (x.1.corrected, r.answers)) else none
+    | none => none
+
+/-- how many tasks of the repeat have each mark: all, right for the three arms by the
+    locked rule, accepted by the gate and wrong among those, the same five by the later
+    rule, unusable for the model alone and the self-check, and right for one arm and not
+    another, gated against alone and gated against self-check, by each rule. -/
+def countsAgain (l : List Mark) : List Nat :=
+  [l.length,
+   l.countP (·.alone),
+   l.countP (·.self),
+   l.countP (·.gated),
+   l.countP (·.accepted),
+   l.countP (fun m => m.accepted && !m.gated),
+   l.countP (·.aloneRead),
+   l.countP (·.selfRead),
+   l.countP (·.gatedRead),
+   l.countP (·.acceptedRead),
+   l.countP (fun m => m.acceptedRead && !m.gatedRead),
+   l.countP (·.aloneStuck),
+   l.countP (·.selfStuck),
+   l.countP (fun m => m.gated && !m.alone),
+   l.countP (fun m => m.alone && !m.gated),
+   l.countP (fun m => m.gated && !m.self),
+   l.countP (fun m => m.self && !m.gated),
+   l.countP (fun m => m.gatedRead && !m.aloneRead),
+   l.countP (fun m => m.aloneRead && !m.gatedRead),
+   l.countP (fun m => m.gatedRead && !m.selfRead),
+   l.countP (fun m => m.selfRead && !m.gatedRead)]
 
 /-- the marks of the tasks in a file, each with its saved answers. -/
 def marks (t : Record (List Task)) (a : Record (List Answers)) : List Mark :=

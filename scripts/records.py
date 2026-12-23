@@ -248,8 +248,15 @@ def arms_and_tasks():
                               tuple(f"Results.Raw.{n}" for n in af))
 
     act = {a: read(f"runs/fig2b-cx/{a}-claude-haiku-5-5/actions.json") for a in ("prompt", "selfcheck")}
-    fin = lambda f: ".ended" if f is None else ".abstain" if f.get("abstain") else f"(.pick {no[f['pick']]})" if f["pick"] in no else f"(.bare {int(re.fullmatch(r'NCT([0-9]{8})', f['pick'])[1])})"
     bare = lambda n: re.fullmatch(r"NCT([0-9]{8})", n)
+
+    def fin(f):
+        if f is None:
+            return ".ended"
+        if f.get("abstain"):
+            return ".abstain"
+        n = f["pick"]
+        return f"(.pick {no[n]})" if n in no else f"(.bare {int(bare(n)[1])})" if bare(n) else ".other"
 
     def tried(a):
         if a is None:
@@ -259,6 +266,12 @@ def arms_and_tasks():
         L = a["keep"]
         full, short = [str(no[n]) for n in L if n in no], [str(int(bare(n)[1])) for n in L if bare(n)]
         return f"(.keep [{', '.join(full)}] [{', '.join(short)}] {len(L) - len(full) - len(short)})"
+
+    def saved(run, x, act):
+        """The answers of a run to one task, as Lean's `Answers`."""
+        rep = read(f"{run}/gated-claude-haiku-5-5/replies/{x['id']}.json")["steps"]
+        F = [fin(act[a][x["id"]]["final"]) for a in ("prompt", "selfcheck")]
+        return f"⟨{', '.join(F)}, [" + ", ".join("[" + ", ".join(tried(a["answer"]) for a in st["attempts"]) + "]" for st in rep) + "]⟩"
 
     src = "; ".join([sha(f"runs/fig2b-cx/{a}-claude-haiku-5-5/actions.json") for a in ("prompt", "selfcheck")] + [shas("runs/fig2b-cx/gated-claude-haiku-5-5/replies")])
     T = []
@@ -273,14 +286,33 @@ def arms_and_tasks():
                 steps = ", ".join(f".keep {tx(st[1])}" if st[0] == "set" else f".top {st[1]} ArmRecord.{st[2]}" for st in x["steps"][:-1])
                 last = x["steps"][-1]
                 tasks_.append(f"⟨{pool},\n    [{steps}],\n    {tx(last[1])}, ArmRecord.{last[2]}⟩")
-                rep = json.loads((CX / f"gated-claude-haiku-5-5/replies/{x['id']}.json").read_text())["steps"]
-                F = [fin(act[a][x["id"]]["final"]) for a in ("prompt", "selfcheck")]
-                ans.append(f"⟨{', '.join(F)}, [" + ", ".join("[" + ", ".join(tried(a["answer"]) for a in st["attempts"]) + "]" for st in rep) + "]⟩")
+                ans.append(saved("runs/fig2b-cx", x, act))
             T.append(f"/-- the ten tasks of kind {kd} with about {lv} checks. -/\ndef tasks{lv}{kd} : Record (List Task) :=\n  {{ value := [\n  "
                      + ",\n  ".join(tasks_) + f"],\n    intake := {intake(sha('runs/fig2b-cx/tasks.json'), 'draw: benchmarks/fig2b/cx.py, seed 20261226')} }}")
             T.append(f"/-- what Haiku answered to them. -/\ndef answers{lv}{kd} : Record (List Answers) :=\n  {{ value := [\n  "
                      + ",\n  ".join(ans) + f"],\n    intake := {intake(src, 'output: claude-haiku-5-5 (claude CLI), benchmarks/fig2b/scale_run.py; the model run was not repeated by Lean')} }}")
     files.update(pack(T, "Tasks", "The 360 tasks of Fig. 3 and the saved answers.", tuple(f"Results.Raw.{n}" for n in af)))
+
+    # the repeat (cx-v3): the same tasks on the corrected records, less two
+    run = "runs/fig2b-cx-v3"
+    flagged = read(f"{run}/compare.json")["flagged"]
+    N = read(f"{run}/tasks.json")
+    again = {x["id"]: x for x in N["tasks"]}
+    first = {x["id"]: x for x in D["tasks"]}
+    assert all(arm_text(r) == arm_text(new[i]) for i, r in N["arms"].items()) and set(N["arms"]) == set(no)
+    assert all(first[i]["pool"] == x["pool"] and first[i]["steps"] == x["steps"] for i, x in again.items())
+    act = {a: read(f"{run}/{a}-claude-haiku-5-5/actions.json") for a in ("prompt", "selfcheck")}
+    src = "; ".join([sha(f"{run}/{a}-claude-haiku-5-5/actions.json") for a in ("prompt", "selfcheck")] + [shas(f"{run}/gated-claude-haiku-5-5/replies")])
+    T = []
+    for lv in LEVELS:
+        for kd in KINDS:
+            X = [x["id"] for x in D["tasks"] if x["level"] == lv and x["kind"] == kd]
+            ans = [f"some ⟨{'true' if i in flagged else 'false'}, {saved(run, again[i], act)}⟩" if i in again else "none" for i in X]
+            T.append(f"/-- what Haiku answered in the repeat to the tasks of kind {kd} with about {lv} checks. -/\n"
+                     f"def repeat{lv}{kd} : Record (List (Option Repeated)) :=\n  {{ value := [\n  " + ",\n  ".join(ans)
+                     + f"],\n    intake := {intake(src, 'output: claude-haiku-5-5 (claude CLI), benchmarks/fig2b/scale_run.py on corrected records; the model run was not repeated by Lean')} }}")
+    files.update(pack(T, "Repeat", "The saved answers of the Haiku repeat, in the order of the locked run's tasks; none for the two tasks it left out.",
+                      ("Results.Arms",)))
     return files
 
 

@@ -10,6 +10,7 @@
 | `Locked`, `LockedInside` | Fig. 2, the 185 locked trials, the retest and the carried model |
 | `PartB`, `Cutoff` | Fig. 2, the 460 trials and the split at the cutoff |
 | `Arms`, `Gate` | Fig. 3 and Fig. 4. `_locked` is the rule fixed before the run; `_later` is the rule chosen after the results. |
+| `Again` | the Haiku repeat (cx-v3) on the corrected records, by both rules: 345 main tasks and all 358 |
 | `Judged` | how Fig. 1 is scored. The rulings are added by `scripts/fig1.py --publish` once the author's blind audit is complete. |
 
 `scripts/numbers.txt` lists the paper's sentences with each proved number replaced by its theorem, and
@@ -21,4 +22,4 @@ Not proved here, and why:
 - that a registry row says what the trial's page says: checked by comparing with the source.
 
 To add a result: write its raw replies with a function in `scripts/records.py`, state its numbers with
-`Prints`, and add its sentences to `scripts/numbers.txt`. The Haiku repeat (cx-v3) can use `Arms` as it is.
+`Prints`, and add its sentences to `scripts/numbers.txt`.

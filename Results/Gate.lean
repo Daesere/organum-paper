@@ -234,6 +234,16 @@ theorem only_gated_self : allMarks.countP (fun m => m.gatedRead && !m.selfRead) 
 /-- later count: right for the self-check and not for the gated arm. -/
 theorem only_self : allMarks.countP (fun m => m.selfRead && !m.gatedRead) = 8 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- the paired test of the gated arm against the model alone, later count. -/
+theorem p_alone_later : Prints (mcnemar (allMarks.countP (fun m => m.gatedRead && !m.aloneRead))
+    (allMarks.countP (fun m => m.aloneRead && !m.gatedRead))) "0.65" := by
+  rw [only_gated, only_alone]; decide +kernel
+
+/-- the paired test of the gated arm against the self-check, later count. -/
+theorem p_self_later : Prints (mcnemar (allMarks.countP (fun m => m.gatedRead && !m.selfRead))
+    (allMarks.countP (fun m => m.selfRead && !m.gatedRead))) "0.39" := by
+  rw [only_gated_self, only_self]; decide +kernel
+
 /-- tasks with one step, right for the model alone by the later count. -/
 theorem one_step_later : allMarks.countP (fun m => !m.stepped && m.aloneRead) = 231 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
