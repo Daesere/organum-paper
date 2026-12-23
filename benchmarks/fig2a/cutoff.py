@@ -186,6 +186,25 @@ def call_cost(model, r):
     return max(float(u.get("cost") or 0), u.get("prompt_tokens", 0) * pi + u.get("completion_tokens", 0) * po)
 
 
+def clear_crash_damage(d):
+    """A hard crash (the whole machine) can leave a call file empty or cut off, or a .tmp file. Move those
+    aside (never delete) and log them, so the call is made again; a call file that parses is kept."""
+    q = d.parent / f"{d.name}-crash-quarantine"; moved = []
+    for f in sorted(d.glob("*")):
+        bad = f.suffix == ".tmp"
+        if not bad:
+            try:
+                bad = "text" not in json.loads(f.read_text())
+            except (ValueError, UnicodeDecodeError):
+                bad = True
+        if bad:
+            q.mkdir(exist_ok=True); f.rename(q / f.name); moved.append(f.name)
+    if moved:
+        with open(q / "log.jsonl", "a") as g:
+            g.write(json.dumps({"at": time.strftime("%FT%T"), "moved": moved}) + "\n")
+        print(f"moved {len(moved)} crash-damaged call files to {q.name} (logged); they are called again", file=sys.stderr)
+
+
 def spent(out, model):
     d = Path(out) / "calls" / model
     return sum(json.loads(f.read_text())["usd"] for f in d.glob("*.json")) if d.exists() else 0.0
@@ -213,6 +232,7 @@ def cmd_stated(out, model, phase, smoke=None, workers=8, cap=25.0, use_fake=Fals
     out = Path(out); d = out / "calls" / (model + ("-smoke" if phase == "smoke" else "")); d.mkdir(parents=True, exist_ok=True)
     if model not in MODELS:
         sys.exit(f"unknown model {model}")
+    clear_crash_damage(d)
     if model == "gpt-4.1" and phase != "smoke":
         L4o = out / "lead-gpt-4o.json"
         failed = L4o.exists() and not json.loads(L4o.read_text())["go"]
