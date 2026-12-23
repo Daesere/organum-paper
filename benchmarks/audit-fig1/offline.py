@@ -4,7 +4,8 @@
 
 `set` holds set.json {"id", "title"} (answers are stored in the browser under the id, so it must be unique), items.json
 and examples.json (build.item), parts.json {key: {part's Lean: reading}} for the parts of a theorem that parts.py cannot
-read by rule, and optionally translations.json {quote: English} and notes.json {paper: a line shown above its text}.
+read by rule, and optionally translations.json {quote: English}, notes.json {paper: a line shown above its text} and full/<paper>.txt, a
+translation of the whole paper: a line `=== N` before the English of each page of the PDF.
 DIR/lake holds what the reader's run fetched, named by hash: the text the reader and the judges had, and the bytes it
 came from. A paper read from LaTeX has no PDF there; put one in DIR/pdf/<id>.pdf.
 
@@ -262,6 +263,17 @@ def paper(pid, run, data):
             "tier": src["tier"], "pdf": bool(pdf)}, T, pdf
 
 
+def translated(f, pages):
+    """The translation of a paper, one text for each page of its PDF; None if there is none."""
+    if not f.exists():
+        return None
+    head, *rest = re.split(r"^=== (\d+)\n", f.read_text(), flags=re.M)
+    out = [t.strip() for t in rest[1::2]]
+    if head.strip() or [int(n) for n in rest[::2]] != list(range(1, len(pages) + 1)) or not all(out):
+        raise SystemExit(f"{f}: needs one text for each of the {len(pages)} pages, in order")
+    return out
+
+
 def embed(x):
     return json.dumps(x, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
@@ -277,6 +289,7 @@ def page(folder, run, data):
     papers, texts, pdfs, report = {}, {}, {}, []
     for pid in sorted({i["key"].split(":")[0] for i in items}):
         papers[pid], texts[pid], pdf = paper(pid, run, data)
+        papers[pid]["english"] = translated(folder / "full" / f"{pid}.txt", papers[pid]["pages"])
         if pid in notes:
             papers[pid]["note"] = notes[pid]
         if pdf:

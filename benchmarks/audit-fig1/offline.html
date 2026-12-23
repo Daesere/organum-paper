@@ -23,6 +23,7 @@ nav a.done{background:var(--teal);border-color:var(--teal);color:var(--on)}
 nav a.later::after{content:"";position:absolute;right:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:light-dark(#d9480f,#ffa94d);border:1px solid var(--bg)}
 nav a.now{outline:2px solid var(--ink);outline-offset:1px}
 main{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);min-height:0}
+main.wide{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
 main.solo{grid-template-columns:minmax(0,1fr)}
 #left:focus{outline:0}#left{overflow:auto;padding:14px 18px 60px}
 main.solo #left{padding-inline:max(18px,calc((100% - 820px)/2))}
@@ -32,6 +33,8 @@ main.solo #left{padding-inline:max(18px,calc((100% - 820px)/2))}
 #pane{position:relative;min-height:0}
 #text{position:absolute;inset:0;overflow:auto;padding:14px 18px 200px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 Georgia,"Times New Roman",serif}
 #pdf{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;font-size:14px}
+.two>.o{unicode-bidi:plaintext}.two>.tr{border-left:1px solid var(--line);padding-left:14px}
 .page{display:block;border-top:1px dashed var(--line);margin-top:12px;color:var(--mute);font:12px system-ui;user-select:none}
 mark{color:inherit;background:var(--mark)}mark.c{background:var(--claim)}mark.v{background:var(--num);font-weight:600}mark.f{background:var(--find)}
 mark.here{outline:2px solid var(--teal)}
@@ -101,6 +104,7 @@ dialog textarea{width:100%;height:110px;font:13px ui-monospace,Consolas,monospac
 <h2>How to do an item</h2>
 <ol><li>Read the claim, then what each part of the theorem states.</li><li>Check each record: every value, and the passages it came from. The paper is on the right, with those passages marked. Values that a search found in the paper have a button that goes to the place.</li><li>Compare the theorem with the claim. If the plain readings and the Lean differ, go by the Lean.</li><li>Answer. If you are unsure because of the field or the paper, choose “Can't tell”.</li></ol>
 <p>A machine wrote the plain readings and the translations, and the reader being audited chose the passages. The passages can miss what the reader missed, so look in the paper before you accept a “not stated”, or an item with no theorem.</p>
+<p class="foreign">Some papers are not in English (items <span></span>). Under “Text”, each of their pages has a machine translation beside it, and the search covers both. The original decides, so if an answer hangs on the wording of a translation, say so in the note or choose “Can't tell”.</p>
 <p>A dash under “Where” only means that a text search did not find those exact characters. It says nothing about whether the value is right.</p>
 <h2>A claim is faithful only if all of these hold</h2>
 <ol><li>Each record says exactly what the paper reports: value, unit, subject, condition, method and source. Nothing is added and nothing is guessed.</li>
@@ -160,27 +164,32 @@ ${i.others.length?`<h2>Passages the reader quoted from this paper</h2><p class="
 ${i.records.length?`<h2>${i.records.length===1?'The record':'The '+i.records.length+' records'} it rests on</h2>${i.records.map(rec).join('')}`:''}
 ${i.words.length?`<details><summary>Definitions used (${i.words.length})</summary>${i.words.map(w=>`<pre>${w.library?'<i>-- from the library</i>\n':''}${lean(w.src)}</pre>`).join('')}</details>`:''}`}
 
-/* the paper */
+/* the paper. Where there is a translation, each page of the text has its English beside it */
+function pages(P){if(!P.english)return[];let n=0;return P.english.map(t=>{const a=n;n+=t.length+1;return a})}
+function english(P,k){const t=P.english[k],o=pages(P)[k],h=hits.filter(x=>x[2]==='e'&&x[0]>=o&&x[1]<=o+t.length);let s='',at=0;
+ for(const [a,b] of h){s+=esc(t.slice(at,a-o))+`<mark class="f" data-e="${a}">${esc(t.slice(a-o,b-o))}</mark>`;at=b-o}
+ return `<div class="tr" lang="en"><span class="page">Machine translation of page ${k+1}</span>${s+esc(t.slice(at))}</div>`}
 function spans(i){const s=[];if(i.claim_at)s.push([...i.claim_at,'c','claim']);
  i.passages.forEach(p=>{if(p.at)s.push([...p.at,'p',p.records.length?p.records.map(n=>'R'+n).join(' '):'quoted'])});
- i.records.forEach(r=>r.rows.forEach(w=>w.where.forEach(x=>s.push([...x.at,'v','']))));hits.forEach(h=>s.push([...h,'f','']));return s}
+ i.records.forEach(r=>r.rows.forEach(w=>w.where.forEach(x=>s.push([...x.at,'v','']))));hits.forEach(h=>{if(h[2]==='o')s.push([h[0],h[1],'f',''])});return s}
 function draw(){const i=items[cur-1],P=D.papers[i.paper],t=P.text,s=spans(i),cut=new Set([0,t.length,...P.pages]);s.forEach(x=>{cut.add(x[0]);cut.add(x[1])});
  const c=[...cut].sort((a,b)=>a-b),pg=new Map(P.pages.map((a,k)=>[a,k+1])),tags={};s.forEach(x=>{if(x[3])(tags[x[0]]??=new Set).add(x[3])});
- let h='';for(let k=0;k<c.length;k++){const a=c[k],b=c[k+1];if(pg.has(a))h+=`<span class="page">Page ${pg.get(a)} of the PDF</span>`;if(b===undefined)break;
+ let h='',row=-1;const shut=()=>row<0?'':`</div>${english(P,row)}</div>`;for(let k=0;k<c.length;k++){const a=c[k],b=c[k+1];if(P.english&&pg.has(a)){h+=shut()+'<div class="two"><div class="o">';row=pg.get(a)-1}if(pg.has(a))h+=`<span class="page">Page ${pg.get(a)} of the PDF</span>`;if(b===undefined)break;
   if(tags[a])h+=`<sup class="tag">${[...tags[a]].map(esc).join(', ')}</sup>`;
   const over=s.filter(x=>x[0]<=a&&b<=x[1]),kind=['f','v','c','p'].find(z=>over.some(x=>x[2]===z)),body=esc(t.slice(a,b));h+=kind?`<mark class="${kind}" data-a="${a}">${body}</mark>`:body}
- $('text').innerHTML=h;marks=[...new Set(s.filter(x=>x[2]==='p'||x[2]==='c').map(x=>x[0]))].sort((a,b)=>a-b);$('m-at').textContent=marks.length?`${marks.length} marked`:'nothing marked'}
-function reveal(a,b,quiet){all('mark.here').forEach(m=>m.classList.remove('here'));const m=all('#text mark').filter(e=>+e.dataset.a>=a&&+e.dataset.a<(b??a+1));if(!quiet)m.forEach(e=>e.classList.add('here'));
+ $('text').innerHTML=h+shut();marks=[...new Set(s.filter(x=>x[2]==='p'||x[2]==='c').map(x=>x[0]))].sort((a,b)=>a-b);$('m-at').textContent=marks.length?`${marks.length} marked`:'nothing marked'}
+function reveal(a,b,quiet,of='a'){all('mark.here').forEach(m=>m.classList.remove('here'));const m=all('#text mark').filter(e=>+e.dataset[of]>=a&&+e.dataset[of]<(b??a+1));if(!quiet)m.forEach(e=>e.classList.add('here'));
  if(m[0]){const T=$('text');T.scrollTop+=m[0].getBoundingClientRect().top-T.getBoundingClientRect().top-T.clientHeight/4}}
 function jump(a,b){if(tab==='pdf'&&D.papers[items[cur-1].paper].pages.length)return pdf(a);turn('text');reveal(a,b)}
 function step(d){if(!marks.length)return;at=(at+d+marks.length)%marks.length;const a=marks[at],s=spans(items[cur-1]).find(x=>x[0]===a&&(x[2]==='p'||x[2]==='c'));jump(a,s[1]);$('m-at').textContent=`${at+1} of ${marks.length} marked`}
 function pdf(a){const P=D.papers[items[cur-1].paper];if(!P.pdf)return;if(open!==P.id){if(url)URL.revokeObjectURL(url);const s=atob($('pdf-'+P.id).textContent.trim()),u=new Uint8Array(s.length);for(let k=0;k<s.length;k++)u[k]=s.charCodeAt(k);url=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));open=P.id}
  const f=document.createElement('iframe');f.id='pdf';f.title='PDF of the paper';f.src=url+'#page='+(a!==undefined&&P.pages.length?pageOf(P,a):1)+'&navpanes=0&pagemode=none';$('pdf').replaceWith(f)}
 function turn(t){const P=D.papers[items[cur-1].paper];tab=t==='pdf'&&P.pdf?'pdf':'text';$('t-text').className=tab==='text'?'on':'';$('t-pdf').className=tab==='pdf'?'on':'';$('t-pdf').disabled=!P.pdf;if(tab==='pdf'&&(open!==P.id||!$('pdf').getAttribute('src')))pdf(marks[0]);$('text').hidden=tab!=='text';$('pdf').hidden=tab!=='pdf'}
-function find(q,next){q=q.trim();const T=D.papers[items[cur-1].paper].text;
+function find(q,next){q=q.trim();const P=D.papers[items[cur-1].paper];
  if(next&&hits.length&&$('find').dataset.q===q){hit=(hit+next+hits.length)%hits.length}
- else{hits=[];hit=0;$('find').dataset.q=q;const ch=[...q.replace(/\s+/g,'')];if(ch.length>1){const r=new RegExp(ch.map(c=>c.replace(/[\\^$.*+?()[\]{}|\/-]/g,'\\$&')).join('(?:-?\\s+|\\u00ad)?'),'giu');for(const m of T.matchAll(r)){hits.push([m.index,m.index+m[0].length]);if(hits.length>=500)break}}draw()}
- $('f-at').textContent=!q?'':hits.length?`${hit+1} of ${hits.length}`:'not in the text';if(hits.length){turn('text');reveal(...hits[hit])}}
+ else{hits=[];hit=0;$('find').dataset.q=q;const ch=[...q.replace(/\s+/g,'')];if(ch.length>1){const r=new RegExp(ch.map(c=>c.replace(/[\\^$.*+?()[\]{}|\/-]/g,'\\$&')).join('(?:-?\\s+|\\u00ad)?'),'giu');for(const m of P.text.matchAll(r)){hits.push([m.index,m.index+m[0].length,'o']);if(hits.length>=500)break}
+  const o=pages(P);(P.english||[]).forEach((t,k)=>{for(const m of t.matchAll(r))hits.push([o[k]+m.index,o[k]+m.index+m[0].length,'e',k+1])});if(P.english)hits.sort((x,y)=>(x[3]||pageOf(P,x[0]))-(y[3]||pageOf(P,y[0])))}draw()}
+ $('f-at').textContent=!q?'':hits.length?`${hit+1} of ${hits.length}`:'not in the text';if(hits.length){turn('text');const [a,b,s]=hits[hit];reveal(a,b,false,s==='e'?'e':'a')}}
 
 /* moving and answering */
 function nav(){$('nav').innerHTML=items.map(i=>{const a=ans[i.key],d=complete(a),l=a?.later;return `<a href="#item-${i.n}" class="${d?'done':''} ${l?'later':''} ${i.n===cur?'now':''}" ${i.n===cur?'aria-current="page"':''} aria-label="Item ${i.n}${d?', answered':''}${l?', to come back to':''}">${i.n}</a>`}).join('');status()}
@@ -195,11 +204,11 @@ function reason(k){const a=ans[items[cur-1].key];if(a?.verdict==='not faithful'&
 const to=n=>location.hash=n>=1&&n<=items.length?'item-'+n:'guide';
 function later(){const on=!ans[items[cur-1].key]?.later;set({later:on});if(on&&cur<items.length)to(cur+1)}
 function unanswered(){const o=[...items.slice(cur),...items.slice(0,cur)].filter(i=>!complete(ans[i.key]));const x=o.find(i=>!ans[i.key]?.later)||o[0];x?to(x.n):to(0)}
-function route(){const m=/^#item-(\d+)$/.exec(location.hash);cur=m&&items[m[1]-1]?+m[1]:0;$('main').className=cur?'':'solo';$('right').hidden=$('foot').hidden=!cur;
+function route(){const m=/^#item-(\d+)$/.exec(location.hash);cur=m&&items[m[1]-1]?+m[1]:0;$('main').className=!cur?'solo':D.papers[items[cur-1].paper].english?'wide':'';$('right').hidden=$('foot').hidden=!cur;
  if(cur){const i=items[cur-1],P=D.papers[i.paper];try{sessionStorage.setItem(KEY,cur)}catch{}
   $('left').innerHTML=show(i,`Item ${i.n} of ${items.length}`);hits=[];hit=-1;at=-1;$('find').value='';$('find').dataset.q='';$('f-at').textContent='';$('p-note').textContent=[P.note,P.pdf?'':'The PDF of this paper is not included.'].filter(Boolean).join(' ');$('p-note').hidden=!$('p-note').textContent;
   draw();turn(tab);const f=i.records[0]?.passages.map(k=>i.passages[k].at).find(Boolean)||i.claim_at;$('text').scrollTop=0;if(f)reveal(f[0],f[1],true);$('b-prev').disabled=cur===1;$('note').blur();fill()}
- else{const g=$('guide').content.cloneNode(true);g.querySelector('.total').textContent=items.length;g.querySelector('.ex').innerHTML=D.examples.map((e,k)=>show(e,'Example '+(k+1))+`<div class="ans"><b>Answer: ${esc(e.answer)}</b><p>${esc(e.why)}</p></div>`).join('<hr>');$('left').replaceChildren(g)}
+ else{const g=$('guide').content.cloneNode(true);g.querySelector('.total').textContent=items.length;const f=items.filter(i=>D.papers[i.paper].english).map(i=>i.n);f.length?g.querySelector('.foreign span').textContent=f.join(', '):g.querySelector('.foreign').remove();g.querySelector('.ex').innerHTML=D.examples.map((e,k)=>show(e,'Example '+(k+1))+`<div class="ans"><b>Answer: ${esc(e.answer)}</b><p>${esc(e.why)}</p></div>`).join('<hr>');$('left').replaceChildren(g)}
  nav();$('left').scrollTop=0;$('left').focus({preventScroll:true})}
 
 /* export and import */

@@ -57,6 +57,26 @@ def test_translations_belong_to_quotes():
     assert set(ENGLISH) <= {q for i in ITEMS for q in quotes(i)}
 
 
+def test_translated_papers():
+    """One text for each page, in order, and nothing for a paper without a translation."""
+    import tempfile
+    full = sorted((SET / "full").glob("*.txt"))
+    assert {f.stem for f in full} <= {i["key"].split(":")[0] for i in ITEMS}
+    for f in full:
+        n = len(re.findall(r"(?m)^=== \d+$", f.read_text()))
+        assert len(offline.translated(f, [0] * n)) == n
+    assert offline.translated(SET / "full" / "none.txt", [0]) is None
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "x.txt"
+        for bad in ("=== 1\na\n", "=== 2\na\n=== 1\nb\n", "=== 1\na\n=== 2\n", "x\n=== 1\na\n=== 2\nb\n"):
+            f.write_text(bad)
+            try:
+                offline.translated(f, [0, 5])
+            except SystemExit:
+                continue
+            raise AssertionError(bad)
+
+
 def test_an_export_is_scored():
     """The page's export has fields that score.py does not know; it must read it all the same (made-up answers)."""
     one = {"verdict": "not faithful", "reasons": ["theorem weaker"], "obstacle": None, "note": "", "seen": False, "later": True, "at": "2026-12-27T10:00:00.000Z"}
@@ -76,7 +96,7 @@ def test_the_page_is_blind(html=None):
     assert fields == {"key", "claim", "title", "date", "abstract", "doi", "why_no_theorem", "marks", "theorem", "account", "n", "paper",
                       "parts", "records", "others", "extra", "passages", "claim_at", "words"}, fields
     papers = d.pop("papers")
-    assert {k for p in papers.values() for k in p} == {"id", "text", "pages", "note", "from", "tier", "pdf"}
+    assert {k for p in papers.values() for k in p} == {"id", "text", "pages", "note", "from", "tier", "pdf", "english"}
     text = build.norm(json.dumps(d, ensure_ascii=False))
     for word in ("judge-headline", "stratum", "gate judge", "headline judge", "\"passes"):
         assert word not in text.lower(), word
