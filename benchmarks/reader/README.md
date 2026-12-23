@@ -213,6 +213,14 @@ The reports' "served by any other model too" lines must read 0 and no run may st
 request is rare (3 of 85 reader calls in Fig. 1), so 10 papers may not show one: step 1 shows the CLI takes the
 setting, and the stop remains the guarantee. Commands 7 to 9 need this commit or later.
 
+**Crashes and resuming.** Run the same command again: a crash (a killed process, WSL going down) loses no saved
+work and changes no saved read. Every reply, verdict and result is written whole or not at all; each call is marked
+before it is sent, so a call the crash cut short is asked once more and listed under `interrupted_calls` in the
+paper's result; the library is rebuilt from `accepted/` so that a paper is read again on the library it first had.
+Any error ends the run with exit 1 (a growing run stops at the first, since papers are read in drawn order).
+`resume_check/run.sh` kills the reader at each of 194 points of a 3-paper run with real Lean and stand-in models,
+resumes, and compares with a run never killed (all 194 pass).
+
 **Served model.** Every call is checked against the model it asked for (the CLI's `modelUsage`, the API's
 and OpenRouter's `model`). A call served wholly or partly by another model stops the run at once, is
 written to `served-mismatch.jsonl` in the run (or plants, or freeze) folder, and nothing starts again

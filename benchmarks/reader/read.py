@@ -45,6 +45,16 @@ LEAN_ERRORS = 12000                       # characters of Lean output sent back 
 LOCK = threading.Lock()                   # one build at a time in the library checkout
 
 
+def put(path, text):
+    """Write a file so that a crash leaves either the old file or the whole new one, never part of it."""
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
 def sha(b):
     return hashlib.sha256(b).hexdigest()
 
@@ -103,13 +113,40 @@ def describe(lib, tag):
 def grow(cfg, lib, key, final):
     """--grow: a file that compiled and passed the judge joins the library, so later papers can use it."""
     with LOCK:
-        (lib / "Organum" / f"{key}.lean").write_text(final)
+        # accepted/ first: it is what a resume rebuilds the library from (reconcile)
+        (cfg["data"] / "accepted").mkdir(exist_ok=True)
+        put(cfg["data"] / "accepted" / f"{key}.lean", final)
+        put(lib / "Organum" / f"{key}.lean", final)
         rc, out = run(["lake", "build"], lib)
         if rc:      # cannot happen after build() passed; stop rather than read on a broken library
             raise RuntimeError(f"library does not build after adding {key}: {out[-2000:]}")
-        (cfg["data"] / "accepted").mkdir(exist_ok=True)
-        (cfg["data"] / "accepted" / f"{key}.lean").write_text(final)
         cfg["lib"] = describe(lib, cfg["library"])
+
+
+def reconcile(data, lib, keys):
+    """After a crash: the library holds a paper of this run only if its file is in accepted/ and its read finished
+    (result.json). A file left by a build the crash cut short is removed, and an accepted file the crash kept out is
+    put back, so each paper is read again on the library it first had. Returns what changed."""
+    acc = data / "accepted"
+    accepted = {f.stem: f.read_text() for f in acc.glob("*.lean")} if acc.exists() else {}
+    changed = []
+    for k in sorted(accepted):      # joined, but the crash came before its result: it is read again and joins again
+        if k in keys and not (data / "papers" / k / "result.json").exists():
+            (acc / f"{k}.lean").unlink()
+            del accepted[k]
+            changed.append(f"took {k} out again: its read had not finished")
+    for k in sorted(keys):
+        f = lib / "Organum" / f"{k}.lean"
+        if k in accepted:
+            if not f.exists() or f.read_text() != accepted[k]:
+                put(f, accepted[k])
+                changed.append(f"restored {k}")
+        elif f.exists():
+            f.unlink()
+            changed.append(f"removed {k} (left by an interrupted build)")
+    for t in (lib / "Organum").glob("*.tmp"):
+        t.unlink()
+    return changed
 
 
 def closure(lib, stems):
@@ -329,25 +366,58 @@ class Paper:
         self.dir = cfg["data"] / "papers" / self.key
         self.dir.mkdir(parents=True, exist_ok=True)
         self.calls = []
+        self.ilog = self.dir / "interrupted.json"
+        self.interrupted = json.loads(self.ilog.read_text()) if self.ilog.exists() else []
 
     def ask(self, name, model, system, turns):
         """A saved reply is never asked again."""
-        f = self.dir / f"{name}.json"
+        f, started = self.dir / f"{name}.json", self.dir / f"{name}.started"
         if f.exists():
             r = json.loads(f.read_text())
+            started.unlink(missing_ok=True)     # saved, then the crash came before the marker went
         else:
+            if started.exists():        # a call the last session sent but never saw back: asked once more
+                self.interrupted.append({"name": name, "started": started.read_text().strip()})
+                put(self.ilog, json.dumps(self.interrupted, indent=1))
+            put(started, datetime.datetime.now(datetime.timezone.utc).isoformat())
             t0 = time.time()
             text, usage = self.cfg["llm"].call(model, system, turns)
             r = {"model": model, "text": text, "usage": usage, "usd": llm.usd(model, usage),
                  "seconds": round(time.time() - t0)}
-            f.write_text(json.dumps(r, indent=1))
+            put(f, json.dumps(r, indent=1))
+            started.unlink(missing_ok=True)
         self.calls.append({"name": name, "usd": r["usd"], "usage": r["usage"], "seconds": r.get("seconds")})
         return r["text"]
+
+    def saved(self, client, prefix):
+        """A client whose replies are saved one by one under <prefix>-<n>.json, so that a judge interrupted between its
+        calls asks only the calls it had not got back. Same calls, same order, as the bare client."""
+        paper, n = self, [0]
+
+        class Saved:
+            def call(self, model, system, turns):
+                n[0] += 1
+                f, started = paper.dir / f"{prefix}-{n[0]}.json", paper.dir / f"{prefix}-{n[0]}.started"
+                if f.exists():
+                    started.unlink(missing_ok=True)
+                    r = json.loads(f.read_text())
+                    return r["text"], r["usage"]
+                if started.exists():
+                    paper.interrupted.append({"name": f"{prefix}-{n[0]}", "started": started.read_text().strip()})
+                    put(paper.ilog, json.dumps(paper.interrupted, indent=1))
+                put(started, datetime.datetime.now(datetime.timezone.utc).isoformat())
+                text, u = client.call(model, system, turns)
+                put(f, json.dumps({"model": model, "text": text, "usage": u}, indent=1))
+                started.unlink(missing_ok=True)
+                return text, u
+        return Saved()
 
     def done(self, **result):
         result.update(id=self.p["id"], key=self.key, calls=self.calls,
                       usd=round(sum(c["usd"] for c in self.calls), 4))
-        (self.dir / "result.json").write_text(json.dumps(result, indent=1))
+        if self.interrupted:
+            result["interrupted_calls"] = self.interrupted
+        put(self.dir / "result.json", json.dumps(result, indent=1))
         return result
 
     def go(self):
@@ -368,13 +438,13 @@ class Paper:
                     cfg["headline_llm"].stop.set()
                     raise llm.UsageLimit(f"headline judge spend ${spent:.2f} reached --headline-max-usd {cap}")
             try:
-                j = judge.judge_frozen(cfg["headline_llm"], cfg["headline_model"], text, frozen, cmap, final)
+                j = judge.judge_frozen(self.saved(cfg["headline_llm"], "headline-call"), cfg["headline_model"], text, frozen, cmap, final)
             except urllib.error.HTTPError as e:
                 if e.code in (402, 403):        # OpenRouter credit or the key's limit: stop, resume later
                     cfg["headline_llm"].stop.set()
                     raise llm.UsageLimit(f"OpenRouter {e.code}") from None
                 raise
-            hf.write_text(json.dumps({**j, "judge": cfg["headline_meta"]}, indent=1))
+            put(hf, json.dumps({**j, "judge": cfg["headline_meta"]}, indent=1))
         h = json.loads(hf.read_text())
         self.calls.append({"name": "headline", "usd": h["usd"], "usage": h["usage"], "seconds": h.get("seconds")})
         return h
@@ -384,7 +454,20 @@ class Paper:
         lib = self.cfg["lib"]
         cfg = self.cfg
         chosen = []
-        if lib["index"]:
+        legacy = self.dir / "lookup.json"
+        if lib["index"] and legacy.exists() and "text" not in json.loads(legacy.read_text()):
+            # written before the fix: lookup.json held the chosen files, not the reply; keep that choice as it was
+            put(self.dir / "lookup-files.json", legacy.read_text())
+            legacy.unlink()
+        lf = self.dir / "lookup-files.json"
+        if lib["index"] and lf.exists() and not legacy.exists():
+            rec = json.loads(lf.read_text())
+            if rec.get("library") != lib["label"]:
+                raise RuntimeError(f"{self.key}: its lookup was made on library {rec.get('library')}, not {lib['label']}")
+            self.calls.append({"name": "lookup", "usd": 0.0, "usage": {}, "seconds": None,
+                               "note": "reply not kept (saved before the resume fix); its chosen files are reused"})
+            chosen = rec["files"]
+        elif lib["index"]:
             reply = self.ask("lookup", cfg["lookup_model"], cfg["lookup_prompt"], [{"role": "user", "content":
                              "## The library's index\n\n" + "\n".join(lib["index"]) +
                              f"\n\n## The paper\n\n{text}\n\n## The claim\n\n{claim}"}])
@@ -394,8 +477,8 @@ class Paper:
                 wanted = []
             where = {line.split(" | ")[0]: line.split(" | ")[2][len("Organum/"):-len(".lean")] for line in lib["index"]}
             chosen = closure(lib, {where[n] for n in wanted if n in where})
-            (self.dir / "lookup.json").write_text(json.dumps({"library": lib["label"], "names": wanted, "files": chosen},
-                                                             indent=1))
+            # its own file: lookup.json is ask()'s saved reply, which a resume must read back
+            put(self.dir / "lookup-files.json", json.dumps({"library": lib["label"], "names": wanted, "files": chosen}, indent=1))
         return chosen, ("## Library files that may be relevant (Organum " + lib["label"] + ")\n\n" +
                         ("\n\n".join(f"### Organum/{f}.lean\n```lean\n{lib['files'][f]}\n```" for f in chosen)
                          or "(none)") + "\n\n")
@@ -407,7 +490,7 @@ class Paper:
         allc, frozen = self.p.get("claims_all") or [], self.p.get("claims") or []
         if not allc or not frozen:
             return self.done(status="no claim", full=True)
-        (self.dir / "claim.json").write_text(json.dumps({"claims": allc, "frozen": frozen}, indent=1))
+        put(self.dir / "claim.json", json.dumps({"claims": allc, "frozen": frozen}, indent=1))
         lib = cfg["lib"]
         chosen, library_block = self.library_block(text, "\n".join(allc))
         intake = (f"/-- how this file came in. -/\ndef {key}_intake : Intake :=\n"
@@ -462,7 +545,7 @@ class Paper:
             else:
                 ok, errors, final, facts = build(self.lib, key, leans[-1], True, names)
                 if ok:
-                    (self.dir / f"{key}.lean").write_text(final)
+                    put(self.dir / f"{key}.lean", final)
                     words = set(re.findall(r"[A-Za-z_][\w.']*", final))
                     reused = sorted(n for n in lib["names"] if n in words and not n.endswith("_intake"))
                     cmap = [{"k": index[judge.norm(str(e["claim"]))], "claim": allc[index[judge.norm(str(e["claim"]))] - 1],
@@ -472,8 +555,8 @@ class Paper:
                     if cfg["grow"]:      # the gate: compiled, and both frozen claims judged faithful
                         jf = self.dir / "judge.json"
                         if not jf.exists():
-                            jf.write_text(json.dumps(judge.judge_frozen(cfg["llm"], cfg["judge_model"], text, frozen,
-                                                                         cmap, final), indent=1))
+                            put(jf, json.dumps(judge.judge_frozen(self.saved(cfg["llm"], "judge-call"), cfg["judge_model"], text, frozen,
+                                                                  cmap, final), indent=1))
                         j = json.loads(jf.read_text())
                         self.calls.append({"name": "judge", "usd": j["usd"], "usage": j["usage"], "seconds": j.get("seconds")})
                         joined = j["passes"]
@@ -495,18 +578,18 @@ class Paper:
     def read(self):
         cfg = self.cfg
         tf = self.dir / "text.txt"
-        if not tf.exists():
+        if not tf.exists() or not (self.dir / "source.json").exists():     # a fetch the crash cut short is made again
             if self.p.get("text_path"):                 # a seed source, fetched by seeds.py
                 text, info = Path(self.p["text_path"]).read_text(), self.p.get("source", {})
             else:
                 text, info = fetch.fetch_paper(self.p, cfg["data"] / "lake")
-            (self.dir / "source.json").write_text(json.dumps(info, indent=1))
+            put(self.dir / "source.json", json.dumps(info, indent=1))
             if text is None:
                 return self.done(status="outside frame", reason=info["reason"])
-            tf.write_text(text)
+            put(tf, text)
         text = tf.read_text()
         digest = sha(text.encode())
-        (cfg["data"] / "lake" / digest).write_text(text)
+        put(cfg["data"] / "lake" / digest, text)
         if cfg["full"]:
             return self.read_full(text, digest)
 
@@ -757,6 +840,12 @@ def main():
     (data / "lake").mkdir(parents=True, exist_ok=True)
     reader_prompt, tagger_prompt = reader_prompts(a.full)
     lib = library(data, a.library, a.add)
+    for c in reconcile(data, lib, {key_of(p) for p in json.load(open(a.papers))["papers"]}):
+        print(f"library: {c}", flush=True)
+    if (data / "accepted").exists():
+        rc, out = run(["lake", "build"], lib)
+        if rc:
+            sys.exit(f"the library does not build after the resume check:\n{out[-3000:]}")
     lib_view = describe(lib, a.library)
     label = lib_view["label"]
     client = llm.LLM(a.route, effort=a.effort, mismatch_log=data / "served-mismatch.jsonl")
@@ -783,7 +872,7 @@ def main():
         manifest["lock"] = lock
     manifest["sessions"].append(env)
     manifest["unfetchable_at_draw"] = len(json.load(open(a.papers)).get("unfetchable", []))
-    mf.write_text(json.dumps(manifest, indent=1))
+    put(mf, json.dumps(manifest, indent=1))
     entered = manifest["entered"]
     route_id = f"formaliser:{a.model}+{setup['reader_prompt'][:12]}+organum@"     # + the library label at each read
     cfg = {"data": data, "llm": client, "model": a.model, "tagger_model": a.tagger_model,
@@ -806,20 +895,32 @@ def main():
     todo = [p for p in papers if not (data / "papers" / key_of(p) / "result.json").exists()]
     print(f"run {a.run}: {len(papers) - len(todo)} done, {len(todo)} to read; route {a.route}; {route_id}{label}", flush=True)
     stopped = mismatch = False
+    errors = []
     with concurrent.futures.ThreadPoolExecutor(1 if a.grow else a.jobs) as ex:
         futs = {ex.submit(Paper(cfg, p, lib).go): p["id"] for p in todo}
         for f in concurrent.futures.as_completed(futs):
             try:
                 r = f.result()
                 print(f"{r['id']}: {r['status']} (tries {r.get('tries', '-')}, ${r['usd']:.2f})", flush=True)
+            except concurrent.futures.CancelledError:
+                continue
             except llm.ServedModelMismatch as e:
                 mismatch = True
                 print(f"{futs[f]}: {e}", flush=True)
             except llm.UsageLimit as e:
                 stopped = True
                 print(f"{futs[f]}: usage limit ({e})", flush=True)
-            except Exception as e:      # noqa: BLE001 - one paper's crash must not stop the others
-                print(f"{futs[f]}: error {type(e).__name__}: {e}", flush=True)
+            except Exception as e:      # noqa: BLE001 - reported, and the run exits 1
+                errors.append(futs[f])
+                import traceback
+                print(f"{futs[f]}: error {type(e).__name__}: {e}\n{traceback.format_exc()}", flush=True)
+                if a.grow:      # papers are read in drawn order on a growing library: none may be read past a gap
+                    for g in futs:
+                        g.cancel()
+    if errors:
+        print(f"Stopped with an error on {', '.join(errors)} (above). Nothing else was skipped over"
+              + (": a growing run stops at the first error." if a.grow else "."))
+        sys.exit(1)
     if mismatch:
         print(f"Stopped: a call was served by a model other than the one asked for. Read {data / 'served-mismatch.jsonl'}, "
               "record it as a deviation, then move it aside to go on.")
