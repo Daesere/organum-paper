@@ -1,0 +1,9 @@
+\section{Images (demonstration, pending)}\label{app:images}
+Nothing in Organum's core is specific to numbers or text. To show this on images, we draw 300 images at random from the 10,000 of the MNIST test set and record each image's pixels, its label and each model's answer as separate records with their sources. Lean counts the right answers from these records and proves an exact bound on each reader's error rate on the test set, with the theorem used elsewhere in this paper \lm{P}{exact\_confidence}. For Haiku and Opus the answer is recorded, because Lean did not run them. The third reader, a small linear classifier, is a definition inside Lean, so its answers are proved from the pixels. The sample, the question and the scoring were fixed before any image was read. This would show that images can enter and be reasoned about, not that models read images reliably: MNIST is easy and probably in the models' training data, about 0.15\% of its test labels are known to be wrong \cite{northcutt2021}, and figures in papers are untested. The run is pending, with no expected values.
+
+\begin{table}[h]\centering\small\begin{tabularx}{\linewidth}{XXXX}\toprule
+\textbf{Reader} & \textbf{How its answers enter} & \textbf{Right of 300} & \textbf{Error rate at most (one-sided 97.5\%)} \\ \midrule
+Haiku 5.5 & recorded & pending & pending \\
+Opus 5.5 & recorded & pending & pending \\
+Linear classifier & computed in Lean & pending & pending \\
+\bottomrule\end{tabularx}\end{table}
