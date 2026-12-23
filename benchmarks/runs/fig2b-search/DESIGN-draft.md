@@ -30,6 +30,45 @@ clashes pairwise and the other caps the whole combination. Neither is spelled ou
    shared side effect and at most 10% in total for serious ones. The model sees 36 records, 18 per
    condition.
 
+## Built (2026-12-23, offline only: no model calls, not locked)
+Code: `fig2b/combo.py` (tasks, Lean, plain English), `fig2b/combo_run.py` (the three arms and the score),
+`fig2b/combo_test.py` (offline checks). Tasks: `runs/fig2b-combo/tasks.json` (60 tasks, 485 arm records
+from the complexity test's table, seed 20261228).
+
+**The shared side-effect rule says "both list".** Records name a non-serious event only at or above the
+trial's reporting threshold, so a missing event is "not listed", never "zero". The request says so in
+words, and the Lean word `stacks` is true only when both records list the event at x or more.
+
+**Dead end, defined.** Run a depth-first search over the conditions in the order the task lists them, and
+within a condition over its records in the order shown. Skip a record whose trial did not show the drug
+works (not counted). Adding a record to the partial choice counts as one dead end when the choice then
+breaks a rule: it both-lists an event at x or more with a record already chosen, or the serious shares so
+far add up to more than the cap. A dead end is not extended. The search is exhaustive: it does not stop at
+the first answer and does not prune on the total being minimised. The count therefore depends on the
+shown order, which is fixed in tasks.json and is the order the model sees.
+
+**Dead ends vary within a number of conditions as well as across it.** 2 sizes × 2 bands × 15 tasks:
+
+| conditions | band | dead ends (min / median / max) | tasks with no answer |
+|---|---|---|---|
+| 3 | low (≤ 40) | 6 / 27 / 40 | 4 |
+| 3 | high (≥ 200) | 206 / 288 / 560 | 4 |
+| 4 | low (≤ 80) | 14 / 52 / 80 | 4 |
+| 4 | high (≥ 400) | 413 / 516 / 1,244 | 4 |
+
+Three conditions "high" has more dead ends than four conditions "low", so a later locked test can tell
+the two apart. The bands were set from 150 random draws per size (quartiles 51 / 199 with three
+conditions, 108 / 383 with four), not from any model. Overall span is 207-fold. Every task shows 36
+records.
+
+**Tasks fixed so the rules matter** (generator rules, no model): with an answer, picking the arm with the
+fewest side effects in each condition must break a rule; rounding in the shown table can't change a
+verdict (no listed share within 0.05 points of x, no combination's serious total at the cap, and the best
+total beats the next by more than the shown rounding).
+
+Measures saved per task: dead ends, search space (1,728 or 6,561), working space, qualifying
+combinations, decoys and Z3 conflicts.
+
 ## Feasibility of option B (checked here on 300 random draws, no model)
 - **Dead ends**: partial choices that break a rule, in a plain depth-first search in a fixed order.
   With 36 records shown, they range from 10 to 438 between the 10th and 90th percentiles, and they
@@ -89,8 +128,9 @@ The gate is expected to help most where dead ends and decoys are many.
 **GO** to a locked test if all three hold:
 - (a) Haiku alone is wrong on 10 to 48 of the 60 tasks.
 - (b) Every reference answer, best or none, is kernel-proved.
-- (c) The source supports the branching: across the 60 tasks, dead ends span at least 100-fold, and
-  15 tasks have no qualifying combination.
+- (c) The source supports the branching: across the 60 tasks, dead ends span at least 100-fold, the
+  high band of each size has at least 5 times the median dead ends of its low band, and at least 15
+  tasks have no qualifying combination. (Met by construction: 207-fold, 10.7× and 9.9×, 16 tasks.)
 
 Otherwise **NO-GO**: report it in one sentence. Whether more dead ends mean more slips is judged
 only in a locked test.
