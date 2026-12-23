@@ -558,6 +558,14 @@ def readingB : Obs := ⟨6, 0⟩
 /-- At least 9/10 of the toy block is at or above 1000 meV. -/
 theorem toy_fraction : FractionAtLeast toyBlock 1000 9 10 := by decide
 
+/-- An illustration, not data: a registry reports 100 Phase 3 trials in a class, 40 of which met
+    their primary outcome, stored as a core `Record` so that a certificate lists it. -/
+def phase3Record : Record (List Bool) :=
+  { value := List.replicate 40 true ++ List.replicate 60 false, intake := paperIntake }
+
+/-- 40 of the 100 illustrative trials met their primary outcome. -/
+theorem phase3_success_count : (phase3Record.value.filter id).length = 40 := by decide
+
 /-! ## 3.2 Labels -/
 
 /-- The cited blocks record no generation, so they support only "the source

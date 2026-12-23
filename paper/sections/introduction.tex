@@ -25,17 +25,17 @@ Figure~0 is the story of the paper: follow one claim from its source to an actio
 
 \textbf{For readers who do not know Lean.} Lean is a programming language and proof assistant in which a statement counts as a theorem only if a small trusted program, the kernel, checks every step of its proof. A \texttt{def} gives a name to a value, here a block of recorded trials; a \texttt{theorem} is a statement the kernel accepts or rejects. Nothing in the example below needs more than that.
 
-\textbf{Example.} A registry reports 40 of 100 Phase 3 trials in a class met their primary endpoint, with provenance ``registry, complete frame, post-hoc''. Organum states this as records and proves a claim about them:
+\textbf{Example.} As an illustration, not data, suppose a registry reports 40 of 100 Phase 3 trials in a class met their primary endpoint, with provenance ``registry, complete frame, post-hoc''. Organum states this as records and proves a claim about them:
 
 \begin{table}[h]\centering\small\begin{tabularx}{\linewidth}{XXX}\toprule
 \textbf{Step} & \textbf{What exists} & \textbf{Status} \\ \midrule
-Records & \texttt{def} block of 100 trials with provenance & recorded, anchored to the source \\
-Claim & ``the observed rate is 40\%'' as a Lean theorem about the block & \lm{P}{toy\_fraction} \\
+Records & one core \texttt{Record} holding the 100 trial outcomes, with its intake & \lm{D}{phase3Record} \\
+Claim & ``40 of the 100 trials succeeded'' as a Lean theorem about the record & \lm{P}{phase3\_success\_count} \\
 Reading & ``the next trial in this frame succeeds with 40\%'' & uses the reading rule; provenance allows only the frame, not a causal reading \\
-Certificate & lists the records used, the axioms, and the status of each link & \lm{D}{Certificate} \\
+Certificate & in the code today, the axioms and records a claim rests on and any retraction of them; a status for each link is designed, not built & \lm{D}{Certificate} \\
 Check & later trials score the reading & Fig. 2 \\
 \bottomrule\end{tabularx}\end{table}
-In this chain a fact about the world enters at the first row, as a record and not an axiom. The chain from record to world, in this example: the records are the block of 100 trials with their intake; the theorem, checked by the kernel, is that 40 of them succeeded; the reading rule is a defined predicate (\lm{D}{ReadingHolds}) saying that if the records are accurate and a new case is like the frame, the block's rate stands for the case, a convention for reading the theorem, not an axiom and not an inference rule in Lean, and used by no theorem; the claim about the world is that the next trial in this frame succeeds about 40\% of the time; and the certificate lists the 100 records and the kernel's axioms, and marks the reading rule and its provenance limits as assumed, because Lean cannot say that the case is like the frame. If the registry is wrong the record is polluted \lm{D}{Pollution}; a true record cannot pollute \lm{P}{pollution\_needs\_false}. A false answer needs a polluted record or a failed reading rule \lm{P}{false\_needs\_pollution}.
+In this chain a fact about the world enters at the first row, as a record and not an axiom. The chain from record to world, in this example: the record holds the 100 trial outcomes with its intake; the theorem, checked by the kernel, is that 40 of them succeeded; the reading rule is a defined predicate (\lm{D}{ReadingHolds}) saying that if the records are accurate and a new case is like the frame, the block's rate stands for the case, a convention for reading the theorem, not an axiom and not an inference rule in Lean, and used by no theorem; the claim about the world is that the next trial in this frame succeeds about 40\% of the time; and the certificate lists the one record and the kernel's axioms; marking the reading rule and its provenance limits as assumed is designed, not built, because Lean cannot say that the case is like the frame. If the registry is wrong the record is polluted \lm{D}{Pollution}; a true record cannot pollute \lm{P}{pollution\_needs\_false}. A false answer needs a polluted record or a failed reading rule \lm{P}{false\_needs\_pollution}.
 
 A toy fault-injection table, which breaks one link of a decision at a time, is in Appendix~\ref{app:faults}.
 
