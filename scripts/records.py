@@ -22,6 +22,11 @@ def sha(p):
     return "sha256:" + hashlib.sha256((B / p).read_bytes()).hexdigest()
 
 
+def shas(folder):
+    """One hash for a folder of replies: of the hashes of its files, in name order."""
+    return "sha256:" + hashlib.sha256("".join(f"{p.name} {hashlib.sha256(p.read_bytes()).hexdigest()}\n" for p in sorted((B / folder).glob("*.json"))).encode()).hexdigest()
+
+
 def intake(source, route):
     return f'{{ source := "{source}", entered := "{DAY}", route := "{route}", submitter := "Daesere" }}'
 
@@ -193,8 +198,94 @@ def outs():
             [fr(predict(older, R[n], 50)["p"]) for n in partb])]))}
 
 
+# ------------------------------------------------------------- arms, tasks and answers (Figs. 3 and 4)
+
+CX = B / "runs/fig2b-cx"
+LEVELS, KINDS = (100, 200, 400, 800, 1600, 3200), "FANURM"
+
+
+def pack(defs, stem, doc, imports, limit=90000):
+    """Definitions spread over files under Organum's 100 KB."""
+    groups = [[]]
+    for d in defs:
+        if groups[-1] and sum(len(x.encode()) + 2 for x in groups[-1]) + len(d.encode()) > limit:
+            groups.append([])
+        groups[-1].append(d)
+    return {f"{stem}{k}": module(f"Results.Raw.{stem}{k}", doc, "\n\n".join(g), imports) for k, g in enumerate(groups)}
+
+
+def arm_text(r):
+    """The paper's ArmRecord, as benchmarks/fig2b/reference.py writes it, with rates of serious adverse events
+    from the posted counts and not from their rounded decimals."""
+    from reference import lean_arm
+    r = dict(r)
+    for rate, counts in (("sae_rate", "sae_counts"), ("comparator_sae_rate", "comparator_sae_counts")):
+        r[rate] = str(Fraction(*r[counts])) if r[counts] else None
+    return lean_arm(r).replace("/1)", ")")
+
+
+def arms_and_tasks():
+    sys.path.insert(0, str(B / "fig2b"))
+    from scale import P
+    D = json.loads((CX / "tasks.json").read_text())
+    no = {i: k for k, i in enumerate(D["arms"])}
+    new = {f"{r['nct']}|{r['arm']}": r for r in map(json.loads, open(B / "fig2b/arms-v2.jsonl"))}
+    clean = lambda s: s.replace("-/", "- /").replace("/-", "/ -").replace("\n", " ")
+    A = []
+    for i, r in D["arms"].items():
+        k, t, u = no[i], arm_text(r), arm_text(new[i])
+        A.append(f"/-- {r['nct']}: {clean(r['arm'])}. -/\ndef arm{k} : Arm :=\n  ⟨{k}, {int(r['nct'][3:])}, ⟨{t}, armIntake⟩,\n    "
+                 + (f"some ⟨{u}, fixedIntake⟩⟩" if t != u else "none⟩"))
+    route = "fetch:clinicaltrials.gov/api/v2, read by benchmarks/fig2b/"
+    head = (f"/-- how the arms' records arose: the table the locked run used. -/\ndef armIntake : Intake := {intake(sha('runs/fig2b-cx/tasks.json'), route + 'tables.py')}\n\n"
+            f"/-- how the corrected records arose: adverse events read again from the randomised arm's group. -/\n"
+            f"def fixedIntake : Intake := {intake(sha('fig2b/arms-v2.jsonl'), route + 'ae_groups.py')}")
+    files = {"ArmIntake": module("Results.Raw.ArmIntake", "How the trial arms' records arose.", head, ("Results.Arms",))}
+    af = pack(A, "Arms", "Trial arms with posted serious adverse event counts.", ("Results.Raw.ArmIntake",))
+    files.update(af)
+    files["ArmList"] = module("Results.Raw.ArmList", "All trial arms of the locked run.", "/-- the 673 arms of the locked run. -/\ndef arms : List Arm :=\n  "
+                              + balanced(["[" + ", ".join(f"arm{k}" for k in range(j, min(j + 60, len(no)))) + "]" for j in range(0, len(no), 60)]),
+                              tuple(f"Results.Raw.{n}" for n in af))
+
+    act = {a: read(f"runs/fig2b-cx/{a}-claude-haiku-5-5/actions.json") for a in ("prompt", "selfcheck")}
+    fin = lambda f: ".ended" if f is None else ".abstain" if f.get("abstain") else f"(.pick {no[f['pick']]})" if f["pick"] in no else f"(.bare {int(re.fullmatch(r'NCT([0-9]{8})', f['pick'])[1])})"
+    bare = lambda n: re.fullmatch(r"NCT([0-9]{8})", n)
+
+    def tried(a):
+        if a is None:
+            return ".unreadable"
+        if "keep" not in a:
+            return f"(.last {fin(a)})"
+        L = a["keep"]
+        full, short = [str(no[n]) for n in L if n in no], [str(int(bare(n)[1])) for n in L if bare(n)]
+        return f"(.keep [{', '.join(full)}] [{', '.join(short)}] {len(L) - len(full) - len(short)})"
+
+    src = "; ".join([sha(f"runs/fig2b-cx/{a}-claude-haiku-5-5/actions.json") for a in ("prompt", "selfcheck")] + [shas("runs/fig2b-cx/gated-claude-haiku-5-5/replies")])
+    T = []
+    for lv in LEVELS:
+        for kd in KINDS:
+            X = [x for x in D["tasks"] if x["level"] == lv and x["kind"] == kd]
+            tasks_, ans = [], []
+            for x in X:
+                nums = [f"arm{no[i]}" for i in x["pool"]]
+                pool = balanced(["[" + ", ".join(nums[j:j + 60]) + "]" for j in range(0, len(nums), 60)])
+                tx = lambda c: P(c).replace("(/1)", "")
+                steps = ", ".join(f".keep {tx(st[1])}" if st[0] == "set" else f".top {st[1]} ArmRecord.{st[2]}" for st in x["steps"][:-1])
+                last = x["steps"][-1]
+                tasks_.append(f"⟨{pool},\n    [{steps}],\n    {tx(last[1])}, ArmRecord.{last[2]}⟩")
+                rep = json.loads((CX / f"gated-claude-haiku-5-5/replies/{x['id']}.json").read_text())["steps"]
+                F = [fin(act[a][x["id"]]["final"]) for a in ("prompt", "selfcheck")]
+                ans.append(f"⟨{', '.join(F)}, [" + ", ".join("[" + ", ".join(tried(a["answer"]) for a in st["attempts"]) + "]" for st in rep) + "]⟩")
+            T.append(f"/-- the ten tasks of kind {kd} with about {lv} checks. -/\ndef tasks{lv}{kd} : Record (List Task) :=\n  {{ value := [\n  "
+                     + ",\n  ".join(tasks_) + f"],\n    intake := {intake(sha('runs/fig2b-cx/tasks.json'), 'draw: benchmarks/fig2b/cx.py, seed 20261226')} }}")
+            T.append(f"/-- what Haiku answered to them. -/\ndef answers{lv}{kd} : Record (List Answers) :=\n  {{ value := [\n  "
+                     + ",\n  ".join(ans) + f"],\n    intake := {intake(src, 'output: claude-haiku-5-5 (claude CLI), benchmarks/fig2b/scale_run.py; the model run was not repeated by Lean')} }}")
+    files.update(pack(T, "Tasks", "The 360 tasks of Fig. 3 and the saved answers.", tuple(f"Results.Raw.{n}" for n in af)))
+    return files
+
+
 def main(check):
-    files = {**trials(), **replies(), **outs()}
+    files = {**trials(), **replies(), **outs(), **arms_and_tasks()}
     OUT.mkdir(parents=True, exist_ok=True)
     bad = []
     for n, t in files.items():
