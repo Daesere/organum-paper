@@ -10,7 +10,7 @@ D = lambda f: json.load(open("data/" + f))
 # Fig. 2 panel: the split at the training cutoff (exploratory)
 c = D("cutoff-explore.json")
 names = [("stated", "raw stated\nanswers"), ("inside_organum", "inside\nOrganum"), ("registry_no_recall", "registry\nrate")]
-fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.5), gridspec_kw={"width_ratios": [1.3, 1]})
+fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.2), gridspec_kw={"width_ratios": [1.3, 1]})
 w = 0.36
 for j, (k, lab) in enumerate(names):
     b, a = c["1_brier"][k]["before"], c["1_brier"][k]["after"]
