@@ -1,4 +1,4 @@
-# Fig. 2(b) follow-up: near misses at fixed total checks (DRAFT; designed after the pilots and after the lock)
+# DROPPED 2026-12-23 (Haiku run: near misses showed no effect). Fig. 2(b) near-miss follow-up draft
 
 **Label.** This follow-up was designed after the scaling pilot and after the complexity test was
 locked (b83db37). The pilot suggested that near misses, not the number of checks, drove Haiku's
