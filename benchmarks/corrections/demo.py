@@ -5,6 +5,7 @@ loses its proof. No model is called; the answers are the ones saved by the locke
     python demo.py correct WS NAME [ID ...]    add replacements and retractions (every corrected record of the run if no ID)
     python demo.py status WS OUT.json          every claim's label, from Organum's certificates
     python demo.py again WS STATUS.json OUT    prove the affected decisions again from the replacements (kernel)
+    python demo.py refute WS AGAIN.json OUT    the kernel proves the failing step of each lost decision false
     python demo.py sweep WS OUT.json           each correction alone, and each record withdrawn alone (compiled)
 
 WS is scratch space. Organum's Core, Entries.lean and check.py are used unchanged.
@@ -203,8 +204,8 @@ def kernel_batch(ws, k, items, name_of, imports):
     bad = collections.defaultdict(list)
     for m in re.finditer(r"(?m)^\S+\.lean:(\d+):\d+: error: ?(.*(?:\n(?!\S+\.lean:\d+).*)*)", out):
         th = next(re.match(r"theorem (\w+)", l).group(1) for l in reversed(lines[:int(m[1])]) if l.startswith("theorem "))
-        refuted = bool(re.search(r"proved that the proposition[\s\S]*is false", m[2]))
-        bad[th].append("refuted" if refuted else "error: " + m[2][:200])
+        kind = "not proved" if re.match(r"Tactic `decide` (failed to reduce|proved that)", m[2]) else "error: " + m[2][:200]
+        bad[th].append(kind)
     for x, a in items:
         t = ident(x["id"])
         ax = re.search(rf"{t}_decision' (depends on axioms: \[(.*?)\]|does not depend on any axioms)", out, re.S)
@@ -220,16 +221,43 @@ def again(ws, status_file, out):
     S, rep = json.loads(Path(status_file).read_text()), replacements(ws)
     name_of = {i: rep.get(n, n) for i, n in N["records"].items()}
     todo = [(x, a) for x, a in saved()[1] if S[f"Organum.{ident(x['id'])}_decision"]["label"] != "current"]
-    big = [t for t in todo if t[0]["kind"] == "M" and t[0]["level"] >= 1600]   # several GB each: one batch of their own
+    big = [t for t in todo if t[0]["kind"] == "M" and t[0]["level"] >= 1600]   # several GB each: one at a time
     rest = [t for t in todo if t not in big]
-    batches = [b for b in (big, rest[::2], rest[1::2]) if b]
+    batches = [[t] for t in big] + [rest[k::20] for k in range(20) if rest[k::20]]
     imports = N["trials"] + [p.stem for p in (Path(ws) / "Organum").glob("Fix*.lean")]
-    with ThreadPoolExecutor(3) as ex:
-        parts = list(ex.map(lambda k: kernel_batch(ws, k, batches[k], name_of, imports), range(len(batches))))
+    job = lambda k: kernel_batch(ws, k, batches[k], name_of, imports)
+    with ThreadPoolExecutor(1) as heavy, ThreadPoolExecutor(2) as light:
+        parts = [f.result() for f in [(heavy if k < len(big) else light).submit(job, k) for k in range(len(batches))]]
     R = {k: v for p in parts for k, v in p.items()}
     Path(out).write_text(json.dumps(dict(sorted(R.items())), indent=1, ensure_ascii=False))
     print(len(R), "affected decisions:", dict(collections.Counter(v["decision"] for v in R.values())),
-          "| failed steps:", dict(collections.Counter(r if r == "refuted" else "error" for v in R.values() for s in v["failed_steps"].values() for r in s)))
+          "| failed steps:", dict(collections.Counter(r if r == "not proved" else "error" for v in R.values() for s in v["failed_steps"].values() for r in s)))
+
+
+def refute(ws, again_file, out):
+    """For every decision that lost its proof: the kernel proves that its first failing step is now false."""
+    N, R, rep = json.loads((Path(ws) / "names.json").read_text()), json.loads(Path(again_file).read_text()), replacements(ws)
+    name_of = {i: rep.get(n, n) for i, n in N["records"].items()}
+    head = "".join(f"import Organum.{i}\n" for i in N["trials"] + [p.stem for p in (Path(ws) / "Organum").glob("Fix*.lean")])
+
+    def one(t):
+        x, a = t
+        j = min(int(s[-1]) for s in R[x["id"]]["failed_steps"])
+        text = re.sub(r"\n\n/-- [^\n]*\ntheorem [\s\S]*?(?=\n\n|$)", "", decision(x, a, name_of))   # the lists and answers only
+        ans = f"{ident(x['id'])}_answer{j}"
+        p = step_check(x["steps"][j - 1], f"{ident(x['id'])}_list{j}", ["@"] if "keep" in a[j - 1] else arg(a[j - 1])).replace('["@"]', ans)
+        f = Path(ws) / f"refute_{ident(x['id'])}.lean"
+        f.write_text(f"{head}\nnamespace Organum.Again\nopen Organum\n\n{text}\n\ntheorem wrong : ({p.removesuffix(' = true')}) = false := by decide +kernel\n#print axioms wrong\n\nend Organum.Again\n")
+        r = lake(ws, "env", "lean", f.name)
+        ax = re.search(r"wrong' depends on axioms: \[(.*?)\]", r.stdout, re.S)
+        return x["id"], {"step": j, "refuted": r.returncode == 0 and bool(ax) and "sorryAx" not in ax[1]}
+
+    todo = [t for t in saved()[1] if R.get(t[0]["id"], {}).get("failed_steps")]
+    big = lambda t: t[0]["kind"] == "M" and t[0]["level"] >= 1600
+    with ThreadPoolExecutor(1) as heavy, ThreadPoolExecutor(2) as light:
+        res = dict(f.result() for f in [(heavy if big(t) else light).submit(one, t) for t in todo])
+    Path(out).write_text(json.dumps(res, indent=1))
+    print(sum(v["refuted"] for v in res.values()), "of", len(res), "refuted by the kernel; not:", [k for k, v in res.items() if not v["refuted"]])
 
 
 def sweep(ws, out):
@@ -308,4 +336,4 @@ def main : IO Unit := do
 
 
 if __name__ == "__main__":
-    {"build": build, "correct": correct, "status": status, "again": again, "sweep": sweep}[sys.argv[1]](*sys.argv[2:])
+    {"build": build, "correct": correct, "status": status, "again": again, "refute": refute, "sweep": sweep}[sys.argv[1]](*sys.argv[2:])
