@@ -24,22 +24,23 @@ def rolling : List Trial → List (List Trial) → List (Rat × Bool)
 /-- the same from running counts, as fractions. -/
 def rollingFast : Counts → List (List Trial) → List Frac
   | _, [] => []
-  | c, w :: ws => w.map c.frac ++ rollingFast (w.foldl Counts.add c) ws
+  | c, w :: ws => c.forced fun c => w.map c.frac ++ rollingFast (Counts.addAll w c) ws
 
 theorem rolling_eq (ws : List (List Trial)) : ∀ (c : Counts) (l : List Trial), c.Of l →
-    l.all Trial.coded = true → ws.all (fun w => w.all Trial.coded) = true →
+    l.length + ws.flatten.length < 65536 → l.all Trial.coded = true → ws.all (fun w => w.all Trial.coded) = true →
     rolling l ws = (rollingFast c ws).map Frac.pair := by
   induction ws with
   | nil => intros; rfl
   | cons w ws ih =>
-    intro c l h hl hw
+    intro c l h hn hl hw
     simp only [List.all_cons, Bool.and_eq_true] at hw
-    simp only [rolling, rollingFast, List.map_append, List.map_map]
-    rw [ih _ _ (of_addAll h w hw.1) (by simp only [List.all_append, hl, hw.1]; rfl) hw.2]
+    simp only [List.flatten_cons, List.length_append] at hn
+    simp only [rolling, rollingFast, Counts.forced_eq, List.map_append, List.map_map]
+    rw [ih _ _ (of_addAll w h (by omega)) (by simp only [List.length_append]; omega) (by simp only [List.all_append, hl, hw.1]; rfl) hw.2]
     congr 1
     apply List.map_congr_left
     intro x hx
-    rw [Function.comp, (frac_eq c x).2, fast_eq h hl x (List.all_eq_true.mp hw.1 x hx)]
+    rw [Function.comp, (frac_eq c x).2, fast_eq h (by omega) hl x (List.all_eq_true.mp hw.1 x hx)]
 
 theorem rolling_den (ws : List (List Trial)) : ∀ c : Counts,
     (rollingFast c ws).all (fun f => Nat.blt 0 f.den) = true := by
@@ -47,7 +48,7 @@ theorem rolling_den (ws : List (List Trial)) : ∀ c : Counts,
   | nil => intro; rfl
   | cons w ws ih =>
     intro c
-    simp only [rollingFast, List.all_append, ih, Bool.and_true, List.all_map, List.all_eq_true]
+    simp only [rollingFast, Counts.forced_eq, List.all_append, ih, Bool.and_true, List.all_map, List.all_eq_true]
     intro x _
     simpa using (frac_eq c x).1
 
@@ -67,10 +68,13 @@ def partA : List (Rat × Bool) := rolling before2012 halfYears
 theorem coded_before : before2012.all Trial.coded = true := by decide +kernel
 theorem coded_half : halfYears.all (fun w => w.all Trial.coded) = true := by decide +kernel
 
+theorem few_before : ([] : List Trial).length + before2012.length < 65536 := by decide +kernel
+theorem few_all : before2012.length + halfYears.flatten.length < 65536 := by decide +kernel
+
 /-- the running counts at the start of 2012. -/
-def start2012 : Counts := before2012.foldl Counts.add .zero
+def start2012 : Counts := Counts.addAll before2012 .zero
 
 theorem partA_fast : partA = (rollingFast start2012 halfYears).map Frac.pair :=
-  rolling_eq _ _ _ (by simpa [start2012] using of_addAll of_zero before2012 coded_before) coded_before coded_half
+  rolling_eq _ _ _ (by simpa [start2012] using of_addAll before2012 of_zero few_before) few_all coded_before coded_half
 
 end Organum.Results

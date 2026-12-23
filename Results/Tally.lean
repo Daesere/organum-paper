@@ -5,75 +5,58 @@ import Results.Raw.Trials0
 # Results.Tally
 
 Counting earlier similar trials quickly enough for the kernel. `rate` is the
-paper's `shrunkRate` on recorded trials; `Tally` counts trials by code in one
+paper's `shrunkRate` on recorded trials; `Counts` counts trials by code in one
 pass, and `fast_eq` proves the two agree, so nothing here has to be trusted.
 -/
 
 namespace Organum.Results
 open Organum
 
-/-- counts by code, as a binary tree on the code's digits: how many trials have
-    the code, and how many of those excluded the null. -/
-inductive Tally where
-  | nil
-  | node (n k : Nat) (even odd : Tally)
+/-! ### Counts packed in one number
 
-namespace Tally
+A tally is one whole number read in base 2³²: digit c holds how many trials have
+code c, plus 2¹⁶ times how many of those excluded the null. -/
 
-/-- the count at the root. -/
-def top : Tally → Nat × Nat
-  | nil => (0, 0)
-  | node n k _ _ => (n, k)
+/-- the base. -/
+def base : Nat := 4294967296
 
-/-- the codes with last digit 0. -/
-def evens : Tally → Tally
-  | nil => nil
-  | node _ _ e _ => e
+/-- one more trial of code c, with outcome y. -/
+def tallyAdd (c : Nat) (y : Bool) (t : Nat) : Nat := t + base ^ c * cond y 65537 1
 
-/-- the codes with last digit 1. -/
-def odds : Tally → Tally
-  | nil => nil
-  | node _ _ _ o => o
+/-- digit c. -/
+def digit (c t : Nat) : Nat := t / base ^ c % base
 
-/-- one more trial of code c (d digits), with outcome y. -/
-def add : Nat → Nat → Bool → Tally → Tally
-  | 0, _, y, t => node (t.top.1 + 1) (t.top.2 + cond y 1 0) nil nil
-  | d + 1, c, y, t =>
-    cond (c % 2 == 0) (node 0 0 (add d (c / 2) y t.evens) t.odds)
-      (node 0 0 t.evens (add d (c / 2) y t.odds))
+/-- the two counts in a digit. -/
+def unpack (d : Nat) : Nat × Nat := (d % 65536, d / 65536)
 
-/-- the count of code c (d digits). -/
-def get : Nat → Nat → Tally → Nat × Nat
-  | 0, _, t => t.top
-  | d + 1, c, t => cond (c % 2 == 0) (get d (c / 2) t.evens) (get d (c / 2) t.odds)
-
-theorem get_nil (d c : Nat) : get d c nil = (0, 0) := by
-  induction d generalizing c with
-  | zero => rfl
-  | succ d ih => simp only [get, evens, odds, ih]; cases (c % 2 == 0) <;> rfl
-
-theorem get_add (d c c' : Nat) (y : Bool) (t : Tally) (h : c < 2 ^ d) (h' : c' < 2 ^ d) :
-    get d c (add d c' y t) =
-      if c' = c then ((get d c t).1 + 1, (get d c t).2 + cond y 1 0) else get d c t := by
-  induction d generalizing c c' t with
-  | zero =>
-    have : c' = c := by simp at h h'; omega
-    simp [get, add, top, this]
-  | succ d ih =>
-    have hc : c / 2 < 2 ^ d := by rw [Nat.pow_succ] at h; omega
-    have hc' : c' / 2 < 2 ^ d := by rw [Nat.pow_succ] at h'; omega
-    simp only [get, add]
-    by_cases e : c % 2 = 0 <;> by_cases e' : c' % 2 = 0
-    · have q : (c' / 2 = c / 2) ↔ c' = c := by omega
-      simp [e, e', evens, ih _ _ _ hc hc', q]
-    · have q : c' ≠ c := by omega
-      simp [e, e', evens, q]
-    · have q : c' ≠ c := by omega
-      simp [e, e', odds, q]
-    · have q : (c' / 2 = c / 2) ↔ c' = c := by omega
-      simp [e, e', odds, ih _ _ _ hc hc', q]
-
-end Tally
+theorem digit_add (c c' v t : Nat) (h : digit c' t + v < base) :
+    digit c (t + base ^ c' * v) = if c' = c then digit c t + v else digit c t := by
+  have hp : ∀ n, 0 < base ^ n := fun n => Nat.pow_pos (by decide)
+  unfold digit at *
+  by_cases e : c' = c
+  · subst e
+    rw [ite_eq_left rfl, Nat.add_mul_div_left _ _ (hp _), Nat.add_mod]
+    have hv : v % base = v := Nat.mod_eq_of_lt (by omega)
+    rw [hv, Nat.mod_eq_of_lt h]
+  · rw [ite_eq_right e]
+    by_cases l : c < c'
+    · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_lt l
+      have : base ^ (c + j + 1) * v = base ^ c * (base * (base ^ j * v)) := by
+        rw [Nat.pow_succ, Nat.pow_add]; simp only [Nat.mul_left_comm, Nat.mul_comm]
+      rw [this, Nat.add_mul_div_left _ _ (hp _), Nat.add_mul_mod_self_left]
+    · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_lt (by omega : c' < c)
+      have hb : base ^ (c' + j + 1) = base ^ c' * (base * base ^ j) := by
+        rw [Nat.pow_succ, Nat.pow_add, Nat.mul_assoc, Nat.mul_comm (base ^ j)]
+      rw [hb, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul,
+        ← Nat.div_div_eq_div_mul, Nat.add_mul_div_left _ _ (hp _)]
+      generalize t / base ^ c' = q at *
+      have : (q + v) / base = q / base := by
+        have := Nat.div_add_mod q base
+        have hb0 : 0 < base := by decide
+        rw [Nat.div_eq_iff hb0]
+        rw [Nat.mul_comm] at this
+        omega
+      rw [this]
 
 namespace Trial
 
@@ -104,40 +87,66 @@ def rate (earlier : List Trial) (x : Trial) : Rat :=
 structure Counts where
   n  : Nat
   k  : Nat
-  t1 : Tally
-  t2 : Tally
-  t3 : Tally
+  t1 : Nat
+  t2 : Nat
+  t3 : Nat
 
 /-- one more trial. -/
 def Counts.add (c : Counts) (t : Trial) : Counts :=
   let y := t.excluded
-  ⟨c.n + 1, c.k + cond y 1 0, c.t1.add 3 t.phase y, c.t2.add 8 t.code2 y, c.t3.add 15 t.code3 y⟩
+  ⟨c.n + 1, c.k + cond y 1 0, tallyAdd t.phase y c.t1, tallyAdd t.code2 y c.t2, tallyAdd t.code3 y c.t3⟩
+
+/-- go on with the counts once they are worked out. -/
+def Counts.forced {α : Type} (c : Counts) (k : Counts → α) : α :=
+  force c.n fun n => force c.k fun e => force c.t1 fun t1 => force c.t2 fun t2 => force c.t3 fun t3 =>
+    k ⟨n, e, t1, t2, t3⟩
+
+theorem Counts.forced_eq {α : Type} (c : Counts) (k : Counts → α) : c.forced k = k c := by
+  simp only [forced, force_eq]
+
+/-- all of a list, one at a time. -/
+def Counts.addAll : List Trial → Counts → Counts
+  | [], c => c
+  | t :: w, c => (c.add t).forced (addAll w)
 
 /-- no trials. -/
-def Counts.zero : Counts := ⟨0, 0, .nil, .nil, .nil⟩
+def Counts.zero : Counts := ⟨0, 0, 0, 0, 0⟩
 
 /-- shrink a parent rate by a count, with weight 50. -/
 def shrink (c : Nat × Nat) (parent : Rat) : Rat := ((c.2 : Rat) + 50 * parent) / ((c.1 : Rat) + 50)
 
 /-- the rate from the counts. -/
 def Counts.rate (c : Counts) (x : Trial) : Rat :=
-  shrink (c.t3.get 15 x.code3) (shrink (c.t2.get 8 x.code2) (shrink (c.t1.get 3 x.phase)
+  shrink (unpack (digit x.code3 c.t3)) (shrink (unpack (digit x.code2 c.t2)) (shrink (unpack (digit x.phase c.t1))
     (if c.n = 0 then 0 else (c.k : Rat) / c.n)))
 
 /-- how many trials pass P, and how many of those excluded the null. -/
 def pairCount (l : List Trial) (P : Trial → Bool) : Nat × Nat :=
   (l.countP P, l.countP (fun t => P t && t.excluded))
 
+/-- the digit that holds a pair of counts. -/
+def pack (p : Nat × Nat) : Nat := p.1 + 65536 * p.2
+
+theorem unpack_pack (p : Nat × Nat) (h : p.1 < 65536) : unpack (pack p) = p := by
+  obtain ⟨a, b⟩ := p
+  simp only [unpack, pack] at *
+  rw [Prod.mk.injEq]; omega
+
+theorem pairCount_le (l : List Trial) (P : Trial → Bool) :
+    (pairCount l P).1 ≤ l.length ∧ (pairCount l P).2 ≤ (pairCount l P).1 := by
+  refine ⟨List.countP_le_length, List.countP_mono_left ?_⟩
+  intro x _ h; simp only [Bool.and_eq_true] at h; exact h.1
+
 /-- the counts agree with counting the list. -/
 structure Counts.Of (c : Counts) (l : List Trial) : Prop where
   n  : c.n = l.length
   k  : c.k = l.countP Trial.excluded
-  t1 : ∀ x, x < 2 ^ 3 → c.t1.get 3 x = pairCount l (fun t => t.phase == x)
-  t2 : ∀ x, x < 2 ^ 8 → c.t2.get 8 x = pairCount l (fun t => t.code2 == x)
-  t3 : ∀ x, x < 2 ^ 15 → c.t3.get 15 x = pairCount l (fun t => t.code3 == x)
+  t1 : ∀ x, digit x c.t1 = pack (pairCount l (fun t => t.phase == x))
+  t2 : ∀ x, digit x c.t2 = pack (pairCount l (fun t => t.code2 == x))
+  t3 : ∀ x, digit x c.t3 = pack (pairCount l (fun t => t.code3 == x))
 
 theorem of_zero : Counts.zero.Of [] := by
-  constructor <;> simp [Counts.zero, Tally.get_nil, pairCount]
+  constructor <;> simp [Counts.zero, digit, pack, pairCount]
 
 theorem pairCount_snoc (l : List Trial) (t : Trial) (P : Trial → Bool) :
     pairCount (l ++ [t]) P =
@@ -145,38 +154,44 @@ theorem pairCount_snoc (l : List Trial) (t : Trial) (P : Trial → Bool) :
   unfold pairCount
   cases h : P t <;> cases h' : t.excluded <;> simp [List.countP_append, h, h']
 
+theorem tally_step {l : List Trial} {T : Nat} (code : Trial → Nat) (hl : l.length < 65535)
+    (h : ∀ x, digit x T = pack (pairCount l (fun t => code t == x))) (t : Trial) (x : Nat) :
+    digit x (tallyAdd (code t) t.excluded T) = pack (pairCount (l ++ [t]) (fun t => code t == x)) := by
+  have b := pairCount_le l (fun u => code u == code t)
+  have hv : digit (code t) T + cond t.excluded 65537 1 < base := by
+    rw [h]; unfold pack base; cases t.excluded <;> simp only [Bool.cond_true, Bool.cond_false] <;> omega
+  unfold tallyAdd
+  rw [digit_add _ _ _ _ hv, pairCount_snoc, h x]
+  by_cases e : code t = x
+  · subst e
+    simp only [ite_true, beq_self_eq_true, pack]
+    cases t.excluded <;> simp only [Bool.cond_true, Bool.cond_false] <;> omega
+  · simp [e]
+
 theorem coded_lt {t : Trial} (h : t.coded = true) :
     t.phase < 5 ∧ t.condition < 32 ∧ t.condition < conditions.length ∧
     t.intervention < interventions.length ∧ t.intervention < 128 := by
   simp only [Trial.coded, Bool.and_eq_true, Nat.blt_eq] at h
   omega
 
-theorem of_add {c : Counts} {l : List Trial} (h : c.Of l) (t : Trial) (ht : t.coded = true) :
+theorem of_add {c : Counts} {l : List Trial} (h : c.Of l) (hl : l.length < 65535) (t : Trial) :
     (c.add t).Of (l ++ [t]) := by
-  have hb := coded_lt ht
-  have b2 : t.code2 < 2 ^ 8 := by unfold Trial.code2; omega
-  have b3 : t.code3 < 2 ^ 15 := by unfold Trial.code3 Trial.code2; omega
   constructor
   · simp [Counts.add, h.n]
   · simp only [Counts.add, h.k, List.countP_append]; cases h' : t.excluded <;> simp [h']
-  · intro x hx
-    simp only [Counts.add]
-    rw [Tally.get_add _ _ _ _ _ hx (by omega), h.t1 x hx, pairCount_snoc]; simp
-  · intro x hx
-    simp only [Counts.add]
-    rw [Tally.get_add _ _ _ _ _ hx b2, h.t2 x hx, pairCount_snoc]; simp
-  · intro x hx
-    simp only [Counts.add]
-    rw [Tally.get_add _ _ _ _ _ hx b3, h.t3 x hx, pairCount_snoc]; simp
+  · exact tally_step Trial.phase hl h.t1 t
+  · exact tally_step Trial.code2 hl h.t2 t
+  · exact tally_step Trial.code3 hl h.t3 t
 
-theorem of_addAll {c : Counts} {l : List Trial} (h : c.Of l) (w : List Trial)
-    (hw : w.all Trial.coded = true) : (w.foldl Counts.add c).Of (l ++ w) := by
-  induction w generalizing c l with
-  | nil => simpa using h
+theorem of_addAll (w : List Trial) : ∀ {c : Counts} {l : List Trial}, c.Of l →
+    l.length + w.length < 65536 → (Counts.addAll w c).Of (l ++ w) := by
+  induction w with
+  | nil => intro c l h _; simpa [Counts.addAll] using h
   | cons t w ih =>
-    simp only [List.all_cons, Bool.and_eq_true] at hw
-    have := ih (of_add h t hw.1) hw.2
-    simpa using this
+    intro c l h hl
+    simp only [List.length_cons] at hl
+    have := ih (of_add h (by omega) t) (by simp; omega)
+    simpa [Counts.addAll, Counts.forced_eq] using this
 
 /-! ### Codes and names say the same -/
 
@@ -213,7 +228,7 @@ theorem shrinkStep_eq (l : List TrialRecord) (c : Nat × Nat) (p : Rat)
   rw [ite_eq_right this, h1, h2]
 
 /-- the counts give the paper's shrunk rate. -/
-theorem fast_eq {c : Counts} {l : List Trial} (h : c.Of l) (hl : l.all Trial.coded = true)
+theorem fast_eq {c : Counts} {l : List Trial} (h : c.Of l) (hn : l.length < 65536) (hl : l.all Trial.coded = true)
     (x : Trial) (hx : x.coded = true) : c.rate x = rate l x := by
   have bx := coded_lt hx
   have hl' : ∀ t ∈ l, t.coded = true := by simpa using hl
@@ -229,8 +244,6 @@ theorem fast_eq {c : Counts} {l : List Trial} (h : c.Of l) (hl : l.all Trial.cod
     intro t ht; have b := coded_lt (hl' t ht)
     rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, Trial.record, Trial.fields]
     exact ⟨intervention_names _ b.2.2.2.1 _ bx.2.2.2.1, fun e => by rw [e]⟩
-  have c2 : x.code2 < 2 ^ 8 := by unfold Trial.code2; omega
-  have c3 : x.code3 < 2 ^ 15 := by unfold Trial.code3 Trial.code2; omega
   unfold rate shrunkRate Counts.rate
   simp only [List.filter_filter]
   have f1 := filter_pair l (fun r => r.fields.phase == x.fields.phase)
@@ -246,7 +259,9 @@ theorem fast_eq {c : Counts} {l : List Trial} (h : c.Of l) (hl : l.all Trial.cod
     simp only [similar, e1 t ht, e2 t ht, e3 t ht]
     rw [Bool.eq_iff_iff]; simp only [Bool.and_eq_true, beq_iff_eq, Trial.code3, Trial.code2]; omega)] at f3
   rw [shrinkStep_eq _ _ _ f3.1 f3.2, shrinkStep_eq _ _ _ f2.1 f2.2, shrinkStep_eq _ _ _ f1.1 f1.2]
-  rw [h.t1 _ (by omega), h.t2 _ c2, h.t3 _ c3, h.n, h.k]
+  have u : ∀ P : Trial → Bool, unpack (pack (pairCount l P)) = pairCount l P :=
+    fun P => unpack_pack _ (Nat.lt_of_le_of_lt (pairCount_le l P).1 hn)
+  rw [h.t1, h.t2, h.t3, u, u, u, h.n, h.k]
   congr 3
   unfold excludedShare
   simp only [List.length_map, ← List.countP_eq_length_filter, List.countP_map]
@@ -269,11 +284,26 @@ theorem shrinkF_eq (c p : Nat × Nat) (h : 0 < p.2) :
   push_cast
   grind
 
+/-- go on with a pair once both its numbers are worked out. -/
+def forcePair {α : Type} (p : Nat × Nat) (k : Nat × Nat → α) : α :=
+  force p.1 fun a => force p.2 fun b => k (a, b)
+
+theorem forcePair_eq {α : Type} (p : Nat × Nat) (k : Nat × Nat → α) : forcePair p k = k p := by
+  simp [forcePair, force_eq]
+
 /-- the rate from the counts, as a fraction with trial x's outcome. -/
 def Counts.frac (c : Counts) (x : Trial) : Frac :=
-  let r := shrinkF (c.t3.get 15 x.code3) (shrinkF (c.t2.get 8 x.code2) (shrinkF (c.t1.get 3 x.phase)
-    (cond (Nat.beq c.n 0) (0, 1) (c.k, c.n))))
-  ⟨r.1, r.2, x.excluded⟩
+  forcePair (cond (Nat.beq c.n 0) (0, 1) (c.k, c.n)) fun p0 =>
+  force x.code2 fun c2 => force (128 * c2 + x.intervention) fun c3 =>
+  forcePair (unpack (digit x.phase c.t1)) fun n1 => forcePair (shrinkF n1 p0) fun p1 =>
+  forcePair (unpack (digit c2 c.t2)) fun n2 => forcePair (shrinkF n2 p1) fun p2 =>
+  forcePair (unpack (digit c3 c.t3)) fun n3 => forcePair (shrinkF n3 p2) fun p3 => ⟨p3.1, p3.2, x.excluded⟩
+
+theorem frac_def (c : Counts) (x : Trial) : c.frac x =
+    let r := shrinkF (unpack (digit x.code3 c.t3)) (shrinkF (unpack (digit x.code2 c.t2)) (shrinkF (unpack (digit x.phase c.t1))
+      (cond (Nat.beq c.n 0) (0, 1) (c.k, c.n))))
+    ⟨r.1, r.2, x.excluded⟩ := by
+  simp only [Counts.frac, force_eq, forcePair_eq]; rfl
 
 theorem frac_eq (c : Counts) (x : Trial) :
     0 < (c.frac x).den ∧ (c.frac x).pair = (c.rate x, x.excluded) := by
@@ -283,11 +313,12 @@ theorem frac_eq (c : Counts) (x : Trial) :
       ((cond (Nat.beq c.n 0) (0, 1) (c.k, c.n) : Nat × Nat).2 : Nat) =
       if c.n = 0 then 0 else (c.k : Rat) / c.n := by
     cases h : c.n <;> simp [Rat.div_def]
-  have a := shrinkF_eq (c.t1.get 3 x.phase) _ h0
-  have b := shrinkF_eq (c.t2.get 8 x.code2) _ a.1
-  have d := shrinkF_eq (c.t3.get 15 x.code3) _ b.1
+  have a := shrinkF_eq (unpack (digit x.phase c.t1)) _ h0
+  have b := shrinkF_eq (unpack (digit x.code2 c.t2)) _ a.1
+  have d := shrinkF_eq (unpack (digit x.code3 c.t3)) _ b.1
+  rw [frac_def]
   refine ⟨d.1, ?_⟩
-  simp only [Frac.pair, Counts.frac, Counts.rate]
+  simp only [Frac.pair, Counts.rate]
   rw [d.2, b.2, a.2, e0]
 
 end Organum.Results

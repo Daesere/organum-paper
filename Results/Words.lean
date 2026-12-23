@@ -70,10 +70,53 @@ namespace Trial
 def ci (t : Trial) : PostedCI :=
   ⟨t.lo / (10 ^ t.places : Nat), t.hi / (10 ^ t.places : Nat), if t.ratio then 1 else 0⟩
 
-/-- the trial's outcome: whether its posted interval excludes the null. -/
-def excluded (t : Trial) : Bool := excludesNull t.ci
+/-- the trial's outcome: whether its posted interval excludes the null. On whole
+    numbers, so that it is quick to check; `excluded_eq` shows it is the paper's
+    `excludesNull`. -/
+def excluded (t : Trial) : Bool :=
+  let null : Int := cond t.ratio (10 ^ t.places : Nat) 0
+  decide (null < t.lo) || decide (t.hi < null)
+
+theorem excluded_eq (t : Trial) : t.excluded = excludesNull t.ci := by
+  have hB : (0 : Rat) < ((10 ^ t.places : Nat) : Rat) := by
+    exact_mod_cast Nat.pow_pos (by decide : 0 < 10)
+  have key : ∀ a b : Int, ((a : Rat) / ((10 ^ t.places : Nat) : Rat) <
+      (b : Rat) / ((10 ^ t.places : Nat) : Rat)) ↔ a < b := by
+    intro a b
+    rw [Rat.div_lt_iff hB, Rat.div_mul_cancel (Rat.ne_of_gt hB)]
+    exact Rat.intCast_lt_intCast
+  have e : (if t.ratio then (1 : Rat) else 0) =
+      ((cond t.ratio ((10 ^ t.places : Nat) : Int) 0 : Int) : Rat) / ((10 ^ t.places : Nat) : Rat) := by
+    cases t.ratio
+    · simp [Rat.div_def]
+    · simp only [ite_true, Bool.cond_true, Rat.intCast_natCast]
+      rw [Rat.div_def, Rat.mul_inv_cancel _ (Rat.ne_of_gt hB)]
+  unfold excluded excludesNull ci
+  simp only [e, key]
 
 end Trial
+
+/-! ## Evaluating before use
+
+The kernel puts off arithmetic; these make it work a number out before going on.
+They change nothing: `force n k` is `k n`. -/
+
+/-- work out n, then go on with it. -/
+def force {α : Type} (n : Nat) (k : Nat → α) : α :=
+  match n with
+  | 0 => k 0
+  | m + 1 => k (m + 1)
+
+theorem force_eq {α : Type} (n : Nat) (k : Nat → α) : force n k = k n := by cases n <;> rfl
+
+/-- the same for a whole number with a sign. -/
+def forceInt {α : Type} (n : Int) (k : Int → α) : α :=
+  match n with
+  | .ofNat m => force m (fun m => k (.ofNat m))
+  | .negSucc m => force m (fun m => k (.negSucc m))
+
+theorem forceInt_eq {α : Type} (n : Int) (k : Int → α) : forceInt n k = k n := by
+  cases n <;> simp [forceInt, force_eq]
 
 /-! ## Statistics of scored predictions -/
 
