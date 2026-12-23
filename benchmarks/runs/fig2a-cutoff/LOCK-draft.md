@@ -138,6 +138,7 @@ not depend on the cutoff.
    deviation.
 
 ## Stand-in run (done 2026-12-23, simulated replies, no network; `standin/`)
+- **Certificates.** All 1,329 registry-rate certificates (7 files) were checked with `lake env lean`, with no errors, at about 5 minutes per file.
 - **Full pipeline.** Simulated replies "recall" the outcome before the cutoff and guess after it. All
   1,329 calls were made, the lead check passed (stand-in), and inside Organum produced 1,222
   certificates. The scorer gave a stand-in drop of 0.146 [0.121, 0.170]. These numbers only show the
