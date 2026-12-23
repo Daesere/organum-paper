@@ -175,7 +175,7 @@ function reveal(a,b,quiet){all('mark.here').forEach(m=>m.classList.remove('here'
 function jump(a,b){if(tab==='pdf'&&D.papers[items[cur-1].paper].pages.length)return pdf(a);turn('text');reveal(a,b)}
 function step(d){if(!marks.length)return;at=(at+d+marks.length)%marks.length;const a=marks[at],s=spans(items[cur-1]).find(x=>x[0]===a&&(x[2]==='p'||x[2]==='c'));jump(a,s[1]);$('m-at').textContent=`${at+1} of ${marks.length} marked`}
 function pdf(a){const P=D.papers[items[cur-1].paper];if(!P.pdf)return;if(open!==P.id){if(url)URL.revokeObjectURL(url);const s=atob($('pdf-'+P.id).textContent.trim()),u=new Uint8Array(s.length);for(let k=0;k<s.length;k++)u[k]=s.charCodeAt(k);url=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));open=P.id}
- const f=document.createElement('iframe');f.id='pdf';f.title='PDF of the paper';f.src=url+'#page='+(a!==undefined&&P.pages.length?pageOf(P,a):1)+'&navpanes=0';$('pdf').replaceWith(f)}
+ const f=document.createElement('iframe');f.id='pdf';f.title='PDF of the paper';f.src=url+'#page='+(a!==undefined&&P.pages.length?pageOf(P,a):1)+'&navpanes=0&pagemode=none';$('pdf').replaceWith(f)}
 function turn(t){const P=D.papers[items[cur-1].paper];tab=t==='pdf'&&P.pdf?'pdf':'text';$('t-text').className=tab==='text'?'on':'';$('t-pdf').className=tab==='pdf'?'on':'';$('t-pdf').disabled=!P.pdf;if(tab==='pdf'&&(open!==P.id||!$('pdf').getAttribute('src')))pdf(marks[0]);$('text').hidden=tab!=='text';$('pdf').hidden=tab!=='pdf'}
 function find(q,next){q=q.trim();const T=D.papers[items[cur-1].paper].text;
  if(next&&hits.length&&$('find').dataset.q===q){hit=(hit+next+hits.length)%hits.length}
