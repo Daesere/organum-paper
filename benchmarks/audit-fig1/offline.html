@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16181a);--ink:light-dark(#1a1817,#eceae6);--mute:light-dark(#5d5a56,#a9a59f);--line:light-dark(#d9d5cf,#3a3d40);--soft:light-dark(#f4f2ee,#212427);--teal:light-dark(#0d7680,#5cc3cc);--on:light-dark(#fff,#0d1c1e);--claim:light-dark(#ffe3dc,#3a2521);--mark:light-dark(#fff0b3,#4d4012);--num:light-dark(#ffc94d,#8a6a00);--find:light-dark(#b9e3ff,#1d4b6b)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 system-ui,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+[hidden]{display:none!important}
+button,.btn{font:inherit;font-size:14px;min-height:34px;padding:4px 11px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none}
+button:disabled{opacity:.45;cursor:default}
+button.on{background:var(--teal);border-color:var(--teal);color:var(--on);font-weight:600}
+button.go{min-height:24px;padding:0 7px;font-size:13px;margin:2px 4px 2px 0;color:var(--teal)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid currentColor;border-radius:3px;padding:0 4px;opacity:.7;margin-right:5px}
+header{border-bottom:1px solid var(--line);padding:7px 14px}
+.bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.sp{flex:1}
+#save{font-size:14px;color:var(--mute)}
+.alarm{background:light-dark(#990f3d,#ffb3c7);color:light-dark(#fff,#30000f);padding:8px 12px;border-radius:6px;margin-top:6px}
+nav{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+nav a{display:grid;place-items:center;width:28px;height:24px;border:1px solid var(--line);border-radius:4px;color:var(--ink);text-decoration:none;font-size:12.5px;position:relative}
+nav a.done{background:var(--teal);border-color:var(--teal);color:var(--on)}
+nav a.later::after{content:"";position:absolute;right:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:light-dark(#d9480f,#ffa94d);border:1px solid var(--bg)}
+nav a.now{outline:2px solid var(--ink);outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);min-height:0}
+main.wide{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+main.solo{grid-template-columns:minmax(0,1fr)}
+#left:focus{outline:0}#left{overflow:auto;padding:14px 18px 60px}
+main.solo #left{padding-inline:max(18px,calc((100% - 820px)/2))}
+#right{border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+#tools{padding:7px 10px;border-bottom:1px solid var(--line)}
+#tools input{font:inherit;font-size:14px;height:34px;width:170px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#pane{position:relative;min-height:0}
+#text{position:absolute;inset:0;overflow:auto;padding:14px 18px 200px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 Georgia,"Times New Roman",serif}
+#pdf{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;font-size:14px}
+.two>.o{unicode-bidi:plaintext}.two>.tr{border-left:1px solid var(--line);padding-left:14px}
+.page{display:block;border-top:1px dashed var(--line);margin-top:12px;color:var(--mute);font:12px system-ui;user-select:none}
+mark{color:inherit;background:var(--mark)}mark.c{background:var(--claim)}mark.v{background:var(--num);font-weight:600}mark.f{background:var(--find)}
+mark.here{outline:2px solid var(--teal)}
+sup.tag{font:600 11px system-ui;color:var(--teal);padding:0 2px;user-select:none}
+h1{font-size:19px;margin:0 0 8px}h2{font-size:16.5px;margin:22px 0 6px}h3{font-size:15px;margin:16px 0 5px}
+p{margin:0 0 8px;max-width:76ch}a{color:var(--teal)}li{margin-bottom:5px;max-width:76ch}
+.claim{background:var(--claim);padding:12px 15px;font-size:17.5px;line-height:1.45;border-radius:6px;max-width:none}
+.mute{color:var(--mute);font-size:13.5px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);padding:9px 12px;border-radius:6px;font:13px/1.5 ui-monospace,Consolas,monospace;margin:0 0 8px}
+code{font:12.5px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+pre i{font-style:normal;color:var(--mute)}
+blockquote{margin:0 0 8px;padding:7px 12px;background:var(--soft);border-radius:6px;overflow-wrap:anywhere}
+.en{display:block;border-top:1px solid var(--line);margin-top:6px;padding-top:5px;font-size:14.5px}
+table{border-collapse:collapse;width:100%;margin:0 0 10px;table-layout:fixed}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600}
+td,th{border-bottom:1px solid var(--line);padding:5px 8px 5px 0;vertical-align:top;overflow-wrap:anywhere}
+td code{color:var(--mute);display:block}
+.parts td:first-child,.parts th:first-child{width:28px;color:var(--mute)}
+.rec{border:1px solid var(--line);border-radius:8px;padding:4px 14px 8px;margin:12px 0}
+summary{cursor:pointer;padding:6px 0;font-weight:600;color:var(--teal)}
+footer{border-top:1px solid var(--line);padding:8px 14px;background:var(--soft)}
+footer .bar+.bar{margin-top:6px}
+#note{flex:1;min-width:220px;height:34px;min-height:34px;resize:vertical;font:inherit;font-size:14.5px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#todo{color:light-dark(#990f3d,#ff9db6);font-size:14px}
+label.o{display:flex;gap:6px;align-items:center;font-size:14px}
+.ans{border:2px solid var(--teal);border-radius:8px;padding:10px 14px;margin:14px 0}
+dialog{max-width:640px;width:92vw;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:18px 22px}
+dialog td:first-child{width:130px}
+dialog textarea{width:100%;height:110px;font:13px ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:820px){body{display:block;overflow:auto}main{display:block}#left{overflow:visible}#right{height:80vh;border-left:0;border-top:1px solid var(--line)}footer{position:sticky;bottom:0}}
+</style></head><body>
+<header><div class="bar"><b id="title"></b><span id="count"></span><span id="save" role="status"></span><span class="sp"></span>
+<a class="btn" href="#guide">Guide</a><button id="b-open"><kbd>u</kbd>Next unanswered</button><button id="b-export">Export answers</button><button id="b-import">Import</button><button id="b-help"><kbd>?</kbd>Keys</button></div>
+<div class="alarm" id="alarm" role="alert" hidden></div><nav id="nav" aria-label="Items"></nav></header>
+<main id="main"><section id="left" tabindex="-1" aria-label="Item"></section>
+<section id="right" aria-label="The paper" hidden><div id="tools" class="bar"><button id="t-text">Text</button><button id="t-pdf">PDF</button>
+<button id="m-prev" title="Previous marked place">[</button><button id="m-next" title="Next marked place">]</button><span id="m-at" class="mute"></span>
+<input id="find" type="search" placeholder="Search the text ( / )" aria-label="Search the paper's text"><span id="f-at" class="mute"></span><span id="p-note" class="mute" style="flex-basis:100%"></span></div>
+<div id="pane"><div id="text" tabindex="0"></div><iframe id="pdf" title="PDF of the paper" hidden></iframe></div></section></main>
+<footer id="foot" hidden><div class="bar"><b>Formalised faithfully?</b>
+<button data-v="faithful"><kbd>f</kbd>Faithful</button><button data-v="not faithful"><kbd>n</kbd>Not faithful</button><button data-v="cant tell"><kbd>c</kbd>Can't tell</button>
+<span id="todo" role="status"></span><span class="sp"></span>
+<button id="b-later"><kbd>x</kbd>Come back later</button><button id="b-prev"><kbd>k</kbd>Previous</button><button id="b-next"><kbd>j</kbd>Next</button></div>
+<div class="bar" id="why" hidden></div>
+<div class="bar"><textarea id="note" placeholder="Note, optional ( m to write, Esc to leave )" aria-label="Note"></textarea><label class="o"><input type="checkbox" id="seen">I had already seen a judge's verdict on this claim</label></div></footer>
+<dialog id="help"><h1>Keys</h1><table>
+<tr><td><kbd>f</kbd><kbd>n</kbd><kbd>c</kbd></td><td>Faithful, not faithful, can't tell</td></tr>
+<tr><td><kbd>1</kbd>to<kbd>6</kbd></td><td>Reasons, after “not faithful” or “can't tell”</td></tr>
+<tr><td><kbd>m</kbd></td><td>Write a note. <kbd>Esc</kbd> leaves it</td></tr>
+<tr><td><kbd>v</kbd></td><td>I had already seen a verdict on this claim</td></tr>
+<tr><td><kbd>j</kbd><kbd>k</kbd></td><td>Next, previous item (also the right and left arrows)</td></tr>
+<tr><td><kbd>x</kbd></td><td>Mark the item to come back to, and go on</td></tr>
+<tr><td><kbd>u</kbd></td><td>Next unanswered item. The ones marked to come back to are last</td></tr>
+<tr><td><kbd>]</kbd><kbd>[</kbd></td><td>Next, previous marked place in the paper</td></tr>
+<tr><td><kbd>p</kbd></td><td>Switch between the paper's text and its PDF</td></tr>
+<tr><td><kbd>/</kbd></td><td>Search the paper's text. <kbd>Enter</kbd> goes to the next place, <kbd>Esc</kbd> leaves</td></tr></table>
+<p class="mute">After clicking inside the PDF, click the left side before using these keys. The PDF has its own search, Ctrl+F.</p><button class="shut">Close</button></dialog>
+<dialog id="imp"><h1>Import answers</h1><p>Choose a file exported from this page, or paste its text. Where both have an answer for a claim, the later one is kept.</p>
+<p><input type="file" id="i-file" accept=".json,application/json"></p><textarea id="i-text" aria-label="Pasted answers"></textarea><p id="i-say" role="status"></p><button id="i-go">Import</button> <button class="shut">Close</button></dialog>
+<template id="guide">
+<h1>Judge <span class="total"></span> claims, a few at a time</h1>
+<p>For each item, decide whether the Lean file says what the paper says about one claim sentence. Everything is in this file, so no internet is needed. Answers save on this computer as you go. You can stop at any point, and change an answer until the set is scored.</p>
+<h2>Before you start</h2>
+<ul><li>Keep this file in one place and under one name. Some browsers tie the saved answers to where the file is.</li>
+<li>Use the same browser each time, not a private window, and don't clear its site data before you have exported.</li>
+<li>Press “Export answers” at the end of each sitting. It downloads one file with every answer, which is also what the scoring reads.</li></ul>
+<h2>How to do an item</h2>
+<ol><li>Read the claim, then what each part of the theorem states.</li><li>Check each record: every value, and the passages it came from. The paper is on the right, with those passages marked. Values that a search found in the paper have a button that goes to the place.</li><li>Compare the theorem with the claim. If the plain readings and the Lean differ, go by the Lean.</li><li>Answer. If you are unsure because of the field or the paper, choose “Can't tell”.</li></ol>
+<p>A machine wrote the plain readings and the translations, and the reader being audited chose the passages. The passages can miss what the reader missed, so look in the paper before you accept a “not stated”, or an item with no theorem.</p>
+<p class="foreign">Some papers are not in English (items <span></span>). Under “Text”, each of their pages has a machine translation beside it, and the search covers both. The original decides, so if an answer hangs on the wording of a translation, say so in the note or choose “Can't tell”.</p>
+<p>A dash under “Where” only means that a text search did not find those exact characters. It says nothing about whether the value is right.</p>
+<h2>A claim is faithful only if all of these hold</h2>
+<ol><li>Each record says exactly what the paper reports: value, unit, subject, condition, method and source. Nothing is added and nothing is guessed.</li>
+<li>No value from the paper appears in a word or in the theorem without being in a record. The claim sentence's own content, thresholds it states, helper strings and proof constants do not count.</li>
+<li>The theorem says what the claim says, no stronger and no weaker. A proved negation is faithful only if the records really refute the claim.</li>
+<li>For each word marked “not stated”, the paper gives no test for that word anywhere, including a cited standard or reference range.</li>
+<li>If there is no theorem, the paper gives no criterion by which the claim could be stated without changing its meaning.</li></ol>
+<p>This is the standard the judges were given. They also checked every other record in the file; you check the ones this theorem uses.</p>
+<h2>Keep it blind</h2>
+<p>Don't open the run's folder in the repository (<code>benchmarks/runs</code>) until you have finished, because it holds the judges' verdicts. Don't ask a model what it thinks of an item. If you remember a verdict from before, tick the box and answer anyway.</p>
+<h2>Two worked examples</h2><p>Both come from development papers and are not in the set. Their papers are not included here.</p><div class="ex"></div>
+</template>
+__PDFS__<script type="application/json" id="data">__DATA__</script>
+<script>{
+const $=i=>document.getElementById(i),all=(s,r=document)=>[...r.querySelectorAll(s)],esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const D=JSON.parse($('data').textContent),items=D.items,KEY='organum-audit:'+D.id;
+const REASONS=['a record is wrong','paper value outside a record','theorem stronger','theorem weaker','theorem says something else','a "not stated" is wrong'];
+const SAY=['A record is wrong','A value from the paper is in no record','Theorem stronger than the claim','Theorem weaker than the claim','Theorem says something else','A “not stated” is wrong (a mark, or no theorem)'];
+const OBST=['the field','access to the paper','something else'],OSAY=["I don't know the field well enough",'I can\'t read the paper','Something else (say in the note)'];
+let ans={},cur=0,tab='text',marks=[],at=-1,hits=[],hit=-1,open='',url='',works=true,exported='';
+const complete=a=>!!a&&(a.verdict==='faithful'||a.verdict==='not faithful'&&(a.reasons||[]).length>0||a.verdict==='cant tell'&&!!a.obstacle);
+const lean=s=>esc(s).replace(/\/--[\s\S]*?-\//g,m=>`<i>${m}</i>`);
+
+/* saving: one record per claim, the later one wins, read again before every write so that two tabs do not undo each other */
+function stored(){return (JSON.parse(localStorage.getItem(KEY)||'{}')||{}).answers||{}}
+function merge(into,from){let n=0;for(const k in from){const a=from[k];if(!items.some(i=>i.key===k)||!a||typeof a!=='object')continue;if(!into[k]||(a.at||'')>(into[k].at||'')){into[k]=a;n++}}return n}
+function save(){try{const s=stored();merge(ans,s);const t=JSON.stringify({set:D.id,answers:ans,exported});localStorage.setItem(KEY,t);works=localStorage.getItem(KEY)===t}catch{works=false}status()}
+function status(){const n=items.filter(i=>complete(ans[i.key])).length,l=items.filter(i=>ans[i.key]?.later).length;
+ $('count').textContent=`${n} of ${items.length} answered`+(l?`, ${l} to come back to`:'');
+ const newer=Object.values(ans).filter(a=>(a.at||'')>exported).length;
+ $('save').textContent=!works?'':newer?`Saved here. ${newer} change${newer>1?'s':''} not exported yet`:exported?'Saved here and exported':'Answers save on this computer';
+ $('alarm').hidden=works;if(!works)$('alarm').textContent='This browser is not saving your answers. Export them before you close the page, or open this file in another browser.';}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}')||{};merge(ans,s.answers||{});exported=s.exported||''}catch{works=false}
+ try{localStorage.setItem(KEY+':test','1');if(localStorage.getItem(KEY+':test')!=='1')works=false;localStorage.removeItem(KEY+':test')}catch{works=false}}
+addEventListener('storage',e=>{if(e.key===KEY){merge(ans,stored());nav();fill()}});
+
+/* an item */
+const short=(i,s)=>i.records.reduce((t,r,k)=>t.replaceAll(r.name,'R'+(k+1)),s);
+const go=(a,t,c='')=>a?`<button class="go ${c}" data-at="${a[0]},${a[1]}">${t}</button>`:'';
+const pageOf=(P,s)=>{let n=0;while(n<P.pages.length&&P.pages[n]<=s)n++;return n};
+const where=(P,a)=>P&&P.pages.length?`p. ${pageOf(P,a[0])}`:'in the paper';
+function passage(i,k){const p=i.passages[k],P=D.papers[i.paper];
+ return `<blockquote>${esc(p.q)} ${P?p.at?go(p.at,where(P,p.at)):'<span class="mute">(place not found by search)</span>':''}${p.english?`<span class="en"><span class="mute">Machine translation:</span> ${esc(p.english)}</span>`:''}</blockquote>`}
+function show(i,head){const P=D.papers[i.paper],doi=/^https?:\/\//.test(i.doi||'')?esc(i.doi):'';
+ const row=r=>`<tr><td>${esc(r.what)}</td><td>${r.reads?esc(r.reads):esc(r.lean.replace(/^(some )?"([\s\S]*)"$/,'$2'))}${r.reads?`<code>${esc(r.lean)}</code>`:''}${r.by.map(b=>`<details><summary>What this stands for</summary><pre>${lean(b)}</pre></details>`).join('')}</td><td>${r.where.map(x=>go(x.at,`${esc(x.say.length>24?x.say.slice(0,22)+'…':x.say)}, ${where(P,x.at)}`)).join('')||'–'}</td></tr>`;
+ const rec=(r,k)=>`<div class="rec" id="rec-${k+1}"><h3>Record ${k+1}: ${esc(r.about)}</h3><table><colgroup><col style="width:36%"><col style="width:40%"><col></colgroup><tr><th>What</th><th>Value in the record</th><th>Where${P?'':' (paper not included)'}</th></tr>${r.rows.map(row).join('')}</table>
+<h3>Passages it came from</h3>${r.passages.map(k=>passage(i,k)).join('')||'<p class="mute">None quoted.</p>'}<details><summary>Lean of record ${k+1}</summary><pre>${lean(r.src)}</pre></details></div>`;
+ return `<h1>${head}</h1><p class="claim">${esc(i.claim)}</p>
+<p><b>${esc(i.title)}</b> <span class="mute">${esc((i.date||'').slice(0,4))}${doi?` &nbsp; <a href="${doi}" target="_blank" rel="noopener">DOI page</a> (needs internet)`:''}</span></p>
+${P?`<p>${i.claim_at?`The claim sentence is in the text: ${go(i.claim_at,where(P,i.claim_at))}`:'<span class="mute">The claim sentence was not found word for word in the text. It may come from the abstract below, which is OpenAlex\'s.</span>'}</p>`:''}
+<details><summary>Abstract</summary><p>${esc(i.abstract)}</p></details>
+<h2>${i.theorem?'What the theorem states':'No theorem'}</h2><p>${esc(i.account)}</p>
+${i.theorem?`<h3>Part by part (the theorem says they all hold)</h3><table class="parts"><tr><th></th><th>Plain reading</th><th>Lean</th></tr>${i.parts.map((p,k)=>`<tr><td>${k+1}</td><td>${esc(p.reads)}<br>${p.records.map(n=>`<button class="go" data-rec="${n}">record ${n}</button>`).join('')}</td><td><code>${esc(short(i,p.lean))}</code></td></tr>`).join('')}</table><p class="mute">Machine-written from the Lean alone. Where a reading and the Lean differ, the Lean decides. R1 stands for record 1; its full name is with the Lean of the record.</p><details><summary>The whole theorem</summary><pre>${lean(short(i,i.theorem))}</pre></details>`:`<h2>The reader's reason</h2><blockquote>${esc(i.why_no_theorem)}</blockquote>`}
+${i.marks.length?`<h2>Marked “not stated”</h2><ul>${i.marks.map(m=>`<li><b>${esc(m.word)}</b>: ${esc(m.why)} ${P?`<button class="go" data-find="${esc(m.word)}">search the paper</button>`:''}</li>`).join('')}</ul>`:''}
+${i.extra.length?`<h2>Another passage from the paper</h2>${i.extra.map(k=>passage(i,k)).join('')}`:''}
+${i.others.length?`<h2>Passages the reader quoted from this paper</h2><p class="mute">Quoted for the whole paper, not chosen for this claim.</p>${i.others.map(k=>passage(i,k)).join('')}`:''}
+${i.records.length?`<h2>${i.records.length===1?'The record':'The '+i.records.length+' records'} it rests on</h2>${i.records.map(rec).join('')}`:''}
+${i.words.length?`<details><summary>Definitions used (${i.words.length})</summary>${i.words.map(w=>`<pre>${w.library?'<i>-- from the library</i>\n':''}${lean(w.src)}</pre>`).join('')}</details>`:''}`}
+
+/* the paper. Where there is a translation, each page of the text has its English beside it */
+function pages(P){if(!P.english)return[];let n=0;return P.english.map(t=>{const a=n;n+=t.length+1;return a})}
+function english(P,k){const t=P.english[k],o=pages(P)[k],h=hits.filter(x=>x[2]==='e'&&x[0]>=o&&x[1]<=o+t.length);let s='',at=0;
+ for(const [a,b] of h){s+=esc(t.slice(at,a-o))+`<mark class="f" data-e="${a}">${esc(t.slice(a-o,b-o))}</mark>`;at=b-o}
+ return `<div class="tr" lang="en"><span class="page">Machine translation of page ${k+1}</span>${s+esc(t.slice(at))}</div>`}
+function spans(i){const s=[];if(i.claim_at)s.push([...i.claim_at,'c','claim']);
+ i.passages.forEach(p=>{if(p.at)s.push([...p.at,'p',p.records.length?p.records.map(n=>'R'+n).join(' '):'quoted'])});
+ i.records.forEach(r=>r.rows.forEach(w=>w.where.forEach(x=>s.push([...x.at,'v','']))));hits.forEach(h=>{if(h[2]==='o')s.push([h[0],h[1],'f',''])});return s}
+function draw(){const i=items[cur-1],P=D.papers[i.paper],t=P.text,s=spans(i),cut=new Set([0,t.length,...P.pages]);s.forEach(x=>{cut.add(x[0]);cut.add(x[1])});
+ const c=[...cut].sort((a,b)=>a-b),pg=new Map(P.pages.map((a,k)=>[a,k+1])),tags={};s.forEach(x=>{if(x[3])(tags[x[0]]??=new Set).add(x[3])});
+ let h='',row=-1;const shut=()=>row<0?'':`</div>${english(P,row)}</div>`;for(let k=0;k<c.length;k++){const a=c[k],b=c[k+1];if(P.english&&pg.has(a)){h+=shut()+'<div class="two"><div class="o">';row=pg.get(a)-1}if(pg.has(a))h+=`<span class="page">Page ${pg.get(a)} of the PDF</span>`;if(b===undefined)break;
+  if(tags[a])h+=`<sup class="tag">${[...tags[a]].map(esc).join(', ')}</sup>`;
+  const over=s.filter(x=>x[0]<=a&&b<=x[1]),kind=['f','v','c','p'].find(z=>over.some(x=>x[2]===z)),body=esc(t.slice(a,b));h+=kind?`<mark class="${kind}" data-a="${a}">${body}</mark>`:body}
+ $('text').innerHTML=h+shut();marks=[...new Set(s.filter(x=>x[2]==='p'||x[2]==='c').map(x=>x[0]))].sort((a,b)=>a-b);$('m-at').textContent=marks.length?`${marks.length} marked`:'nothing marked'}
+function reveal(a,b,quiet,of='a'){all('mark.here').forEach(m=>m.classList.remove('here'));const m=all('#text mark').filter(e=>+e.dataset[of]>=a&&+e.dataset[of]<(b??a+1));if(!quiet)m.forEach(e=>e.classList.add('here'));
+ if(m[0]){const T=$('text');T.scrollTop+=m[0].getBoundingClientRect().top-T.getBoundingClientRect().top-T.clientHeight/4}}
+function jump(a,b){if(tab==='pdf'&&D.papers[items[cur-1].paper].pages.length)return pdf(a);turn('text');reveal(a,b)}
+function step(d){if(!marks.length)return;at=(at+d+marks.length)%marks.length;const a=marks[at],s=spans(items[cur-1]).find(x=>x[0]===a&&(x[2]==='p'||x[2]==='c'));jump(a,s[1]);$('m-at').textContent=`${at+1} of ${marks.length} marked`}
+function pdf(a){const P=D.papers[items[cur-1].paper];if(!P.pdf)return;if(open!==P.id){if(url)URL.revokeObjectURL(url);const s=atob($('pdf-'+P.id).textContent.trim()),u=new Uint8Array(s.length);for(let k=0;k<s.length;k++)u[k]=s.charCodeAt(k);url=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));open=P.id}
+ const f=document.createElement('iframe');f.id='pdf';f.title='PDF of the paper';f.src=url+'#page='+(a!==undefined&&P.pages.length?pageOf(P,a):1)+'&navpanes=0&pagemode=none';$('pdf').replaceWith(f)}
+function turn(t){const P=D.papers[items[cur-1].paper];tab=t==='pdf'&&P.pdf?'pdf':'text';$('t-text').className=tab==='text'?'on':'';$('t-pdf').className=tab==='pdf'?'on':'';$('t-pdf').disabled=!P.pdf;if(tab==='pdf'&&(open!==P.id||!$('pdf').getAttribute('src')))pdf(marks[0]);$('text').hidden=tab!=='text';$('pdf').hidden=tab!=='pdf'}
+function find(q,next){q=q.trim();const P=D.papers[items[cur-1].paper];
+ if(next&&hits.length&&$('find').dataset.q===q){hit=(hit+next+hits.length)%hits.length}
+ else{hits=[];hit=0;$('find').dataset.q=q;const ch=[...q.replace(/\s+/g,'')];if(ch.length>1){const r=new RegExp(ch.map(c=>c.replace(/[\\^$.*+?()[\]{}|\/-]/g,'\\$&')).join('(?:-?\\s+|\\u00ad)?'),'giu');for(const m of P.text.matchAll(r)){hits.push([m.index,m.index+m[0].length,'o']);if(hits.length>=500)break}
+  const o=pages(P);(P.english||[]).forEach((t,k)=>{for(const m of t.matchAll(r))hits.push([o[k]+m.index,o[k]+m.index+m[0].length,'e',k+1])});if(P.english)hits.sort((x,y)=>(x[3]||pageOf(P,x[0]))-(y[3]||pageOf(P,y[0])))}draw()}
+ $('f-at').textContent=!q?'':hits.length?`${hit+1} of ${hits.length}`:'not in the text';if(hits.length){turn('text');const [a,b,s]=hits[hit];reveal(a,b,false,s==='e'?'e':'a')}}
+
+/* moving and answering */
+function nav(){$('nav').innerHTML=items.map(i=>{const a=ans[i.key],d=complete(a),l=a?.later;return `<a href="#item-${i.n}" class="${d?'done':''} ${l?'later':''} ${i.n===cur?'now':''}" ${i.n===cur?'aria-current="page"':''} aria-label="Item ${i.n}${d?', answered':''}${l?', to come back to':''}">${i.n}</a>`}).join('');status()}
+function fill(){if(!cur)return;const a=ans[items[cur-1].key]||{};all('[data-v]').forEach(b=>{b.className=b.dataset.v===a.verdict?'on':'';b.setAttribute('aria-pressed',b.dataset.v===a.verdict)});
+ const w=a.verdict==='not faithful'?SAY:a.verdict==='cant tell'?OSAY:null;$('why').hidden=!w;
+ if(w)$('why').innerHTML=`<b>${w===SAY?'What is wrong? (one or more)':'What stops you?'}</b>`+w.map((t,k)=>{const on=w===SAY?(a.reasons||[]).includes(REASONS[k]):a.obstacle===OBST[k];return `<button data-r="${k}" class="${on?'on':''}" aria-pressed="${on}"><kbd>${k+1}</kbd>${esc(t)}</button>`}).join('');
+ if(document.activeElement!==$('note'))$('note').value=a.note||'';$('seen').checked=!!a.seen;$('b-later').className=a.later?'on':'';
+ $('todo').textContent=!a.verdict||complete(a)?'':a.verdict==='not faithful'?'Choose at least one reason.':'Say what stops you.'}
+function set(x){if(!cur)return;const k=items[cur-1].key;ans[k]={verdict:null,reasons:[],obstacle:null,note:'',seen:false,...ans[k],...x,at:new Date().toISOString()};save();nav();fill()}
+const verdict=v=>{const a=ans[items[cur-1].key]||{};set({verdict:v,reasons:v==='not faithful'?a.reasons||[]:[],obstacle:v==='cant tell'?a.obstacle||null:null,later:false})};
+function reason(k){const a=ans[items[cur-1].key];if(a?.verdict==='not faithful'&&REASONS[k]){const r=a.reasons||[];set({reasons:REASONS.filter((x,j)=>j===k?!r.includes(x):r.includes(x))})}else if(a?.verdict==='cant tell'&&OBST[k])set({obstacle:OBST[k]})}
+const to=n=>location.hash=n>=1&&n<=items.length?'item-'+n:'guide';
+function later(){const on=!ans[items[cur-1].key]?.later;set({later:on});if(on&&cur<items.length)to(cur+1)}
+function unanswered(){const o=[...items.slice(cur),...items.slice(0,cur)].filter(i=>!complete(ans[i.key]));const x=o.find(i=>!ans[i.key]?.later)||o[0];x?to(x.n):to(0)}
+function route(){const m=/^#item-(\d+)$/.exec(location.hash);cur=m&&items[m[1]-1]?+m[1]:0;$('main').className=!cur?'solo':D.papers[items[cur-1].paper].english?'wide':'';$('right').hidden=$('foot').hidden=!cur;
+ if(cur){const i=items[cur-1],P=D.papers[i.paper];try{sessionStorage.setItem(KEY,cur)}catch{}
+  $('left').innerHTML=show(i,`Item ${i.n} of ${items.length}`);hits=[];hit=-1;at=-1;$('find').value='';$('find').dataset.q='';$('f-at').textContent='';$('p-note').textContent=[P.note,P.pdf?'':'The PDF of this paper is not included.'].filter(Boolean).join(' ');$('p-note').hidden=!$('p-note').textContent;
+  draw();turn(tab);const f=i.records[0]?.passages.map(k=>i.passages[k].at).find(Boolean)||i.claim_at;$('text').scrollTop=0;if(f)reveal(f[0],f[1],true);$('b-prev').disabled=cur===1;$('note').blur();fill()}
+ else{const g=$('guide').content.cloneNode(true);g.querySelector('.total').textContent=items.length;const f=items.filter(i=>D.papers[i.paper].english).map(i=>i.n);f.length?g.querySelector('.foreign span').textContent=f.join(', '):g.querySelector('.foreign').remove();g.querySelector('.ex').innerHTML=D.examples.map((e,k)=>show(e,'Example '+(k+1))+`<div class="ans"><b>Answer: ${esc(e.answer)}</b><p>${esc(e.why)}</p></div>`).join('<hr>');$('left').replaceChildren(g)}
+ nav();$('left').scrollTop=0;$('left').focus({preventScroll:true})}
+
+/* export and import */
+function out(){exported=new Date().toISOString();const t=JSON.stringify({set:D.id,exported,answers:Object.fromEntries(items.filter(i=>ans[i.key]).map(i=>[i.key,ans[i.key]]))},null,1),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=`${D.id}-answers-${exported.slice(0,16).replace(/[:T]/g,'-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);save()}
+function take(t){try{const x=JSON.parse(t);if(x.set&&x.set!==D.id)throw'These answers are for another set.';if(!x.answers)throw 0;const n=merge(ans,x.answers);save();nav();fill();$('i-say').textContent=`${n} answer${n===1?'':'s'} brought in.`}catch(e){$('i-say').textContent=typeof e==='string'?e:'This is not a file of answers from this page.'}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.v)verdict(d.v);else if(d.r)reason(+d.r);else if(d.at)jump(...d.at.split(',').map(Number));else if(d.rec)$('rec-'+d.rec)?.scrollIntoView({block:'start'});
+ else if(d.find){$('find').value=d.find;find(d.find)}else if(b.classList.contains('shut'))b.closest('dialog').close()});
+$('t-text').onclick=()=>turn('text');$('t-pdf').onclick=()=>turn('pdf');$('m-prev').onclick=()=>step(-1);$('m-next').onclick=()=>step(1);
+$('b-open').onclick=unanswered;$('b-export').onclick=out;$('b-help').onclick=()=>$('help').showModal();$('b-import').onclick=()=>{$('i-say').textContent='';$('imp').showModal()};
+$('b-later').onclick=later;$('b-prev').onclick=()=>to(cur-1);$('b-next').onclick=()=>to(cur+1);
+$('i-go').onclick=async()=>{const f=$('i-file').files[0];take(f?await f.text():$('i-text').value)};
+$('note').addEventListener('input',()=>set({note:$('note').value}));$('seen').addEventListener('change',()=>set({seen:$('seen').checked}));
+$('find').addEventListener('input',()=>find($('find').value));$('find').addEventListener('keydown',e=>{if(e.key==='Enter')find($('find').value,e.shiftKey?-1:1)});
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;const t=e.target,typing=t.matches?.('textarea,input:not([type=checkbox])');
+ if(typing){if(e.key==='Escape'){t.blur();$('left').focus({preventScroll:true})}return}
+ const K={u:unanswered,'?':()=>$('help').showModal(),j:()=>to(cur+1),ArrowRight:()=>to(cur+1)},I={f:()=>verdict('faithful'),n:()=>verdict('not faithful'),c:()=>verdict('cant tell'),m:()=>$('note').focus(),v:()=>set({seen:!$('seen').checked}),k:()=>to(cur-1),ArrowLeft:()=>to(cur-1),x:later,p:()=>turn(tab==='text'?'pdf':'text'),'/':()=>{turn('text');$('find').focus();$('find').select()},']':()=>step(1),'[':()=>step(-1)};
+ const f=K[e.key]||cur&&(I[e.key]||/^[1-6]$/.test(e.key)&&(()=>reason(e.key-1)));if(f){e.preventDefault();f()}});
+addEventListener('hashchange',route);
+$('title').textContent=D.title;load();
+if(!location.hash){let n=0;try{n=+sessionStorage.getItem(KEY)}catch{}const seen=items.some(i=>ans[i.key]);if(n)history.replaceState(null,'','#item-'+n);else if(seen){const x=items.find(i=>!complete(ans[i.key])&&!ans[i.key]?.later);if(x)history.replaceState(null,'','#item-'+x.n)}}
+route();
+}</script></body></html>
