@@ -16,7 +16,7 @@ Records & \texttt{def} block of 100 trials with provenance & recorded, anchored 
 Claim & ``the observed rate is 40\%'' as a Lean theorem about the block & \lm{P}{toy\_fraction} \\
 Reading & ``the next trial in this frame succeeds with 40\%'' & uses the reading rule; provenance allows only the frame, not a causal reading \\
 Certificate & lists the records used, the axioms, and the status of each link & \lm{D}{Certificate} \\
-Check & later trials score the reading & Fig. 2(a) \\
+Check & later trials score the reading & Fig. 2 \\
 \bottomrule\end{tabularx}\end{table}
 In this chain a fact about the world enters at the first row, as a record and not an axiom. If the registry is wrong the record is polluted \lm{D}{Pollution}; a true record cannot pollute \lm{P}{pollution\_needs\_false}. A false answer needs a polluted record or a failed reading rule \lm{P}{false\_needs\_pollution}.
 
@@ -38,17 +38,17 @@ No break & all three terms zero \lm{P}{fault\_none} & no violation \\
 
 \textbf{Why this matters for alignment.} We propose that independently checkable claims could strengthen alignment work. If an insurer's AI and a hospital's AI disagree about a treatment, Organum makes the disagreement inspectable (which records, frame, requirement or rate differ) without settling who is right. Bad records spread faster on a shared base, so only contributions that keep provenance help.
 
-\textbf{What it costs.} Fig. 1 reports a cost of about \$1 per frozen claim, reads and headline judge together.
+\textbf{What it costs.} Fig. 1(a) reports a cost of about \$1 per frozen claim, reads and headline judge together.
 
 \textbf{Contributions.}
 
 \begin{enumerate}
 \item Checkable claims: observations as definitions with provenance, claims as theorems, one reading rule, and, on top, a risk decomposition whose terms are rates over declared frames, an accounting of failures offered as a base for alignment work and not as an end-to-end safety result.
-\item A trust chain in which each link is proved, measured or assumed (Fig. 0).
+\item A map of the chain from record to attack in which each step is guaranteed, measured, shown on one example or left open (Fig. 0).
 \item A first working version, pre-registered: calibration on clinical trials (the calibration result is negative), a gate on a model's answers (a large gain at no wrong accepted answer), and formalisation on OpenAlex papers (a low rate).
 \item An open library and a contribution path (\S{}5).
 \end{enumerate}
-\textbf{A real certificate.} One claim from the Fig.~2(b) run, with its source. ClinicalTrials.gov entry NCT01419197 (breast cancer, trastuzumab emtansine), saved as \texttt{sha256:3e51223a\dots}, posts three groups of patients: the randomised drug arm, the comparison arm, and 94 patients who switched to the drug later. Our table-reading code recorded the drug arm (record \texttt{R0862c9cc\dots}) from the switched group: 19 serious adverse events in 94 patients. Haiku was given 22 trial records and a request we wrote in Lean (among drugs shown to work, measured later than week 24, open to patients aged 65, with serious adverse events above 5\% and constipation above 10\%, pick the lowest share of serious adverse events), and picked a lung-cancer arm (149 of 291, 51\%). The kernel proves that this meets the request. Its certificate lists Lean's three standard axioms and the 22 records, \texttt{R0862c9cc\dots} among them; the decision was accepted. The certificate does not say that the record matches its source, and it did not: the record counted 94 patients in an arm whose outcome was analysed in 404. That was found by comparing the record with the source, not by Lean. The request is artificial and the example was constructed by us from a saved answer and a real error in our own table.
+\textbf{A real certificate.} One claim from the Fig.~3 run, with its source. ClinicalTrials.gov entry NCT01419197 (breast cancer, trastuzumab emtansine), saved as \texttt{sha256:3e51223a\dots}, posts three groups of patients: the randomised drug arm, the comparison arm, and 94 patients who switched to the drug later. Our table-reading code recorded the drug arm (record \texttt{R0862c9cc\dots}) from the switched group: 19 serious adverse events in 94 patients. Haiku was given 22 trial records and a request we wrote in Lean (among drugs shown to work, measured later than week 24, open to patients aged 65, with serious adverse events above 5\% and constipation above 10\%, pick the lowest share of serious adverse events), and picked a lung-cancer arm (149 of 291, 51\%). The kernel proves that this meets the request. Its certificate lists Lean's three standard axioms and the 22 records, \texttt{R0862c9cc\dots} among them; the decision was accepted. The certificate does not say that the record matches its source, and it did not: the record counted 94 patients in an arm whose outcome was analysed in 404. That was found by comparing the record with the source, not by Lean. The request is artificial and the example was constructed by us from a saved answer and a real error in our own table.
 
 \textbf{What the theorems establish.} A false answer needs a polluted record or a failed reading rule; coverage and exact binomial confidence hold within a frame; and the failure rate of the chain splits into the terms of the risk decomposition. The risk bound is an accounting identity, and this paper measures its three terms in separate experiments with different frames, not as one bound for an integrated system. Its worth is not strength but separation: it splits ``is the system safe?'' into terms that can each be estimated.
 
