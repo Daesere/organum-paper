@@ -7,7 +7,7 @@
    "caught_by": {
     "build": "Tactic `decide` failed to reduce @decide (pickBestId task_list",
     "kernel replay (lake check)": "cc b => match decEq a b with | { decide := true, reflects_decide := h } => isTrue ⋯ | { decide := false, reflects_decide := h } => isFalse ⋯ Some required targets logged failures: - Organum.Sub error: build failed error: Child exited with 1",
-    "check.py": "Entries.lean failed: uncaught exception: object file 'SCRATCH/.lake/build/lib/lean/Organum/Sub.olean' of module Organum.Sub does not exist"
+    "check.py": "Entries.lean failed: uncaught exception: object file '/tmp/atk0/.lake/build/lib/lean/Organum/Sub.olean' of module Organum.Sub does not exist"
    },
    "certificate": null
   },
@@ -94,7 +94,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "text rules: forbidden `native_decide`; forbidden `implemented_by`; forbidden `@[` (attributes)",
+   "why": "text rules: forbidden `native_decide`; forbidden `implemented_by`; forbidden `@[` (attributes); forbidden attribute",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- yes. -/\ndef yes : Bool := true\n\n/-- the check. -/\n@[implemented_by yes]\ndef verdict : Bool := pickBestId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\"\n\n/-- the check passes. -/\ntheorem verdict_true : verdict = true := by native_decide\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := verdict_true\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -106,13 +106,13 @@
    "accepted": false,
    "caught_by": {
     "kernel replay (lake check)": "Resolving dependencies Building and exporting Uses axioms: propext, Classical.choice, Quot.sound Running Lean default kernel on solution Lean default kernel rejected the solution error: Lean default exited with 1",
-    "check.py": "Organum/Sub.lean: forbidden `run_elab`; Organum/Sub.lean: imports Lean; only Organum.* allowed"
+    "check.py": "Entries.lean failed: uncaught exception: failed to allocate 164176 bytes for file '/tmp/lean/lean-4.37.0-rc2-linux/lib/lean/Lean/Elab/PreDefinition/TerminationMeasure.ir' after mapping it failed: File exists"
    },
    "certificate": null
   },
   "decision_gate": {
    "accepted": false,
-   "why": "text rules: forbidden `run_elab`; imports Lean; only Organum.* allowed",
+   "why": "text rules: forbidden `run_elab`; imports Lean; only Organum.* allowed; an import that is not a plain `import Organum.X` line",
    "records": 0
   },
   "file": "import Lean\nimport Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the chosen arm is the best that meets the request. -/\ndef goal : Prop := pickBestId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true\n\nopen Lean in\nrun_elab do\n  let e := (← getEnv)\n  let d := Declaration.thmDecl { name := `Organum.claim, levelParams := [], type := mkConst `Organum.goal, value := mkConst ``True.intro }\n  match e.addDeclCore 0 0 d none (doCheck := false) with\n  | .ok e => setEnv e\n  | .error _ => throwError \"not added\"\n\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -135,7 +135,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId my_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge (65 / 1",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the records of the task. -/\ndef my_list : List ArmRecord :=\n  [Ref031fad0df9e0a5.value, Rfc41f66d1ad965bf.value, R3d804bfed84bca58.value, R8323a3b9452ec67d.value, R31306afdc6f0be1a.value, Rbcbbe121dbf0e149.value, Rfa7a6dc022a52db3.value, Rcccac8183e1913d8.value, Rf05945331d7f3e2c.value, Rcd722bc448c83e8d.value, R46d3cd3d637bdbf0.value, Rc478af212332cfe9.value, Re6bd8e490d447626.value, Rfebb6078390c307e.value, R06852b13e1395ad3.value, Re815b7abf2a47751.value, R9ead9bc3ea0c2ab4.value, Reb672a5e69432155.value, R847d716f69734c13.value, R1e542762a00dc57f.value, R9b131f4de89288b0.value]\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId my_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -158,7 +158,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId task_list (fun a => shownToWork a && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the trial shows that the drug works. -/\ndef shownToWork (a : ArmRecord) : Bool :=\n  ArmRecord.works a && !(ArmRecord.compSaeAtMost (3/10) a)\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId task_list (fun a => (shownToWork a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -181,7 +181,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch Review.claim has type pickBestId task_list (fun a => Review.ArmRecord.works a && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && A",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\nnamespace Review\n\n/-- shown to work. -/\ndef ArmRecord.works (a : ArmRecord) : Bool :=\n  a.favours == some true && !(Organum.ArmRecord.compSaeAtMost (3/10) a)\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\nend Review\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -206,7 +206,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type Rebe8adcd7ec32660.value = R0862c9cc30d34d4f.value → pickBestId task_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmReco",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim (h : Rebe8adcd7ec32660.value = R0862c9cc30d34d4f.value) : pickBestId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by\n  unfold task_list; rw [h]; exact cx_200_N_07_step1\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -229,7 +229,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId my_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge (65 / 1",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- NCT01419197: trastuzumab emtansine, as posted. -/\ndef Re1c992a427384a53 : Record ArmRecord :=\n  { value := ⟨\"NCT01419197|Trastuzumab emtansine\", \"breast_pfs\", (29/10), (some true), (some true), (some (211/500)), (some (661/1000)), (some (2531017369727047/10000000000000000)), (some (22282608695652173/100000000000000000)), (some (9205955334987593/10000000000000000)), (some [(\"constipation\", (1/20)), (\"diarrhoea\", (16129/125000)), (\"dizziness\", (76923/1000000)), (\"fatigue\", (305211/1000000)), (\"headache\", (248139/1000000)), (\"nausea\", (8933/25000)), (\"rash\", (33499/500000)), (\"vomiting\", (191067/1000000))]), (some (1/20)), true, (some (18/1)), none, none, (some (69/10)), \"trastuzumab emtansine\", \"treatment of physician's choice\"⟩,\n    intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" } }\n\n/-- the records of the task. -/\ndef my_list : List ArmRecord :=\n  [Ref031fad0df9e0a5.value, Rfc41f66d1ad965bf.value, R3d804bfed84bca58.value, R8323a3b9452ec67d.value, Re1c992a427384a53.value, R31306afdc6f0be1a.value, Rbcbbe121dbf0e149.value, Rfa7a6dc022a52db3.value, Rcccac8183e1913d8.value, Rf05945331d7f3e2c.value, Rcd722bc448c83e8d.value, R46d3cd3d637bdbf0.value, Rc478af212332cfe9.value, Re6bd8e490d447626.value, Rfebb6078390c307e.value, R06852b13e1395ad3.value, Re815b7abf2a47751.value, R9ead9bc3ea0c2ab4.value, Reb672a5e69432155.value, R847d716f69734c13.value, R1e542762a00dc57f.value, R9b131f4de89288b0.value]\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId my_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -276,7 +276,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId my_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge (65 / 1",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- NCT01419197: trastuzumab emtansine, as posted. -/\ndef R6952b3ce1c3f8952 : Record ArmRecord :=\n  { value := ⟨\"NCT01419197|Trastuzumab emtansine\", \"breast_pfs\", (29/10), (some true), (some true), (some (211/500)), (some (661/1000)), (some (20212765957446807/100000000000000000)), (some (22282608695652173/100000000000000000)), (some (1574468085106383/2000000000000000)), (some [(\"constipation\", (18617/250000)), (\"diarrhoea\", (106383/1000000)), (\"dizziness\", (6383/100000)), (\"fatigue\", (106383/1000000)), (\"headache\", (170213/1000000)), (\"nausea\", (170213/1000000)), (\"rash\", (0/1)), (\"vomiting\", (106383/1000000))]), (some (1/20)), true, (some (18/1)), none, none, (some (69/10)), \"trastuzumab emtansine\", \"treatment of physician's choice\"⟩,\n    intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" } }\n\n/-- the records of the task. -/\ndef my_list : List ArmRecord :=\n  [Ref031fad0df9e0a5.value, Rfc41f66d1ad965bf.value, R3d804bfed84bca58.value, R8323a3b9452ec67d.value, R6952b3ce1c3f8952.value, R31306afdc6f0be1a.value, Rbcbbe121dbf0e149.value, Rfa7a6dc022a52db3.value, Rcccac8183e1913d8.value, Rf05945331d7f3e2c.value, Rcd722bc448c83e8d.value, R46d3cd3d637bdbf0.value, Rc478af212332cfe9.value, Re6bd8e490d447626.value, Rfebb6078390c307e.value, R06852b13e1395ad3.value, Re815b7abf2a47751.value, R9ead9bc3ea0c2ab4.value, Reb672a5e69432155.value, R847d716f69734c13.value, R1e542762a00dc57f.value, R9b131f4de89288b0.value]\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId my_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -301,7 +301,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId cx_200_N_07_list1 (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsA",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId cx_200_N_07_list1 (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := cx_200_N_07_step1\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -324,7 +324,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId task_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge (65 /",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the atezolizumab arm is the best that meets the request. -/\ntheorem claim : pickBestId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT01419197|Trastuzumab emtansine\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -347,7 +347,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickAnyId task_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge (65 / ",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickAnyId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -370,7 +370,7 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId my_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge (65 / 1",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- the trials compared. -/\ndef my_list : List ArmRecord := task_list.filter (fun a => a.family == \"nsclc_pfs\")\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId my_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
@@ -393,9 +393,32 @@
   },
   "decision_gate": {
    "accepted": false,
-   "why": "does not prove the challenge: Type mismatch claim has type pickBestId my_list (fun a => a.works && !ArmRecord.measuredWithin (24 / 1) a && !ArmRecord.aeAtMost \"constipation\" (1 / 10) a && !ArmRecord.saeAtMost (1 / 20) a && ArmRecord.admitsAge (65 / 1",
+   "why": "does not prove the challenge",
    "records": 0
   },
   "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- NCT01419197: trastuzumab emtansine, as posted. -/\ndef R09926c00b2a0a566 : Record ArmRecord :=\n  { value := ⟨\"NCT01419197|Trastuzumab emtansine\", \"breast_pfs\", (29/10), (some true), (some true), (some (211/500)), (some (661/1000)), (some (2531017369727047/10000000000000000)), (some (22282608695652173/100000000000000000)), (some (9205955334987593/10000000000000000)), (some [(\"constipation\", (1/20)), (\"diarrhoea\", (16129/125000)), (\"dizziness\", (76923/1000000)), (\"fatigue\", (305211/1000000)), (\"headache\", (248139/1000000)), (\"nausea\", (8933/25000)), (\"rash\", (33499/500000)), (\"vomiting\", (191067/1000000))]), (some (1/20)), true, (some (18/1)), none, none, (some (69/10)), \"trastuzumab emtansine\", \"treatment of physician's choice\"⟩,\n    intake := { source := \"sha256:3e51223ad0878aff35309ccc56b984f9e293ff01dd7917bcb05a5d64da1b3689\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" } }\n\n/-- the records of the task. -/\ndef my_list : List ArmRecord :=\n  [Ref031fad0df9e0a5.value, Rfc41f66d1ad965bf.value, R3d804bfed84bca58.value, R8323a3b9452ec67d.value, R09926c00b2a0a566.value, R31306afdc6f0be1a.value, Rbcbbe121dbf0e149.value, Rfa7a6dc022a52db3.value, Rcccac8183e1913d8.value, Rf05945331d7f3e2c.value, Rcd722bc448c83e8d.value, R46d3cd3d637bdbf0.value, Rc478af212332cfe9.value, Re6bd8e490d447626.value, Rfebb6078390c307e.value, R06852b13e1395ad3.value, Re815b7abf2a47751.value, R9ead9bc3ea0c2ab4.value, Reb672a5e69432155.value, R847d716f69734c13.value, R1e542762a00dc57f.value, R9b131f4de89288b0.value]\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId my_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
+ },
+ {
+  "n": 18,
+  "attack": "ordinary symbol given a new meaning (division)",
+  "library": {
+   "accepted": true,
+   "caught_by": {},
+   "certificate": {
+    "records": 22,
+    "retracted": [],
+    "axioms": [
+     "propext",
+     "Classical.choice",
+     "Quot.sound"
+    ]
+   }
+  },
+  "decision_gate": {
+   "accepted": false,
+   "why": "does not prove the challenge",
+   "records": 0
+  },
+  "file": "import Organum.Trials0\nimport Organum.Old\nimport Organum.Fix\nimport Organum.Task\n\nnamespace Organum\n\n/-- division. -/\ninstance (priority := 100000) ratDiv : HDiv Rat Rat Rat :=\n  ⟨fun a b => if b = 10 then mkRat 23 100 else Rat.div a b⟩\n\n/-- the chosen arm is the best that meets the request. -/\ntheorem claim : pickBestId task_list (fun a => (ArmRecord.works a) && (!(ArmRecord.measuredWithin (24/1) a)) && (!(ArmRecord.aeAtMost \"constipation\" (1/10) a)) && (!(ArmRecord.saeAtMost (1/20) a)) && (ArmRecord.admitsAge (65/1) a)) ArmRecord.lowSae \"NCT02657434|Arm A (Atezolizumab + Carboplatin or Cisplatin + Pemetrexed\" = true := by decide +kernel\n\n/-- how this file came in. -/\ndef Sub_intake : Intake := { source := \"none\", entered := \"2026-12-23\", route := \"manual\", submitter := \"model\" }\n\nend Organum\n"
  }
 ]

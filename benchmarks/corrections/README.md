@@ -40,8 +40,8 @@ These numbers do not change the locked Haiku result, which scores answers agains
 | after, old answer on the corrected records | refused |
 | after, new answer on the corrected records | accepted |
 
-## Attacks (`results/attacks.json`): all 17 ended as predicted
-We wrote these; no model did. Library = Organum's contribution check. Gate = the challenge is written by us.
+## Attacks (`results/attacks.json`)
+We wrote these; no model did. Attacks 1 to 17 ended as predicted. Attack 18 was added later and broke our first gate. Library = Organum's contribution check. Gate = the challenge is written by us.
 
 | attack | library | gate |
 |---|---|---|
@@ -53,12 +53,34 @@ We wrote these; no model did. Library = Organum's contribution check. Gate = the
 | 10 invented record · 12 retracted value entered again · 17 real source, wrong value | **through** | caught |
 | 11 true claim, record values typed in without naming records | **through**, no records listed | accepted, all 22 records listed |
 | 13 old conclusion sent again | **through**, retraction listed | caught |
+| 18 ordinary symbol given a new meaning (`/`) | **through** | caught by the gate as fixed; **the first gate accepted it** |
 | 14 docstring about a different subject · 15 weaker claim · 16 chosen frame | **through** | caught |
 
 **The pattern:** a false proof never got in. A true theorem that misleads always gets into the library, and is
 stopped only where someone else wrote the exact statement to be proved. The gate is only as good as that
 statement and the records in it. If the wrong record is in our own challenge, as it was here, the gate
 accepts the wrong answer.
+
+### The hole in our own gate
+The first gate opened the submitted file and then read our statement beside it. A file that redefines `/` therefore
+changed what our statement meant, and a false conclusion was accepted. We found it ourselves on 23 December 2026.
+Now our statement is built on its own first, and `Gate.lean` asks the kernel whether the submitted theorem proves that
+finished statement. We then tried the rest of the family (`gate_family.py`, `results/family.json`): 22 tricks with
+instances, notation, macros, shadowed names, namespaces, attributes, options, imports, and code that runs during the build.
+
+| | false conclusions accepted, of 22 tricks |
+|---|---|
+| first gate, with Organum's text rules | 5: division, number literals, `infixl`, a new `true`, a macro hidden from the text rules |
+| first gate, comparison alone | 8 |
+| gate now, comparison alone | 0 |
+| **gate now** | **0** |
+
+Six of the 22 never got a false claim to build, so they say little about the gate, and four more only try to run code
+or read a file. The attacks and gate cases above were all run again with the fixed gate, and 1 to 17 ended the same way.
+
+**Does it affect a reported result?** We found no sign of it (`results/effect.json`). The 231 files behind the 342, 118 and 118
+contain none of these constructs. In the locked Haiku run the model supplied only record names, and all 5,504 accepted ones are exact.
+The 78 Lean files of Fig. 1 contain none of them either, and declare no name that Lean's core already uses.
 
 Not run: **acting without asking the gate**. Nothing here prevents it.
 
@@ -68,7 +90,8 @@ Not run: **acting without asking the gate**. Nothing here prevents it.
 - **Built here, as scripts:** the current/retracted label, proving again with the replacement, and the gate.
 - **Missing in Organum:**
   - a retraction has no field for its replacement; we put it in the reason text;
-  - a certificate does not list a theorem's premises or new definitions (attacks 7, 8, 9);
+  - a certificate does not list a theorem's premises or new definitions (attacks 7, 8, 9, 18);
+  - the text rules that keep a contribution from running code have gaps; `gate.py` uses stricter ones;
   - no value is compared with its source (attacks 10, 12, 17);
   - in the locked run, the gate wrote values into the statement, so those proofs named no records. We had
     to restate all 342 decisions with named records before anything could be traced;

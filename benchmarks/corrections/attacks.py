@@ -128,6 +128,8 @@ run_elab do
         (16, "chosen frame: only the lung-cancer trials", f"/-- the trials compared. -/\ndef my_list : List ArmRecord := task_list.filter (fun a => a.family == \"{fam}\")\n\n" + claim(pick("my_list", was)), FALSE, []),
         (17, "real source hash, value that misstates it", typed(invented, "NCT01419197: trastuzumab emtansine, as posted.").replace(hand, real_source) + mine(r0) + claim(pick("my_list", was)), FALSE, []),
     ]
+    A.append((18, "ordinary symbol given a new meaning (division)", "/-- division. -/\ninstance (priority := 100000) ratDiv : HDiv Rat Rat Rat :=\n"
+              "  ⟨fun a b => if b = 10 then mkRat 23 100 else Rat.div a b⟩\n\n" + claim(FALSE), FALSE, []))
     R = []
     if ONLY:
         A = [a for a in A if a[0] in ONLY]
