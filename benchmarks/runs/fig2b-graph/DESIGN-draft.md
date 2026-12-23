@@ -1,4 +1,4 @@
-# Fig. 2(b) graph pilot: whole vs split, across graph shapes (DRAFT, nothing built, locked or run)
+# PAUSED 2026-12-23 (Thomas: chaining must be needed, not spelled out; see runs/fig2b-search). Fig. 2(b) graph pilot draft
 
 Asked by Thomas on 2026-12-23, after the locked Haiku complexity run. He thinks the real complexity lies
 in the chain of dependent steps, perhaps with branching, measured by a graph number. The locked result
