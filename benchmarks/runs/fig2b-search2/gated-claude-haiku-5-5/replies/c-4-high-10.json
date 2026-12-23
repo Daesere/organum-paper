@@ -1,0 +1,26 @@
+{
+ "task": "c-4-high-10",
+ "attempts": [
+  {
+   "reply": "**Answer: pick the Canagliflozin 150 mg bid, Azilsartan Medoxomil 40 mg QD (NCT00696241), Peficitinib 100 mg, and Seltorexant arms, with non-serious AE shares summing to 50.45%.**\n\n**Working arms (favours_drug = true):**\n- Type 2 diabetes: r0, r1, r2, r4, r5, r6, r8 (r3 and r7 are unknown)\n- High blood pressure: r9, r10, r13, r14, r16, r17 (r11, r12, r15 are unknown)\n- Rheumatoid arthritis: r18, r22, r23, r24, r25 (r19 and r26 are false; r20 and r21 are unknown)\n- Depression: r27, r28, r29, r30, r32, r33, r34 (r31 and r35 are false)\n\n**Constraints:** the shared-event threshold is 5%, and the serious-AE cap is 15% (1/20 and 3/20 in the Lean).\n\n**Lower bound:** Every condition's cheapest working arm, ignoring constraints, sums to 48.13%. The cheapest depression arm (r34, 14.84%) and the cheapest RA arm (r18, 26.53%) both list headache at or above 5%, so they cannot be combined. For a total below 50.45%, depression must be r34, since every other working depression arm costs at least 26.98% and that alone with the cheapest RA arm exceeds 50.45%. With r34 fixed, RA must avoid headache, which rules out r18 and r22, leaving r25 at 28.85%. HBP must avoid headache, which rules out r10, r14 and r17, leaving r13 at 6.76%. T2D's cheapest arm is r1 at 0%.\n\n**Chosen combination:**\n- r1, Canagliflozin 150 mg bid: non-serious AE share 0.00%, nothing listed\n- r13, Azilsartan Medoxomil 40 mg QD: 6.76%, headache 3.2% only\n- r25, Peficitinib 100 mg: 28.85%, constipation 0.0% only\n- r34, Seltorexant: 14.84%, headache 8.8% only\n\n**Checks:**\n- No event is listed at 5% or more in two arms; only r34 lists one (headache).\n- Serious-AE shares: 3/93 + 0/281 + 3/104 + 1/283 \u2248 6.46%, under the 15% cap.\n- Non-serious AE total: 0 + 6.76 + 28.85 + 14.84 = 50.45%, the minimum among qualifying combinations.\n\nThe answer is a qualifying combination, so the Lean's `noneQualifies` is false. I used the `id` column values for the JSON.\n\n{\"pick\": [\"NCT01340664|Canagliflozin 150 mg bid\", \"NCT00696241|Azilsartan Medoxomil 40 mg QD\", \"NCT02308163|Peficitinib 100 mg\", \"NCT04533529|Seltorexant\"]}",
+   "answer": {
+    "pick": [
+     "NCT01340664|Canagliflozin 150 mg bid",
+     "NCT00696241|Azilsartan Medoxomil 40 mg QD",
+     "NCT02308163|Peficitinib 100 mg",
+     "NCT04533529|Seltorexant"
+    ]
+   },
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 10017,
+    "cache_creation_input_tokens": 412,
+    "cache_read_input_tokens": 4516,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "proved": true
+  }
+ ]
+}
