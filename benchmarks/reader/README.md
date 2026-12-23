@@ -184,7 +184,7 @@ env -i HOME="$HOME" USER="$USER" PATH=/usr/local/bin:/usr/bin:/bin DISABLE_AUTOU
   --settings '{"switchModelsOnFlag": false}' --output-format json --no-session-persistence "Reply OK" \
   | python3 -c "import json,sys; j=json.load(sys.stdin); print(j.get('result'), sorted(j.get('modelUsage') or {}))"
 # 2. draw, freeze, read, judge, report
-python3 draw_arxiv.py --seed 524871 --n 15 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex \
+python3 draw_arxiv.py --seed 524871 --n 20 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex \
   --window 2026-10-01 2026-10-31 --out ../dev1b.json
 python3 freeze.py --papers ../dev1b.json --out ../dev1b-claims.json --route sub --n-claims 2 --n-papers 10 \
   --claim-rule numbers-or-comparisons
