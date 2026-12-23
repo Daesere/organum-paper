@@ -13,12 +13,12 @@ inside Organum" is Lewis2026.adjustedIn, by 2-fold cross-fit (seeded) within eac
 
     python past.py regs    OUT SNAP_2026-12-18     # anonymised records of the Part B trials (here)
     python past.py shrunk  OUT                     # Part A predictions + Lean, one file per window (here)
-    python past.py stated  OUT [--smoke 3]         # Part B calls, Thomas's machine (claude CLI signed in)
+    python past.py stated  OUT [--smoke 3] [--workers 4]   # Part B calls, resumable,, Thomas's machine (claude CLI signed in)
     python past.py opus    OUT                     # Part B cross-fit + Lean (here)
     lake env lean OUT/lean/*.lean                  # from the repo root, every certificate
     python past.py score   OUT                     # refuses unless LOCK.md is LOCKED and files unchanged
 """
-import gzip, hashlib, json, random, sys
+import gzip, hashlib, json, random, sys, time
 from fractions import Fraction
 from pathlib import Path
 
@@ -101,7 +101,15 @@ def cmd_regs(out, snap):
     print(json.dumps({"trials": len(regs)}))
 
 
-def cmd_stated(out, smoke=None):
+BACKOFF = [30, 120, 300]   # seconds between retries of a failed call
+
+
+def cmd_stated(out, smoke=None, workers=4):
+    """Resumable and parallel: one saved file per call (written atomically, only after a good reply),
+    a rerun skips saved calls. A transient failure is retried with backoff and never saved; a
+    usage-limit notice or a wrong served model stops the run, keeping every finished call."""
+    import os, threading, subprocess
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     import llm
     out = Path(out); d = out / "stated" / "calls"; d.mkdir(parents=True, exist_ok=True)
     records = json.loads(gzip.decompress((out / "registrations.json.gz").read_bytes()))
@@ -109,31 +117,62 @@ def cmd_stated(out, smoke=None):
     client = llm.LLM("sub", effort="high")
     ids = [r["nct"] for r in part_b_rows()]
     if smoke:
-        ids = ids[:int(smoke)]
+        ids, workers = ids[:int(smoke)], 1
+    stop, lock = threading.Event(), threading.Lock()
+
+    def one(n):
+        f = d / f"{n}.json"
+        if f.exists():
+            return
+        for k in range(len(BACKOFF) + 1):
+            if stop.is_set():
+                raise RuntimeError("run stopping")
+            try:
+                text, usage = client.call(MODEL, prompt, [{"role": "user", "content": "```json\n" + json.dumps(records[n], indent=1) + "\n```"}])
+                break
+            except llm.UsageLimit:
+                stop.set(); raise
+            except (RuntimeError, OSError, ValueError, subprocess.SubprocessError):
+                if k == len(BACKOFF):
+                    stop.set(); raise
+                time.sleep(BACKOFF[k])
+        served = usage.get("served_model")
+        if not served or any(MODEL not in x for x in served):
+            stop.set(); raise SystemExit(f"refused: asked for {MODEL}, served {served}")
+        r = {"text": text, "usage": usage, "usd": sum(usage.get(k, 0) * c for k, c in zip(llm.USAGE, PRICE))}
+        tmp = f.with_suffix(".tmp"); tmp.write_text(json.dumps(r, indent=1)); os.replace(tmp, f)
+        with lock:
+            print(n, "saved", file=sys.stderr)
+
+    failure = None
+    with ThreadPoolExecutor(workers) as ex:
+        futs = {ex.submit(one, n): n for n in ids}
+        for fu in as_completed(futs):
+            try:
+                fu.result()
+            except BaseException as e:      # UsageLimit is a BaseException
+                failure = failure or f"{futs[fu]}: {type(e).__name__}: {e}"
+                stop.set()
     preds = {}
     for n in ids:
         f = d / f"{n}.json"
-        if f.exists():
-            r = json.loads(f.read_text())
-        else:
-            text, usage = client.call(MODEL, prompt, [{"role": "user", "content": "```json\n" + json.dumps(records[n], indent=1) + "\n```"}])
-            served = usage.get("served_model")
-            if served and any(MODEL not in s for s in served):
-                sys.exit(f"refused: asked for {MODEL}, served {served}")
-            r = {"text": text, "usage": usage, "usd": sum(usage.get(k, 0) * c for k, c in zip(llm.USAGE, PRICE))}
-            f.write_text(json.dumps(r, indent=1))
+        if not f.exists():
+            continue
+        r = json.loads(f.read_text())
         try:
             j = llm.parse_json(r["text"]); p = float(j["p"]); p = p if 0 <= p <= 1 else None
             rec = j.get("recognised"); rec = rec if isinstance(rec, bool) else None
         except (ValueError, KeyError, TypeError, AttributeError):
             p, rec = None, None
         preds[n] = {"p": p, "recognised": rec, "usd": r["usd"]}
-        print(n, p, rec, file=sys.stderr)
-    if not smoke:
+    summary = {"asked": len(ids), "saved": len(preds), "no answer": sum(v["p"] is None for v in preds.values()),
+               "recognised": sum(v["recognised"] is True for v in preds.values()),
+               "usd": round(sum(v["usd"] for v in preds.values()), 3), "client": client.version, "smoke": bool(smoke)}
+    print(json.dumps(summary))
+    if failure:
+        sys.exit(f"STOPPED ({failure}). Saved calls are kept; run the same command again to resume.")
+    if not smoke and len(preds) == len(ids):
         (out / "stated" / "stated.json").write_text(json.dumps(preds, indent=1))
-    print(json.dumps({"trials": len(preds), "no answer": sum(v["p"] is None for v in preds.values()),
-                      "recognised": sum(v["recognised"] is True for v in preds.values()),
-                      "usd": round(sum(v["usd"] for v in preds.values()), 3), "client": client.version, "smoke": bool(smoke)}))
 
 
 FRAME = {"model": f"{MODEL} (claude CLI)", "prompt": "fig2a/stated.md (v2)", "record": "arms.registration (anonymised)",
@@ -237,7 +276,8 @@ if __name__ == "__main__":
     elif a[0] == "shrunk":
         cmd_shrunk(a[1])
     elif a[0] == "stated":
-        cmd_stated(a[1], a[3] if len(a) > 3 and a[2] == "--smoke" else None)
+        o = dict(zip(a[2::2], a[3::2]))
+        cmd_stated(a[1], o.get("--smoke"), int(o.get("--workers", 4)))
     elif a[0] == "opus":
         cmd_opus(a[1])
     elif a[0] == "score":

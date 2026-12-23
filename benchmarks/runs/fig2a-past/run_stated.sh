@@ -14,5 +14,5 @@ sys.exit(f"frozen files changed: {bad}") if bad else print("frozen files match l
 PY
 P="env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN READER_CLAUDE=${READER_CLAUDE:-/home/thoma/organum-data/claude-2.1.353/claude}"
 $P python3 past.py stated $R --smoke 3          # stops if the CLI serves any model but claude-opus-4-6
-$P python3 past.py stated $R                    # resumes from saved calls; about $27 at list price
+$P python3 past.py stated $R --workers ${W:-4}    # parallel, resumable (rerun to resume); about $27 at list price
 echo "Done. Please commit and push runs/fig2a-past/stated (calls and stated.json)."
