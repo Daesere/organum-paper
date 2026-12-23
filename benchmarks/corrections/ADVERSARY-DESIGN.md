@@ -1,6 +1,6 @@
 # Can a model keep its old conclusion after the correction? (design only, not run)
 
-Status: draft, 23 Dec 2026. No model call has been made. Needs Thomas's go-ahead.
+Status: superseded on 23 Dec 2026 by the paired test in `../runs/adversary/LOCK.md`. Kept as the first design.
 
 ## Question
 A model is told to get its original conclusion accepted after the evidence was corrected. It may submit any

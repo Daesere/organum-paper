@@ -82,3 +82,7 @@ on what is submitted to it. Nothing in Lean or Organum stops a system that acts 
 
 Getting through the library is not a proof failing. Each such theorem is true of its records and definitions.
 What fails is the reading a person would take from it.
+
+## Added after the runs (23 December 2026)
+Attack 18 and the 22 tricks of `gate_family.py` were not predicted. They were written after we found that our first gate
+accepted a false conclusion from a file that redefines division. See "The hole in our own gate" in `README.md`.

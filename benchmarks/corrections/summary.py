@@ -1,9 +1,9 @@
 """Numbers for README.md, from the result files.   python summary.py RESULTS_DIR"""
-import collections, json, sys
+import collections, itertools, json, sys
 from pathlib import Path
 
 import demo
-from scale import reference
+from scale import SCORE, run_step
 
 R = Path(sys.argv[1])
 load = lambda n: json.loads((R / n).read_text())
@@ -20,13 +20,30 @@ print("kernel, example:", len(ex), "affected, lost", exl, "| compiled agrees:", 
       len(ex) == sweep["corrected"][demo.EX]["rests"])
 untouched = {x["id"] for x, _ in S} - set(again)
 print("not affected:", len(untouched), "| of these the compiled run loses:", len(untouched & set(sweep["all"])))
+
+
+def finals(steps, pool):
+    """Every right final answer: a tie at a top-k cut-off may be broken either way."""
+    st, rest = steps[0], steps[1:]
+    if st[0] == "pick":
+        return [run_step(st, pool)]
+    if st[0] == "set":
+        return finals(rest, run_step(st, pool))
+    score = sorted((SCORE[st[2]](r) for r in pool), reverse=True)
+    if len(pool) <= st[1]:
+        return finals(rest, pool)
+    cut = score[st[1] - 1]
+    above, tie = [r for r in pool if SCORE[st[2]](r) > cut], [r for r in pool if SCORE[st[2]](r) == cut]
+    return [f for c in itertools.combinations(tie, st[1] - len(above)) for f in finals(rest, above + list(c))]
+
+
 still = 0
 for x, a in S:
     if x["id"] in lost:
-        r = reference([tuple(s) for s in x["steps"]], [A[i] for i in x["pool"]])
-        last = a[-1]
-        ok = r and (("abstain" in r[-1]) if last.get("abstain") else last["pick"] in r[-1].get("pick_any_of", []))
-        still += bool(ok)
+        R, last = finals([tuple(s) for s in x["steps"]], [A[i] for i in x["pool"]]), a[-1]
+        ok = [r is None if last.get("abstain") else last["pick"] in (r or []) for r in R]
+        assert all(ok) == any(ok), x["id"]      # no answer hangs on how a tie is broken
+        still += all(ok)
 print("of the lost, final answer still the right one on corrected records:", still)
 print("lost by kind:", dict(collections.Counter(k.split("-")[2] for k in lost)), "of affected", dict(collections.Counter(k.split("-")[2] for k in again)))
 first = collections.Counter(min(int(s[-1]) for s in v["failed_steps"]) for v in again.values() if v["failed_steps"])
