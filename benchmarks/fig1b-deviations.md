@@ -20,4 +20,4 @@
   are ruled out as PDF-only, never the text a reader sees.
 - **Fixed for later locks.** `lock.py` now refuses while any package pinned in `requirements.txt` that a sub-route
   run imports is missing or at another version (`test_lock.py`).
-- **New lock:** commit `<to fill in>` on `fig1b-real`.
+- **New lock:** commit 7ca7b01 on `fig1b-real` (`setup.pypdf` 6.17.0), after the withdrawal commit b5897c3; draw and frozen claims in 6570242.
