@@ -36,7 +36,7 @@ No break & all three terms zero \lm{P}{fault\_none} & no violation \\
 
 \textbf{Where it sits.} Organum is the empirical layer under a world model in a guaranteed-safe-AI style architecture \cite{dalrymple2024}. It is meant to record what the system knows, why, and where that knowledge stops, so the parts above it can say what they rest on; its product is the certificate (\S2). We do not claim it suffices for safe AI. This paper shows a first working version for empirical claims in Section 3; the wider ambitions are in Future directions.
 
-\textbf{Why this matters for alignment.} We propose that independently checkable claims could strengthen alignment work. Take an insurer's AI and a hospital's AI that disagree about a treatment. With Organum the disagreement is inspectable: which records, which frame, which requirement, or which faithfulness rate differ, and ``how was this tested'' is answered on the certificate. We do not claim it settles who is right. Bad records spread faster on a shared base, so only contributions that keep provenance help.
+\textbf{Why this matters for alignment.} We propose that independently checkable claims could strengthen alignment work. If an insurer's AI and a hospital's AI disagree about a treatment, Organum makes the disagreement inspectable (which records, frame, requirement or rate differ) without settling who is right. Bad records spread faster on a shared base, so only contributions that keep provenance help.
 
 \textbf{What it costs.} Fig. 1 reports a cost of about \$1 per frozen claim, reads and headline judge together.
 
@@ -48,24 +48,7 @@ No break & all three terms zero \lm{P}{fault\_none} & no violation \\
 \item A first working version, pre-registered: calibration on clinical trials (the calibration result is negative), a gate on a model's answers (a large gain at no wrong accepted answer), and formalisation on OpenAlex papers (a low rate).
 \item An open library and a contribution path (\S{}5).
 \end{enumerate}
-\textbf{A real certificate.} The core's own self-test contains one record, a test fixture, and one claim about it. Its file declares the record (the name is the hash of the declaration, and \texttt{source := "none"} says it has no source), a definition, and the theorem:
-\begin{verbatim}
-def Rfab99ce4b11c29c6 : Record (List Nat) :=
-  { value := [1, 1, 0], intake := { source := "none",
-    entered := "2026-12-23", route := "manual",
-    submitter := "tester" } }
-def size (r : Record (List Nat)) : Nat := r.value.length
-theorem toy_has_three :
-  size Rfab99ce4b11c29c6 = 3 := by decide
-\end{verbatim}
-and \texttt{scripts/check.py certificates} prints
-\begin{verbatim}
-{ "Organum.toy_has_three":
-  { "axioms": [],
-    "records": ["Organum.Rfab99ce4b11c29c6"],
-    "retracted": {} } }
-\end{verbatim}
-The claim is the theorem; the record carries its provenance (here none, so nothing is claimed about a source); the certificate lists no axioms beyond the kernel's, one record and no retraction. It does not say that the record matches a source, that \texttt{size} means what its name says, or that the numbers describe the world; those stay unchecked.
+\textbf{A real certificate.} One claim from the Fig.~2(b) run, with its source. ClinicalTrials.gov entry NCT01419197 (breast cancer, trastuzumab emtansine), saved as \texttt{sha256:3e51223a\dots}, posts three groups of patients: the randomised drug arm, the comparison arm, and 94 patients who switched to the drug later. Our table-reading code recorded the drug arm (record \texttt{R0862c9cc\dots}) from the switched group: 19 serious adverse events in 94 patients. Haiku was given 22 trial records and a request we wrote in Lean (among drugs shown to work, measured later than week 24, open to patients aged 65, with serious adverse events above 5\% and constipation above 10\%, pick the lowest share of serious adverse events), and picked a lung-cancer arm (149 of 291, 51\%). The kernel proves that this meets the request. Its certificate lists Lean's three standard axioms and the 22 records, \texttt{R0862c9cc\dots} among them; the decision was accepted. The certificate does not say that the record matches its source, and it did not: the record counted 94 patients in an arm whose outcome was analysed in 404. That was found by comparing the record with the source, not by Lean. The request is artificial and the example was constructed by us from a saved answer and a real error in our own table.
 
 \textbf{What the theorems establish.} A false answer needs a polluted record or a failed reading rule; coverage and exact binomial confidence hold within a frame; and the failure rate of the chain splits into the terms of the risk decomposition. The risk bound is an accounting identity, and this paper measures its three terms in separate experiments with different frames, not as one bound for an integrated system. Its worth is not strength but separation: it splits ``is the system safe?'' into terms that can each be estimated.
 
