@@ -20,8 +20,8 @@
      runner would treat an empty result file as done, and its final summary would then fail.
   2. **Tasks in flight at the crash** (up to 4 per arm) had nothing saved, so they rerun from their
      first step. Their unsaved first tries were never written by the runner and are not read. These
-     tasks are therefore a fresh first try, logged here. Their number is the gap between the tasks
-     done before and the 358 total, less any task in the crash log.
+     tasks are therefore a fresh first try, logged here. There are at most 4 per arm (the locked
+     workers setting), and the saved files cannot tell which tasks they were.
   3. **Cost.** The calls lost in the crash are not in the result files' `usd`. The total will be
      slightly low, and that is disclosed.
   4. **Logs.** The full-stage logs (`*-claude-haiku-5-5.log`) of the crashed run are backed up before
