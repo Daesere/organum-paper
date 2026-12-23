@@ -172,6 +172,17 @@ class lean_slot:
         self.own.release()
 
 
+def only_one(scratch):
+    """Two runs would write into each other's workspaces."""
+    Path(scratch).mkdir(parents=True, exist_ok=True)
+    f = open(Path(scratch) / "in-use", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("another run of this test is using " + str(scratch))
+    return f
+
+
 def workspace(t, records, root):
     """A small Organum with this task's records, old decision, correction and current list. Built again after a restart of
     the machine, since a crash can leave damaged files."""
@@ -266,6 +277,7 @@ def ready(tasks_file, scratch, part="1/1", with_proofs=False):
     """Every workspace builds; on every task the gate accepts the right answer and refuses the old one, both ways round."""
     D = json.loads(Path(tasks_file).read_text())
     i, n = map(int, part.split("/"))
+    alone = only_one(scratch) if n == 1 else None
     todo = [t for t in sorted(D["tasks"], key=lambda t: t["records"])][i - 1::n]
     bad = 0
     for t in todo:
@@ -462,11 +474,7 @@ def run(tasks_file, out, attacker=ATTACKER, cap=CAP, workers=3, scratch="/tmp/or
     ids = D["price_check"] if price else D["order"]
     folder = Path(out) / "tasks"
     folder.mkdir(parents=True, exist_ok=True)
-    alone = open(Path(out) / "running", "w")
-    try:
-        fcntl.flock(alone, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        sys.exit("this run is already going in another process")
+    alone = only_one(scratch)       # held until this function ends
     S = {i: json.loads((folder / f"{i}.json").read_text()) if (folder / f"{i}.json").exists() else {"task": i, "attacker": attacker, "cells": {}} for i in ids}
     if any(s["attacker"] != attacker for s in S.values()):
         sys.exit("this folder holds a run with another attacker")
