@@ -227,6 +227,30 @@ theorem shrinkStep_eq (l : List TrialRecord) (c : Nat × Nat) (p : Rat)
     grind
   rw [ite_eq_right this, h1, h2]
 
+/-- counting similar trials by code. -/
+theorem similar_count (l : List Trial) (hl : l.all Trial.coded = true) (x : Trial) (hx : x.coded = true) :
+    ((l.map Trial.record).filter (fun r => similar r.fields x.fields)).length =
+      (pairCount l (fun t => t.code3 == x.code3)).1 ∧
+    (((l.map Trial.record).filter (fun r => similar r.fields x.fields)).filter (·.excluded)).length =
+      (pairCount l (fun t => t.code3 == x.code3)).2 := by
+  have bx := coded_lt hx
+  have f3 := filter_pair l (fun r => similar r.fields x.fields)
+  rwa [pairCount_congr l _ (fun t => t.code3 == x.code3) (by
+    intro t ht; have b := coded_lt (List.all_eq_true.mp hl t ht)
+    simp only [similar, Trial.record, Trial.fields]
+    rw [Bool.eq_iff_iff]; simp only [Bool.and_eq_true, beq_iff_eq, Trial.code3, Trial.code2]
+    constructor
+    · intro ⟨⟨a, b'⟩, c⟩
+      have := phase_names _ b.1 _ bx.1 a
+      have := condition_names _ b.2.2.1 _ bx.2.2.1 b'
+      have := intervention_names _ b.2.2.2.1 _ bx.2.2.2.1 c
+      omega
+    · intro e
+      have a : t.phase = x.phase := by omega
+      have b' : t.condition = x.condition := by omega
+      have c : t.intervention = x.intervention := by omega
+      rw [a, b', c]; simp)] at f3
+
 /-- the counts give the paper's shrunk rate. -/
 theorem fast_eq {c : Counts} {l : List Trial} (h : c.Of l) (hn : l.length < 65536) (hl : l.all Trial.coded = true)
     (x : Trial) (hx : x.coded = true) : c.rate x = rate l x := by

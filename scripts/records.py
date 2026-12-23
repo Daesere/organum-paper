@@ -44,7 +44,7 @@ def balanced(parts):
 # ------------------------------------------------------------- registry rows (Fig. 2)
 
 # results first posted in [CUTS[i], CUTS[i+1]); 23 half-years from 2012 to June 2023 are Fig. 2 Part A
-CUTS = ([20080101] + [y * 10000 + m for y in range(2012, 2024) for m in (101, 701)][:24] + [20240701, 20250901, 20260701, 20261219])
+CUTS = ([20080101] + [y * 10000 + m for y in range(2012, 2024) for m in (101, 701)][:24] + [20240701, 20250901, 20260101, 20260701, 20261219])
 
 
 def rows():
@@ -94,12 +94,92 @@ def trials():
     groups.append(cur)
     for k, g in enumerate(groups):
         files[f"Trials{k}"] = module(f"Results.Raw.Trials{k}", "ClinicalTrials.gov entries as read on 2026-12-18.", (names + "\n\n" if k == 0 else "") + "\n\n".join(g))
-    n = len(parts)
-    return files, len(groups)
+    return files
+
+
+# ------------------------------------------------------------- model replies and draws (Fig. 2)
+
+def read(p):
+    return json.loads((B / p).read_text())
+
+
+def record(name, doc, typ, items, source, route, chunk=100):
+    chunks = [items[j:j + chunk] for j in range(0, len(items), chunk)]
+    return (f"/-- {doc} -/\ndef {name} : Record (List {typ}) :=\n  {{ value :=\n  "
+            + balanced(["[" + ", ".join(c) + "]" for c in chunks]) + f",\n    intake := {intake(source, route)} }}")
+
+
+def reply(n, v):
+    p = Decimal(repr(v["p"])).scaleb(3)
+    usd = Decimal(repr(round(v["usd"], 10))).scaleb(8)
+    assert p == int(p) and usd == int(usd), (n, v)
+    return f"⟨{int(n[3:])}, {int(p)}, {'true' if v['recognised'] else 'false'}, {int(usd)}⟩"
+
+
+def fig2_ids():
+    R = rows()
+    dev = set(read("runs/fig2a-dev/dev30.json"))
+    locked = [r["nct"] for r in R if r["results_posted"] >= "2026-07-01"]
+    partb = sorted(r["nct"] for r in R if r["results_posted"] >= "2025-09-01" and r["nct"] not in dev)
+    return dev, locked, partb
+
+
+def replies():
+    dev, locked, partb = fig2_ids()
+    S, P = read("runs/fig2a/stated/stated.json"), read("runs/fig2a-past/stated/stated.json")
+    reg, comp = read("runs/fig2a/reg.json"), read("runs/fig2a-past/completion.json")
+    f1, f2 = read("runs/fig2a-opus/split.json")["folds"], read("runs/fig2a-past/opus.json")["predictions"]
+    assert set(S) == set(locked) == set(reg) == set(f1) and set(P) == set(partb) == set(comp) == set(f2)
+    prompt = "sha256:" + hashlib.sha256((B / "fig2a/stated.md").read_bytes()).hexdigest()
+    said = "output: {} (claude CLI), prompt " + prompt + "; the model run was not repeated by Lean"
+    drawn = "draw: folds from Python random.Random({}).shuffle"
+    return {"Replies": module("Results.Raw.Replies", "What the models replied, and the seeded draws, for Fig. 2.", "\n\n".join([
+        record("statedLocked", "what Opus 5.5 answered on the 185 locked test trials, in the order of the trials.", "Reply",
+               [reply(n, S[n]) for n in locked], sha("runs/fig2a/stated/stated.json"), said.format("claude-opus-5-5")),
+        record("statedPast", "what Opus 4.6 answered on the 460 Part B trials, in the order of the trials.", "Reply",
+               [reply(n, P[n]) for n in partb], sha("runs/fig2a-past/stated/stated.json"), said.format("claude-opus-4-6")),
+        record("registryLocked", "the registry regression's predictions for the 185 locked test trials, in units of 10⁻¹⁸.", "Nat",
+               [str(int(Decimal(repr(reg[n]["p"])).scaleb(18))) for n in locked], sha("runs/fig2a/reg.json"),
+               "output: scikit-learn logistic regression, benchmarks/fig2a/arms.py; not proved"),
+        record("promptTrials", "the 30 trials the stated prompt was developed on, by registry number.", "Nat",
+               [str(int(n[3:])) for n in sorted(dev)], sha("runs/fig2a-dev/dev30.json"), "draw: benchmarks/fig2a, development round"),
+        record("completedPast", "the month (yyyymm) in which each Part B trial reached primary completion.", "Nat",
+               [comp[n][:7].replace("-", "") for n in partb], sha("runs/fig2a-past/completion.json"),
+               "fetch:clinicaltrials.gov/api/v2, primary completion date, snapshot 2026-12-18"),
+        record("foldsLocked", "the half each of the 185 trials was drawn into.", "Nat",
+               [str(f1[n]) for n in locked], sha("runs/fig2a-opus/split.json"), drawn.format(20261222)),
+        record("foldsPast", "the half each Part B trial was drawn into.", "Nat",
+               [str(f2[n]["fold"]) for n in partb], sha("runs/fig2a-past/opus.json"), drawn.format(20261223)),
+    ]))}
+
+
+# ------------------------------------------------------------- values for Lean to check
+
+def outs():
+    """Predictions worked out here only as candidates: a theorem in Results/ checks each list."""
+    sys.path.insert(0, str(B / "fig2a"))
+    from retest import predict
+    from arms import load
+    _, locked, partb = fig2_ids()
+    R = {r["nct"]: r for r in rows()}
+    base = read("runs/fig2a/base.json")
+    old, _ = load(str(B / "fig2a/rows.jsonl"), "2026-07-01")
+    older, _ = load(str(B / "fig2a/rows.jsonl"), "2025-09-01")
+    fr = lambda f: f"({f.numerator}, {f.denominator})"
+
+    def lit(name, doc, xs):
+        chunks = [xs[j:j + 60] for j in range(0, len(xs), 60)]
+        return f"/-- {doc} -/\ndef {name} : List Rat := List.map ratio\n  " + balanced(["[" + ", ".join(c) + "]" for c in chunks])
+    return {"Predictions": module("Results.Raw.Predictions",
+        "Not observations: predictions written out so that the scores need not work them out again.\nEach list is proved equal to its definition where it is used.", "\n\n".join([
+        lit("baseLockedOut", "the base rates for the 185 locked test trials.", ["(" + base[n]["exact"].replace("/", ", ") + ")" for n in locked]),
+        lit("shrunkLockedOut", "the shrunk rates for the same trials.", [fr(predict(old, R[n], 50)["p"]) for n in locked]),
+        lit("shrunkPastOut", "the shrunk rates for the Part B trials, from trials posted before September 2025.",
+            [fr(predict(older, R[n], 50)["p"]) for n in partb])]))}
 
 
 def main(check):
-    files, _ = trials()
+    files = {**trials(), **replies(), **outs()}
     OUT.mkdir(parents=True, exist_ok=True)
     bad = []
     for n, t in files.items():

@@ -118,7 +118,23 @@ def forceInt {α : Type} (n : Int) (k : Int → α) : α :=
 theorem forceInt_eq {α : Type} (n : Int) (k : Int → α) : forceInt n k = k n := by
   cases n <;> simp [forceInt, force_eq]
 
+/-- what a language model replied about one trial: the trial's registry number, the
+    probability it stated (in thousandths), whether it said it recognised the
+    trial, and what the call cost (in units of 10⁻⁸ dollars). -/
+structure Reply where
+  nct        : Nat
+  permille   : Nat
+  recognised : Bool
+  cost       : Nat
+  deriving DecidableEq
+
+/-- the stated probability. -/
+def Reply.p (r : Reply) : Rat := (r.permille : Rat) / 1000
+
 /-! ## Statistics of scored predictions -/
+
+/-- a fraction written as a pair. -/
+def ratio (x : Nat × Nat) : Rat := (x.1 : Rat) / x.2
 
 /-- the mean of a list of numbers (0 when empty). -/
 def mean (l : List Rat) : Rat := if l.length = 0 then 0 else l.sum / l.length
