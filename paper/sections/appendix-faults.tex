@@ -1,0 +1,13 @@
+\section{Fault injection on a toy decision}\label{app:faults}
+\textbf{Faults it names.} The table breaks one link of a toy decision at a time (toy records, no model, all in Lean). Each break lands in one term of the certificate or the risk bound, and what can still be concluded is proved.
+
+\begin{table}[h]\centering\small\begin{tabularx}{\linewidth}{lXX}\toprule
+\textbf{Break} & \textbf{Attributed to} & \textbf{What still holds}\\ \midrule
+A polluted record & the record, not the reading rule \lm{P}{fault\_polluted} & theorems about the block stay valid; the world conclusion is withdrawn and dependants can be traced \\
+Two contradicting studies & pollution in one of the two, unknown which \lm{P}{fault\_contradiction} & each block's own theorems; neither world claim is concluded \\
+A case unlike the frame & miscoverage term \lm{P}{fault\_miscovered} & the certified action met its model requirement; violations $\le$ 0+1+0 \\
+An unfaithful requirement & unfaithful term \lm{P}{fault\_unfaithful} & the formal requirement was met; violations $\le$ 1+0+0 \\
+An escaped action & escape term \lm{P}{fault\_escaped} & nothing about its requirement, it was never certified; violations $\le$ 0+0+1 \\
+No break & all three terms zero \lm{P}{fault\_none} & no violation \\
+\bottomrule\end{tabularx}\caption{Fault injection on a toy decision.}\end{table}
+

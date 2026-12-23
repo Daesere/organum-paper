@@ -920,6 +920,14 @@ def readingB : Obs := ⟨6, 0⟩
 /-- At least 9/10 of the toy block is at or above 1000 meV. -/
 theorem toy_fraction : FractionAtLeast toyBlock 1000 9 10 := by decide
 
+/-- An illustration, not data: a registry reports 100 Phase 3 trials in a class, 40 of which met
+    their primary outcome, stored as a core `Record` so that a certificate lists it. -/
+def phase3Record : Record (List Bool) :=
+  { value := List.replicate 40 true ++ List.replicate 60 false, intake := paperIntake }
+
+/-- 40 of the 100 illustrative trials met their primary outcome. -/
+theorem phase3_success_count : (phase3Record.value.filter id).length = 40 := by decide
+
 /-! ## 3.2 Labels -/
 
 /-- The cited blocks record no generation, so they support only "the source
@@ -1912,6 +1920,17 @@ theorem pooled_rate_is_mixture (k₁ n₁ k₂ n₂ : Nat) (h₁ : 0 < n₁) (h�
 theorem pooled_rate_underdetermines :
     ((2 + 0 : Nat) : Rat) / ((2 + 2 : Nat) : Rat) = ((1 + 1 : Nat) : Rat) / ((2 + 2 : Nat) : Rat) ∧
     ((2 : Rat) / 2 ≠ (1 : Rat) / 2) := by
+  decide +kernel
+
+/-- Reported counts of the Fig. 2(a) run: 101 of 185 test trials had a
+    significant first primary outcome (about 0.546), 110 of 185 conformal sets
+    held both answers (about 59%), and of the 75 sets with one answer 56 held the
+    true answer (about 0.747). -/
+theorem fig2a_counts :
+    (545 : Rat) / 1000 < 101 / 185 ∧ (101 : Rat) / 185 < 547 / 1000 ∧
+    (59 : Rat) / 100 < 110 / 185 ∧ (110 : Rat) / 185 < 60 / 100 ∧
+    110 + 75 = 185 ∧
+    (746 : Rat) / 1000 < 56 / 75 ∧ (56 : Rat) / 75 < 748 / 1000 := by
   decide +kernel
 
 end Lewis2026
