@@ -1,3 +1,4 @@
+import Results.PartAScores -- not used: keeps the two largest files (7 and 8 GB) from being built at once
 import Results.Groups
 import Results.Raw.Trials1
 import Results.Raw.Trials2

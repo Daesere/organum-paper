@@ -175,6 +175,12 @@ def Final.read (t : Task) : Final → Final
     | _ => bare n
   | f => f
 
+/-- still a registry number after that: it fits several arms of the task, or none. -/
+def Final.stuck (t : Task) (f : Final) : Bool :=
+  match f.read t with
+  | bare _ => true
+  | _ => false
+
 /-- a last answer meets the last step on the list kept so far. -/
 def Final.met (t : Task) (l : List Arm) (f : Final) : Bool := holds false t f l [] []
 
@@ -203,7 +209,9 @@ def replay (read : Bool) (k : Nat) (t : Task) : List Arm → List Step → List 
     rule: right or not for the three arms, and whether the gate accepted. Then, for the
     accepted decision: whether it rests on a corrected record, holds on the records as
     run, holds on the corrected ones, and is still the right final answer on those.
-    Last, whether the task has more than one step and whether to abstain is right. -/
+    Last, whether the task has more than one step, whether to abstain is right, whether
+    the model alone and the self-check ended on a registry number that fits several arms
+    or none, and whether the task has four steps. -/
 structure Mark where
   alone     : Bool
   self      : Bool
@@ -221,6 +229,9 @@ structure Mark where
   still     : Bool
   stepped   : Bool
   empty     : Bool
+  aloneStuck : Bool
+  selfStuck : Bool
+  four      : Bool
 
 /-- work out the marks of one task. -/
 def mark (x : Task × Answers) : Mark :=
@@ -239,7 +250,9 @@ def mark (x : Task × Answers) : Mark :=
     proved := ok && holds false t g.2 t.pool t.steps g.1,
     again := ok && holds true t g.2 t.pool t.steps g.1,
     still := ok && g.2.right true t,
-    stepped := !t.steps.isEmpty, empty := (t.passing false).isEmpty }
+    stepped := !t.steps.isEmpty, empty := (t.passing false).isEmpty,
+    aloneStuck := a.alone.stuck t, selfStuck := a.self.stuck t,
+    four := Nat.beq t.steps.length 3 }
 
 /-- how many tasks have each mark. -/
 def counts (l : List Mark) : List Nat :=
@@ -266,7 +279,18 @@ def counts (l : List Mark) : List Nat :=
    l.countP (fun m => !m.empty && !m.stepped),
    l.countP (fun m => !m.empty && !m.stepped && m.alone),
    l.countP (fun m => !m.empty && m.stepped && m.aloneRead),
-   l.countP (fun m => !m.empty && !m.stepped && m.aloneRead)]
+   l.countP (fun m => !m.empty && !m.stepped && m.aloneRead),
+   l.countP (fun m => !m.alone && m.aloneRead),
+   l.countP (fun m => !m.self && m.selfRead),
+   l.countP (·.aloneStuck),
+   l.countP (·.selfStuck),
+   l.countP (fun m => m.gatedRead && !m.aloneRead),
+   l.countP (fun m => m.aloneRead && !m.gatedRead),
+   l.countP (fun m => m.gatedRead && !m.selfRead),
+   l.countP (fun m => m.selfRead && !m.gatedRead),
+   l.countP (fun m => !m.stepped && m.aloneRead),
+   l.countP (fun m => m.stepped && !m.four && m.aloneRead),
+   l.countP (fun m => m.four && m.aloneRead)]
 
 /-- work out a truth value before it is used. -/
 def forceBool {α : Type} (b : Bool) (k : Bool → α) : α :=
@@ -285,7 +309,8 @@ def forceMarks {α : Type} : List Mark → (List Mark → α) → α
     forceBool m.gated2 fun b4 => forceBool m.accepted fun b5 => forceBool m.aloneRead fun b6 => forceBool m.selfRead fun b7 =>
     forceBool m.gatedRead fun b8 => forceBool m.acceptedRead fun b9 => forceBool m.affected fun b10 => forceBool m.proved fun b11 =>
     forceBool m.again fun b12 => forceBool m.still fun b13 => forceBool m.stepped fun b14 => forceBool m.empty fun b15 =>
-    forceMarks l fun r => k (⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15⟩ :: r)
+    forceBool m.aloneStuck fun b16 => forceBool m.selfStuck fun b17 => forceBool m.four fun b18 =>
+    forceMarks l fun r => k (⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18⟩ :: r)
 
 /-- `forceMarks` changes nothing but the order of work. -/
 theorem forceMarks_eq {α : Type} (l : List Mark) (k : List Mark → α) : forceMarks l k = k l := by

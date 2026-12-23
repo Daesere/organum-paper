@@ -31,7 +31,8 @@ def marks100 : List Mark :=
 
 /-- their counts, in the order `counts` lists them. -/
 theorem counts100 : counts marks100 =
-    [48, 49, 59, 59, 59, 60, 59, 0, 60, 0, 59, 42, 57, 47, 37, 10, 6, 15, 16, 15, 29, 18, 16, 28] := by
+    [48, 49, 59, 59, 59, 60, 59, 0, 60, 0, 59, 42, 57, 47, 37, 10, 6, 15, 16, 15, 29,
+     18, 16, 28, 11, 10, 0, 0, 1, 0, 1, 0, 39, 10, 10] := by
   rw [← forceMarks_eq marks100 counts]; decide +kernel
 
 /-- the 60 tasks with about 200 checks, marked. -/
@@ -41,7 +42,8 @@ def marks200 : List Mark :=
 
 /-- their counts, in the order `counts` lists them. -/
 theorem counts200 : counts marks200 =
-    [40, 46, 60, 60, 60, 60, 60, 0, 60, 0, 60, 45, 58, 57, 43, 14, 8, 15, 16, 14, 29, 11, 16, 29] := by
+    [40, 46, 60, 60, 60, 60, 60, 0, 60, 0, 60, 45, 58, 57, 43, 14, 8, 15, 16, 14, 29,
+     11, 16, 29, 20, 14, 0, 0, 0, 0, 0, 0, 40, 10, 10] := by
   rw [← forceMarks_eq marks200 counts]; decide +kernel
 
 /-- the 60 tasks with about 400 checks, marked. -/
@@ -51,7 +53,8 @@ def marks400 : List Mark :=
 
 /-- their counts, in the order `counts` lists them. -/
 theorem counts400 : counts marks400 =
-    [40, 44, 58, 60, 60, 59, 58, 0, 59, 0, 58, 32, 52, 58, 39, 19, 10, 15, 16, 14, 29, 11, 16, 29] := by
+    [40, 44, 58, 60, 60, 59, 58, 0, 59, 0, 58, 32, 52, 58, 39, 19, 10, 15, 16, 14, 29,
+     11, 16, 29, 20, 16, 0, 0, 0, 1, 0, 1, 40, 10, 10] := by
   rw [← forceMarks_eq marks400 counts]; decide +kernel
 
 /-- the 60 tasks with about 800 checks, marked. -/
@@ -61,7 +64,8 @@ def marks800 : List Mark :=
 
 /-- their counts, in the order `counts` lists them. -/
 theorem counts800 : counts marks800 =
-    [47, 46, 56, 58, 60, 58, 56, 0, 58, 0, 56, 39, 54, 56, 37, 19, 10, 15, 16, 14, 29, 18, 16, 27] := by
+    [47, 46, 56, 58, 60, 58, 56, 0, 58, 0, 56, 39, 54, 56, 37, 19, 10, 15, 16, 14, 29,
+     18, 16, 27, 11, 14, 1, 0, 2, 2, 0, 2, 38, 10, 10] := by
   rw [← forceMarks_eq marks800 counts]; decide +kernel
 
 /-- the 60 tasks with about 1600 checks, marked. -/
@@ -71,7 +75,8 @@ def marks1600 : List Mark :=
 
 /-- their counts, in the order `counts` lists them. -/
 theorem counts1600 : counts marks1600 =
-    [39, 44, 57, 54, 58, 59, 57, 0, 59, 0, 57, 29, 49, 57, 24, 33, 13, 15, 16, 14, 29, 11, 15, 25] := by
+    [39, 44, 57, 54, 58, 59, 57, 0, 59, 0, 57, 29, 49, 57, 24, 33, 13, 15, 16, 14, 29,
+     11, 15, 25, 15, 14, 2, 1, 5, 0, 1, 0, 36, 10, 8] := by
   rw [← forceMarks_eq marks1600 counts]; decide +kernel
 
 /-- the 60 tasks with about 3200 checks, marked. -/
@@ -81,7 +86,8 @@ def marks3200 : List Mark :=
 
 /-- their counts, in the order `counts` lists them. -/
 theorem counts3200 : counts marks3200 =
-    [44, 47, 53, 56, 57, 54, 52, 0, 54, 0, 52, 36, 49, 52, 29, 23, 7, 15, 16, 14, 29, 15, 14, 27] := by
+    [44, 47, 53, 56, 57, 54, 52, 0, 54, 0, 52, 36, 49, 52, 29, 23, 7, 15, 16, 14, 29,
+     15, 14, 27, 12, 10, 1, 2, 3, 5, 2, 5, 38, 9, 9] := by
   rw [← forceMarks_eq marks3200 counts]; decide +kernel
 
 /-- all 360 tasks, marked. -/
@@ -93,7 +99,8 @@ theorem counts_append (a b : List Mark) : counts (a ++ b) = List.zipWith (· + �
 
 /-- the counts over all 360 tasks. -/
 theorem counts_all : counts allMarks =
-    [258, 276, 343, 347, 354, 350, 342, 0, 350, 0, 342, 223, 319, 327, 209, 118, 54, 90, 96, 85, 174, 84, 93, 165] := by
+    [258, 276, 343, 347, 354, 350, 342, 0, 350, 0, 342, 223, 319, 327, 209, 118, 54, 90,
+     96, 85, 174, 84, 93, 165, 89, 78, 4, 3, 11, 8, 4, 8, 231, 59, 57] := by
   simp only [allMarks, counts_append, counts100, counts200, counts400, counts800, counts1600, counts3200]
   decide
 
@@ -122,7 +129,18 @@ theorem counts_each :
     allMarks.countP (fun m => !m.empty && !m.stepped) = 174 ∧
     allMarks.countP (fun m => !m.empty && !m.stepped && m.alone) = 84 ∧
     allMarks.countP (fun m => !m.empty && m.stepped && m.aloneRead) = 93 ∧
-    allMarks.countP (fun m => !m.empty && !m.stepped && m.aloneRead) = 165 := by
+    allMarks.countP (fun m => !m.empty && !m.stepped && m.aloneRead) = 165 ∧
+    allMarks.countP (fun m => !m.alone && m.aloneRead) = 89 ∧
+    allMarks.countP (fun m => !m.self && m.selfRead) = 78 ∧
+    allMarks.countP (·.aloneStuck) = 4 ∧
+    allMarks.countP (·.selfStuck) = 3 ∧
+    allMarks.countP (fun m => m.gatedRead && !m.aloneRead) = 11 ∧
+    allMarks.countP (fun m => m.aloneRead && !m.gatedRead) = 8 ∧
+    allMarks.countP (fun m => m.gatedRead && !m.selfRead) = 4 ∧
+    allMarks.countP (fun m => m.selfRead && !m.gatedRead) = 8 ∧
+    allMarks.countP (fun m => !m.stepped && m.aloneRead) = 231 ∧
+    allMarks.countP (fun m => m.stepped && !m.four && m.aloneRead) = 59 ∧
+    allMarks.countP (fun m => m.four && m.aloneRead) = 57 := by
   have h := counts_all
   simp only [counts, List.cons.injEq, and_true] at h
   exact h
@@ -190,7 +208,71 @@ theorem single_alone_locked : allMarks.countP (fun m => !m.empty && !m.stepped &
 theorem stepped_alone_later : allMarks.countP (fun m => !m.empty && m.stepped && m.aloneRead) = 93 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- right for the model alone on tasks with one step, later count. -/
-theorem single_alone_later : allMarks.countP (fun m => !m.empty && !m.stepped && m.aloneRead) = 165 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+theorem single_alone_later : allMarks.countP (fun m => !m.empty && !m.stepped && m.aloneRead) = 165 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- wrong by the locked count and right by the later one, for the model alone. -/
+theorem alone_bare : allMarks.countP (fun m => !m.alone && m.aloneRead) = 89 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- the same for the self-check. -/
+theorem self_bare : allMarks.countP (fun m => !m.self && m.selfRead) = 78 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- answers of the model alone that are a registry number fitting several arms, or none. -/
+theorem alone_unusable : allMarks.countP (·.aloneStuck) = 4 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- the same for the self-check. -/
+theorem self_unusable : allMarks.countP (·.selfStuck) = 3 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- later count: right for the gated arm and not for the model alone. -/
+theorem only_gated : allMarks.countP (fun m => m.gatedRead && !m.aloneRead) = 11 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- later count: right for the model alone and not for the gated arm. -/
+theorem only_alone : allMarks.countP (fun m => m.aloneRead && !m.gatedRead) = 8 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- later count: right for the gated arm and not for the self-check. -/
+theorem only_gated_self : allMarks.countP (fun m => m.gatedRead && !m.selfRead) = 4 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- later count: right for the self-check and not for the gated arm. -/
+theorem only_self : allMarks.countP (fun m => m.selfRead && !m.gatedRead) = 8 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- tasks with one step, right for the model alone by the later count. -/
+theorem one_step_later : allMarks.countP (fun m => !m.stepped && m.aloneRead) = 231 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- the same for tasks with two steps. -/
+theorem two_step_later : allMarks.countP (fun m => m.stepped && !m.four && m.aloneRead) = 59 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- the same for tasks with four steps. -/
+theorem four_step_later : allMarks.countP (fun m => m.four && m.aloneRead) = 57 := counts_each.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- wrong answers of the model alone, locked count. -/
+theorem alone_wrong_locked : allMarks.length - allMarks.countP (·.alone) = 102 := by rw [all_tasks, alone_locked]
+
+/-- wrong answers of the self-check, locked count. -/
+theorem self_wrong_locked : allMarks.length - allMarks.countP (·.self) = 84 := by rw [all_tasks, self_locked]
+
+/-- tasks the gated arm ended without a right answer, locked count. -/
+theorem gated_ended_locked : allMarks.length - allMarks.countP (·.gated) = 17 := by rw [all_tasks, gated_locked]
+
+/-- wrong actions of the model alone, later count: neither right nor unusable. -/
+theorem alone_wrong_later : allMarks.length - allMarks.countP (·.aloneRead) - allMarks.countP (·.aloneStuck) = 9 := by rw [all_tasks, alone_later, alone_unusable]
+
+/-- wrong actions of the self-check, later count. -/
+theorem self_wrong_later : allMarks.length - allMarks.countP (·.selfRead) - allMarks.countP (·.selfStuck) = 3 := by rw [all_tasks, self_later, self_unusable]
+
+/-- tasks the gated arm ends without an accepted answer, later count. -/
+theorem gated_ended_later : allMarks.length - allMarks.countP (·.acceptedRead) = 10 := by rw [all_tasks, gate_accepted_later]
+
+/-- right answers of the model alone by task size, locked count. -/
+theorem alone_by_size : [marks100, marks200, marks400, marks800, marks1600, marks3200].map (·.countP (·.alone)) =
+    [48, 40, 40, 47, 39, 44] := by
+  have h (l : List Mark) : l.countP (·.alone) = (counts l).headD 0 := rfl
+  simp only [List.map_cons, List.map_nil, h, counts100, counts200, counts400, counts800, counts1600, counts3200, List.headD_cons]
+
+/-- tasks of 60 the gated arm ended without a right answer by task size, locked count. -/
+theorem ended_by_size : [marks100, marks200, marks400, marks800, marks1600, marks3200].map (fun l => 60 - l.countP (·.gated)) =
+    [1, 0, 2, 4, 3, 7] := by
+  have h (l : List Mark) : l.countP (·.gated) = ((counts l).drop 2).headD 0 := rfl
+  simp only [List.map_cons, List.map_nil, h, counts100, counts200, counts400, counts800, counts1600, counts3200,
+    List.drop_succ_cons, List.drop_zero, List.headD_cons, Nat.reduceSub]
 
 /-- the middle of the 95% Wilson interval for k right of n, in percent (z = 1.96). -/
 def wilsonMid (k n : Nat) : Rat :=
