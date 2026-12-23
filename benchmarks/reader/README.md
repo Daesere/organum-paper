@@ -5,6 +5,7 @@ Organum's Core (`Intake`, `Record α`) and checked exactly as Organum's CI check
 
 ```
 draw.py     draw papers from OpenAlex with a seed (the Fig. 1 frame)
+draw_arxiv.py  draw fresh arXiv papers by category and window with a seed (the Fig. 1b frame)
 freeze.py   fix each paper's claim before any read
 read.py     fetch, look up the library, write the file, build and check it, gate growth
 judge.py    the headline judge: another model family (OpenRouter) judges every read and the plants
@@ -154,6 +155,30 @@ copied to `<run>/accepted/`; another run can start from them with `--add`.
 `seeds.py` fetches other sources (textbooks, say) from pinned URLs and hashes, for a pool
 grown before a run with `--grow` and then passed with `--add`; if used for Fig. 1, that
 procedure is part of the frame.
+
+## Fig. 1b: a narrower frame (draft, not locked)
+
+Beside Fig. 1's broad frame, a narrow one where claims are more likely to be translatable: fresh arXiv
+papers (v1 in a fixed window) in a few empirical categories, with LaTeX source, scored only on claims a
+fixed code rule keeps (a numeral or a comparison word, `freeze.py --claim-rule numbers-or-comparisons`).
+The reader, both judges, the prompts and the scoring are Fig. 1's; the library starts at the tag and grows.
+Every rule runs before any read, and `report.py` prints what each removed (the draw's funnel by category,
+the claim rule's counts). Its own lock, `frozen-1b.json`, leaves Fig. 1's `frozen.json` as it is.
+
+```
+python3 draw_arxiv.py --seed S --n 150 --categories cond-mat.mtrl-sci astro-ph.EP hep-ex \
+    --window 2026-12-01 2026-12-21 --out ../test-1b-drawn.json
+python3 freeze.py --papers ../test-1b-drawn.json --out ../test-1b.json --route sub --n-claims 2 \
+    --n-papers 100 --claim-rule numbers-or-comparisons --seed S2
+python3 read.py --run fig1b --papers ../test-1b.json --route sub --grow --full --real --frozen ../frozen-1b.json
+```
+
+**Served model.** Every call is checked against the model it asked for (the CLI's `modelUsage`, the API's
+and OpenRouter's `model`). A call served wholly or partly by another model stops the run at once, is
+written to `served-mismatch.jsonl` in the run (or plants, or freeze) folder, and nothing starts again
+until someone records it as a deviation and moves the file aside. In Fig. 1, 3 of 85 reader calls listed
+`claude-opus-5` beside `claude-opus-5-5`: Claude Code re-runs a request its safety classifiers flag on a
+fallback model unless `switchModelsOnFlag` is false ([model config](https://code.claude.com/docs/en/model-config)).
 
 ## What is pinned
 

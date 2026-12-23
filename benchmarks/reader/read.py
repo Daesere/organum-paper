@@ -581,13 +581,13 @@ def test_guard(a, papers):
         sys.exit(f"--add holds files read from test papers ({leak[:3]}...): the library must hold nothing from the test")
 
 
-def frozen_guard(setup, env, lib_files, papers_file, first_launch):
+def frozen_guard(setup, env, lib_files, papers_file, first_launch, f=None):
     """--real only with everything in benchmarks/frozen.json, from a clean checkout. Refuses on any difference:
     the setup (every key but the paper list's hash), the client's version, the headline judge's prompt, the draw's
     seed and size, the plant seed's pin, the library's starting files, and uncommitted changes."""
-    f = BENCH / "frozen.json"
+    f = Path(f) if f else BENCH / "frozen.json"
     if not f.exists():
-        sys.exit("--real: benchmarks/frozen.json does not exist yet (the pre-registration is not locked)")
+        sys.exit(f"--real: {f} does not exist yet (the pre-registration is not locked)")
     frozen = json.load(open(f))
     diff = {k: (v, setup.get(k)) for k, v in frozen["setup"].items() if setup.get(k) != v}
     diff.update({k: (None, setup[k]) for k in setup if k not in frozen["setup"] and k != "papers_sha256"})
@@ -610,13 +610,18 @@ def frozen_guard(setup, env, lib_files, papers_file, first_launch):
                  ("n_drawn", frozen["draw"]["drawn"])):
         if cf.get(k) != v:
             diff[f"claims.{k}"] = (v, cf.get(k))
+    if cf.get("claim_rule", "all") != frozen["claims"].get("rule", "all"):
+        diff["claims.rule"] = (frozen["claims"].get("rule", "all"), cf.get("claim_rule", "all"))
+    for k in ("script", "categories", "window"):          # an arXiv draw (Fig. 1b) also pins these
+        if k in frozen["draw"] and drawn.get(k) != frozen["draw"][k]:
+            diff[f"draw.{k}"] = (frozen["draw"][k], drawn.get(k))
     if not all(p.get("claims") for p in drawn["papers"]):
         diff["claims.every_paper"] = ("at least one claim", "a paper has none")
     if (not all(p.get("claims") is not None for p in drawn["papers"]) or cf.get("tagger_prompt") != setup["tagger_prompt"]
             or cf.get("tagger_model") != setup["tagger_model"] or cf.get("seed") != setup["claim_seed"]):
         diff["claims"] = ("fixed by freeze.py with the frozen tagger, prompt and seed", "not so")
     if diff:
-        sys.exit(f"--real: setup differs from benchmarks/frozen.json (frozen, now): {diff}")
+        sys.exit(f"--real: setup differs from {f.name} (frozen, now): {diff}")
     if env["code_dirty"] or env["repo_dirty"]:
         sys.exit("--real: the checkout has uncommitted changes")
 
@@ -696,6 +701,8 @@ def parser():
                     help="a full read: every claim of papers' \"claims_all\" in one file (full.md added to rules.md); "
                          "the frozen \"claims\" are judged by both judges and scored")
     ap.add_argument("--real", action="store_true", help="the pre-registered run")
+    ap.add_argument("--frozen", default=str(BENCH / "frozen.json"),
+                    help="the lock a --real run must match (Fig. 1: frozen.json; Fig. 1b: frozen-1b.json)")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     return ap
 
@@ -714,14 +721,14 @@ def main():
     lib = library(data, a.library, a.add)
     lib_view = describe(lib, a.library)
     label = lib_view["label"]
-    client = llm.LLM(a.route, effort=a.effort)
+    client = llm.LLM(a.route, effort=a.effort, mismatch_log=data / "served-mismatch.jsonl")
 
     # The setup: everything that decides what a read is. A run keeps one setup; frozen.json pins it for the real run.
     setup = build_setup(a, lib, label, client, reader_prompt, tagger_prompt)
     env = {**environment(lib, client.version, getattr(client, "exe", None)), "papers_file": os.path.relpath(Path(a.papers).resolve(), data.resolve())}
     mf = data / "manifest.json"
     if a.real:
-        frozen_guard(setup, env, sorted(f.stem for f in (lib / "Organum").glob("*.lean")), a.papers, not mf.exists())
+        frozen_guard(setup, env, sorted(f.stem for f in (lib / "Organum").glob("*.lean")), a.papers, not mf.exists(), a.frozen)
     if mf.exists():
         old = json.loads(mf.read_text())
         diff = {k: (old["setup"].get(k), v) for k, v in setup.items() if old["setup"].get(k) != v}
@@ -731,6 +738,11 @@ def main():
     else:
         manifest = {"setup": setup, "entered": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
                     "sessions": []}
+    if a.real:
+        lock = {"file": os.path.relpath(Path(a.frozen).resolve(), BENCH.resolve()), "sha256": sha(Path(a.frozen).read_bytes())}
+        if manifest.get("lock", lock) != lock:
+            sys.exit(f"run {a.run} was started under the lock {manifest['lock']}, not {lock}")
+        manifest["lock"] = lock
     manifest["sessions"].append(env)
     manifest["unfetchable_at_draw"] = len(json.load(open(a.papers)).get("unfetchable", []))
     mf.write_text(json.dumps(manifest, indent=1))
@@ -744,18 +756,25 @@ def main():
 
     todo = [p for p in papers if not (data / "papers" / key_of(p) / "result.json").exists()]
     print(f"run {a.run}: {len(papers) - len(todo)} done, {len(todo)} to read; route {a.route}; {route_id}{label}", flush=True)
-    stopped = False
+    stopped = mismatch = False
     with concurrent.futures.ThreadPoolExecutor(1 if a.grow else a.jobs) as ex:
         futs = {ex.submit(Paper(cfg, p, lib).go): p["id"] for p in todo}
         for f in concurrent.futures.as_completed(futs):
             try:
                 r = f.result()
                 print(f"{r['id']}: {r['status']} (tries {r.get('tries', '-')}, ${r['usd']:.2f})", flush=True)
+            except llm.ServedModelMismatch as e:
+                mismatch = True
+                print(f"{futs[f]}: {e}", flush=True)
             except llm.UsageLimit as e:
                 stopped = True
                 print(f"{futs[f]}: usage limit ({e})", flush=True)
             except Exception as e:      # noqa: BLE001 - one paper's crash must not stop the others
                 print(f"{futs[f]}: error {type(e).__name__}: {e}", flush=True)
+    if mismatch:
+        print(f"Stopped: a call was served by a model other than the one asked for. Read {data / 'served-mismatch.jsonl'}, "
+              "record it as a deviation, then move it aside to go on.")
+        sys.exit(3)
     if stopped:
         print("Stopped at the subscription's usage limit. Run the same command again later.")
         sys.exit(2)

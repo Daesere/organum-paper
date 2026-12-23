@@ -52,6 +52,51 @@ def cell(r, which):
     return "-" if not j else "no verdict" if not j["verdict"] else "faithful" if j["passes"] else "not faithful"
 
 
+def frame_lines(data, last):
+    """The draw's funnel by category (an arXiv draw) and what the claim rule removed, from the run's paper list."""
+    f = (data / last.get("papers_file", "")).resolve() if last.get("papers_file") else None
+    spec = load(f) if f and f.is_file() else None
+    if not spec:
+        return []
+    out = []
+    if spec.get("funnel"):
+        cols = ["listed", "primary_elsewhere", "outside_window", "already_used", "withdrawn", "short_abstract",
+                "no_latex", "unfetchable", "not_reached", "drawn"]
+        out += [f"Draw: {spec.get('script')}, window {' to '.join(spec.get('window', []))}, seed {spec.get('seed')}.", "",
+                "| Category | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
+        for c, v in spec["funnel"].items():
+            out.append(f"| {c} | " + " | ".join(str(v.get(k, 0)) for k in cols) + " |")
+        out.append("")
+    cf = spec.get("claims_frozen") or {}
+    if cf.get("claim_rule"):
+        out += [f"Claim rule {cf['claim_rule']}: {cf['claims_kept_by_rule']} of {cf['claims_listed']} listed claim sentences kept "
+                f"over {cf['papers_tagged']} papers tagged; {cf['papers_with_none_kept']} papers had claims but none kept, "
+                f"{cf['papers_with_none_listed']} had none listed; {spec.get('skipped_no_claim_count', 0)} papers skipped "
+                f"and replaced for no scorable claim. Rule: {cf['claim_rule_text']}.", ""]
+    return out
+
+
+def served_lines(data):
+    """Calls served by a model other than the one asked for (usage metadata only)."""
+    asked = collections.Counter()
+    other = []
+    for f in sorted((data / "papers").glob("*/*.json")):
+        try:
+            j = json.loads(f.read_text())
+        except ValueError:
+            continue
+        if isinstance(j, dict) and isinstance(j.get("usage"), dict) and j.get("model") and "served_model" in j["usage"]:
+            s = j["usage"]["served_model"]
+            s = sorted(s) if isinstance(s, list) else [s]
+            asked[j["model"]] += 1
+            if s != [j["model"]]:
+                other.append(f"{f.parent.name}/{f.name}: asked {j['model']}, served {s}")
+    if not asked:
+        return []
+    return [f"Calls with a recorded served model: {dict(asked)}; served by any other model too: {len(other)}."
+            + ("".join(f"\n- {x}" for x in other)), ""]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -93,6 +138,7 @@ def main():
             f"Not read for no claim: {sum(r['status'] in ('no claim', 'tagger failed') for r in rows)}.",
             f"Tries of compiled files: {dict(sorted(collections.Counter(r['tries'] for r in compiled).items()))}.",
             f"Cost: ${usd:.2f} imputed at API list prices (${usd / max(1, len(read)):.2f} per paper read).", ""]
+    out += frame_lines(data, last) + served_lines(data)
     if compiled:
         words = [r.get("kinds", {}).get("word", 0) for r in compiled]
         reused = [len(r.get("reused_words", [])) for r in compiled]
