@@ -155,4 +155,8 @@ not depend on the cutoff.
     `GPT4O-UNAVAILABLE.md`.
   - The scorer is refused without a lock.
 - **Resume.** A resumed run gives answers identical to an uninterrupted one.
+- **After a hard crash.** Any call file left empty or cut off, and any `.tmp` file, is moved to
+  `calls/MODEL-crash-quarantine/` and logged there, never deleted. That call is then made again. A
+  re-made call is a fresh call: at temperature 0 it is usually, but not certainly, the same reply. The
+  count of re-made calls is reported. This was tested with an emptied call file and a stray `.tmp`.
 - **Simulated "no lead".** GPT-4o's lead check says stop, and so does GPT-4.1's.
