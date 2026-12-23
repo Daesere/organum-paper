@@ -1,6 +1,6 @@
 # Fig. 2(b) complexity test: REPEAT ON CORRECTED RECORDS, second lock (pre-registration)
 
-Status: READY TO LOCK (not locked; nothing in this folder has been run)
+Status: LOCKED by Thomas Lewis, 2026-12-23T05:10Z
 
 Thomas locks it with `lock.sh` before any model call. From the lock commit, these files are frozen:
 this file, `tasks.json` (sha256 starts 7863054614d374df; byte-identical to ../fig2b-cx-v2/tasks.json),
