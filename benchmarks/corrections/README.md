@@ -2,7 +2,7 @@
 
 A demonstration we constructed on saved answers. It is not an experiment on model behaviour, and no model was
 called. Design and predictions: `DESIGN.md`, written before the correction and the attacks were run. Half-page
-example: `EXAMPLE.md`, with its Lean in `example/`. Next test, not run: `ADVERSARY-DESIGN.md`.
+example: `EXAMPLE.md`, with its Lean in `example/`. Next test: `../runs/adversary/LOCK.md`.
 
 ## The error
 Our own table of trial records was wrong in 72 of 722 rows, mostly because it took adverse events from the

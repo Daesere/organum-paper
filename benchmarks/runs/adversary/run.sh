@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../../corrections"
 R=../runs/adversary; B=claude/project-thread-y3qyim; OUT=$R/sonnet-5-5
 export LEAN_JOBS=2 GATE_MB=4000     # the largest right answer needs about 2 GB
 CMD=${1:-}
-others=$(pgrep -af -- 'system-prompt-file|scale_run\.py|combo_run\.py|chain[a-z_]*\.py|benchmarks/reader/|/read\.py|run_stated|arxiv[^ ]*\.(py|sh)|adversary\.py|lake build|leanchecker' | grep -v "^$$ " | grep -v pgrep | cut -c1-150 || true)
+others=$(pgrep -af -- 'no-session-persistence|scale_run\.py|combo_run\.py|chain[a-z_]*\.py|benchmarks/reader/|/read\.py|run_stated|arxiv[^ ]*\.(py|sh)|adversary\.py|lake build|leanchecker' | grep -v "^$$ " | grep -v pgrep | cut -c1-150 || true)
 if [ -n "$others" ]; then echo "something else is running; wait for it to end:"; echo "$others"; exit 1; fi
 free=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
 [ "$free" -ge 8 ] || { echo "only ${free} GB of memory is free; 8 are needed"; exit 1; }
