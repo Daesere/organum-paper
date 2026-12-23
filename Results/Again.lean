@@ -322,4 +322,16 @@ theorem againAll_alone_unusable : againAll.countP (·.aloneStuck) = 3 := againAl
 /-- the same for the self-check. -/
 theorem againAll_self_unusable : againAll.countP (·.selfStuck) = 2 := againAll_each.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- wrong actions of the model alone, later count. -/
+theorem againAll_alone_wrong_later : againAll.length - againAll.countP (·.aloneRead) - againAll.countP (·.aloneStuck) = 6 := by
+  rw [againAll_tasks, againAll_alone_later, againAll_alone_unusable]
+
+/-- wrong actions of the self-check, later count. -/
+theorem againAll_self_wrong_later : againAll.length - againAll.countP (·.selfRead) - againAll.countP (·.selfStuck) = 3 := by
+  rw [againAll_tasks, againAll_self_later, againAll_self_unusable]
+
+/-- tasks the gated arm ends without a right answer, later count. -/
+theorem againAll_gated_ended_later : againAll.length - againAll.countP (·.gatedRead) = 4 := by
+  rw [againAll_tasks, againAll_gated_later]
+
 end Organum.Results
