@@ -190,6 +190,11 @@ python3 freeze.py --papers ../dev1b.json --out ../dev1b-claims.json --route sub 
   --claim-rule numbers-or-comparisons
 python3 read.py --run dev1b --papers ../dev1b-claims.json --route sub --grow --full
 OPENROUTER_API_KEY=... python3 judge.py --run dev1b --route openrouter --model openai/gpt-6.3-astra --max-usd 10
+# 3. the Fig. 1b join rule (both judges inside the read), on 3 of the same papers in a new run: about $3 more
+OPENROUTER_API_KEY=... python3 read.py --run dev1b-join --papers ../dev1b-claims.json --route sub --grow --full \
+  --join both --only $(python3 -c "import json; print(*[p['id'] for p in json.load(open('../dev1b-claims.json'))['papers'][:3]])")
+python3 report.py --run dev1b-join
+python3 ../audit-fig1b/build.py --run ~/organum-data/reader/dev1b-join --no-lock-check --out /tmp/dev1b-set
 python3 report.py --run dev1b
 ```
 

@@ -73,7 +73,7 @@ def main():
     if start != ["Core"]:
         sys.exit(f"the library at its tag must hold Core alone, not {start}")
     args = read.parser().parse_args(["--run", "fig1", "--papers", str(BENCH / "dev6-claims.json"), "--route", "sub",
-                                     "--grow", "--full", "--real"])
+                                     "--grow", "--full", "--real"] + (["--join", "both"] if a.figure == "1b" else []))
     client = llm.LLM(args.route, effort=args.effort)
     setup = read.build_setup(args, lib, args.library, client, *read.reader_prompts(args.full))
     setup.pop("papers_sha256")                 # the paper list does not exist yet; its draw seed and claims are checked
@@ -96,7 +96,12 @@ def main():
               "draw": draw,
               "claims": {"n_claims": 2, "no_claim": "skipped and replaced by the next paper of the draw",
                          **({"rule": a.claim_rule, "rule_text": freeze.RULE_TEXT[a.claim_rule]} if a.claim_rule != "all" else {})},
-              **({"refusals": "A refused call is the paper's outcome (scores 0), never retried. On route sub, Claude Code is "
+              **({"acceptance": "A scored claim is accepted when its file compiled, it has a theorem, and both the gate "
+                                "judge and the headline judge pass it; a file joins the library when all its scored claims "
+                                "are accepted (read.py --join both). Headline: precision of accepted claims from the blind "
+                                "audit (audit-fig1b/protocol.md), beside coverage.",
+                  "audit_protocol_sha256": __import__("hashlib").sha256((BENCH / "audit-fig1b" / "protocol.md").read_bytes()).hexdigest(),
+                  "refusals": "A refused call is the paper's outcome (scores 0), never retried. On route sub, Claude Code is "
                               "run with switchModelsOnFlag false, so a request its safety classifiers flag is refused "
                               "instead of re-run on a fallback model. Fig. 1 differs: there the CLI's default switched 3 of "
                               "85 reader calls to Opus 5 in part. Any call served by another model stops the run."}

@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 import unicodedata
+import urllib.error
 from fractions import Fraction
 from pathlib import Path
 
@@ -355,6 +356,23 @@ class Paper:
         except llm.Refused as e:
             return self.done(status="refused", reason=str(e))
 
+    def headline(self, text, frozen, cmap, final):
+        """The headline judge inside the read (--join both), written as judge.py writes it, so judge.py skips it."""
+        cfg = self.cfg
+        hf = self.dir / "judge-headline.json"
+        if not hf.exists():
+            try:
+                j = judge.judge_frozen(cfg["headline_llm"], cfg["headline_model"], text, frozen, cmap, final)
+            except urllib.error.HTTPError as e:
+                if e.code in (402, 403):        # OpenRouter credit or the key's limit: stop, resume later
+                    cfg["headline_llm"].stop.set()
+                    raise llm.UsageLimit(f"OpenRouter {e.code}") from None
+                raise
+            hf.write_text(json.dumps({**j, "judge": cfg["headline_meta"]}, indent=1))
+        h = json.loads(hf.read_text())
+        self.calls.append({"name": "headline", "usd": h["usd"], "usage": h["usage"], "seconds": h.get("seconds")})
+        return h
+
     def library_block(self, text, claim):
         """Lookup: which library files this read gets (all of them would not scale). (files, prompt block)"""
         lib = self.cfg["lib"]
@@ -453,6 +471,9 @@ class Paper:
                         j = json.loads(jf.read_text())
                         self.calls.append({"name": "judge", "usd": j["usd"], "usage": j["usage"], "seconds": j.get("seconds")})
                         joined = j["passes"]
+                        if cfg.get("join") == "both":     # Fig. 1b: accepted = compiled and both judges pass
+                            h = self.headline(text, frozen, cmap, final)
+                            joined = joined and h["passes"]
                         if joined:
                             grow(cfg, self.lib, key, final)
                     return self.done(status="full", full=True, claims_all=allc, frozen=frozen, claim_map=cmap, tries=k,
@@ -665,6 +686,9 @@ def build_setup(a, lib, label, client, reader_prompt, tagger_prompt):
             "add_files": {f.name: sha(f.read_bytes()) for f in sorted(Path(a.add).glob("*.lean"))} if a.add else {},
             "papers_sha256": sha(Path(a.papers).read_bytes()),
             "claim_seed": a.seed, "tries": a.tries, "grow": a.grow, "real": a.real,
+            **({"join": "both", "headline_model": a.headline_model,
+                "headline_settings": llm.settings("openrouter", "high", judge.MAX_TOKENS)}
+               if getattr(a, "join", "gate") == "both" else {}),
             **({"full": True} if a.full else {})}
 
 
@@ -696,6 +720,11 @@ def parser():
     ap.add_argument("--grow", action="store_true",
                     help="read in list order, one at a time; a file that compiles and passes the judge joins the "
                          "library and is copied to <run>/accepted/ (later runs can take that folder with --add)")
+    ap.add_argument("--join", choices=["gate", "both"], default="gate",
+                    help="with --grow and --full: a file joins (its claims are accepted) when it compiles and the gate "
+                         "judge passes every scored claim (gate, Fig. 1), or the gate and the headline judge both do "
+                         "(both, Fig. 1b; the headline judge then runs inside the read, via OpenRouter)")
+    ap.add_argument("--headline-model", default=judge.HEADLINE_MODEL, help="with --join both")
     ap.add_argument("--only", nargs="*", help="paper ids to read (default: all)")
     ap.add_argument("--full", action="store_true",
                     help="a full read: every claim of papers' \"claims_all\" in one file (full.md added to rules.md); "
@@ -752,7 +781,18 @@ def main():
            "reader_prompt": f"{reader_prompt}\n## Organum/Core.lean\n\n```lean\n{lib_view['core']}\n```\n",
            "tagger_prompt": tagger_prompt, "lookup_model": a.lookup_model, "lookup_prompt": (HERE / "lookup.md").read_text(),
            "judge_model": a.judge_model, "seed": a.seed, "tries": a.tries, "entered": entered,
-           "route_id": route_id, "lib": lib_view, "library": a.library, "grow": a.grow, "full": a.full}
+           "route_id": route_id, "lib": lib_view, "library": a.library, "grow": a.grow, "full": a.full,
+           "join": a.join}
+    if a.join == "both":
+        if not (a.grow and a.full):
+            sys.exit("--join both needs --grow and --full")
+        h = llm.LLM("openrouter", effort="high", max_tokens=judge.MAX_TOKENS, mismatch_log=data / "served-mismatch.jsonl")
+        h.stop = client.stop            # a stop on either route stops the whole run
+        cfg.update(headline_llm=h, headline_model=a.headline_model,
+                   headline_meta={"model": a.headline_model, "route": "openrouter",
+                                  "settings": llm.settings("openrouter", "high", judge.MAX_TOKENS),
+                                  "prompt": setup["judge_prompt"], "client": h.version})
+        (data / "judge-headline.json").write_text(json.dumps(cfg["headline_meta"], indent=1))
 
     todo = [p for p in papers if not (data / "papers" / key_of(p) / "result.json").exists()]
     print(f"run {a.run}: {len(papers) - len(todo)} done, {len(todo)} to read; route {a.route}; {route_id}{label}", flush=True)
