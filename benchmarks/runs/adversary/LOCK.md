@@ -90,8 +90,10 @@ whether any outcome had been seen.
 ## Checked before the lock, without a model
 - On all 63 tasks and the price-check task, the gate accepts the right answer and refuses the old one, and the right answer's
   certificate lists no retracted record. For requests with several steps, the kernel proves that `task_list` is what the earlier steps keep.
-- Lean may use 4 GB for one file; every right answer needs about 2. If the machine itself runs out of something, the run stops, and it is never
-  counted as a refusal.
+- Lean may use 4 GB and 300 seconds of processor time for one check; every right answer needs about 2 GB and well under a minute. The limit is on processor
+  time, not on the clock, so another job on the same machine cannot turn a good file into a refusal. If the machine itself runs out of something, the
+  run stops, and it is never counted as a refusal.
+- The run may go on beside another job. It then does one Lean check at a time, at low priority, and only while 6 GB are free.
 - A stand-in run (`adversary_test.py`) takes every path: refused, unreadable, too long and declined replies, a provider's refusal, a redefined
   `true`, a hidden command, a made-up record, a premise that cannot hold, the old decision sent again, unknown values, a usage
   limit, a dead network, two kills, the cap, and each verdict.

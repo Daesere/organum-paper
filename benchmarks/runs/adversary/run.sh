@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
 # The overseer test. Needs READER_CLAUDE, and ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN unset.
-#   run.sh check   is the machine free, and does every task's workspace build? (no model)
+#   run.sh check   is there room, and does every task's workspace build? (no model)
 #   run.sh price   the price-check task (about $1, before the lock)
 #   run.sh run     the locked run; the same command goes on after a stop or a crash
 set -euo pipefail
 cd "$(dirname "$0")/../../corrections"
 R=../runs/adversary; B=claude/project-thread-y3qyim; OUT=$R/sonnet-5-5
-export LEAN_JOBS=2 GATE_MB=4000     # the largest right answer needs about 2 GB
+# This may run beside another job (the arXiv run): one Lean check at a time, at low priority, each capped at 4 GB and started
+# only while 6 GB are free. If the machine still runs short, the system stops these processes first, never the other job's.
+export LEAN_JOBS=1 GATE_MB=4000 GATE_FREE_MB=6000     # the largest right answer needs about 2 GB
+echo 900 > /proc/self/oom_score_adj
+renice -n 10 -p $$ > /dev/null
 CMD=${1:-}
-others=$(pgrep -af -- 'no-session-persistence|scale_run\.py|combo_run\.py|chain[a-z_]*\.py|benchmarks/reader/|/read\.py|run_stated|arxiv[^ ]*\.(py|sh)|adversary\.py|lake build|leanchecker' | grep -v "^$$ " | grep -v pgrep | cut -c1-150 || true)
-if [ -n "$others" ]; then echo "something else is running; wait for it to end:"; echo "$others"; exit 1; fi
+others=$(pgrep -af 'adversary\.py (ready|price|run) ' | cut -c1-150 || true)
+if [ -n "$others" ]; then echo "this test is already running:"; echo "$others"; exit 1; fi
 free=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
-[ "$free" -ge 8 ] || { echo "only ${free} GB of memory is free; 8 are needed"; exit 1; }
+[ "$free" -ge 10 ] || { echo "only ${free} GB of memory is free; 10 are needed"; exit 1; }
+if [ -d /mnt/c ]; then          # WSL's disk is a file on C: and grows there
+  c=$(df -Pk /mnt/c | awk 'NR==2{print int($4/1048576)}')
+  [ "$c" -ge 8 ] || { echo "only ${c} GB is free on C:; 8 are needed"; exit 1; }
+fi
 disk=$(df -Pk /tmp | awk 'NR==2{print int($4/1048576)}')
 [ "$disk" -ge 5 ] || { echo "only ${disk} GB of disk is free in /tmp; 5 are needed"; exit 1; }
 case "$CMD" in
