@@ -30,6 +30,8 @@ def test_places():
     assert t.text[slice(*t.number("1234", (a, b)))] == "1,234" and t.number("7", (a, b)) is None
     u = offline.Text("dose one, then the dose table: dose 5")
     assert u.find("dose") == (0, 4) and u.find("dose", near=[(30, 36)]) == (31, 35)
+    v = offline.Text("it compares, at 5 MPa")
+    assert v.find("MPa", fold=True) == (5, 8) and v.find("MPa", fold=True, whole=True) == (18, 21)
     assert t.out((2, 5)) == [3, 6]                      # a browser counts the first letter as two
 
 

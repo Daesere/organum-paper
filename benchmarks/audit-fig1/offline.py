@@ -57,9 +57,9 @@ class Text:
                     at.append((m.start(), m.end()))
             self.flats.append(("".join(chars), at))
 
-    def find(self, s, within=None, fold=False, near=()):
+    def find(self, s, within=None, fold=False, near=(), whole=False):
         """(start, end) of the first place of `s` in the text, inside `within` if given, or of the place closest to one of
-        the places `near`; None if it is not there."""
+        the places `near`; None if it is not there. With `whole`, not a place inside a longer word (MPa in "compares")."""
         want = read.flat(s)
         if fold:
             want = want.lower()
@@ -69,7 +69,8 @@ class Text:
             i, places = flat.find(want), []
             while i >= 0:
                 a, b = at[i][0], at[i + len(want) - 1][1]
-                if not within or within[0] <= a and b <= within[1]:
+                inside = whole and (self.text[a - 1:a].isalnum() or self.text[b:b + 1].isalnum())
+                if not inside and (not within or within[0] <= a and b <= within[1]):
                     if not near:
                         return a, b
                     places.append((a, b))
@@ -174,8 +175,9 @@ def strings(lean):
 
 # --- one item ---------------------------------------------------------------------------------------------------
 
-def page_item(i, by_hand, english, text):
-    """What the page shows for an item. `text` is None where the paper is not included (the worked examples)."""
+def page_item(i, by_hand, english, text, whole=False):
+    """What the page shows for an item. `text` is None where the paper is not included (the worked examples). `whole`: a
+    record's words are not marked inside longer words (the Fig. 1 set was given out without it, so it stays as it was)."""
     w = parts.Words(i["words"])
     defs = {}
     for d in i["words"]:
@@ -202,8 +204,8 @@ def page_item(i, by_hand, english, text):
             row["where"] = []
             full = row.pop("full")
             for s in (strings(full) if text else []):
-                near = [(text.find(s, passages[p]["at"], True)) for p in ps if passages[p]["at"]]
-                at = next((x for x in near if x), None) or text.find(s, None, True, [passages[p]["at"] for p in ps if passages[p]["at"]])
+                near = [(text.find(s, passages[p]["at"], True, whole=whole)) for p in ps if passages[p]["at"]]
+                at = next((x for x in near if x), None) or text.find(s, None, True, [passages[p]["at"] for p in ps if passages[p]["at"]], whole)
                 if at:
                     row["where"].append({"say": s, "at": at})
             for n in (numbers(full) if text else []):
@@ -319,7 +321,7 @@ def one_set(folder, run, data):
             report.append(f"{pid}: no PDF")
         if pdf and papers[pid]["tier"] == "pdfConverted" and not papers[pid]["pages"]:
             report.append(f"{pid}: page numbers unknown (this pypdf gives other text)")
-    shown = [page_item(i, by_hand.get(i["key"], {}), english, texts[i["key"].split(":")[0]]) for i in items]
+    shown = [page_item(i, by_hand.get(i["key"], {}), english, texts[i["key"].split(":")[0]], sources is not None) for i in items]
     for i in shown:
         lost = [p["q"][:60] for p in i["passages"] if not p["at"]]
         if lost:
