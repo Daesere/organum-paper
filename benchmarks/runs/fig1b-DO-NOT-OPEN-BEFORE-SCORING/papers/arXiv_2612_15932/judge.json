@@ -1,0 +1,200 @@
+{
+ "model": "claude-sonnet-5-5",
+ "claims": [
+  {
+   "claim": "In a 32-bead water simulation, native bead batching delivered 14.5x the throughput of the fastest i-PI setup tested.",
+   "mapped": true,
+   "theorem": "arXiv_2612_15932_claim_1",
+   "seconds": 16,
+   "model": "claude-sonnet-5-5",
+   "verdict": {
+    "records": [
+     {
+      "name": "Re5c00cd444a6bb25",
+      "faithful": true,
+      "why": "Matches SI Table pimd-ipi: native driver, CUDA, 1 walker, 6,364 bead evaluations/s (fastest of 3 warm runs), MACE-OFF23 small, float64, A100 80 GB, 400 steps of 0.25 fs with PILE-L at 300 K."
+     },
+     {
+      "name": "Rf9b21e381e294f3e",
+      "faithful": true,
+      "why": "Matches the i-PI 3.3.1, 4 TurboMACE CUDA clients row: 439 bead evaluations/s, 12,832 requests / 29.2 s of the longest client, 1 walker."
+     },
+     {
+      "name": "R2f1c80d6eab9f6d3",
+      "faithful": true,
+      "why": "Matches the i-PI, 1 CUDA client row: 394 bead evaluations/s, 12,832 requests / 32.6 s of the longest client."
+     },
+     {
+      "name": "R93881746bd523ae3",
+      "faithful": true,
+      "why": "Matches the i-PI, 4 CPU clients (2 threads each) row: 224 bead evaluations/s, double precision; the CPU model is correctly recorded as not stated."
+     },
+     {
+      "name": "Rc7d81f943e5f4435",
+      "faithful": true,
+      "why": "Tiled TurboMACE with host offload, float32, A100 80 GB, 25.74 million atoms, three-call criterion, 3% search tolerance and a next cell that exceeded memory are all in the paper."
+     },
+     {
+      "name": "R90ff2923d558bde2",
+      "faithful": true,
+      "why": "65.89 GB of pinned host memory at the 25.74 million-atom run is stated in the paper."
+     },
+     {
+      "name": "R16b7b7c22a1e1282",
+      "faithful": true,
+      "why": "Tiled Symmetrix-XL 0.2.0 LAMMPS capacity: 8.86 million atoms, single precision, 5% tolerance, failure at 9.08 million from a Kokkos buffer allocation; all match the paper."
+     },
+     {
+      "name": "R9cf789583cbd1066",
+      "faithful": true,
+      "why": "Tiled Symmetrix-XL ASE capacity: 4.15 million atoms, float32, illegal-memory-access failures beyond it, coordinates perturbed between calls (SI); all match the paper."
+     },
+     {
+      "name": "R3818ef9100066cce",
+      "faithful": true,
+      "why": "mace-torch with cuEquivariance, 60,835 atoms in float32 under the same three-call criterion, with the 5% comparator tolerance, as in the SI capacity table."
+     }
+    ],
+    "outside_records": [],
+    "theorem": {
+     "faithful": true,
+     "why": "It checks that the four-client CUDA i-PI setup (439) is the highest of the three i-PI rates recorded, that the precisions are the same, and that 6364/439 \u2248 14.496 rounds to 14.5, which is what the claim says."
+    },
+    "not_stated_marks": []
+   },
+   "passes": true,
+   "text": "```json\n{\"records\": [\n{\"name\": \"Re5c00cd444a6bb25\", \"faithful\": true, \"why\": \"Matches SI Table pimd-ipi: native driver, CUDA, 1 walker, 6,364 bead evaluations/s (fastest of 3 warm runs), MACE-OFF23 small, float64, A100 80 GB, 400 steps of 0.25 fs with PILE-L at 300 K.\"},\n{\"name\": \"Rf9b21e381e294f3e\", \"faithful\": true, \"why\": \"Matches the i-PI 3.3.1, 4 TurboMACE CUDA clients row: 439 bead evaluations/s, 12,832 requests / 29.2 s of the longest client, 1 walker.\"},\n{\"name\": \"R2f1c80d6eab9f6d3\", \"faithful\": true, \"why\": \"Matches the i-PI, 1 CUDA client row: 394 bead evaluations/s, 12,832 requests / 32.6 s of the longest client.\"},\n{\"name\": \"R93881746bd523ae3\", \"faithful\": true, \"why\": \"Matches the i-PI, 4 CPU clients (2 threads each) row: 224 bead evaluations/s, double precision; the CPU model is correctly recorded as not stated.\"},\n{\"name\": \"Rc7d81f943e5f4435\", \"faithful\": true, \"why\": \"Tiled TurboMACE with host offload, float32, A100 80 GB, 25.74 million atoms, three-call criterion, 3% search tolerance and a next cell that exceeded memory are all in the paper.\"},\n{\"name\": \"R90ff2923d558bde2\", \"faithful\": true, \"why\": \"65.89 GB of pinned host memory at the 25.74 million-atom run is stated in the paper.\"},\n{\"name\": \"R16b7b7c22a1e1282\", \"faithful\": true, \"why\": \"Tiled Symmetrix-XL 0.2.0 LAMMPS capacity: 8.86 million atoms, single precision, 5% tolerance, failure at 9.08 million from a Kokkos buffer allocation; all match the paper.\"},\n{\"name\": \"R9cf789583cbd1066\", \"faithful\": true, \"why\": \"Tiled Symmetrix-XL ASE capacity: 4.15 million atoms, float32, illegal-memory-access failures beyond it, coordinates perturbed between calls (SI); all match the paper.\"},\n{\"name\": \"R3818ef9100066cce\", \"faithful\": true, \"why\": \"mace-torch with cuEquivariance, 60,835 atoms in float32 under the same three-call criterion, with the 5% comparator tolerance, as in the SI capacity table.\"}\n],\n\"outside_records\": [],\n\"theorem\": {\"faithful\": true, \"why\": \"It checks that the four-client CUDA i-PI setup (439) is the highest of the three i-PI rates recorded, that the precisions are the same, and that 6364/439 \u2248 14.496 rounds to 14.5, which is what the claim says.\"},\n\"not_stated_marks\": []}\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1963,
+    "cache_creation_input_tokens": 77147,
+    "cache_read_input_tokens": 817,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ],
+    "model_usage": {
+     "claude-sonnet-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 1963,
+      "cacheReadInputTokens": 817,
+      "cacheCreationInputTokens": 77147,
+      "webSearchRequests": 0,
+      "costUSD": 0.3283037,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 953,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 77147,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    }
+   },
+   "usd": 0.21258320000000003,
+   "attempts": 1
+  },
+  {
+   "claim": "In contrast, mace-torch accelerated with cuEquivariance only reached 61,000 atoms.",
+   "mapped": true,
+   "theorem": "arXiv_2612_15932_claim_3",
+   "seconds": 13,
+   "model": "claude-sonnet-5-5",
+   "verdict": {
+    "records": [
+     {
+      "name": "Re5c00cd444a6bb25",
+      "faithful": true,
+      "why": "Matches the paper: 6,364 bead evaluations/s for the native driver, MACE-OFF23 small, float64, A100 80 GB, 400 steps, fastest of three warm runs."
+     },
+     {
+      "name": "Rf9b21e381e294f3e",
+      "faithful": true,
+      "why": "Matches the paper: 439 bead evaluations/s for i-PI with four CUDA clients sharing the GPU, computed as total requests divided by the longest client's active time."
+     },
+     {
+      "name": "R2f1c80d6eab9f6d3",
+      "faithful": true,
+      "why": "Matches the paper: 394 bead evaluations/s for i-PI with one TurboMACE CUDA client."
+     },
+     {
+      "name": "R93881746bd523ae3",
+      "faithful": true,
+      "why": "Matches the paper: 224 bead evaluations/s for i-PI with four CPU clients, 2 threads each; the CPU model is correctly marked as not stated."
+     },
+     {
+      "name": "Rc7d81f943e5f4435",
+      "faithful": true,
+      "why": "Matches the paper: 25.74 million SrTiO3 atoms in single precision with tiling and host offload, on one 80 GB A100, under the three-call criterion, with a 3% search tolerance."
+     },
+     {
+      "name": "R90ff2923d558bde2",
+      "faithful": true,
+      "why": "Matches the paper: 65.89 GB of pinned host memory for the offloaded inputs at 25.74 million atoms."
+     },
+     {
+      "name": "R16b7b7c22a1e1282",
+      "faithful": true,
+      "why": "Matches the paper: tiled Symmetrix-XL via LAMMPS reached 8.86 million atoms (8,857,805 in SI), failed at 9.08 million with a Kokkos buffer allocation error, 5% tolerance."
+     },
+     {
+      "name": "R9cf789583cbd1066",
+      "faithful": true,
+      "why": "Matches the paper: tiled Symmetrix-XL via ASE completed 4.15 million atoms, and every larger cell failed with a CUDA illegal-memory-access error."
+     },
+     {
+      "name": "R3818ef9100066cce",
+      "faithful": true,
+      "why": "Matches the SI capacity table: mace-torch + cuEquivariance reached 60,835 float32 atoms on one A100 80 GB under the three-call criterion with a 5% comparator search tolerance, which the abstract rounds to 61,000."
+     }
+    ],
+    "outside_records": [],
+    "theorem": {
+     "faithful": true,
+     "why": "The theorem checks that the 60,835 atoms (within the nearest-thousand rounding of 61,000) were reached under the same precision and criterion as TurboMACE and are below TurboMACE's capacity, which captures the claim's number and its contrast."
+    },
+    "not_stated_marks": []
+   },
+   "passes": true,
+   "text": "```json\n{\"records\": [\n  {\"name\": \"Re5c00cd444a6bb25\", \"faithful\": true, \"why\": \"Matches the paper: 6,364 bead evaluations/s for the native driver, MACE-OFF23 small, float64, A100 80 GB, 400 steps, fastest of three warm runs.\"},\n  {\"name\": \"Rf9b21e381e294f3e\", \"faithful\": true, \"why\": \"Matches the paper: 439 bead evaluations/s for i-PI with four CUDA clients sharing the GPU, computed as total requests divided by the longest client's active time.\"},\n  {\"name\": \"R2f1c80d6eab9f6d3\", \"faithful\": true, \"why\": \"Matches the paper: 394 bead evaluations/s for i-PI with one TurboMACE CUDA client.\"},\n  {\"name\": \"R93881746bd523ae3\", \"faithful\": true, \"why\": \"Matches the paper: 224 bead evaluations/s for i-PI with four CPU clients, 2 threads each; the CPU model is correctly marked as not stated.\"},\n  {\"name\": \"Rc7d81f943e5f4435\", \"faithful\": true, \"why\": \"Matches the paper: 25.74 million SrTiO3 atoms in single precision with tiling and host offload, on one 80 GB A100, under the three-call criterion, with a 3% search tolerance.\"},\n  {\"name\": \"R90ff2923d558bde2\", \"faithful\": true, \"why\": \"Matches the paper: 65.89 GB of pinned host memory for the offloaded inputs at 25.74 million atoms.\"},\n  {\"name\": \"R16b7b7c22a1e1282\", \"faithful\": true, \"why\": \"Matches the paper: tiled Symmetrix-XL via LAMMPS reached 8.86 million atoms (8,857,805 in SI), failed at 9.08 million with a Kokkos buffer allocation error, 5% tolerance.\"},\n  {\"name\": \"R9cf789583cbd1066\", \"faithful\": true, \"why\": \"Matches the paper: tiled Symmetrix-XL via ASE completed 4.15 million atoms, and every larger cell failed with a CUDA illegal-memory-access error.\"},\n  {\"name\": \"R3818ef9100066cce\", \"faithful\": true, \"why\": \"Matches the SI capacity table: mace-torch + cuEquivariance reached 60,835 float32 atoms on one A100 80 GB under the three-call criterion with a 5% comparator search tolerance, which the abstract rounds to 61,000.\"}\n],\n\"outside_records\": [],\n\"theorem\": {\"faithful\": true, \"why\": \"The theorem checks that the 60,835 atoms (within the nearest-thousand rounding of 61,000) were reached under the same precision and criterion as TurboMACE and are below TurboMACE's capacity, which captures the claim's number and its contrast.\"},\n\"not_stated_marks\": []}\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1762,
+    "cache_creation_input_tokens": 77139,
+    "cache_read_input_tokens": 817,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ],
+    "model_usage": {
+     "claude-sonnet-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 1762,
+      "cacheReadInputTokens": 817,
+      "cacheCreationInputTokens": 77139,
+      "webSearchRequests": 0,
+      "costUSD": 0.3262617,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 798,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 77139,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    }
+   },
+   "usd": 0.2105532,
+   "attempts": 1
+  }
+ ],
+ "passes": true,
+ "usd": 0.4231364,
+ "usage": {
+  "input_tokens": 4,
+  "output_tokens": 3725,
+  "cache_creation_input_tokens": 154286,
+  "cache_read_input_tokens": 1634
+ },
+ "seconds": 29
+}

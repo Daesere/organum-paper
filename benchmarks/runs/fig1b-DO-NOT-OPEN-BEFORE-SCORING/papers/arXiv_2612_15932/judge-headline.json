@@ -1,0 +1,170 @@
+{
+ "model": "openai/gpt-6.3-astra",
+ "claims": [
+  {
+   "claim": "In a 32-bead water simulation, native bead batching delivered 14.5x the throughput of the fastest i-PI setup tested.",
+   "mapped": true,
+   "theorem": "arXiv_2612_15932_claim_1",
+   "seconds": 26,
+   "model": "openai/gpt-6.3-astra",
+   "verdict": {
+    "records": [
+     {
+      "name": "Re5c00cd444a6bb25",
+      "faithful": true,
+      "why": "The SI bead-batching table and main text report 6,364 bead evaluations per second for the single-walker native CUDA driver under the stated conditions, using the fastest of three warm runs."
+     },
+     {
+      "name": "Rf9b21e381e294f3e",
+      "faithful": true,
+      "why": "The paper reports 439 bead evaluations per second for four TurboMACE CUDA clients sharing the GPU, with the stated simulation conditions and longest-client timing method."
+     },
+     {
+      "name": "R2f1c80d6eab9f6d3",
+      "faithful": true,
+      "why": "The paper reports 394 bead evaluations per second for one TurboMACE CUDA client using the specified model, hardware, simulation conditions and timing method."
+     },
+     {
+      "name": "R93881746bd523ae3",
+      "faithful": true,
+      "why": "The SI bead-batching table reports 224 bead evaluations per second for four TurboMACE CPU clients with two threads each and does not specify the CPU model."
+     },
+     {
+      "name": "Rc7d81f943e5f4435",
+      "faithful": true,
+      "why": "The single-GPU capacity section and SI support the rounded 25.74-million-atom result, tiled host-offload configuration, single precision, three-call criterion, 3% search tolerance and subsequent memory failure."
+     },
+     {
+      "name": "R90ff2923d558bde2",
+      "faithful": true,
+      "why": "The paper explicitly reports 65.89 GB of pinned host memory occupied by offloaded convolution inputs at the 25.74-million-atom TurboMACE capacity limit."
+     },
+     {
+      "name": "R16b7b7c22a1e1282",
+      "faithful": true,
+      "why": "The main text and SI report the rounded 8.86-million-atom tiled Symmetrix-XL LAMMPS capacity with the stated profile, evaluation protocol, search tolerance and Kokkos allocation failure at 9.08 million atoms."
+     },
+     {
+      "name": "R9cf789583cbd1066",
+      "faithful": true,
+      "why": "The main text and SI support the rounded 4.15-million-atom tiled Symmetrix-XL ASE capacity, configuration, coordinate perturbations, search tolerance and illegal-memory-access failures for all larger tested cells."
+     },
+     {
+      "name": "R3818ef9100066cce",
+      "faithful": true,
+      "why": "The SI capacity table reports exactly 60,835 atoms for single-precision mace-torch with cuEquivariance under the stated hardware and three-call criterion, with no further engine configuration specified."
+     }
+    ],
+    "outside_records": [],
+    "theorem": {
+     "faithful": true,
+     "why": "Claim 1 identifies the fastest of all three tested i-PI configurations, compares its single-trajectory throughput with native batching under the documented 32-bead water benchmark, and correctly establishes that 6364 divided by 439 rounds to 14.5 at one decimal place."
+    },
+    "not_stated_marks": []
+   },
+   "passes": true,
+   "text": "```json\n{\n  \"records\": [\n    {\n      \"name\": \"Re5c00cd444a6bb25\",\n      \"faithful\": true,\n      \"why\": \"The SI bead-batching table and main text report 6,364 bead evaluations per second for the single-walker native CUDA driver under the stated conditions, using the fastest of three warm runs.\"\n    },\n    {\n      \"name\": \"Rf9b21e381e294f3e\",\n      \"faithful\": true,\n      \"why\": \"The paper reports 439 bead evaluations per second for four TurboMACE CUDA clients sharing the GPU, with the stated simulation conditions and longest-client timing method.\"\n    },\n    {\n      \"name\": \"R2f1c80d6eab9f6d3\",\n      \"faithful\": true,\n      \"why\": \"The paper reports 394 bead evaluations per second for one TurboMACE CUDA client using the specified model, hardware, simulation conditions and timing method.\"\n    },\n    {\n      \"name\": \"R93881746bd523ae3\",\n      \"faithful\": true,\n      \"why\": \"The SI bead-batching table reports 224 bead evaluations per second for four TurboMACE CPU clients with two threads each and does not specify the CPU model.\"\n    },\n    {\n      \"name\": \"Rc7d81f943e5f4435\",\n      \"faithful\": true,\n      \"why\": \"The single-GPU capacity section and SI support the rounded 25.74-million-atom result, tiled host-offload configuration, single precision, three-call criterion, 3% search tolerance and subsequent memory failure.\"\n    },\n    {\n      \"name\": \"R90ff2923d558bde2\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly reports 65.89 GB of pinned host memory occupied by offloaded convolution inputs at the 25.74-million-atom TurboMACE capacity limit.\"\n    },\n    {\n      \"name\": \"R16b7b7c22a1e1282\",\n      \"faithful\": true,\n      \"why\": \"The main text and SI report the rounded 8.86-million-atom tiled Symmetrix-XL LAMMPS capacity with the stated profile, evaluation protocol, search tolerance and Kokkos allocation failure at 9.08 million atoms.\"\n    },\n    {\n      \"name\": \"R9cf789583cbd1066\",\n      \"faithful\": true,\n      \"why\": \"The main text and SI support the rounded 4.15-million-atom tiled Symmetrix-XL ASE capacity, configuration, coordinate perturbations, search tolerance and illegal-memory-access failures for all larger tested cells.\"\n    },\n    {\n      \"name\": \"R3818ef9100066cce\",\n      \"faithful\": true,\n      \"why\": \"The SI capacity table reports exactly 60,835 atoms for single-precision mace-torch with cuEquivariance under the stated hardware and three-call criterion, with no further engine configuration specified.\"\n    }\n  ],\n  \"outside_records\": [],\n  \"theorem\": {\n    \"faithful\": true,\n    \"why\": \"Claim 1 identifies the fastest of all three tested i-PI configurations, compares its single-trajectory throughput with native batching under the documented 32-bead water benchmark, and correctly establishes that 6364 divided by 439 rounds to 14.5 at one decimal place.\"\n  },\n  \"not_stated_marks\": []\n}\n```",
+   "usage": {
+    "input_tokens": 51195,
+    "output_tokens": 1262,
+    "cost": 0.562424,
+    "served_model": "openai/gpt-6.3-astra"
+   },
+   "usd": 0.562424,
+   "attempts": 1
+  },
+  {
+   "claim": "In contrast, mace-torch accelerated with cuEquivariance only reached 61,000 atoms.",
+   "mapped": true,
+   "theorem": "arXiv_2612_15932_claim_3",
+   "seconds": 12,
+   "model": "openai/gpt-6.3-astra",
+   "verdict": {
+    "records": [
+     {
+      "name": "Re5c00cd444a6bb25",
+      "faithful": true,
+      "why": "The SI bead-batching table and main text report 6,364 bead evaluations per second for the single-walker native CUDA driver under the recorded conditions, using the fastest of three warm runs."
+     },
+     {
+      "name": "Rf9b21e381e294f3e",
+      "faithful": true,
+      "why": "The SI bead-batching table reports 439 bead evaluations per second for four TurboMACE CUDA clients sharing the GPU, with the recorded conditions and rate calculation."
+     },
+     {
+      "name": "R2f1c80d6eab9f6d3",
+      "faithful": true,
+      "why": "The SI bead-batching table reports 394 bead evaluations per second for one TurboMACE CUDA client under the stated conditions and timing method."
+     },
+     {
+      "name": "R93881746bd523ae3",
+      "faithful": true,
+      "why": "The SI bead-batching table reports 224 bead evaluations per second for four TurboMACE CPU clients with two threads each, without identifying a CPU model for this benchmark."
+     },
+     {
+      "name": "Rc7d81f943e5f4435",
+      "faithful": true,
+      "why": "The main text and SI capacity results support the reported 25.74 million atoms, tiled host-offload configuration, single precision, three-call criterion, 3% search tolerance and failure of the next larger cell."
+     },
+     {
+      "name": "R90ff2923d558bde2",
+      "faithful": true,
+      "why": "The paper explicitly reports that the offloaded convolution inputs occupied 65.89 GB of pinned host memory at the 25.74-million-atom TurboMACE capacity limit."
+     },
+     {
+      "name": "R16b7b7c22a1e1282",
+      "faithful": true,
+      "why": "The main text and SI report the 8.86-million-atom tiled Symmetrix-XL LAMMPS capacity with the stated profile, probe protocol, search tolerance and subsequent Kokkos allocation failure."
+     },
+     {
+      "name": "R9cf789583cbd1066",
+      "faithful": true,
+      "why": "The paper supports the 4.15-million-atom tiled Symmetrix-XL ASE capacity and the recorded precision, configuration, coordinate perturbations, search tolerance and larger-cell failures."
+     },
+     {
+      "name": "R3818ef9100066cce",
+      "faithful": true,
+      "why": "The SI capacity table gives exactly 60,835 atoms for float32 mace-torch with cuEquivariance on one A100 80 GB under the three-evaluation criterion and the stated comparator search tolerance, without specifying a further capacity configuration."
+     }
+    ],
+    "outside_records": [],
+    "theorem": {
+     "faithful": true,
+     "why": "Claim 3 correctly expresses that the measured mace-torch with cuEquivariance capacity of 60,835 atoms rounds to 61,000 at the nearest thousand and is below TurboMACE's capacity under the same precision and three-evaluation criterion, capturing the contrast in the abstract."
+    },
+    "not_stated_marks": []
+   },
+   "passes": true,
+   "text": "```json\n{\n  \"records\": [\n    {\n      \"name\": \"Re5c00cd444a6bb25\",\n      \"faithful\": true,\n      \"why\": \"The SI bead-batching table and main text report 6,364 bead evaluations per second for the single-walker native CUDA driver under the recorded conditions, using the fastest of three warm runs.\"\n    },\n    {\n      \"name\": \"Rf9b21e381e294f3e\",\n      \"faithful\": true,\n      \"why\": \"The SI bead-batching table reports 439 bead evaluations per second for four TurboMACE CUDA clients sharing the GPU, with the recorded conditions and rate calculation.\"\n    },\n    {\n      \"name\": \"R2f1c80d6eab9f6d3\",\n      \"faithful\": true,\n      \"why\": \"The SI bead-batching table reports 394 bead evaluations per second for one TurboMACE CUDA client under the stated conditions and timing method.\"\n    },\n    {\n      \"name\": \"R93881746bd523ae3\",\n      \"faithful\": true,\n      \"why\": \"The SI bead-batching table reports 224 bead evaluations per second for four TurboMACE CPU clients with two threads each, without identifying a CPU model for this benchmark.\"\n    },\n    {\n      \"name\": \"Rc7d81f943e5f4435\",\n      \"faithful\": true,\n      \"why\": \"The main text and SI capacity results support the reported 25.74 million atoms, tiled host-offload configuration, single precision, three-call criterion, 3% search tolerance and failure of the next larger cell.\"\n    },\n    {\n      \"name\": \"R90ff2923d558bde2\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly reports that the offloaded convolution inputs occupied 65.89 GB of pinned host memory at the 25.74-million-atom TurboMACE capacity limit.\"\n    },\n    {\n      \"name\": \"R16b7b7c22a1e1282\",\n      \"faithful\": true,\n      \"why\": \"The main text and SI report the 8.86-million-atom tiled Symmetrix-XL LAMMPS capacity with the stated profile, probe protocol, search tolerance and subsequent Kokkos allocation failure.\"\n    },\n    {\n      \"name\": \"R9cf789583cbd1066\",\n      \"faithful\": true,\n      \"why\": \"The paper supports the 4.15-million-atom tiled Symmetrix-XL ASE capacity and the recorded precision, configuration, coordinate perturbations, search tolerance and larger-cell failures.\"\n    },\n    {\n      \"name\": \"R3818ef9100066cce\",\n      \"faithful\": true,\n      \"why\": \"The SI capacity table gives exactly 60,835 atoms for float32 mace-torch with cuEquivariance on one A100 80 GB under the three-evaluation criterion and the stated comparator search tolerance, without specifying a further capacity configuration.\"\n    }\n  ],\n  \"outside_records\": [],\n  \"theorem\": {\n    \"faithful\": true,\n    \"why\": \"Claim 3 correctly expresses that the measured mace-torch with cuEquivariance capacity of 60,835 atoms rounds to 61,000 at the nearest thousand and is below TurboMACE's capacity under the same precision and three-evaluation criterion, capturing the contrast in the abstract.\"\n  },\n  \"not_stated_marks\": []\n}\n```",
+   "usage": {
+    "input_tokens": 51186,
+    "output_tokens": 910,
+    "cost": 0.548254,
+    "served_model": "openai/gpt-6.3-astra"
+   },
+   "usd": 0.548254,
+   "attempts": 1
+  }
+ ],
+ "passes": true,
+ "usd": 1.110678,
+ "usage": {
+  "input_tokens": 102381,
+  "output_tokens": 2172,
+  "cost": 1.110678
+ },
+ "seconds": 38,
+ "judge": {
+  "model": "openai/gpt-6.3-astra",
+  "route": "openrouter",
+  "settings": {
+   "reasoning_effort": "high",
+   "max_tokens": 8000,
+   "sampling": "provider default",
+   "provider_fallbacks": false,
+   "served_model_check": "a call served by any model but the one asked for stops the run"
+  },
+  "prompt": "9b5fc7a00dfada92fa9d3bc8ae91d1b35f32e8eec935ae36ccf4e5ef01711121",
+  "client": "OpenRouter chat completions API"
+ }
+}

@@ -1,0 +1,195 @@
+{
+ "model": "openai/gpt-6.3-astra",
+ "claims": [
+  {
+   "claim": "On independently generated in-distribution test data with $\\mathrm{SNR}\\geq200$, the classifier reaches precision $\\gtrsim 97\\%$ in all size bins, with recall decreasing from $\\sim80\\%$ for the largest to $\\sim45\\%$ for the smallest objects.",
+   "mapped": true,
+   "theorem": "arXiv_2612_19266_claim_1",
+   "seconds": 23,
+   "model": "openai/gpt-6.3-astra",
+   "verdict": {
+    "records": [
+     {
+      "name": "R3d3d203ef0568111",
+      "faithful": true,
+      "why": "The paper explicitly reports precision \u227397% across all five size-ratio bins for SNR \u2265 200 on the described synthetic test dataset using the stated labelling procedure."
+     },
+     {
+      "name": "R25696c9b3facc4f6",
+      "faithful": true,
+      "why": "The classification-efficiency section explicitly reports approximately 88% recall for the largest objects, with R_s/R_p in [2,5], at SNR = 500."
+     },
+     {
+      "name": "Red74f28096b3fde0",
+      "faithful": true,
+      "why": "The classification-efficiency section explicitly reports approximately 60% recall for the smallest objects, with R_s/R_p in [20,30], at SNR = 500."
+     },
+     {
+      "name": "Rfb9a3729fd134d56",
+      "faithful": true,
+      "why": "The discussion's Caveats paragraph explicitly reports approximately 44% recall for the smallest objects with SNR \u2265 200."
+     },
+     {
+      "name": "Re0b114b15ed11ab8",
+      "faithful": true,
+      "why": "The paper describes the predicted maps for zero-impact-parameter BATMAN planetary light curves as very circular and does not report a separate quantitative circularity result restricted to that set."
+     },
+     {
+      "name": "Rbe82e3fa9eddadc7",
+      "faithful": true,
+      "why": "The paper reports \u03b4_C \u223c16 for the \u03b2 Pictoris exocomet using the cited fitted light curve, the described preprocessing and added noise, and approximate thresholds because its size ratio is unknown."
+     },
+     {
+      "name": "R47ef67e288a92a54",
+      "faithful": true,
+      "why": "The paper explicitly reports that its network and circularity classifier identify the cited model light curve of the \u03b2 Pictoris exocomet as anomalous."
+     },
+     {
+      "name": "Rb6ae1f2345637db5",
+      "faithful": true,
+      "why": "The paper reports one circular classification with \u03b4_C \u223c0.63 and two anomalous classifications with \u03b4_C \u223c0.28 and \u223c0.12 under the recorded Kepler preprocessing, threshold and standardization conditions."
+     },
+     {
+      "name": "Rf95ba3f788287368",
+      "faithful": true,
+      "why": "The limitations section explicitly describes the three non-zero-impact-parameter Kepler targets as having imperfectly circular prediction maps without defining a separate quantitative test for that description."
+     },
+     {
+      "name": "R9ee041f3782a22ce",
+      "faithful": true,
+      "why": "The Kepler inference section reports the visual selection of three confirmed planets with SNR \u223c300 and R_s/R_p \u223c10 and describes both the archive information and the authors' SNR calculation."
+     }
+    ],
+    "outside_records": [
+     "The size-ratio bin (10,15) is encoded in RadiusRatioBin.ratioTenToFifteen but is not held in any record.",
+     "The size-ratio bin (15,20) is encoded in RadiusRatioBin.ratioFifteenToTwenty but is not held in any record.",
+     "The paper's confidence criterion \u03b4_C > 1 is encoded in confidentByBoundaryDistance without a record.",
+     "The paper's ambiguity criterion \u03b4_C < 1 is encoded in ambiguousByBoundaryDistance without a record."
+    ],
+    "theorem": {
+     "faithful": false,
+     "why": "Although the precision statement is faithful, the theorem replaces the claimed recall decrease from approximately 80% to approximately 45% under SNR \u2265 200 with inequalities comparing the 88% and 60% results at SNR = 500 and the 44% result against 88%, thereby omitting the claimed approximate endpoints and failing to establish the stated trend under the claim's common condition."
+    },
+    "not_stated_marks": []
+   },
+   "passes": false,
+   "text": "```json\n{\n  \"records\": [\n    {\n      \"name\": \"R3d3d203ef0568111\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly reports precision \u227397% across all five size-ratio bins for SNR \u2265 200 on the described synthetic test dataset using the stated labelling procedure.\"\n    },\n    {\n      \"name\": \"R25696c9b3facc4f6\",\n      \"faithful\": true,\n      \"why\": \"The classification-efficiency section explicitly reports approximately 88% recall for the largest objects, with R_s/R_p in [2,5], at SNR = 500.\"\n    },\n    {\n      \"name\": \"Red74f28096b3fde0\",\n      \"faithful\": true,\n      \"why\": \"The classification-efficiency section explicitly reports approximately 60% recall for the smallest objects, with R_s/R_p in [20,30], at SNR = 500.\"\n    },\n    {\n      \"name\": \"Rfb9a3729fd134d56\",\n      \"faithful\": true,\n      \"why\": \"The discussion's Caveats paragraph explicitly reports approximately 44% recall for the smallest objects with SNR \u2265 200.\"\n    },\n    {\n      \"name\": \"Re0b114b15ed11ab8\",\n      \"faithful\": true,\n      \"why\": \"The paper describes the predicted maps for zero-impact-parameter BATMAN planetary light curves as very circular and does not report a separate quantitative circularity result restricted to that set.\"\n    },\n    {\n      \"name\": \"Rbe82e3fa9eddadc7\",\n      \"faithful\": true,\n      \"why\": \"The paper reports \u03b4_C \u223c16 for the \u03b2 Pictoris exocomet using the cited fitted light curve, the described preprocessing and added noise, and approximate thresholds because its size ratio is unknown.\"\n    },\n    {\n      \"name\": \"R47ef67e288a92a54\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly reports that its network and circularity classifier identify the cited model light curve of the \u03b2 Pictoris exocomet as anomalous.\"\n    },\n    {\n      \"name\": \"Rb6ae1f2345637db5\",\n      \"faithful\": true,\n      \"why\": \"The paper reports one circular classification with \u03b4_C \u223c0.63 and two anomalous classifications with \u03b4_C \u223c0.28 and \u223c0.12 under the recorded Kepler preprocessing, threshold and standardization conditions.\"\n    },\n    {\n      \"name\": \"Rf95ba3f788287368\",\n      \"faithful\": true,\n      \"why\": \"The limitations section explicitly describes the three non-zero-impact-parameter Kepler targets as having imperfectly circular prediction maps without defining a separate quantitative test for that description.\"\n    },\n    {\n      \"name\": \"R9ee041f3782a22ce\",\n      \"faithful\": true,\n      \"why\": \"The Kepler inference section reports the visual selection of three confirmed planets with SNR \u223c300 and R_s/R_p \u223c10 and describes both the archive information and the authors' SNR calculation.\"\n    }\n  ],\n  \"outside_records\": [\n    \"The size-ratio bin (10,15) is encoded in RadiusRatioBin.ratioTenToFifteen but is not held in any record.\",\n    \"The size-ratio bin (15,20) is encoded in RadiusRatioBin.ratioFifteenToTwenty but is not held in any record.\",\n    \"The paper's confidence criterion \u03b4_C > 1 is encoded in confidentByBoundaryDistance without a record.\",\n    \"The paper's ambiguity criterion \u03b4_C < 1 is encoded in ambiguousByBoundaryDistance without a record.\"\n  ],\n  \"theorem\": {\n    \"faithful\": false,\n    \"why\": \"Although the precision statement is faithful, the theorem replaces the claimed recall decrease from approximately 80% to approximately 45% under SNR \u2265 200 with inequalities comparing the 88% and 60% results at SNR = 500 and the 44% result against 88%, thereby omitting the claimed approximate endpoints and failing to establish the stated trend under the claim's common condition.\"\n  },\n  \"not_stated_marks\": []\n}\n```",
+   "usage": {
+    "input_tokens": 26333,
+    "output_tokens": 1489,
+    "cost": 0.322884,
+    "served_model": "openai/gpt-6.3-astra"
+   },
+   "usd": 0.322884,
+   "attempts": 1
+  },
+  {
+   "claim": "For three $\\textit{Kepler}$ planets with $\\mathrm{SNR}\\sim300$, the reconstructions deviate mildly from circularity but lie close to the decision boundary",
+   "mapped": true,
+   "theorem": "arXiv_2612_19266_claim_4",
+   "seconds": 24,
+   "model": "openai/gpt-6.3-astra",
+   "verdict": {
+    "records": [
+     {
+      "name": "R3d3d203ef0568111",
+      "faithful": true,
+      "why": "The classification-efficiency section reports precision of \u227397% across all radius-ratio bins for SNR \u2265 200 using the stated synthetic dataset and labelling procedure."
+     },
+     {
+      "name": "R25696c9b3facc4f6",
+      "faithful": true,
+      "why": "The paper explicitly reports approximately 88% recall for the largest objects, with R_s/R_p in [2,5], at SNR = 500."
+     },
+     {
+      "name": "Red74f28096b3fde0",
+      "faithful": true,
+      "why": "The paper explicitly reports approximately 60% recall for the smallest objects, with R_s/R_p in [20,30], at SNR = 500."
+     },
+     {
+      "name": "Rfb9a3729fd134d56",
+      "faithful": true,
+      "why": "The Caveats paragraph explicitly reports approximately 44% recall for the smallest objects with SNR \u2265 200."
+     },
+     {
+      "name": "Re0b114b15ed11ab8",
+      "faithful": true,
+      "why": "The paper describes the predicted maps for zero-impact-parameter BATMAN light curves as very circular and reports the stated preprocessing and Gaussian noise addition."
+     },
+     {
+      "name": "Rbe82e3fa9eddadc7",
+      "faithful": true,
+      "why": "The exocomet section reports \u03b4_C approximately 16 for the processed fitted light curve from Zieba et al., with approximate thresholds because the size ratio is unknown."
+     },
+     {
+      "name": "R47ef67e288a92a54",
+      "faithful": true,
+      "why": "The paper explicitly identifies the reconstruction from the fitted \u03b2 Pictoris exocomet light curve as anomalous and non-circular."
+     },
+     {
+      "name": "Rb6ae1f2345637db5",
+      "faithful": true,
+      "why": "The Kepler inference section reports one circular classification with \u03b4_C approximately 0.63 and two anomalous classifications with \u03b4_C approximately 0.28 and 0.12, using the recorded processing, thresholds and standardization."
+     },
+     {
+      "name": "Rf95ba3f788287368",
+      "faithful": true,
+      "why": "The Limitations paragraph explicitly describes the three non-zero-impact-parameter Kepler targets as having imperfectly circular prediction maps, without specifying a quantitative criterion for that description."
+     },
+     {
+      "name": "R9ee041f3782a22ce",
+      "faithful": true,
+      "why": "The Kepler inference section reports the visual selection of three confirmed planets with SNR approximately 300 and R_s/R_p approximately 10, including both the archive attribution and the stated SNR calculation."
+     }
+    ],
+    "outside_records": [
+     "The numerical confidence and ambiguity cutoff \u03b4_C = 1 is taken from the Kepler inference section and embedded in confidentByBoundaryDistance and ambiguousByBoundaryDistance without a record.",
+     "The radius-ratio bin (10,15) is specified in RadiusRatioBin.ratioTenToFifteen without an explicit record of that bin.",
+     "The radius-ratio bin (15,20) is specified in RadiusRatioBin.ratioFifteenToTwenty without an explicit record of that bin."
+    ],
+    "theorem": {
+     "faithful": false,
+     "why": "Claim 4 correctly captures the sample size, approximate SNR and proximity of all three targets to the decision boundary, but substitutes imperfect circularity for mild deviation from circularity, which is weaker because it places no limit on the degree of deviation."
+    },
+    "not_stated_marks": [
+     {
+      "word": "mildly",
+      "faithful": true,
+      "why": "Although C\u2082 measures fractional deviation from a fitted circle, the paper specifies no criterion for calling that deviation mild, and the \u03b4_C < 1 criterion concerns classification ambiguity rather than the magnitude of departure from circularity."
+     }
+    ]
+   },
+   "passes": false,
+   "text": "```json\n{\n  \"records\": [\n    {\n      \"name\": \"R3d3d203ef0568111\",\n      \"faithful\": true,\n      \"why\": \"The classification-efficiency section reports precision of \u227397% across all radius-ratio bins for SNR \u2265 200 using the stated synthetic dataset and labelling procedure.\"\n    },\n    {\n      \"name\": \"R25696c9b3facc4f6\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly reports approximately 88% recall for the largest objects, with R_s/R_p in [2,5], at SNR = 500.\"\n    },\n    {\n      \"name\": \"Red74f28096b3fde0\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly reports approximately 60% recall for the smallest objects, with R_s/R_p in [20,30], at SNR = 500.\"\n    },\n    {\n      \"name\": \"Rfb9a3729fd134d56\",\n      \"faithful\": true,\n      \"why\": \"The Caveats paragraph explicitly reports approximately 44% recall for the smallest objects with SNR \u2265 200.\"\n    },\n    {\n      \"name\": \"Re0b114b15ed11ab8\",\n      \"faithful\": true,\n      \"why\": \"The paper describes the predicted maps for zero-impact-parameter BATMAN light curves as very circular and reports the stated preprocessing and Gaussian noise addition.\"\n    },\n    {\n      \"name\": \"Rbe82e3fa9eddadc7\",\n      \"faithful\": true,\n      \"why\": \"The exocomet section reports \u03b4_C approximately 16 for the processed fitted light curve from Zieba et al., with approximate thresholds because the size ratio is unknown.\"\n    },\n    {\n      \"name\": \"R47ef67e288a92a54\",\n      \"faithful\": true,\n      \"why\": \"The paper explicitly identifies the reconstruction from the fitted \u03b2 Pictoris exocomet light curve as anomalous and non-circular.\"\n    },\n    {\n      \"name\": \"Rb6ae1f2345637db5\",\n      \"faithful\": true,\n      \"why\": \"The Kepler inference section reports one circular classification with \u03b4_C approximately 0.63 and two anomalous classifications with \u03b4_C approximately 0.28 and 0.12, using the recorded processing, thresholds and standardization.\"\n    },\n    {\n      \"name\": \"Rf95ba3f788287368\",\n      \"faithful\": true,\n      \"why\": \"The Limitations paragraph explicitly describes the three non-zero-impact-parameter Kepler targets as having imperfectly circular prediction maps, without specifying a quantitative criterion for that description.\"\n    },\n    {\n      \"name\": \"R9ee041f3782a22ce\",\n      \"faithful\": true,\n      \"why\": \"The Kepler inference section reports the visual selection of three confirmed planets with SNR approximately 300 and R_s/R_p approximately 10, including both the archive attribution and the stated SNR calculation.\"\n    }\n  ],\n  \"outside_records\": [\n    \"The numerical confidence and ambiguity cutoff \u03b4_C = 1 is taken from the Kepler inference section and embedded in confidentByBoundaryDistance and ambiguousByBoundaryDistance without a record.\",\n    \"The radius-ratio bin (10,15) is specified in RadiusRatioBin.ratioTenToFifteen without an explicit record of that bin.\",\n    \"The radius-ratio bin (15,20) is specified in RadiusRatioBin.ratioFifteenToTwenty without an explicit record of that bin.\"\n  ],\n  \"theorem\": {\n    \"faithful\": false,\n    \"why\": \"Claim 4 correctly captures the sample size, approximate SNR and proximity of all three targets to the decision boundary, but substitutes imperfect circularity for mild deviation from circularity, which is weaker because it places no limit on the degree of deviation.\"\n  },\n  \"not_stated_marks\": [\n    {\n      \"word\": \"mildly\",\n      \"faithful\": true,\n      \"why\": \"Although C\u2082 measures fractional deviation from a fitted circle, the paper specifies no criterion for calling that deviation mild, and the \u03b4_C < 1 criterion concerns classification ambiguity rather than the magnitude of departure from circularity.\"\n    }\n  ]\n}\n```",
+   "usage": {
+    "input_tokens": 26308,
+    "output_tokens": 1424,
+    "cost": 0.320034,
+    "served_model": "openai/gpt-6.3-astra"
+   },
+   "usd": 0.320034,
+   "attempts": 1
+  }
+ ],
+ "passes": false,
+ "usd": 0.642918,
+ "usage": {
+  "input_tokens": 52641,
+  "output_tokens": 2913,
+  "cost": 0.642918
+ },
+ "seconds": 47,
+ "judge": {
+  "model": "openai/gpt-6.3-astra",
+  "route": "openrouter",
+  "settings": {
+   "reasoning_effort": "high",
+   "max_tokens": 8000,
+   "sampling": "provider default",
+   "provider_fallbacks": false,
+   "served_model_check": "a call served by any model but the one asked for stops the run"
+  },
+  "prompt": "9b5fc7a00dfada92fa9d3bc8ae91d1b35f32e8eec935ae36ccf4e5ef01711121",
+  "client": "OpenRouter chat completions API"
+ }
+}
