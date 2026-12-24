@@ -5,6 +5,8 @@
 A prompt is (system, turns). The system part is the same for every paper of a run,
 so both routes read it from the cache.
 """
+import datetime
+import hashlib
 import json
 import os
 import re
@@ -12,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from pathlib import Path
 
 # $ per token (input, output, cache write, cache read), Anthropic pricing as read 2026-11-03.
 PRICE = {"claude-opus-5-5": (4e-6, 20e-6, 5e-6, 0.20e-6),
@@ -27,6 +30,11 @@ ENV_SET = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "DISABLE_A
 
 def clean_env(environ):
     return {**{k: environ[k] for k in ENV_PASSED if k in environ}, **ENV_SET}
+# Passed as --settings (user settings files are not read): Claude Code would otherwise re-run a request its safety
+# classifiers flag on a fallback model (Fig. 1: 3 of 85 reader calls). With this false, -p ends such a turn with a
+# refusal, recorded as the paper's outcome (as on the API route).
+CLI_SETTINGS = {"switchModelsOnFlag": False}
+REFUSAL = re.compile(r"refus|flagged|usage policy|safety classifier", re.I)
 # the CLI's usage-limit notices arrive as the reply text
 LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?resets|resets \d{1,2}(?::\d{2})?\s*(?:am|pm)", re.I)
 
@@ -34,6 +42,12 @@ LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?res
 class UsageLimit(BaseException):
     """The subscription's limit notice came back instead of an answer. Never saved, never retried:
     the run stops and is started again later (saved replies are not asked again)."""
+
+
+class ServedModelMismatch(UsageLimit):
+    """A call was served, wholly or in part, by a model other than the one asked for (the CLI's modelUsage, the
+    API's or OpenRouter's model field). The run stops at once; the call is logged, not saved as a reply, and a
+    run with an unresolved log refuses to start (see LLM.mismatch_log)."""
 
 
 class Refused(Exception):
@@ -45,16 +59,21 @@ def settings(route, effort, max_tokens):
     """What every call of a route sends, for the manifest."""
     if route == "openrouter":
         return {"reasoning_effort": effort, "max_tokens": max_tokens, "sampling": "provider default",
-                "provider_fallbacks": False}
+                "provider_fallbacks": False,
+                "served_model_check": "a call served by any model but the one asked for stops the run"}
     if route == "api":
         return {"thinking": "adaptive", "effort": effort, "max_tokens": max_tokens,
                 "sampling": "provider default (these models take no temperature, top_p or top_k)",
-                "system": "the prompt only, cached", "tools": "none", "fallback": "none (a refusal is an outcome)"}
+                "system": "the prompt only, cached", "tools": "none", "fallback": "none (a refusal is an outcome)",
+                "served_model_check": "a call served by any model but the one asked for stops the run"}
     return {"thinking": "CLI default (adaptive)", "effort": effort, "max_tokens": "CLI default",
             "sampling": "provider default", "system": "--system-prompt-file (replaces the CLI's own prompt)",
             "tools": "none (--tools '')", "settings": "none (--setting-sources '', --strict-mcp-config)",
             "environment": {"passed": list(ENV_PASSED), "set": dict(ENV_SET)},
-            "cwd": "fresh empty temp dir", "fallback": "none"}
+            "cwd": "fresh empty temp dir", "fallback": "none asked for",
+            "flag_settings": dict(CLI_SETTINGS),
+            "flagged_request": "no model switch: a refusal, recorded as the paper's outcome",
+            "served_model_check": "a call served by any model but the one asked for stops the run"}
 
 
 def usd(model, u):
@@ -65,12 +84,20 @@ def usd(model, u):
 
 
 class LLM:
-    def __init__(self, route, effort="high", max_tokens=64000):
-        """max_tokens applies to the API and OpenRouter routes; the CLI has no such flag."""
+    def __init__(self, route, effort="high", max_tokens=64000, mismatch_log=None):
+        """max_tokens applies to the API and OpenRouter routes; the CLI has no such flag. mismatch_log: a file
+        where a call served by another model is written before the run stops; while it exists, nothing starts
+        (someone must read it, record what happened, and move it aside)."""
+        self.mismatch_log = Path(mismatch_log) if mismatch_log else None
+        if self.mismatch_log and self.mismatch_log.exists():
+            raise SystemExit(f"{self.mismatch_log} exists: a call was served by a model other than the one asked for. "
+                             "Record it as a deviation, then move the file aside to go on.")
         if route not in ("sub", "api", "openrouter"):
             raise ValueError(f"route must be sub, api or openrouter, not {route!r}")
         self.route, self.effort, self.max_tokens = route, effort, max_tokens
         self.stop = threading.Event()
+        self.lock = threading.Lock()
+        self.stop_reason = None
         if route == "sub":
             if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
                 raise RuntimeError("route sub: unset ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN first "
@@ -97,10 +124,30 @@ class LLM:
         """turns: [{"role": "user"|"assistant", "content": str}, ...], ending with a user turn.
         Returns (text, usage dict)."""
         if self.stop.is_set():
+            if self.stop_reason:
+                raise ServedModelMismatch(f"run stopped: {self.stop_reason}")
             raise UsageLimit("usage limit already reached in this run")
         if self.route == "openrouter":
-            return self._openrouter(model, system, turns)
-        return self._sub(model, system, turns) if self.route == "sub" else self._api(model, system, turns)
+            text, u = self._openrouter(model, system, turns)
+        else:
+            text, u = self._sub(model, system, turns) if self.route == "sub" else self._api(model, system, turns)
+        self.check_served(model, text, u)
+        return text, u
+
+    def check_served(self, model, text, u):
+        """Stop unless the call was served by `model` alone."""
+        served = u.get("served_model")
+        served = sorted(served) if isinstance(served, list) else [served]
+        if served == [model]:
+            return
+        self.stop_reason = f"asked for {model}, served by {served}"
+        self.stop.set()
+        if self.mismatch_log:
+            with self.lock, open(self.mismatch_log, "a") as f:
+                f.write(json.dumps({"at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                                    "route": self.route, "asked": model, "served": served, "usage": u,
+                                    "text_sha256": hashlib.sha256(text.encode()).hexdigest(), "text": text}) + "\n")
+        raise ServedModelMismatch(f"asked for {model}, served by {served}")
 
     def _openrouter(self, model, system, turns):
         import urllib.request
@@ -147,7 +194,7 @@ class LLM:
                 f.write(system)
             cmd = [self.exe, "-p", "--model", model, "--effort", self.effort, "--tools", "",
                    "--system-prompt-file", sf, "--output-format", "json", "--no-session-persistence",
-                   "--setting-sources", "", "--strict-mcp-config"]
+                   "--setting-sources", "", "--strict-mcp-config", "--settings", json.dumps(CLI_SETTINGS)]
             r = subprocess.run(cmd, input=prompt, cwd=cwd, env=self.env, capture_output=True, text=True,
                                timeout=3600)
         try:
@@ -163,11 +210,14 @@ class LLM:
         if LIMIT.search(res[:300]) or (j.get("is_error") and LIMIT.search(json.dumps(j)[:600])):
             self.stop.set()
             raise UsageLimit(res[:160])
+        if j.get("stop_reason") == "refusal" or (j.get("is_error") and REFUSAL.search(json.dumps(j)[:2000])):
+            raise Refused(f"claude -p: {(res or json.dumps(j))[:300]}")
         if j.get("is_error") or not res:
             raise RuntimeError(f"claude -p returned no answer: {json.dumps(j)[:300]}")
         u = j.get("usage") or {}
         out = {k: u.get(k, 0) or 0 for k in USAGE}
         out["served_model"] = sorted(j.get("modelUsage") or {})      # every model the CLI used for this call
+        out["model_usage"] = j.get("modelUsage") or {}                # and its tokens and cost per model
         return res, out
 
 

@@ -739,10 +739,11 @@ def main():
     ap.add_argument("--final", action="store_true",
                     help="the plants of the real run: n, controls, wrong-source, --real and the seed are those of "
                          "frozen.json; refuses on a dirty checkout or another run")
+    ap.add_argument("--frozen", default=str(HERE.parent / "frozen.json"), help="the lock --final follows")
     ap.add_argument("--data", default=str(Path.home() / "organum-data" / "reader"))
     a = ap.parse_args()
     if a.final:
-        frozen = json.loads((HERE.parent / "frozen.json").read_text())
+        frozen = json.loads(Path(a.frozen).read_text())
         if a.run != frozen["plants"]["run"]:
             sys.exit(f"--final: plants come from {frozen['plants']['run']}, not {a.run}")
         if any(v is not None and v != frozen["plants"][k] for k, v in
