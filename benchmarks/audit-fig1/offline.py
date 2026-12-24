@@ -1,13 +1,19 @@
 """Build the audit as one HTML file that works with no network.
 
   python3 offline.py set --run ../runs/fig1 --papers DIR -o fig1-audit.html
+  python3 offline.py set --run ../runs/fig1 --papers DIR --with SET RUN DIR -o audits.html     two sets in one page
 
 `set` holds set.json {"id", "title"} (answers are stored in the browser under the id, so it must be unique), items.json
 and examples.json (build.item), parts.json {key: {part's Lean: reading}} for the parts of a theorem that parts.py cannot
 read by rule, and optionally translations.json {quote: English}, notes.json {paper: a line shown above its text} and full/<paper>.txt, a
-translation of the whole paper: a line `=== N` before the English of each page of the PDF.
+translation of the whole paper: a line `=== N` before the English of each page of the PDF. An optional about.txt says in the
+guide what the set is for.
 DIR/lake holds what the reader's run fetched, named by hash: the text the reader and the judges had, and the bytes it
-came from. A paper read from LaTeX has no PDF there; put one in DIR/pdf/<id>.pdf.
+came from. A paper read from LaTeX has no PDF there; put one in DIR/pdf/<id>.pdf. A set that comes without the run's Lean files
+and fetched bytes has sources.json {paper: {"text_sha256", "url", "tier"}} instead, and the text in RUN/papers/<id>/text.txt.
+
+With several sets in a page, each keeps its own id, answers and numbering. The export is then one file, which split.py cuts into
+one file for each set, as the scoring scripts read them.
 
 From the run it reads source.json and the Lean file's intake of each paper, to check the text and the bytes against their
 hashes. It reads no verdict. Nothing it writes says how the judges ruled, or that they disagreed.
@@ -231,18 +237,32 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def paper(pid, run, data):
-    """(what the page needs of a paper, its Text, its PDF's bytes or None)."""
+def fetched(pid, run, data):
+    """(source.json, the text, the bytes it came from), each checked against its hash."""
     lean = (run / "papers" / pid / f"{pid}.lean").read_text()
     want = re.search(r'source := "sha256:([0-9a-f]{64})"', lean)[1]
     raw_text = (data / "lake" / want).read_bytes()
     if sha(raw_text) != want:
         raise SystemExit(f"{pid}: the saved text does not have its hash")
-    text = raw_text.decode("utf-8")
     src = json.loads((run / "papers" / pid / "source.json").read_text())
     raw = (data / "lake" / src["raw_sha256"]).read_bytes()
     if sha(raw) != src["raw_sha256"]:
         raise SystemExit(f"{pid}: the saved bytes do not have their hash")
+    return src, raw_text, raw
+
+
+def paper(pid, run, data, sources=None):
+    """(what the page needs of a paper, its Text, its PDF's bytes or None)."""
+    if sources is not None:
+        src = sources[pid]
+        if not src.get("hash_ok", True):
+            raise SystemExit(f"{pid}: its hashes did not hold where it was exported")
+        raw_text, raw = (run / "papers" / pid / "text.txt").read_bytes(), b""
+        if sha(raw_text) != src["text_sha256"]:
+            raise SystemExit(f"{pid}: the saved text does not have its hash")
+    else:
+        src, raw_text, raw = fetched(pid, run, data)
+    text = raw_text.decode("utf-8")
     pages, pdf, note = [], None, None
     if raw[:4] == b"%PDF":
         pdf = raw
@@ -282,13 +302,14 @@ def load(f, default=None):
     return json.loads(f.read_text()) if f.exists() or default is None else default
 
 
-def page(folder, run, data):
-    """(the HTML, a report of what is missing)."""
-    meta, items, examples = (load(folder / f) for f in ("set.json", "items.json", "examples.json"))
+def one_set(folder, run, data):
+    """(what the page holds of a set, its PDFs, a report of what is missing)."""
+    meta, items = load(folder / "set.json"), load(folder / "items.json")
     by_hand, english, notes = (load(folder / f, {}) for f in ("parts.json", "translations.json", "notes.json"))
+    sources = load(folder / "sources.json") if (folder / "sources.json").exists() else None
     papers, texts, pdfs, report = {}, {}, {}, []
     for pid in sorted({i["key"].split(":")[0] for i in items}):
-        papers[pid], texts[pid], pdf = paper(pid, run, data)
+        papers[pid], texts[pid], pdf = paper(pid, run, data, sources)
         papers[pid]["english"] = translated(folder / "full" / f"{pid}.txt", papers[pid]["pages"])
         if pid in notes:
             papers[pid]["note"] = notes[pid]
@@ -303,16 +324,32 @@ def page(folder, run, data):
         lost = [p["q"][:60] for p in i["passages"] if not p["at"]]
         if lost:
             report.append(f"item {i['n']}: {len(lost)} of {len(i['passages'])} passages not placed: {lost}")
-    ex = [page_item(i, by_hand.get(i["key"], {}), english, None) for i in examples]
+    about = folder / "about.txt"
+    return {"id": meta["id"], "title": meta["title"], "about": about.read_text().strip() if about.exists() else "",
+            "items": shown, "papers": papers}, pdfs, report
+
+
+def page(sets, title=None):
+    """(the HTML of a page with these sets [(folder, run, data)], a report of what is missing)."""
+    got = [one_set(*s) for s in sets]
+    ids = [d["id"] for d, _, _ in got]
+    if len(set(ids)) != len(ids):
+        raise SystemExit(f"two sets have the same id: {ids}")
+    if len({p for d, _, _ in got for p in d["papers"]}) != sum(len(d["papers"]) for d, _, _ in got):
+        raise SystemExit("a paper is in two sets")
+    first = sets[0][0]                  # the worked examples are the same in every set
+    by_hand = load(first / "parts.json", {})
+    ex = [page_item(i, by_hand.get(i["key"], {}), {}, None) for i in load(first / "examples.json")]
+    title = title or got[0][0]["title"]
     html = (HERE / "offline.html").read_text()
-    data_ = {"id": meta["id"], "title": meta["title"], "items": shown, "examples": ex, "papers": papers}
-    scripts = "".join(f'<script type="text/plain" id="pdf-{k}">{v}</script>\n' for k, v in pdfs.items())
-    for slot, value in (("__TITLE__", meta["title"].replace("&", "&amp;").replace("<", "&lt;")), ("__PDFS__", scripts), ("__DATA__", embed(data_))):
+    scripts = "".join(f'<script type="text/plain" id="pdf-{k}">{v}</script>\n' for _, pdfs, _ in got for k, v in pdfs.items())
+    slots = (("__TITLE__", title.replace("&", "&amp;").replace("<", "&lt;")), ("__PDFS__", scripts),
+             ("__DATA__", embed({"title": title, "sets": [d for d, _, _ in got], "examples": ex})))
+    for slot, value in slots:
         if html.count(slot) != 1:
             raise SystemExit(f"offline.html must have {slot} once")
-        head, tail = html.split(slot)
-        html = head + value + tail if slot == "__DATA__" else html.replace(slot, value)
-    return html, report
+        html = html.replace(slot, value)
+    return html, [f"{d['title']}: {line}" for d, _, report in got for line in report]
 
 
 def main():
@@ -320,9 +357,12 @@ def main():
     ap.add_argument("set", type=Path)
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--papers", type=Path, required=True)
+    ap.add_argument("--with", dest="more", nargs=3, type=Path, action="append", default=[], metavar=("SET", "RUN", "PAPERS"),
+                    help="another set in the same page")
+    ap.add_argument("--title", help="the page's title, if not the first set's")
     ap.add_argument("-o", "--out", type=Path, required=True)
     a = ap.parse_args()
-    html, report = page(a.set, a.run, a.papers)
+    html, report = page([(a.set, a.run, a.papers), *a.more], a.title)
     a.out.write_text(html, encoding="utf-8")
     print(f"{a.out}: {len(html.encode()) / 1e6:.1f} MB, sha256 {sha(html.encode())}")
     for line in report:

@@ -9,6 +9,7 @@ from pathlib import Path
 import build
 import offline
 import score
+import split
 
 SET = build.HERE / "set"
 ITEMS, EXAMPLES, BY_HAND, ENGLISH = (offline.load(SET / f) for f in ("items.json", "examples.json", "parts.json", "translations.json"))
@@ -86,11 +87,50 @@ def test_an_export_is_scored():
     assert listed[0] == listed[1]                       # the same answers as on the hosted page
 
 
+def test_two_sets_in_a_page():
+    """A second set that comes as an export (text and sources.json, no Lean file): its own id, and its hashes are checked."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        sets = []
+        for n, e in enumerate(EXAMPLES):
+            pid, folder = f"arXiv_2611_{n:05d}", d / f"set{n}"
+            (d / "papers" / pid).mkdir(parents=True)
+            folder.mkdir()
+            text = "\n".join([e["claim"], *quotes(e), *e.get("extra", [])]).encode()
+            (d / "papers" / pid / "text.txt").write_bytes(text)
+            files = {"set.json": {"id": f"s{n}", "title": f"Set {n}"}, "examples.json": EXAMPLES,
+                     "items.json": [{**e, "n": 1, "key": f"{pid}:0", "account": None}],
+                     "parts.json": {**{x["key"]: BY_HAND.get(x["key"], {}) for x in EXAMPLES}, f"{pid}:0": BY_HAND.get(e["key"], {})},
+                     "sources.json": {pid: {"text_sha256": offline.sha(text), "url": "u", "tier": "latexSource", "hash_ok": True}}}
+            for name, x in files.items():
+                (folder / name).write_text(json.dumps(x))
+            sets.append((folder, d, d))
+        html, _ = offline.page(sets, "Both")
+        got = json.loads(re.search(r'(?s)<script type="application/json" id="data">(.*?)</script>', html)[1])
+        assert [s["id"] for s in got["sets"]] == ["s0", "s1"] and got["title"] == "Both"
+        assert all(p["at"] for s in got["sets"] for i in s["items"] for p in i["passages"])
+        (d / "papers" / "arXiv_2611_00001" / "text.txt").write_bytes(b"changed")
+        for bad in (sets, [sets[0], sets[0]]):
+            try:
+                offline.page(bad)
+            except SystemExit:
+                continue
+            raise AssertionError("built from a changed text, or with one set twice")
+
+
+def test_an_export_of_two_sets_is_cut():
+    one, two = {"set": "fig1", "exported": "x", "answers": {"a:0": {}}}, {"set": "other", "exported": "x", "answers": {"b:0": {}}}
+    assert split.split({"exported": "x", "sets": [one, two]}) == {"fig1": one, "other": two}
+    assert split.split(one) == {"fig1": one}
+
+
 def test_the_page_is_blind(html=None):
     """No judge's words, no other paper's id, no name that sorts the items. The papers' own texts are left out of the search."""
     if html is None:
         return
-    d = json.loads(re.search(r'(?s)<script type="application/json" id="data">(.*?)</script>', html)[1])
+    whole = json.loads(re.search(r'(?s)<script type="application/json" id="data">(.*?)</script>', html)[1])
+    d = next(s for s in whole["sets"] if s["id"] == "fig1")       # ../audit-fig1b/check_page.py checks the Fig. 1b set
     assert [i["key"] for i in d["items"]] == [i["key"] for i in ITEMS]
     fields = {k for i in d["items"] for k in i}
     assert fields == {"key", "claim", "title", "date", "abstract", "doi", "why_no_theorem", "marks", "theorem", "account", "n", "paper",
