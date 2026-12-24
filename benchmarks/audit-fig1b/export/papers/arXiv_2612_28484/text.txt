@@ -1,0 +1,378 @@
+% ---- file main.tex
+%% Gaia DR4 orbit-sense alignment of planets, brown dwarfs and stars in hierarchical triples
+%% AASTeX v7.0.1, ApJ Letters
+\documentclass[twocolumn]{aastex701}
+\raggedbottom
+
+\usepackage{amsmath}
+\usepackage{xcolor}
+
+\newcommand{\Mjup}{M_{\rm J}}
+\newcommand{\sinr}{s_{\rm in}}
+\newcommand{\soutr}{s_{\rm out}}
+\newcommand{\gdr}{\textit{Gaia} DR4}
+
+\graphicspath{{./}{figures/}}
+
+\shorttitle{Giant-planet candidates share the orbital sense of wide companions}
+\shortauthors{Dwaipayan Dubey et al.}
+
+\begin{document}
+
+\title{\textit{Gaia} DR4 Giant-Planet Candidates Preferentially Orbit in the Same Sense as Their Wide Stellar Companions}
+
+\author[0000-0002-7033-209X]{Dwaipayan Dubey}
+\affiliation{Universitäts-Sternwarte, Fakultät für Physik, Ludwig-Maximilians-Universität München, Scheinerstr. 1, D-81679 München, Germany}
+\affiliation{Exzellenzcluster `Origins', Boltzmannstr. 2, D-85748 Garching, Germany}
+\email[show]{dwaipayan.dubey25@gmail.com, ddubey@usm.lmu.de}
+
+\author[0000-0002-0502-0428]{Karan Molaverdikhani}
+\affiliation{Max-Planck-Institut für extraterrestrische Physik, Gießenbachstr. 1, D-85748 Garching, Germany}
+\email[]{Karan@molaverdikhani.com}
+
+\author[0000-0001-7868-2740]{Barbara Ercolano}
+\affiliation{Universitäts-Sternwarte, Fakultät für Physik, Ludwig-Maximilians-Universität München, Scheinerstr. 1, D-81679 München, Germany}
+\affiliation{Exzellenzcluster `Origins', Boltzmannstr. 2, D-85748 Garching, Germany}
+\email[]{ercolano@usm.uni-muenchen.de}
+
+\author[]{Fabian Grübel}
+\affiliation{Universitäts-Sternwarte, Fakultät für Physik, Ludwig-Maximilians-Universität München, Scheinerstr. 1, D-81679 München, Germany}
+\affiliation{Exzellenzcluster `Origins', Boltzmannstr. 2, D-85748 Garching, Germany}
+\email[]{fgruebel@usm.uni-muenchen.de}
+
+\begin{abstract}
+Wide stellar companions are common around planet hosts, but whether giant-planet orbits keep any memory of the companion's orbit is poorly constrained. \gdr\ provides astrometric orbits for companions at 0.6--3\,au, and many of these hosts also have a resolved comoving companion. For each such hierarchical triple we ask whether the inner and outer orbits turn in the same sense on the sky, and summarize a sample by the sense correlation $C=\langle \sinr\soutr\rangle$, which vanishes for isotropic orientations. Of 48 giant-planet candidates ($<13\,\Mjup$) with companions at projected separations of up to 20000\,au, 38 orbit in the same sense, giving $C=0.58\pm0.12$; isotropic orientations are rejected with $p=6\times10^{-5}$. Corrected for the preference of the sample for face-on orbits, this corresponds to a mean mutual inclination of $51^{+14}_{-12}$ degrees. Brown dwarfs give $C=0.22\pm0.13$ and stellar inner binaries $C=0.12\pm0.02$. Relative to stellar triples matched in separation, host mass, period, distance, and the detection significance of the inner orbit, the observed planet-candidate excess is $\Delta C=+0.50$ (95\% interval $+0.23$ to $+0.77$); after the selection correction, the difference is $0.33^{+0.12}_{-0.16}$. Much of the signal comes from candidates with periods near the DR4 baseline, whose masses may exceed $13\,\Mjup$; without them, $C=0.41\pm0.16$. Secular torques from a wide companion act in the same way on prograde and retrograde orbits and cannot produce $C>0$ from isotropic orientations, so the alignment most likely reflects angular momentum that the planet-forming disk and the wide orbit shared at birth.
+\end{abstract}
+
+\keywords{\uat{Exoplanet formation}{492} --- \uat{Exoplanet dynamics}{490} --- \uat{Astrometric exoplanet detection}{2130} --- \uat{Triple stars}{1714} --- \uat{Wide binary stars}{1801} --- \uat{Brown dwarfs}{185} --- \uat{Astrometry}{80}}
+
+%% ------------------------------------------------------------------
+\section{Introduction} \label{sec:intro}
+
+About half of all solar-type stars have at least one stellar companion \citep{2010ApJS..190....1R,2017ApJS..230...15M}, and roughly a quarter of the known planet hosts within 200\,pc are members of binary or higher-order systems \citep{2021FrASS...8...16F}. Binaries closer than a few tens of au suppress planet formation \citep{2021MNRAS.507.3593M}. Wider companions truncate the protoplanetary disk \citep{1994ApJ...421..651A,2019A&A...628A..95M}, make it precess and warp \citep{1996MNRAS.282..597L,2018MNRAS.478..835Z}, and later drive Kozai--Lidov oscillations of the planets \citep{1962AJ.....67..591K,1962P&SS....9..719L,1997Natur.386..254H,2016ARA&A..54..441N}, one of the leading channels for eccentric and hot Jupiters \citep{2003ApJ...589..605W,2007ApJ...669.1298F,2016MNRAS.456.3671A}. All of these depend on the mutual inclination $\Phi$ between the planetary orbit and the orbit of the companion, yet $\Phi$ is among the least constrained quantities in the architecture of planetary systems.
+
+In stellar triples, the inner and outer orbits are well aligned when the outer orbit is tighter than $\sim$50\,au, and the alignment fades beyond a few hundred au \citep{2017ApJ...844..103T,2026ApJ...998..151T}. Resolved \textit{Gaia} triples with outer separations of thousands of au show almost uncorrelated senses \citep{2022ApJ...926....1T} and isotropic mutual inclinations \citep{2025PASP..137i4201S}. Young binaries show both aligned and strongly misaligned disks \citep{2014Natur.511..567J,2014ApJ...796..120W,2016ApJ...830L..16B}. Simulations of cluster formation predict an alignment that grows toward smaller separations \citep{2018MNRAS.475.5618B}, while turbulent fragmentation produces wide pairs with largely uncorrelated spins \citep{2016ApJ...827L..11O,2023ASPC..534..275O}. For planets, the inclination of the binary orbit relative to a transiting planet, which is seen edge-on, constrains $\Phi$ statistically \citep{2022AJ....163..207C,2022AJ....163..160B,2022MNRAS.512..648D,2023AJ....166..166L,2025AJ....169..308C}: small planets are aligned with companions closer than $\sim$700\,au, whereas hot Jupiters are not. Stellar obliquities and the spin axes of visual binaries tell a similar story \citep{1994AJ....107..306H,2020A&A...642A.212J,2022PASP..134h2001A}. None of these samples reaches the giant planets at a few au, which hold most of the planetary mass.
+
+\gdr\ closes this gap. With 66 months of astrometry it contains orbits for $\sim$8200 substellar candidates, about 3600 of them below $13\,\Mjup$ \citep{2026arXiv261206191G,2026arXiv261215775G,2026arXiv261202820S}. An astrometric orbit gives the sense of motion of the inner companion on the sky, clockwise or counterclockwise, and if the host has a resolved comoving companion, the relative proper motion of the pair gives the sense of the outer orbit. The product of the two senses needs no orbit fit for the wide pair. This sign statistic goes back to \citet{1967oeds.conf..221W} and was used for stellar triples by \citet{2002A&A...384.1030S}, \citet{2017ApJ...844..103T} and \citet{2022ApJ...926....1T}. Because the same pipeline applies to inner companions of any mass, we can compare giant-planet candidates, brown dwarfs, and stars. DR4 has already shown that pairs of giant planets are mostly coplanar \citep{2026arXiv261206296L,2026arXiv261206266H} and constrains the mutual inclinations of multi-planet systems \citep{2026A&A...715L..26D}; here we address the relation between planets and stellar companions. Using the same sign statistic, \citet{Wang2026sciscape} reported that \gdr\ planet candidates below $23\,\Mjup$ with companions within 800\,au turn in the same sense as the companion in 50 of 66 systems ($C=0.52$), against $C=0.16$ for inner companions of 23--$120\,\Mjup$. We test this result with an independent selection and extend it with stellar triples matched in separation, host mass, period, distance and detection significance, a refit of the epoch astrometry of the longest-period candidates, a selection-corrected mutual inclination, and dynamical constraints on the origin of the alignment.
+
+
+%% ------------------------------------------------------------------
+\section{Data and sample selection} \label{sec:data}
+
+\subsection{Inner orbits}
+
+We take the purely astrometric orbits (type \texttt{OrbitalAlternative}) from the \gdr\ two-body orbit tables \citep{2026arXiv261206191G}, which give the Thiele--Innes elements with their full covariance \citep{2023A&A...674A...9H,2026arXiv261202820S}. We require a parallax, corrected for the DR4 parallax bias, above 5\,mas, i.e., hosts within 200\,pc, a parallax signal-to-noise ratio above 10, periods $P$ between 10 and 3000\,days, and the DR4 validation criteria for this solution type (Appendix \ref{app:sample}). Masses come from the DR4 mass table. We denote the masses of the host, of the inner companion and of the resolved wide companion by $M_1$, $M_2$ and $M_3$, and split the inner companions into PLANET ($M_2<13\,\Mjup$), BD ($13\le M_2<80\,\Mjup$) and STAR ($M_2\ge80\,\Mjup$ or luminous). We call the PLANET class planet candidates. All 48 of them in the final sample are in the DR4 exoplanet candidate catalog \citep{2026arXiv261215775G}, and 44 belong to the gold sample of \citet{2026arXiv261206171G}, in which twin binaries, the main false positives, are essentially ruled out; most still await independent confirmation. Their hosts have a median mass $M_1=0.81\,M_\odot$, and the median candidate has $M_2=6.5\,\Mjup$ and $P=1270$\,days.
+
+\subsection{Wide companions}
+
+Around every host we search \gdr\ for comoving sources at angular separations $\theta\ge4''$ and projected separations $s\le20000$\,au, with parallaxes consistent within $3\sigma$ and a proper-motion difference consistent with a bound orbit \citep{2021MNRAS.506.2269E}. The companion must have a clean single-star astrometric solution, with a renormalized unit weight error (RUWE) below 1.4, and we keep only systems with exactly one comoving companion (Appendix \ref{app:sample}). From catalogs shifted by $0.5^\circ$, we derive for each pair the ratio $R$ of expected chance alignments to observed pairs and the probability of chance alignment $f_{\rm ch}=R/(1+R)$, and we require $R<0.01$. The selection recovers 93.6\% of the \citet{2021MNRAS.506.2269E} binaries with such hosts after the association criteria and 80.1\% after the purity criteria on the companion (Appendix \ref{app:validation}).
+
+%% ------------------------------------------------------------------
+\section{Orbital senses and their correlation} \label{sec:method}
+
+Throughout, the sense of an orbit means its direction of motion on the sky. For the inner orbit, the Thiele--Innes constants \citep{1883AN....104..245T} give $AG-BF=a_0^2\cos i$, where $a_0$ is the semimajor axis of the photocentric orbit and $i$ its inclination \citep{2023A&A...674A...9H}. We define the inner sense $\sinr=\mathrm{sign}(AG-BF)$, which is $+1$ for counterclockwise motion (position angle increasing, $i<90^\circ$). With $z_{\rm in}=(AG-BF)/\sigma_v$, where $\sigma_v$ follows from the covariance of the constants, the probability of a wrong inner sense is $\epsilon_{\rm in}=\frac{1}{2}\,{\rm erfc}(|z_{\rm in}|/\sqrt{2})$. For the wide pair, with the offset $(\Delta\alpha^*,\Delta\delta)$ of the companion from the host and its proper motion $(\Delta\mu_{\alpha^*},\Delta\mu_\delta)$ relative to the barycenter of the host, the outer sense is
+\begin{equation}
+\soutr=\mathrm{sign}\left(\Delta\delta\,\Delta\mu_{\alpha^*}-\Delta\alpha^*\,\Delta\mu_\delta\right),
+\end{equation}
+which follows the same convention (Appendix \ref{app:method}); its significance $z_{\rm out}$ and error probability $\epsilon_{\rm out}$ are defined in the same way. The 3346 triples that meet all criteria constitute our frozen sample, which was fixed before any correlations were computed. The primary sample keeps those with $|z_{\rm out}|\ge3$ and $\epsilon_{\rm in}<0.05$, and contains 48 PLANET, 54 BD and 2372 STAR triples (Figure \ref{fig:examples}).
+
+The statistic we use is the sense correlation
+\begin{equation}
+C=\langle\sinr\soutr\rangle=\frac{N_+-N_-}{N}, \qquad \sigma_C=\sqrt{\frac{1-C^2}{N}},
+\end{equation}
+where $N_+$ and $N_-$ count the $N$ systems with the same and the opposite sense. We quote $p$, the exact two-sided binomial probability of the observed split if both senses were equally likely. $C$ is zero for isotropic orientations and one for coplanar, prograde systems, and it maps onto the mean mutual inclination as $C=1-2\langle\Phi\rangle/\pi$. Because it uses only signs, $C$ is robust against errors in the orbit and proper-motion amplitudes, and a random sign error only dilutes it toward zero.
+
+Requiring well-determined senses prefers face-on inner orbits, and for an aligned population these come with face-on outer orbits, whose sense is easier to measure, so the selected sample has a larger $C$ than the parent population. A forward model, in which a fraction $f$ of systems is aligned within a cone of half-angle $\Phi_0$ and the rest is isotropic, injected into the real geometry and noise of every class, gives the selection-corrected value $C_{\rm pop}$ (Appendix \ref{app:forward}); $C$ alone always refers to the observed value.
+
+To describe how $C$ depends on separation, we fit for each class a hierarchical model with $C=\tanh(a+b\,x)$ and $x=\log_{10}(s/1000\,{\rm au})$ to all 3346 triples, in which each system is down-weighted by the probabilities of a wrong sense and of a chance alignment (Appendix \ref{app:method}). We also compare each substellar class with STAR triples matched in $\log s$, $M_1$, $P$, distance and $\log z_{\rm max}$, where $z_{\rm max}=|z_{\rm in}|/|\cos i|=a_0^2/\sigma_v$ is the significance the inner sense would have for a face-on orbit. Because $\epsilon_{\rm in}<0.05$ keeps orbits with $|\cos i|>1.645/z_{\rm max}$, matching on $z_{\rm max}$ removes the face-on selection without a model. For each system, we take the ten nearest STAR systems and compute $\Delta C=C-C_{\rm matched}$, with a bootstrap interval \color{black}{}and a permutation test for its significance\color{black}{}. $C$ for each class and $\Delta C$ against STAR triples matched in $\log s$, $M_1$, $P$, and distance were chosen before the senses of the substellar classes were computed. The match that includes $z_{\rm max}$ was added afterward, in response to the review, and all other analyses are exploratory.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig1_example_systems.pdf}
+\caption{Four triples with planet candidates from the sample. Top: the astrometric orbit of the host's photocenter from \gdr, with arrows giving the direction of motion and a bar showing the angular scale. Bottom: the position of the wide companion relative to the host (north up, east left) and the direction of its relative proper motion. The first three systems turn in the same sense, the fourth in the opposite sense. The titles give the DR4 exoplanet-candidate identifier, the companion mass and the orbital period.\label{fig:examples}}
+\end{figure*}
+
+%% ------------------------------------------------------------------
+\section{Results} \label{sec:results}
+
+\subsection{Planets, brown dwarfs and stars}
+
+Table \ref{tab:main} and Figure \ref{fig:ladder} summarize the main result. Of the 48 giant-planet candidates, 38 orbit in the same sense as their wide companion and 10 in the opposite sense, giving $C=0.58\pm0.12$; the exact binomial probability of this split under isotropy is $6.2\times10^{-5}$. Brown dwarfs give $C=0.22\pm0.13$ (33 against 21, $p=0.13$) and stellar inner binaries $C=0.124\pm0.020$ (1333 against 1039, $p=1.7\times10^{-9}$), with no trend with the mass of the inner companion between 0.1 and $1\,M_\odot$. The planets therefore stand out from the stars rather than continuing a smooth trend with mass. The difference between planets and brown dwarfs is less significant (Fisher exact $p=0.055$). It does not depend on the $13\,\Mjup$ convention: with the boundary at $23\,\Mjup$, where \citet{2026arXiv261206171G} find a change in host metallicity, companions below it give $C=0.56\pm0.11$ and those above it $0.19\pm0.14$ (Table \ref{tab:robust}).
+
+The difference does not arise from differences in separation, host mass, period, or detection significance. Matched STAR triples have $C=0.08$, and the planet excess is $\Delta C=+0.50$ (95\% interval $+0.23$ to $+0.77$\color{black}{}; permutation $p=8\times10^{-4}$, one-sided\color{black}{}). Without $z_{\rm max}$ in the match, the excess is $+0.48$, and matching on $z_{\rm max}$ alone gives $+0.41$. STAR triples with planet-like photocenter orbits, whose companions would be below $13\,\Mjup$ if they were dark, give $C=0.28\pm0.14$ (50 systems), below the planets by $0.30\pm0.18$ (Appendix \ref{app:validation}). For brown dwarfs, the matched excess is $\Delta C=+0.12$ ($-0.16$ to $+0.39$\color{black}{}; $p=0.23$\color{black}{}). \color{black}{}Brown dwarfs are therefore closer to the stars, but an intermediate value is not excluded.\color{black}{}
+
+\begin{deluxetable*}{lccccccc}
+\tablecaption{Sense correlation of the three classes of hierarchical triples\label{tab:main}}
+\tablehead{
+\colhead{Class} & \colhead{$N$} & \colhead{$N_+/N_-$} & \colhead{$C$} & \colhead{$p$} & \colhead{$C(1000\,{\rm au})$} & \colhead{$C_{\rm pop}$} & \colhead{$\Delta C$ (matched)}
+}
+\startdata
+PLANET ($<13\,\Mjup$) & 48 & 38/10 & $0.58\pm0.12$ & $6.2\times10^{-5}$ & $0.61^{+0.11}_{-0.13}$ & $0.43^{+0.13}_{-0.15}$ & $+0.50^{+0.14}_{-0.13}$ \\
+BD (13--80\,$\Mjup$) & 54 & 33/21 & $0.22\pm0.13$ & 0.13 & $0.14^{+0.13}_{-0.13}$ & $0.12^{+0.12}_{-0.10}$ & $+0.12^{+0.14}_{-0.14}$ \\
+STAR ($\ge80\,\Mjup$) & 2372 & 1333/1039 & $0.124\pm0.020$ & $1.7\times10^{-9}$ & $0.171^{+0.022}_{-0.022}$ & $0.10^{+0.02}_{-0.02}$ & \nodata \\
+\enddata
+\tablecomments{$N$: number of systems; $N_\pm$: systems with the same and the opposite sense. $p$: exact two-sided binomial probability under isotropy. $C(1000\,{\rm au})$: hierarchical model (Equation \ref{eq:hier}), fitted to the frozen sample without the requirement on the significance of the senses, evaluated at $s=1000$\,au. $C_{\rm pop}$: population value after correcting for the face-on selection with the forward model. $\Delta C$: difference from STAR triples matched in separation, host mass, period, distance, and $z_{\rm max}$. Uncertainties are 68\% intervals.}
+\end{deluxetable*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig3_mass_ladder.pdf}
+\caption{Sense correlation and inner companion mass. Left: sense correlation $C$ against the mass of the inner companion, with the STAR class split into mass bins. Horizontal bars indicate the 16--84\% mass range for each bin. Shaded bands mark the expected observed $C$ for isotropic orientations, for broad alignment ($\Phi\lesssim60^\circ$) and for a common disk ($\Phi\lesssim20^\circ$), as computed with the forward model. The dotted vertical lines mark the deuterium- and hydrogen-burning limits. Right: bootstrap distribution of the difference in $C$ between the substellar classes and STAR triples matched in separation, host mass, period, distance and $z_{\rm max}$.\label{fig:ladder}}
+\end{figure*}
+
+\subsection{Dependence on separation}
+
+For STAR triples the correlation falls from $0.20\pm0.03$ below 1000\,au to $0.04\pm0.05$ at 3000--10000\,au and is zero beyond (Figure \ref{fig:separation}). The slope, $b=-0.21\pm0.05$ per unit $\log_{10} s$, is the only covariate trend among 32 exploratory tests that survives a Holm correction \citep{Holm1979}. \color{black}{}The positive correlation at 300--1000\,au is in tension with resolved triples \citep{2017ApJ...844..103T,2025PASP..137i4201S,2026ApJ...998..151T}\color{black}{}, even though our hierarchy ratios $s/a_{\rm in}$ are larger, \color{black}{}while at larger separations it agrees with \citet{2022ApJ...926....1T} (Section \ref{sec:discussion})\color{black}{}. Unbound optical pairs give $C=0.007\pm0.020$, so the signal is not produced by the pipeline. A likely reason is that our inner binaries, at a few au rather than the $\sim$100\,au of resolved inner pairs, formed differently.
+
+The planets are more strongly correlated in every bin: $0.68\pm0.17$ below 1000\,au, $0.52\pm0.19$ at 1000--3000\,au and $0.33\pm0.38$ for the six systems at 3000--10000\,au, and both systems beyond 10000\,au are in the same sense. The hierarchical model gives $C=0.61^{+0.11}_{-0.13}$ at 1000\,au, $0.44^{+0.13}_{-0.11}$ above the stars, and $0.45^{+0.14}_{-0.16}$ at 3000\,au, still more than stellar triples at 300\,au ($0.27\pm0.04$), although only eight planetary systems lie beyond 3000\,au. The slope is not well determined, and the Bayes factor of 1.25 shows no preference between a constant and a declining correlation. Brown dwarfs show no clear trend.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_C_vs_separation.pdf}
+\caption{Sense correlation $C$ as a function of projected separation $s$ for the three classes. Points show the binned measurements, placed at the median separation of each bin, with horizontal bars giving the 16--84\% range of $s$ in the bin \color{black}{}and vertical bars 68\% Wilson binomial intervals.\color{black}{} The number of systems in each bin is printed at the bottom. Solid lines and bands show the hierarchical model with 68\% and 95\% intervals. The dotted line in the STAR panel is the alignment trend of stellar triples from \citet{2017ApJ...844..103T} expressed as $C$, using his \color{black}{}linear fit\color{black}{} $C=1.31-0.41\log_{10}(s/{\rm au})$ \color{black}{}to running means of 24 triples \citep[][Section 3.2]{2017ApJ...844..103T}\color{black}{}, limited to $0\le C\le1$. The right panel shows the posteriors of $C$ at $s=1000$\,au.\label{fig:separation}}
+\end{figure*}
+
+\subsection{Dependence on period}
+
+The planetary signal is concentrated at long periods. In period terciles, which were not tuned to the data, the planets have 11 of 16, 11 of 16, and 16 of 16 systems in the same sense. The 20 longest-period candidates are all in the same sense; if the senses were shuffled at random, all 10 opposite-sense systems would fall among the 28 shortest periods with a probability of 0.2\%, before accounting for the other patterns one could have noticed. Those 28 candidates give $C=0.29\pm0.18$ ($p=0.18$), and the 34 candidates below 80\% of the 66-month baseline (1607\,days, a split chosen after the senses were inspected), whose periods and therefore masses are well determined, give $C=0.41\pm0.16$ ($p=0.024$) and still exceed matched STAR triples by $\Delta C=+0.36$ (95\% interval $+0.02$ to $+0.69$; permutation $p=0.04$). The period dependence is therefore exploratory. Stars and brown dwarfs do not show it, so a problem of the solutions near the baseline would have to affect only the planets, \color{black}{}and the two halves of the planetary period distribution contain too few opposite-sense systems to test a lower purity at short periods\color{black}{} (Appendix \ref{app:validation}). For the 14 candidates with $P\ge1607$\,days, five of which have catalog significances of only $|z_{\rm in}|=1.8$--2.6, a refit of the DR4 epoch astrometry with free period, eccentricity and periastron time gives the catalog inner sense, and an unchanged product $\sinr\soutr$, for every acceptable orbit. Longer periods allow larger companion masses, however, and seven of the 14 may exceed $13\,\Mjup$ (Appendix \ref{app:validation}); without these seven, $C=0.51\pm0.13$ (31 of 41, $p=1.5\times10^{-3}$).
+
+\subsection{From orbital sense to mutual inclination}
+
+Corrected for the face-on selection, the planets have $C_{\rm pop}=0.43^{+0.13}_{-0.15}$, \color{black}{}with 99.87\% of the posterior at $C_{\rm pop}>0$ (a posterior probability under the priors of Appendix \ref{app:forward}, not a $p$-value)\color{black}{}; brown dwarfs and stars give $0.12^{+0.12}_{-0.10}$ and $0.10\pm0.02$. The signs constrain the mean mutual inclination, $\langle\Phi\rangle=90^\circ(1-C_{\rm pop})$, which is $51^{+14}_{-12}$ degrees for the planets, against $79^{+9}_{-11}$ and $81\pm2$ degrees for brown dwarfs and stars. The planet--star difference is $\Delta C_{\rm pop}=0.33^{+0.12}_{-0.16}$, with a probability of 0.023 that it is not positive. This is less significant than the matched comparison because the correction depends on the shape of the distribution of $\Phi$, which is not constrained: \color{black}{}all orbital axes within $\sim$77$^\circ$ of the companion's orbital axis\color{black}{}, or half of the orbits nearly coplanar and the rest isotropic, fit equally well (Appendix \ref{app:forward}).
+
+\subsection{Robustness}
+
+Validation and null tests are described in the Appendix \ref{app:validation}. In brief, three further planetary triples from a consistency sample fixed before inspection are all in the same sense, no simulated isotropic sample reaches the observed $p$, our senses agree with visual orbits \citep{2001AJ....122.3472H} for 96\% of 147 wide pairs and \color{black}{}95\% of 142 inner orbits\color{black}{}, chance and optical pairs give $C\approx0$, and the planetary correlation is stable against the choice of thresholds (Table \ref{tab:robust}). Adding a systematic floor of 0.05\,mas\,yr$^{-1}$ to the relative proper motions, for the residual spin of bright stars in \textit{Gaia} \citep{2021A&A...649A.124C}, leaves $C=0.55$ for the planets.
+
+%% ------------------------------------------------------------------
+\section{Discussion} \label{sec:discussion}
+
+\subsection{Comparison with earlier work}
+
+Figure \ref{fig:literature} places our results among earlier measurements, all converted to $C=1-2\langle\Phi\rangle/\pi$. Our stellar triples \color{black}{}follow the decline of the alignment with separation found by \citet{2017ApJ...844..103T} and \citet{2026ApJ...998..151T}, but remain weakly aligned at a few hundred au.\color{black}{} For 392 resolved \textit{Gaia} triples with a median outer separation of 2569\,au, \citet{2022ApJ...926....1T} found $\langle\Phi\rangle=83.1^{\circ}\pm4.5^{\circ}$, i.e. $C=0.08\pm0.05$, \color{black}{}consistent with our STAR value of $0.12\pm0.03$ at 1000--3000\,au\color{black}{}, and \citet{2025PASP..137i4201S} found isotropic mutual inclinations for wide triples. Small transiting planets are aligned with companions inside $\sim$700\,au \citep{2022AJ....163..207C,2022MNRAS.512..648D,2025AJ....169..308C}; \citet{2022AJ....163..160B} find, at modest significance, that 73\% of them are aligned and the rest isotropic, i.e., $C\approx0.45$. Our giant planets are aligned with companions at a median of $\sim$1200\,au and beyond, whereas \citet{2025AJ....169..308C} find no alignment of small planets beyond $\sim$700\,au and none for large planets. The estimators ($|90^\circ-i|$ of the binary orbit against the two signs), the host populations and the uncertain masses of our longest-period candidates all differ, so a direct comparison requires the same estimator for both samples. \citet{Wang2026sciscape} found the same alignment within 800\,au, but beyond 800\,au the orbit geometry of their candidates did not support it; our STAR triples, uncorrelated beyond 3000\,au, argue against a bias in the outer senses. Hot Jupiters show no alignment \citep{2022AJ....163..160B,2025AJ....169..308C}, as expected if many of them reached their orbits through high-eccentricity migration, which tilts the orbit \citep{2007ApJ...669.1298F,2016MNRAS.456.3671A,2022PASP..134h2001A}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{fig4_literature.pdf}
+\caption{Our population-level correlations per separation bin compared with earlier measurements, all expressed as $C=1-2\langle\Phi\rangle/\pi$; the right axis gives the corresponding $\langle\Phi\rangle$. Horizontal bars show the separation range of each sample. The shaded region marks the separations at which small transiting planets are aligned with their companions \citep{2022AJ....163..207C,2025AJ....169..308C}. The values of \citet{2022AJ....163..160B} include their isotropic fractions (27\% and 35\%). The point of \citet{2022ApJ...926....1T} is placed at the median outer separation of that sample. The two points of \citet{2017ApJ...844..103T} show his triples with $s<50$\,au and $s>1000$\,au. Our values are corrected for the face-on selection; the literature values are as published.\label{fig:literature}}
+\end{figure*}
+
+\subsection{Origin of the alignment}
+
+A wide companion acts on a planet or a disk mainly through secular torques: nodal precession and warping of the disk \citep{1996MNRAS.282..597L,2014MNRAS.440.3532L,2018MNRAS.478..835Z}, Kozai--Lidov oscillations \citep{2016ARA&A..54..441N}, and the damping of the resulting tilts. In the secular approximation, the companion's orbit acts as a ring of mass, and the ring is the same whichever way the companion moves along it. As long as the angular momentum of the inner orbit or disk is small compared with that of the wide orbit, reversing the sense of the outer orbit maps $\Phi$ onto $180^\circ-\Phi$ and leaves the inner evolution unchanged, and dissipation acts on the inner orbit alone. Starting from isotropic orientations, these processes can concentrate systems near $\Phi=0^\circ$ and $180^\circ$, but they cannot create $C>0$. Non-secular periastron passages of an eccentric companion do depend on the sense, but prograde encounters perturb disks more strongly than retrograde ones \citep{1993MNRAS.261..190C,2014A&A...565A.130B}, so they would lower $C$. A positive $C$ therefore requires angular momentum that the planet-forming disk and the wide orbit share, either from the parent core or from later accretion of material that carries the angular momentum of the wide pair \citep{2018MNRAS.475.5618B,2023ASPC..534..275O}. The companions are in any case distant: for 81\% of the planetary systems they drive less than one nodal precession cycle in 3\,Myr, and the planets lie at $a_{\rm in}/R_{\rm t}<0.03$ ($<0.1$ for truncation at periastron), where $R_{\rm t}\approx0.33\,s$ is the disk truncation radius \citep{1994ApJ...421..651A,1999AJ....117..621H}.
+
+The question is then why the planets kept more of the shared angular momentum than the inner stellar binaries, which are hardly aligned. A stellar companion at 0.1--3\,au most likely formed by fragmentation at larger radii and was brought inward by migration and dynamical interactions with the third body \citep{2017ApJS..230...15M,2023ASPC..534..275O}, which can erase the initial orientation, whereas a giant planet grows inside a disk whose angular momentum it shares. The excess may also reflect the formation channel of the wide pair, if planets form more often around stars whose wide companions formed quietly. In this picture the brown dwarfs, \color{black}{}closer to the stars in our data although an intermediate value is not excluded\color{black}{}, would mostly form like stars, in line with their scarcity at a few au around solar-type stars \citep{2023A&A...674A..34G}.
+
+\subsection{Limitations}
+
+The signs constrain the orientations only statistically, and the planetary sample is small and consists of candidates. Twin binaries, the main false positives \citep{2026arXiv261206171G}, are essentially excluded from the gold sample, whose 44 candidates give $C=0.55\pm0.13$; because twins would appear among the lightest candidates, the mass dependence of $C$ within the PLANET class is no test of contamination. The planetary nature of the longest-period candidates, which carry much of the signal, is the least secure. Planet hosts have wide companions more often than STAR hosts reweighted to the same absolute magnitudes and distances (10.3\% against 7.6\%, a $2.4\sigma$ excess), \color{black}{}but close optical neighbors do not imprint a sense on the inner orbit (Appendix \ref{app:sample})\color{black}{}. No trend of $C$ with planetary properties survives a correction for multiple testing (Appendix \ref{app:physics}). Radial velocities and the longer baseline of \textit{Gaia} DR5 should confirm the candidates, constrain the periods and masses of the longest-period ones, and test whether the concentration of the signal at long periods is real.
+
+%% ------------------------------------------------------------------
+\section{Summary} \label{sec:summary}
+
+Among 2474 hierarchical triples within 200\,pc, giant-planet candidates at 0.6--3\,au share the orbital sense of their companions, with $C=0.58\pm0.12$ ($p=6\times10^{-5}$ under isotropy), which corresponds to a mean mutual inclination of about 50$^\circ$. Inner stellar binaries give only $0.12\pm0.02$, and the difference persists against stellar triples matched in separation, host mass, period, distance and detection significance. \color{black}{}Brown dwarfs are closer to the stars, although an intermediate value is not excluded.\color{black}{} The signal is concentrated near the DR4 baseline, where the companion masses may exceed $13\,\Mjup$; the candidates with well-determined periods give $C=0.41\pm0.16$ and still exceed matched stellar triples. The alignment appears to persist to a few thousand au, where stellar triples are no longer aligned, but only eight planetary systems constrain this regime. Because secular torques cannot produce a preference for the same sense, the alignment was most likely set by angular momentum shared during system formation. If their planetary nature is confirmed, giant planets in wide binaries retain a memory of the system in which they formed.
+
+\begin{acknowledgments}
+D.D. discloses support for the research of this work from Excellence Cluster ORIGINS, which is funded by the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation) under Germany's Excellence Strategy – EXC-2094–390783311 (\href{http://www.universe-cluster.de/}{http://www.universe-cluster.de/}). This work has made use of data from the European Space Agency (ESA) mission \textit{Gaia} (\url{https://www.cosmos.esa.int/gaia}), processed by the \textit{Gaia} Data Processing and Analysis Consortium (DPAC, \url{https://www.cosmos.esa.int/web/gaia/dpac/consortium}). Funding for the DPAC has been provided by national institutions, particularly those participating in the \textit{Gaia} Multilateral Agreement. This research has made use of the VizieR catalog access tool, CDS, Strasbourg, France.
+
+Anthropic’s AI tool Claude Opus 5.5 was used to assist with literature searches through the NASA Astrophysics Data System (ADS), collection of published data, code development, data analysis, and figure generation, in accordance with the AAS guidelines on the use of large language models (\href{https://journals.aas.org/author-llm-guidelines}{https://journals.aas.org/author-llm-guidelines}). Scientific analyses and interpretation were developed by the authors, who verified all codes, results, and take full responsibility for the intellectual integrity of the work presented.
+\end{acknowledgments}
+
+\facilities{\textit{Gaia}}
+
+\software{Astropy \citep{2013A&A...558A..33A,2018AJ....156..123A,2022ApJ...935..167A}, astroquery \citep{2019AJ....157...98G}, emcee \citep{2013PASP..125..306F}, healpy \citep{2019JOSS....4.1298Z}, JAX \citep{jax2018github}, Matplotlib \citep{2007CSE.....9...90H}, NumPy \citep{2020Natur.585..357H}, NumPyro \citep{2019arXiv191211554P}, pandas \citep{2010scpy.soft.....M}, SciPy \citep{2020NaMet..17..261V}}
+
+%% ------------------------------------------------------------------
+\appendix
+
+\section{Sample details} \label{app:sample}
+
+Figure \ref{fig:sample} shows the final sample. The inner selection criteria, applied in sequence, reduce the 839 PLANET, 1852 BD and 75082 STAR hosts retrieved with a parallax above 4.5\,mas to 603, 1214 and 53928; the bias-corrected parallax limit of 5\,mas is one of these criteria. The STAR class comes from the same exoplanet-oriented orbit pipeline, with photocentric mass functions below $0.5\,M_\odot$, and a quarter of its members would have a companion below $80\,\Mjup$ if the companion were dark. For the wide pairs, the largest reductions come from the parallax-consistency and proper-motion criteria and from the requirement of well-measured senses, which removes about a quarter of the remaining pairs in every class. The machine-readable table lists, for every triple, the DR4 identifiers, the inner orbit, the senses and their significances, and the chance-alignment ratio $R$. Table \ref{tab:planets} lists the 48 PLANET triples of the primary sample.
+
+The inner selection rejects solutions flagged as possibly spurious, hosts with a large fraction of multi-peaked image windows, and short-period solutions with a significant signal at the harmonics of the scan angle; white-dwarf companions are excluded from the substellar classes. The gold sample of \citet{2026arXiv261206171G} also requires a G9--M1.5 dwarf host with a spectroscopic metallicity and $300\le P<3000$\,days; the four PLANET candidates outside it include Gaia-ASOI-00689, whose period of 215\,days lies below that limit. For the wide companions we also require a low fraction of multi-peaked windows and no entry in any non-single-star table, exclude members of moving groups, reject companions inconsistent with the main sequence or white-dwarf sequence, and remove pairs in the DR4 resolved-pair table. In the catalogs shifted by $0.5^\circ$ only two chance pairs survive, against 4542 real pairs that pass the same association criteria \color{black}{}at $\theta\ge1.5''$, the limit of this test (3408 at $\theta\ge4''$)\color{black}{}. We therefore model the chance pairs as uniform on the sky with a surface density that scales with the local density of stars, normalized to the 95\% Poisson upper limit of the shifted count, which gives $R$ at the angular separation and stellar density of every pair. The \citet{2021MNRAS.506.2269E} binaries with hosts that pass our inner selection \color{black}{}are also 4542, but a different set (1919 hosts are in both)\color{black}{}.
+
+Figure \ref{fig:review} collects the checks of Sections \ref{sec:results} and \ref{sec:discussion}. The higher fraction of planet hosts with a wide companion holds at all distances (top right). Planet hosts are brighter than STAR hosts (median $M_G=6.4$ against 8.4\,mag), and multiplicity rises with stellar mass. Reweighting STAR hosts in bins of absolute magnitude and distance to match the planet hosts gives an expected rate of 7.6\% (45.7 systems) against 10.3\% (62) observed; with BD hosts as the reference the expectation is 6.6\%. The excess lies at $\theta<30''$, where $C$ of the planets is also highest (bottom left). \color{black}{}Light from a close neighbor acts at small $\theta$ as well and could create spurious photocentric orbits, so we tested its effect on $C$ in two ways. First, for 744 hosts with an optical neighbor, i.e., one whose parallax is inconsistent with the host, at $4''\le\theta\le30''$ and with a magnitude difference in the range of our pairs, the sense of the relative motion of the neighbor combined with the inner sense gives $C=0.03\pm0.04$; a neighbor therefore does not impose its sense on the inner orbit, and spurious orbits would dilute $C$ rather than create it. Second, beyond $30''$ the STAR triples give $C=0.02\pm0.05$ (468 systems) against $0.15\pm0.02$ at smaller $\theta$, but at fixed projected separation the two ranges agree ($0.20\pm0.14$ and $0.12\pm0.03$ at 1000--3000\,au, $0.01\pm0.06$ and $0.08\pm0.07$ at 3000--10000\,au), so the difference follows the separation. Only 7 planetary systems have $\theta>30''$, and 5 of them are in the same sense ($C=0.43\pm0.34$).\color{black}{} The correlation shows no trend with the magnitude difference of the pair (bottom right).
+
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figA1_sample.pdf}
+\caption{The sample. Top left: inner companion mass against period for all hosts that pass the inner selection (gray) and for the triples with a wide companion (colored). Top right: distribution of projected separations. Bottom left: sky distribution of the hosts in Galactic coordinates. Bottom right: color--magnitude diagram of hosts and wide companions.\label{fig:sample}}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figA7_review_checks.pdf}
+\caption{Checks of the planetary signal. Top left: $C$ in the period terciles of the PLANET class for all three classes, plotted at the median period of each class in each bin; the shaded region marks $P\ge1607$\,days, 80\% of the 66-month baseline of \gdr. Top right: fraction of primary hosts with a wide companion against distance. Bottom left: $C$ against the angular separation of the pair. Bottom right: $C$ against the magnitude difference between companion and host. Points sit at the median $x$ of each class in each bin and are offset slightly for clarity; horizontal bars span the 16th to 84th percentiles of $x$ within the bin, and bins with fewer than three systems are not shown. Vertical bars are 68\% Wilson binomial intervals.\label{fig:review}}
+\end{figure*}
+
+%% Appendix table of the 48 PLANET triples of the primary sample.
+%% Generated from results/table1_systems.csv (class = PLANET, primary_flag = 1).
+\begin{deluxetable*}{lccrrrrrcc}
+\tablecaption{Planet-candidate triples of the primary sample\label{tab:planets}}
+\tabletypesize{\footnotesize}
+\tablehead{
+\colhead{Name} & \colhead{Host DR4 source ID} & \colhead{Companion DR4 source ID} & \colhead{$M_2$} & \colhead{$P$} & \colhead{$s$} & \colhead{$\sinr$} & \colhead{$\soutr$} & \colhead{Same sense} & \colhead{Gold} \\
+\colhead{} & \colhead{} & \colhead{} & \colhead{($\Mjup$)} & \colhead{(d)} & \colhead{(au)} & \colhead{} & \colhead{} & \colhead{} & \colhead{}
+}
+\startdata
+Gaia-ASOI-00076 & 1064092479891020800 & 1064092789129355136 & 1.0 & 1075 & 537 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00098 & 544423083712220800 & 544423083712219904 & 2.4 & 841 & 997 & $-1$ & $+1$ & N & Y \\
+Gaia-ASOI-00110 & 4711407088798313856 & 4711407191877527936 & 2.8 & 1235 & 1429 & $-1$ & $+1$ & N & Y \\
+Gaia-ASOI-00120 & 5842782219960409728 & 5842782219951903488 & 3.0 & 1128 & 382 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00147 & 6364205612056482560 & 6364205405898051968 & 3.5 & 752 & 1948 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00163 & 1324778268701186816 & 1324779024615432320 & 3.7 & 1431 & 2362 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00182 & 5351116903938289280 & 5351116903938283648 & 4.0 & 1451 & 2868 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00193 & 2025782524173285376 & 2025782519862785920 & 4.2 & 1562 & 710 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00199 & 1039007465700664832 & 1039007461405089408 & 4.2 & 964 & 886 & $+1$ & $+1$ & Y & N \\
+Gaia-ASOI-00205 & 214047254338611968 & 214047258636181376 & 4.2 & 1181 & 907 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00215 & 6474855578895611136 & 6474855578896994432 & 4.4 & 1787 & 290 & $+1$ & $+1$ & Y & N \\
+Gaia-ASOI-00235 & 1725645536579737472 & 1725645502219997824 & 4.6 & 1305 & 11741 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00245 & 1264280252722565760 & 1264280252722565888 & 4.8 & 1702 & 830 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00260 & 4893718623629214592 & 4893718653692795648 & 4.9 & 1098 & 889 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00294 & 5768159705804908800 & 5768159705804908032 & 5.3 & 1806 & 685 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00305 & 3710125280092301056 & 3710125280092301184 & 5.5 & 1599 & 734 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00320\tablenotemark{a} & 5362115387430727552 & 5362115387430728192 & 5.6 & 1679 & 1275 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00323 & 3194720889516362880 & 3194720786437148032 & 5.6 & 550 & 2606 & $-1$ & $+1$ & N & Y \\
+Gaia-ASOI-00327 & 4867253202653188224 & 4867253202653666048 & 5.7 & 810 & 1065 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00330 & 536375929910176896 & 536374345062419712 & 5.8 & 892 & 7943 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00350 & 6451162104046066688 & 6451161897887634432 & 6.0 & 1928 & 4158 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00355 & 2855687028845828224 & 2855687028845827968 & 6.0 & 731 & 1556 & $+1$ & $-1$ & N & Y \\
+Gaia-ASOI-00373 & 361054471529017984 & 361054432874158848 & 6.2 & 905 & 12220 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00397 & 6225283486117778944 & 6225283413101583744 & 6.4 & 2127 & 980 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00403 & 1614938974953904640 & 1614939009314020992 & 6.5 & 788 & 1505 & $-1$ & $+1$ & N & Y \\
+Gaia-ASOI-00438 & 5243448258539872768 & 5243448254242576128 & 7.0 & 576 & 530 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00443 & 2013472391973877888 & 2013473147888109952 & 7.1 & 1443 & 6061 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00475 & 2809610138658139136 & 2809609485823110272 & 7.4 & 1431 & 8110 & $-1$ & $+1$ & N & Y \\
+Gaia-ASOI-00477 & 2831486670543521792 & 2831486674839792768 & 7.5 & 624 & 2100 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00480 & 3792263501674712064 & 3792263505970629248 & 7.5 & 1786 & 1420 & $-1$ & $-1$ & Y & N \\
+Gaia-ASOI-00485 & 5591737017820413056 & 5591737017820412544 & 7.5 & 2089 & 2018 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00495 & 5356504717059345152 & 5356504717054046720 & 7.6 & 427 & 1417 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00500 & 5365677908183246592 & 5365677908183246208 & 7.7 & 1838 & 1270 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00516 & 5076778268746333952 & 5076778268746462976 & 7.9 & 1595 & 621 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00520 & 5425488282717077504 & 5425488317078818816 & 7.9 & 1442 & 2437 & $+1$ & $-1$ & N & Y \\
+Gaia-ASOI-00541 & 5280952771959400960 & 5280952771958589312 & 8.3 & 969 & 563 & $+1$ & $-1$ & N & Y \\
+Gaia-ASOI-00550 & 429343004131805568 & 429342935412328704 & 8.5 & 1671 & 1197 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00565 & 6712638922754767872 & 6712638991473211008 & 8.9 & 1171 & 5264 & $-1$ & $+1$ & N & Y \\
+Gaia-ASOI-00585\tablenotemark{a} & 5178860918293674112 & 5178860540335938432 & 9.2 & 1223 & 1279 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00590 & 4818028307595663232 & 4818028311891369728 & 9.3 & 2198 & 1326 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00647 & 1777214654851191168 & 1777214659146587008 & 10.6 & 1444 & 1235 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00669 & 3254586686307692544 & 3254586617588216064 & 11.1 & 578 & 481 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00671 & 6452166164320196096 & 6452166160024770688 & 11.2 & 1660 & 723 & $+1$ & $+1$ & Y & Y \\
+Gaia-ASOI-00684 & 6633374854629469184 & 6633374850333828096 & 11.6 & 2141 & 2188 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00688 & 1851643556172014976 & 1851643556172014720 & 11.7 & 532 & 968 & $-1$ & $+1$ & N & Y \\
+Gaia-ASOI-00689 & 6551289164787749504 & 6551288954333992576 & 11.9 & 215 & 4436 & $+1$ & $+1$ & Y & N \\
+Gaia-ASOI-00714 & 3141985769228354688 & 3141985730572486272 & 12.9 & 661 & 864 & $-1$ & $-1$ & Y & Y \\
+Gaia-ASOI-00715 & 2268469823008193152 & 2268469616849763456 & 12.9 & 1920 & 2995 & $-1$ & $-1$ & Y & Y \\
+\enddata
+\tablecomments{The 48 PLANET triples with $|z_{\rm out}|\ge3$ and $\epsilon_{\rm in}<0.05$ used for the primary correlation (Table \ref{tab:main}). $M_2$ is the companion mass of the DR4 orbital solution assuming a dark companion, $P$ the inner period, $s$ the projected separation of the wide companion, and $\sinr$ and $\soutr$ the inner and outer senses ($+1$ for counterclockwise motion on the sky). Gold: member of the gold sample of \citet{2026arXiv261206171G}. All 3346 triples of the frozen sample, with further columns, are available in machine-readable form.}
+\tablenotetext{a}{Orbit from the supplementary DR4 orbital solutions (\texttt{nss\_two\_body\_orbit\_supp}).}
+\end{deluxetable*}
+
+\clearpage
+\section{Method details} \label{app:method}
+
+We verified that $\sinr$ reproduces the sign of $\cos i$ for the inclination listed in the DR4 non-single-star catalog for all 135489 solutions of this type that we tested. It also agrees with the direction of motion obtained by tracing the photocenter along the orbit, $\Delta\alpha^*=BX+GY$ and $\Delta\delta=AX+FY$, where $X=\cos E-e$ and $Y=\sqrt{1-e^2}\sin E$ are the elliptical rectangular coordinates, $E$ is the eccentric anomaly and $e$ the eccentricity. For the outer sense, $\Delta\alpha^*=\Delta\alpha\cos\delta$, the proper motion of the companion is projected into the tangent plane of the host, and the host's proper motion is that of the barycenter from the orbital solution. The same expression applied to the photocentric orbit gives $\mathrm{sign}(AG-BF)$, so the two senses follow one convention. The uncertainty in $z_{\rm out}$ includes the proper-motion covariance and a term for the projection effect of the finite depth of the pair.
+
+For the dependence on separation, we set $y_k=1$ for system $k$ if the two senses agree and $y_k=0$ otherwise, and model
+\begin{equation}
+P(y_k=1)=\tfrac{1}{2}\left[1+(1-2\epsilon_k)(1-f_{{\rm ch},k})\tanh(a+b\,x_k)\right]
+\label{eq:hier}
+\end{equation}
+with $x_k=\log_{10}(s_k/1000\,{\rm au})$, so that $\tanh a$ is $C$ at 1000\,au and $b$ is the change of $\tanh^{-1}C$ per decade in separation. The term $\epsilon_k=\epsilon_{\rm in}(1-\epsilon_{\rm out})+\epsilon_{\rm out}(1-\epsilon_{\rm in})$ is the probability that the product $\sinr\soutr$ has the wrong sign, and $f_{{\rm ch},k}$ is the probability that the pair is a chance alignment, whose senses would agree only at random. Both $a$ and $b$ have standard normal priors. The model is fitted to all 3346 triples of the frozen sample (62 PLANET, 75 BD and 3209 STAR) without the requirement on the significance of the senses, because systems with uncertain senses are down-weighted through $\epsilon_k$, and is sampled with the No-U-Turn sampler in NumPyro \citep{2019arXiv191211554P}.
+
+For the matched comparison the quantities are standardized before the nearest-neighbor search, and the distinct matches of all substellar systems are pooled to compute $C_{\rm matched}$. Systems with the same $z_{\rm max}$ undergo the same selection in inclination, so a population with the same mutual inclinations would give the same observed $C$; the selection on $|z_{\rm out}|$ is common to all classes and depends on separation, distance and host mass, which are matched as well. Planet candidates have a median $z_{\rm max}$ of 6.1, against 35 for STAR triples. \color{black}{}In the permutation test each substellar system is exchanged at random with one of its ten matches, $10^5$ times.\color{black}{}
+
+\section{Validation, null tests and robustness} \label{app:validation}
+
+Table \ref{tab:checks} collects the validation and null tests. The recovery of \citet{2021MNRAS.506.2269E} binaries falls short of our pre-set 85\% target mainly because of the RUWE and single-star requirements on the companion, which that catalog does not apply. Relaxing the RUWE limit to 2.0, or removing it, leaves $C$ unchanged for all classes, and the pairs added in this way have $C\approx0$, as expected if a high RUWE indicates an unresolved companion that scrambles the proper motion. Injection--recovery tests with 200 realizations of six alignment models per class show \color{black}{}no bias within their Monte Carlo precision of $\sim$0.07$\sigma$\color{black}{} and correct 68\% coverage. Table \ref{tab:robust} lists $C$ under alternative choices.
+
+STAR triples with $z_{\rm max}<15$ show the expected boost from the face-on selection, $C=0.18\pm0.04$ against $0.10\pm0.02$ for $z_{\rm max}\ge15$, but it is much smaller than the planetary excess. As a second control we used the 50 STAR triples whose dark-companion mass from the DR4 mass table is below $13\,\Mjup$ but whose companion is classified as luminous. These are stellar inner binaries with planet-like photocenter orbits, mostly twins, with a median $z_{\rm max}$ of 6.8, close to that of the planets. They give $C=0.28\pm0.14$ (32 of 50), consistent with the $z_{\rm max}$-matched STAR value within $1.5\sigma$, and all 597 STAR triples with a dark-companion mass below $80\,\Mjup$ give $0.14\pm0.04$.
+
+Stars give $C=0.11\pm0.02$ below and $0.16\pm0.05$ above $P=1607$\,days, and brown dwarfs $0.28\pm0.16$ and $0.11\pm0.23$, so a problem of the orbital solutions near the baseline would have to affect only the planets (Figure \ref{fig:review}). A lower purity at short periods, where the photocentric orbits are smaller, could dilute $C$ there. \color{black}{}Within each half of the planetary period distribution the data give no evidence either way, because the two halves contain only 8 and 2 opposite-sense systems\color{black}{}: below the median period of 1270\,days the halves split at the median $z_{\rm max}$ and at the median $a_0$ both give $C=0.33\pm0.27$, and above it all four halves give $C=0.83\pm0.16$. The gold-sample candidates below 1607\,days give $C=0.38\pm0.16$ (32 systems). The inner senses of the long-period candidates are as significant as the others (median $|z_{\rm in}|=3.7$ against 3.3), and in all 12 long-period systems with a second DR4 orbital solution of another type, the two solutions agree on the sense.
+
+\color{black}{}For the inner orbits of the Sixth Catalog the agreement is 95\% for the 142 visual and interferometric orbits (98\% for the 95 of grades 1--3) and 89\% for the 317 astrometric orbits (grade 9), 91\% overall. The latter are photocentric orbits fitted to \textit{Hipparcos} intermediate astrometry \citep[e.g.,][]{2005A&A...442..365J,2007ApJS..173..137G}, often near the detection limit, whose inclinations are less certain, so most disagreements likely come from those reference orbits.\color{black}{} In early \textit{Gaia} releases the proper motions of bright stars carried a residual spin of $\sim$0.08\,mas\,yr$^{-1}$ relative to faint stars \citep{2021A&A...649A.124C}. Adding a systematic floor of 0.05\,mas\,yr$^{-1}$ to each component of the relative proper motion removes 8 planetary systems from the primary sample and leaves $C=0.55$; with 0.08\,mas\,yr$^{-1}$ it gives $0.60$ (35 systems). The 110 pairs found in shifted catalogs with the association criteria relaxed to $5\sigma$ give $C=0.07\pm0.10$, and the planets give $0.50\pm0.19$ and $0.64\pm0.14$ in the northern and southern ecliptic hemispheres. The consistency sample adds three planetary triples, all in the same sense, giving $C=0.61\pm0.11$ (41 of 51, $p=1.5\times10^{-5}$).
+
+For the 14 PLANET systems with $P\ge1607$\,days we refitted the inner orbit from the \gdr\ epoch astrometry, taken from the bright-star subset ($G<16$) of the epoch astrometry in the \textit{Gaia} bulk-download repository. Following the DR4 exoplanet pipeline \citep{2026arXiv261202820S}, we averaged the along-scan coordinates of the CCD observations used in the astrometric solution into one point per transit (48 to 123 transits per system), added a jitter term in quadrature, set so that the reduced $\chi^2$ of the best orbit near the catalog period is one (median 0.02\,mas), and clipped transits with residuals above $5\sigma$ (none were clipped). We modeled the transits with the five astrometric parameters and the Thiele--Innes constants of the photocenter orbit, evaluated the fit on a grid of periods from 0.5 to 5 times the catalog value, eccentricities from 0 to 0.9 and all periastron phases, solved for the linear parameters at each grid point, and weighted the grid points by $\exp(-\Delta\chi^2/2)$, including the uncertainty of the linear parameters. Periods up to $\sim$10000\,days remain acceptable ($\Delta\chi^2<11.8$) for most systems, and the orbit improves the fit over a single-star model by $\Delta\chi^2=234$ to 3492. At every acceptable grid point the inner sense is the catalog one. This is more confident than the catalog values of $\epsilon_{\rm in}$, which reach 0.5--3.7\% for five of these systems. At the catalog orbit our fit gives $|z_{\rm in}|$ between 4.2 and 26, two to four times the catalog values, because the catalog uncertainty of $AG-BF$ is a linearization that includes the strong correlations of the Thiele--Innes constants with the period, eccentricity and periastron time near the baseline. Over the acceptable orbits the magnitude of $AG-BF$ indeed varies by a factor of several, but its sign does not. We nevertheless use the catalog $\epsilon_{\rm in}$ throughout; with it, the expected number of correct inner senses among the 14 is 13.9. The fitted barycentric proper motion of the host changes by at most 2.5\,mas\,yr$^{-1}$ over the acceptable region, and propagating it into $\soutr$ leaves $\sinr\soutr=+1$ for all 14 systems. Within the acceptable periods the companion mass derived from the fitted photocentric orbit, assuming a dark companion, exceeds $13\,\Mjup$ for 7 of the 14 systems, reaching 75\,$\Mjup$ for Gaia-ASOI-00294, so the planetary nature of the longest-period candidates depends on their poorly constrained periods. Fitting each CCD observation separately, with a per-transit error term, gives the same senses.
+
+\begin{deluxetable}{lccc}
+\tablecaption{Validation of the pair selection and of the inner and outer senses, and null tests of the sense correlation $C$. Each row gives the test, the number of systems or pairs $N$, the measured result and the value expected if the method is unbiased.\label{tab:checks}}
+\tablehead{\colhead{Test} & \colhead{$N$} & \colhead{Result} & \colhead{Expected}}
+\startdata
+\citet{2021MNRAS.506.2269E} recovery, association criteria & 4542 & 0.936 & \nodata \\
+\citet{2021MNRAS.506.2269E} recovery, all companion criteria & 4542 & 0.801 & $\ge0.85$ \\
+Outer sense vs.\ visual orbits & 147 & 0.959 & $\ge0.90$ \\
+Inner sense vs.\ visual orbits & 459 & 0.906 & $\ge0.90$ \\
+\color{black}{}\quad ORB6 grades 1--5 and 8 only\color{black}{} & \color{black}{}142\color{black}{} & \color{black}{}0.951\color{black}{} & \nodata \\
+Inner sense, two DR4 solution types & 1019 & 0.999 & 1 \\
+Permutation of $\soutr$, PLANET & 48 & $+0.01\pm0.14$ & 0 \\
+ Shifted-catalog pairs, association at $5\sigma$ & 110 & $+0.07\pm0.10$ & 0 \\
+Unbound optical pairs & 2424 & $+0.007\pm0.020$ & 0 \\
+ Ecliptic north/south, PLANET & 20/28 & $0.50/0.64$ & equal \\
+ Ecliptic north/south, STAR & 1200/1172 & $0.11/0.13$ & equal \\
+ False-positive rate of the $C/\sigma_C\ge3$ rule, PLANET & 20000 & 0.70\% & 0.27\% (Gaussian) \\
+\enddata
+\tablecomments{Recovery rates are the fraction of \citet{2021MNRAS.506.2269E} binaries recovered by our pair selection. Fractions for the visual-orbit and two-solution tests give the agreement of our senses with the reference senses; visual orbits are from \citet{2001AJ....122.3472H}. Values of the form $x\pm y$ are $C$ and its $1\sigma$ uncertainty. For the ecliptic splits, $N$ and $C$ are given for the northern/southern ecliptic hemispheres. The shifted-catalog row uses the association criteria relaxed from $3\sigma$ to $5\sigma$ to obtain enough pairs for a test of $C$; with the nominal criteria only two chance pairs remain (Section \ref{sec:data}). The false-positive rate is the fraction of 20{,}000 simulated PLANET samples with $C=0$ that reach $C/\sigma_C\ge3$; it exceeds the Gaussian value because the binomial distribution is discrete at $N=48$, so we quote exact binomial probabilities throughout.}
+\end{deluxetable}
+
+\begin{deluxetable}{lccc}
+\tablecaption{Sense correlation $C$ of each class under alternative selection criteria. The baseline row is the primary sample; each other row changes one criterion while keeping all others fixed.\label{tab:robust}}
+\tablehead{\colhead{Variant} & \colhead{PLANET} & \colhead{BD} & \colhead{STAR}}
+\startdata
+Baseline & $0.58\pm0.12$ (48) & $0.22\pm0.13$ (54) & $0.12\pm0.02$ (2372) \\
+RUWE $<1.2$ & $0.62\pm0.11$ (47) & $0.23\pm0.13$ (52) & $0.12\pm0.02$ (2309) \\
+RUWE $<2.0$ & $0.59\pm0.12$ (49) & $0.21\pm0.13$ (53) & $0.12\pm0.02$ (2416) \\
+$\theta\ge6''$ & $0.60\pm0.13$ (40) & $0.18\pm0.17$ (34) & $0.10\pm0.02$ (1855) \\
+$R<0.1$ & $0.59\pm0.12$ (49) & $0.22\pm0.13$ (54) & $0.12\pm0.02$ (2380) \\
+$|z_{\rm out}|\ge5$ & $0.57\pm0.12$ (46) & $0.13\pm0.15$ (46) & $0.12\pm0.02$ (2081) \\
+$P<1607$\,days (80\% of baseline) & $0.41\pm0.16$ (34) & $0.28\pm0.16$ (36) & $0.11\pm0.02$ (1932) \\
+$P\ge1607$\,days & $1.00$ (14) & $0.11\pm0.23$ (18) & $0.16\pm0.05$ (440) \\
+Without 7 possibly $>13\,\Mjup$ & $0.51\pm0.13$ (41) & \nodata & \nodata \\
+DR4 gold sample only & $0.55\pm0.13$ (44) & \nodata & \nodata \\
+ Boundary at $23\,\Mjup$ & $0.56\pm0.11$ (55) & $0.19\pm0.14$ (47) & \nodata \\
+ STAR, dark mass $<13\,\Mjup$ & \nodata & \nodata & $0.28\pm0.14$ (50) \\
+ STAR, dark mass $<80\,\Mjup$ & \nodata & \nodata & $0.14\pm0.04$ (597) \\
+ Consistency sample added & $0.61\pm0.11$ (51) & \nodata & \nodata \\
+\enddata
+\tablecomments{Values are $C\pm1\sigma$ with the number of systems in parentheses. RUWE is the renormalized unit weight error of the wide companion; $\theta$ is the angular separation of the wide pair; $R$ is the chance-alignment ratio; $|z_{\rm out}|$ is the significance of the outer sense. The period rows split at 80\% of the 66-month baseline, and the next row removes the seven long-period candidates whose mass from the epoch refit can exceed $13\,\Mjup$; the gold-sample row keeps only \color{black}{}the 44 candidates in the gold sample of \citet{2026arXiv261206171G}.\color{black}{} The $23\,\Mjup$ row splits PLANET and BD at the metallicity transition of \citet{2026arXiv261206171G}. The dark-mass rows keep STAR triples whose companion mass, if the companion were dark, lies below the given value. The last row adds the three PLANET systems of the consistency sample.}
+\end{deluxetable}
+
+\section{Forward model and mutual inclinations} \label{app:forward}
+
+We simulated populations in which a fraction $f$ of systems has $\Phi$ drawn uniformly in solid angle within a cone of half-angle $\Phi_0$ about the outer orbital axis and the rest is isotropic. Each simulated system takes the geometry, distance and noise of a real system, and is then passed through the same selection. The expected observed $C$ on a grid of $(f,\Phi_0)$ gives the inversion from the observed to the population value (Figure \ref{fig:forward}). The selection raises $C$ by 0.05--0.16 for aligned models, while leaving the isotropic case at zero.
+
+Because the signs fix only $\langle\Phi\rangle$, different distributions reproduce the planetary value. With $f=1$ the observed $C$ of the planets is matched by a cone of half-angle $\Phi_0\approx77^\circ$, while a narrow cone requires $f\approx0.5$ (Figure \ref{fig:forward}, top left).
+
+As an example of a specific shape, we also inferred $\Phi$ for each system directly. For all PLANET and BD triples of the frozen sample and a random subset of 400 STAR triples, without the requirement on the significance of the senses, we sampled orbits of the wide pair consistent with its relative position and velocity with the Orbits for the Impatient method \citep[OFTI;][]{2017AJ....153..229B}, combined them with the inner orbit, and fitted the stacked posteriors of $\Phi$ with a mixture of an aligned von Mises--Fisher component and an isotropic component using emcee \citep{2013PASP..125..306F}. For the 59 planetary systems with enough accepted orbits this gives an aligned fraction $f=0.52^{+0.16}_{-0.14}$ and a concentration $\log_{10}\kappa=1.1^{+0.5}_{-0.4}$ (Figure \ref{fig:phi}). The stacked posteriors themselves show no clear peak at small $\Phi$, so the concentration is set mainly by the assumed model. The brown dwarfs give $f=0.20^{+0.19}_{-0.11}$, and the stars do not constrain the mixture. These numbers depend on the assumed mixture shape and on the OFTI priors, and should be read as one solution allowed by the data rather than a measurement.
+
+For the mutual inclinations we drew 1000 accepted outer orbits per system with the rejection sampler of \citet{2017AJ....153..229B}, with $M_1$ and $M_2$ from DR4, $M_3$ from the absolute magnitude of the wide companion and the main-sequence relation of \citet{2013ApJS..208....9P}, a 10\% uncertainty on the total mass, and the separation-dependent eccentricity distribution of wide binaries from \citet{2022MNRAS.512.3383H}, and combined them with draws of the inner orbit from its Thiele--Innes covariance. Systems with fewer than 200 accepted orbits were dropped. The prior alone reproduces the isotropic $\sin\Phi/2$ distribution to within 2\% in the cumulative distribution.
+
+\begin{figure*}
+\centering
+\includegraphics[width=0.85\textwidth]{figA2_mutual_inclinations.pdf}
+\caption{Mutual inclinations. Top: stacked OFTI posteriors of $\Phi$ for each class (histograms) with the isotropic distribution (dashed) and the mixture model (black line and gray band). Bottom left: distribution of the per-system probability that $\Phi<40^\circ$. Bottom right: aligned fraction $f$ and concentration $\kappa$ of the mixture model.\label{fig:phi}}
+\end{figure*}
+
+\begin{figure*}
+\centering
+\includegraphics[width=0.85\textwidth]{figA6_forward_model.pdf}
+\caption{Forward model for the PLANET, BD and STAR classes (left to right). Top row: expected observed $C$ on the grid of aligned fraction $f$ and cone half-angle $\Phi_0$, with the observed value $C_{\rm obs}$ (solid contour) and its $1\sigma$ range (dashed). Bottom row: expected observed $C$ against the population $C$ for every grid point; the selection pushes the observed values above the one-to-one line (dotted).\label{fig:forward}}
+\end{figure*}
+
+\section{Secondary analyses} \label{app:physics}
+
+All analyses in this section were defined after the senses had been inspected and are exploratory. Figure \ref{fig:covariates} shows $C$ in terciles of nine properties of the system. The planets show higher $C$ at longer inner periods and larger inner semimajor axes, at smaller hierarchy ratios $s/a_{\rm in}$ and at smaller separations, but none of these trends survives a Holm or a Benjamini--Hochberg correction over the 32 tests in this family (the tercile trends are tested as slopes of $\tanh^{-1}C$ against the standardized property) \citep{Holm1979,Benjamini1995}. The family consists of the slopes for nine properties in each of the three classes (27 tests), the matched-control $\Delta C$ of PLANET and BD (2 tests) and three tests of the inner eccentricities. Only two tests survive: the decline of $C$ with separation for the stars, which is the only surviving covariate trend, and the planet excess over matched stars. The family also contained tests based on Kozai--Lidov timescales and inner eccentricities; because secular effects of the companion cannot produce $C>0$ (Section \ref{sec:discussion}), we do not discuss them further.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figA3_covariates.pdf}
+\caption{Sense correlation in terciles of nine system properties, including the host mass $M_1$ and the outer mass ratio $M_3/(M_1+M_2)$. Horizontal bars give the 16--84\% range of the property in each tercile, and vertical bars the 68\% \color{black}{}Wilson binomial interval of $C$; for the long-period PLANET tercile (16 of 16 in the same sense) the interval is 0.88--1. The terciles are exploratory, and only the STAR trend with $s$ survives the correction for multiple testing.\color{black}{} Each STAR tercile contains 593--791 systems, so its vertical bars ($\approx\pm0.04$) are short.
+\label{fig:covariates}}
+\end{figure*}
+
+
+\clearpage
+\bibliography{references}{}
+\bibliographystyle{aasjournalv7}
+
+\end{document}

@@ -1,0 +1,747 @@
+% ---- file main.tex
+
+% \documentclass[linenumbers,trackchanges,twocolumn]{aastex701}
+\documentclass[trackchanges,twocolumn]{aastex701}
+\newcommand{\vdag}{(v)^\dagger}
+\newcommand\aastex{AAS\TeX}
+\newcommand\latex{La\TeX}
+
+\usepackage{subcaption}
+\usepackage{amsmath}
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\begin{document}
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+\title{Deep-learning recovery of the projected shapes of transiting objects from light curves}
+% --------------------------------------------------------
+\author[orcid=0009-0002-1575-6209,sname='Gitika Shukla']{Gitika Shukla}
+\affiliation{Department of Physics, Indian Institute of Technology Tirupati, Tirupati, Andhra Pradesh 517619, India}
+\email[show]{sgitika2804@gmail.com}
+% --------------------------------------------------------
+\author[orcid=0000-0002-8433-5099,sname='Vikram Khaire']{Vikram Khaire}
+\affiliation{Department of Physics, Indian Institute of Technology Tirupati, Tirupati, Andhra Pradesh 517619, India}
+\email{vikramk@iittp.ac.in}
+% --------------------------------------------------------
+\author[orcid=0009-0007-0298-5455,sname='Obasho M.']{Obasho M.}
+\affiliation{Department of Physics, Indian Institute of Technology Tirupati, Tirupati, Andhra Pradesh 517619, India}
+\affiliation{Department of Physics, Indian Institute of Technology Delhi, New Delhi, India}
+\email{obashosolitude@gmail.com}
+% --------------------------------------------------------
+\author[orcid=0009-0007-0298-5455,sname='Shambhavi Jaiswal']{Shambhavi Jaiswal}
+\affiliation{Department of Physics, Indian Institute of Technology Tirupati, Tirupati, Andhra Pradesh 517619, India}
+\email{sjaiswal.phy@gmail.com}
+% --------------------------------------------------------
+\author{Abraham Mathews}
+\affiliation{Indian Institute of Space Science and Technology, Thiruvananthapuram 695547, Kerala, India}
+\email{abrahammathews2000@gmail.com}
+% --------------------------------------------------------
+\author[orcid=0000-0002-9751-2664,sname='Isabel Angelo']{Isabel Angelo}
+\affiliation{University of California, Berkeley, CA 94720, USA}
+\affiliation{SETI Institute, Mountain View, CA 94043, USA}
+\email{isabelangelo@berkeley.edu}
+% --------------------------------------------------------
+\author[orcid=0000-0002-8604-106X,sname='Vishal Gajjar']{Vishal Gajjar}
+\affiliation{University of California, Berkeley, CA 94720, USA}
+\affiliation{SETI Institute, Mountain View, CA 94043, USA}
+\email{vishalg@berkeley.edu}
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\begin{abstract}
+We consider the problem of inferring the projected spatial morphology of transiting objects from the corresponding light curves, using a supervised deep-learning framework. Our network enables the identification of transits inconsistent with the circular profiles expected for planetary transits. A convolutional neural network is trained on $\approx10^6$ simulated light curves of irregular, B\'ezier-generated shapes, spanning a range of quadratic limb-darkening coefficients, stellar-to-object size ratios $R_s/R_p$= [2,30] and signal-to-noise ratios SNR = [100,500], assuming a single, rigid, fully opaque, non-rotating object undergoing a central transit. We assess the non-circularity of the reconstructed shapes using a circle-fitting classification scheme. On independently generated in-distribution test data with $\mathrm{SNR}\geq200$, the classifier reaches precision $\gtrsim 97\%$ in all size bins, with recall decreasing from $\sim80\%$ for the largest to $\sim45\%$ for the smallest objects. The model recovers near-circular shapes for analytic transit light curves with zero impact parameter and confidently classifies the model light curve of the $\beta~$Pictoris exocomet as non-circular. For three $\textit{Kepler}$ planets with $\mathrm{SNR}\sim300$, the reconstructions deviate mildly from circularity but lie close to the decision boundary, which could be attributed to the non-zero impact parameters, unmodeled correlated noise and preprocessing effects. These results demonstrate the feasibility of shape-based screening of photometric surveys for anomalous transiting objects, relevant both to real astrophysical anomalies and to searches for technosignatures.
+\end{abstract}
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\keywords{
+Convolutional neural networks (1938) --- 
+Exoplanet detection methods (489) --- 
+Light curves (918) --- 
+Search for extraterrestrial intelligence (2127) --- 
+Technosignatures (2128) --- 
+Exocomets (2368) --- 
+Astronomy data analysis (1858) --- 
+Transit photometry (1709)
+}
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Introduction}
+\label{sec:introduction}
+Exoplanet science is experiencing a watershed moment. Large transit surveys such as $\textit{Kepler}$ \citep{borucki2010}, K2 \citep{Howell2014} and its successor, the \textit{Transiting Exoplanet Survey Satellite} \citep[\textit{TESS};][]{Ricker2025}, have produced high-precision photometry for hundreds of thousands of stars in the Milky Way, with the upcoming \textit{PLATO} \citep{Rauer2025} mission further expanding this data volume. The transit method, in turn, is now driving exoplanet science into the realm of big data, where high-precision photometry of large stellar samples needs to be mined for future exoplanet discoveries. 
+
+Traditionally, planet-search algorithms have used a simplified standard model of an opaque, spherical body transiting a star. Effects such as limb darkening of the stellar disk are also included \citep{Mandel2002}. However, systems displaying any deviation from this simple model are not captured by standard pipelines and have typically been handled separately. With the advent of large data sets, however, significant numbers of such anomalous transits that deviate either subtly or dramatically from the simple models are being discovered. It is therefore interesting to ask what information, if any, can be gleaned from such systems regarding the physical nature and origin of the anomaly.
+
+
+Several natural astrophysical scenarios could produce anomalous transit morphologies. Rapidly rotating planets could visibly introduce oblateness \citep{Seager2002, Barnes2003}; planetary rings or circumplanetary disks could additionally change the shape of the transit, especially at the ingress and egress of the associated light curve \citep{Barnes2004, Aizawa2018}. (Such ingress/egress features will be important for us below.) Asymmetries in the transit light curves could be introduced by dust tails in disintegrating systems \citep{Brogi2012, Vanderburg2015}. More exotic systems like exocomets, which show characteristic asymmetric transit curves \citep{Lecavelier1999}, have now been detected in the $\textit{Kepler}$ and \textit{TESS} data; these are typically characterized by a sharp ingress and an extended egress \citep{Rappaport2018, Zieba2019}.
+
+In addition to such possible astrophysical origins, anomalous transits are also interesting for the scientific search for extraterrestrial intelligence (SETI). SETI seeks observational evidence of technological activity beyond Earth and has traditionally focused on radio technosignatures \citep{1959_Cocconi, 1961_Drake_Project_Ozma}. Since these early works, radio SETI has expanded substantially, including large targeted surveys and, more recently, machine-learning-based searches for narrowband, broadband and drifting signals \citep{2013ApJSiemionRadioSurveyKepler,2017Isaacson_BL_Targets,2017ApJEnriquez_BLsearch_star,2021Nature_Sheikh_signal_interest,2023Nature_Ma_DeepLearning,2024AJChoza_other_galaxy, Gajjar2021, Gajjar2022}. Despite this progress, no unambiguous technosignature has yet been identified. One of the primary issues has been target selection; since the space of possible technosignatures is large and poorly constrained, it is often unclear where to look. Following the classic early work of \citet{1960_Dyson_a} and \citet{1964_Kardashev}, \citet{2005ApJ_Arnold} pointed out that artificial planet-sized structures could be distinguished from ordinary planets through their transit light curves. Several subsequent studies have examined how various hypothetical megastructures might imprint non-standard transit morphologies \citep{2013Forgan_stellar_engine,2016_Wright_Ghat_megastructure,2017MNRAS_star_shade}, including belts of artificial satellites \citep{Socas2018} and Dyson swarms, rings and Dyson disks whose light curves can now be simulated for arbitrary geometries \citep{Bhowmick2024}. The interest in anomalous transits was amplified by the unusual dimming events observed for KIC~8462852, although natural explanations remain favored in that case \citep{2016BoyajianMNRAS,2016_Wright_Ghat_megastructure,2017ApJMeng_Tabby_not_alien}. Searches for waste heat have similarly produced Dyson-sphere candidates \citep{Suazo2024}, most of which were later ascribed to background contaminants \citep{Ren2025}, thereby underlining the need for high-purity candidate selection. 
+
+
+The preceding discussion highlights that any search for artificial transiting objects must go hand-in-hand with a complementary search for natural non-circular systems such as disintegrating bodies, exocomets, etc. This motivates the development of a unified tool that can identify anomalous transits (of both astrophysical and artificial origin) in an agnostic manner and aid in the production of a robust, prioritized candidate list for follow-up studies. This is the goal of the present paper.
+
+We will approach this problem using a machine learning (ML) framework. In this context, it is worth noting that related studies have been performed in the literature. Firstly, planet searches have been carried out using ML techniques of increasing complexity \citep{Shallue2018, Ansdell2018}. These works have primarily focused on asking binary questions regarding the presence/absence of either a planet or simply a dip in the light curve. The state of the art in this technique is represented by the automated pipeline ExoMiner++ \citep{Exominer++}. Beyond planet detection, ML techniques have also been applied to anomaly detection \citep{Giles2019, 2021_Martinez,2024AJ_Zuckerman_BL_intern_Transit_Lightcurve}. These approaches typically produce binary labels (anomalous/not anomalous, or a corresponding probability score) for each transiting system.
+
+
+Secondly, the so-called ``inversion problem'' has also been mentioned, wherein one attempts to use the 1-d light curve to infer the 2-d projected shape or 3-d geometry of the transiting system \citep{2019Sanford, Bhowmick2025}. Recovering the projected shape of a transiting object from its light curve is fundamentally challenging because the inverse problem is degenerate. Given that the inferred morphology is coupled with limb darkening, object size, impact parameter, and noise, different opacity distributions can produce very similar transit signals. Similar inversion problems arise in the reconstruction of asteroid shapes \citep{Ostro1984,Kaasalainen2001a} and in eclipse mapping \citep{Horne1985,deWit2012,Majeau2012}.
+
+Most such studies have relied on specific models of a predefined shape class, such as oblate shapes \citep{Seager2002,Carter2010}, tidally deformed objects \citep{Akinsanmi2019, Barros2022}, possibly with dust tails \citep{Lecavelier1999,Brogi2012} or artificial structures \citep{2005ApJ_Arnold, 2016_Wright_Ghat_megastructure}. On the other hand, model-independent inversion methods have been less explored. For example, \citet{2019Sanford} produced pixel-based ``shadow images'' using tomographic reconstruction. In a separate study,  \citet{Bhowmick2025} used the transit simulator \texttt{Yuti} \citep{Bhowmick2024} to train deep neural networks on synthetic data and predict elliptical Fourier descriptors of random shapes, finding that the overall size, elongation, and orientation are recoverable while the concave detail is largely degenerate. The results of these studies suggest that extracting morphological information from transit data may be possible, even if only in an approximate or regularized sense.
+
+
+In the context of our stated goal, it is important to emphasize that we do not aim to identify a specific engineered structure or a specific astrophysical phenomenon. Rather, we wish to agnostically infer the \emph{projected shape of the transiting object on the stellar disk} directly from the transit light curve. Significantly non-circular shapes would therefore be candidates for the prioritized candidate list mentioned earlier. In this paper, we develop a proof-of-concept machine-learning pipeline for this purpose. 
+
+The structure of this paper is as follows. In Section~\ref{sec:Methodology}, we describe the overall rationale, assumptions, and workflow of the method. In Section~\ref{sec:Training_Dataset}, we present the construction of the synthetic training dataset. Section~\ref{sec:Machine_Learning_Model} describes the machine-learning architecture and training procedure. In Section~\ref{sec:circ_or_mega}, we describe how the predicted shapes are classified as circular (planetary) or anomalous (candidate non-planetary) objects. In Section~\ref{sec:Results_on_Kepler_Dataset}, we present the performance of the model on simulated and observed light curves, including applications to $\textit{Kepler}$ data and an exocomet. In Section~\ref{sec:Discussion}, we discuss the strengths and limitations of the present framework. We summarize our conclusions in Section~\ref{sec:Conclusion} and outline possible future improvements.
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Rationale and Methodology Outline}
+\label{sec:Methodology}
+\begin{figure*}[htb!]
+  \centering
+  \includegraphics[
+        width=\linewidth,
+        trim={0.5cm 2.5cm 0.5cm 2.1cm}, % left bottom right top
+        clip
+    ]{ methdology.pdf}  
+  \caption{Schematic overview of the methodology adopted in this work. A phase-folded transit light curve is used as input to a machine-learning model that predicts the projected shape of the transiting object. The predicted shape is then evaluated for consistency with a circular disk. Events with significant deviations from circularity are flagged as anomalous candidates for further follow-up. The network thus acts both as a reconstruction tool and as a filter for unusual transits.}
+  \label{fig:Methodology}
+\end{figure*}
+
+Our goal is to build a machine-learning-based framework that maps a transit light curve to the projected shape of the transiting object, and thereby separates standard planetary transits from anomalous events. The framework has three components: (i) a synthetic training dataset, (ii) a neural network that maps one-dimensional light curves to two-dimensional shapes, and (iii) an inference stage that tests the reconstructed shape for consistency with a circular disk. The training dataset is the most critical element: it must span the light-curve morphologies produced by both circular and irregular transiting objects while sampling the principal degeneracies of the transit signal --- those associated with shape, limb darkening, size ratio, and noise. Model performance is assessed both quantitatively, through error metrics, and qualitatively, by comparing predicted and target shapes on controlled test data. The workflow is shown in Figure~\ref{fig:Methodology}: a phase-folded light curve is passed to the trained network, the predicted shape is tested for circularity, and events that deviate significantly are flagged as anomalous candidates for follow-up. The network thus acts both as a reconstruction tool and as a filter for unusual transits.
+
+As a first proof of concept, we adopt a deliberately simplified setup in which the transiting object does not rotate during the transit, the signal arises from a single isolated structure, and the impact parameter is zero. The observed morphology is then determined primarily by the projected shape of the transiting object and the stellar limb-darkening profile, providing a controlled setting in which to test whether shape reconstruction from transit data is feasible.
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Training Dataset}
+\label{sec:Training_Dataset}
+We used a supervised ML model that requires a diverse and sufficiently large dataset of paired inputs and target outputs. The input is a transit light curve, and the output is the corresponding two-dimensional projected shape of the transiting object. Since a large dataset of arbitrarily shaped transiting objects is not available, we generated the full training dataset using existing simulators. The training dataset was constructed in two steps, first by generating a large library of irregular 2-d shapes and, second, by simulating the transit light curve of each shape under varying stellar limb darkening and size of the transiting object. We describe the methods used for creating the library of shapes and their corresponding light curves in the following subsections.
+
+% --------------------------------------------------------
+
+\subsection{Generation of training shapes}
+\label{subsec:shapegen}
+We require a library of target shapes that is flexible enough to capture a broad family of non-circular projections while remaining simple enough for efficient simulation and learning. For this reason, we generated only irregular closed shapes using cubic B\'ezier curves\footnote{See \citet{Farin2002}}. We found that explicitly including analytic shapes (e.g., circles and ellipses) in the training dataset led to poorer overall performance; we therefore restricted the training shapes to irregular B\'ezier shapes. Some representative training shapes are shown in Figure~\ref{fig:Random_shapes_generated_using_Bezier_curves}.
+
+\begin{figure}[htb!]
+  \centering
+    \includegraphics[width=\columnwidth]{ fig_shape_gallery.pdf}%
+  \caption{Examples of the irregular shapes used to train the machine-learning model. Each shape is stored as a $38\times38$ binary opacity mask, with opaque pixels shown in yellow and transparent pixels in black.}
+  \label{fig:Random_shapes_generated_using_Bezier_curves}
+\end{figure}
+
+
+Each shape was constructed by first randomly and uniformly sampling anchor points from the discrete 2-d grid,
+\begin{equation*}
+(x,y) \in [0,37] \times [0,37].
+\end{equation*}
+These anchor points were then used to construct cubic B\'ezier curves. A cubic B\'ezier curve is a parametric curve defined by four points (two end points and two intermediate control points), with its shape determined by Bernstein-polynomial weighting of these points. In our implementation, the full boundary was obtained by joining successive cubic segments in a closed loop to generate a smooth but highly irregular outline. 
+
+Training shapes were drawn from two families of closed piecewise-cubic B\'ezier curves, both rasterized on a $38\times38$ grid \citep{Foley1990}. We describe each family separately below.
+
+In family~A (see Figure~\ref{fig:shape_reconstruction}, top panels), 16 ``anchor points'' $\mathbf{V}_i$, $0\leq i\leq 15$, are sampled uniformly over the grid. Pairwise, the points $\mathbf{V}_i$ and $\mathbf{V}_{i+1}$ define the end points of segment $i$. To specify a cubic B\'ezier curve over this segment, one requires four points.
+We therefore generate two additional ``control'' points between the pair of neighboring anchor points for segment $i$. These control points lie along the directions $\mathbf{V}_{i+1}-\mathbf{V}_{i-1}$ and $\mathbf{V}_{i+2}-\mathbf{V}_{i}$, at random distances of $0.3\times38\times\mathcal{U}(0.5,1.5)$ pixels, where $\mathcal{U}$ denotes the uniform distribution. The resulting B\'ezier curves, which we sample with 100 points in each segment, form a closed outline with no corners or kinks at the joints, though it generally self-intersects. Each grid row is then filled between its leftmost and rightmost outline pixels, with the resulting masks being solid
+and hole-free. 
+
+\begin{figure*}[tb!]
+  \centering 
+    \includegraphics[width=0.8\linewidth]{ fig_shape_construction.pdf}%
+  \caption{Shape generation with cubic B\'ezier curves using Method~A (\emph{top panel}) and Method~B (\emph{bottom panel}), as described in Section~\ref{subsec:shapegen}. In each panel, the left columns show randomly generated anchor points, the middle columns show these points connected by cubic B\'ezier segments, and the right columns show the resulting shape rasterized onto the $38\times38$ image grid. }
+  \label{fig:shape_reconstruction}
+\end{figure*}
+
+
+In family~B, the B\'ezier curves are generated using a somewhat different parametrization\footnote{Adapted from \url{https://stackoverflow.com/questions/50731785}}. Instead of a fixed number of anchor points, we now use a randomly chosen number $n\in[3,19]$ of anchor points, which are sorted by polar angle; this approximately ensures that the resulting curve is non-self-intersecting. Also, unlike in family~A, where the inner control points were placed along either the forward or backward differenced vectors, in family~B we use a weighted mean of the two, with a parametrized weight that can be tuned to make the resulting curve either smoother or spikier. The bottom panels of Figure~\ref{fig:shape_reconstruction} show an example.
+
+ 
+Family~A provides irregular, compact blobs, while family~B spans shapes from smooth ovals to spiky, multi-lobed shapes with a controlled number of features. These differences can be further seen in a few examples displayed in Figure~\ref{fig:Random_shapes_generated_using_Bezier_curves}. Both families thus enter the training set as binary $38\times38$ masks, where pixels lying inside the closed curve were assigned a value of 1, corresponding to an opaque region, and pixels outside the boundary were assigned a value of 0, corresponding to a transparent region when transiting the stellar disk.
+
+
+We generated a set of $\sim 10^6$ such shapes. This large number was chosen to expose the network to a broad morphological diversity and to reduce the risk of overfitting to a narrow class of transiting projections.
+
+% --------------------------------------------------------
+
+\subsection{Generation of training light curves}
+\label{subsec:lightcurve_generation}
+For each binary shape, we generated a synthetic transit light curve using the \texttt{EightBitTransit} simulator \citep{2019Sanford}. Alternatively, the \texttt{Yuti} simulator \citep{Bhowmick2024} could be used for the same purpose. However, its Monte Carlo method is compute-heavy and therefore not suitable for generating millions of light curves. \texttt{EightBitTransit} calculates the light curve produced by an arbitrary pixelated image transiting a stellar disk, and was developed in the context of shadow imaging of transiting objects. The pixel-grid formulation is particularly well suited to our problem because the model output is itself a 2-d pixelated shape. In the simulator, the transiting object is represented as a moving opacity grid crossing a star of unit radius: grid cells with value 1 are treated as fully opaque, while cells with value 0 are transparent. The total observed stellar flux at each time step is obtained by integrating the unocculted stellar surface brightness over the stellar disk as the opacity grid moves across it.
+
+Because stars are not uniformly bright disks, we must account for limb darkening during the simulation. The simulator permits several choices of limb-darkening prescription, including uniform, linear, quadratic, and non-linear profiles. In this work, we adopted a quadratic limb-darkening law \citep{2000_Claret_LDC}, since it provides a good balance between realism and computational simplicity and is widely used in transit modeling. The specific intensity profile can be written as
+\begin{equation}
+\frac{I(\mu)}{I(1)} = 1 - a(1-\mu) - b(1-\mu)^2,
+\end{equation}
+where $\mu = \cos \theta$ is the limb-angle coordinate ($\theta$ being the angle between the stellar surface normal and the line of sight), and $a$ and $b$ are the quadratic limb-darkening coefficients \citep{Mandel2002, Kipping2013}. For every simulated light curve, these coefficients were drawn independently from uniform distributions while rejecting pairs with $a+b \geq 1$ ($\sim 27.5\%$ of draws),
+\begin{equation}
+a \sim \mathcal{U}(0,1.0), \qquad
+b \sim \mathcal{U}(0,0.55).
+\label{eqn_ldc_train}
+\end{equation}
+
+The size of the transiting object relative to the star was varied through the radius-ratio parameter. Rather than keeping the object size fixed, we sampled the stellar-to-object size ratio uniformly over the range
+\begin{equation}
+\frac{R_s}{R_p} \in [2,30],
+\label{eqn_rsrp_train}
+\end{equation}
+where $R_s$ is the stellar radius and $R_p$ is the typical size of the transiting object taken to be half the width of the $38\times38$ opacity grid ($R_p = 19$ pixels). Note that $R_s/R_p$ therefore refers to the size of opacity grid rather than to the object itself and for a given $R_s/R_p$, a shape occupying only small part of the grid has slightly smaller effective radius. For circular shapes which fill the grid, the two definitions coincide. For each shape, a random pair of limb-darkening coefficients and a random size ratio were drawn. This ensures that the model does not simply learn a one-to-one mapping between a shape and a single transit scale, but instead learns to infer the shape across a wide range of transit depths and durations.
+
+
+The intrinsic size of each binary shape is 38 pixels in the vertical direction. To match the sampled radius ratio, we expanded the original $38 \times 38$ binary mask vertically by adding $19\, (R_s/R_p-1)$ rows of padding above and below it, resulting in a total vertical size of $N=38\, R_s/R_p$ pixels. In addition, we padded the left and right sides of the grid by 6 pixels each to avoid edge effects. The final rectangular opacity map therefore had dimensions $N \times M$, where $N$ is the number of rows and $M$ the number of columns after horizontal padding; this map was then passed to the transit simulator. In \texttt{EightBitTransit}, the apparent size of the transiting object is controlled in exactly this way, by padding empty (transparent) space around the shape. The apparent velocity of the transiting grid was kept at the default value of $0.4~R_s~\mathrm{day}^{-1}$, and the trajectory was set through the prescribed start and end positions of the grid across the stellar disk. Because the physical extent of the transiting grid changes with the sampled radius ratio, this setup naturally produces light curves with different transit durations and different numbers of in-transit data points.
+
+The raw simulated light curves contained between roughly 75 and 120 useful in-transit samples, depending on the transit duration. These light curves were then interpolated to 100 points with extra padding of ones added on both sides, so that each light curve has 150 data points. Additionally, to provide a uniform input representation for the neural network, all light curves were subsequently resampled and processed (Section~\ref{subsec:preprocessing}). In total, we generated $\sim 10^6$ synthetic light curves, one for each unique training shape. Three examples of the resulting normalized light curves are shown in Figure~\ref{fig:Light_curve_generated_using_EightBitTransit}.
+
+\begin{figure}[htb!]
+  \centering
+  \includegraphics[width=0.97\columnwidth]{ example_maps_lcs.pdf}
+  \caption{Examples of transit light curves generated with \texttt{EightBitTransit}. The \emph{top panel} shows three shapes and the \emph{bottom panel} their light curves. The light curves are normalized after simulation so that the transit depth is unity. Despite the different underlying shapes, the curves are broadly similar, with the most shape-dependent differences appearing near ingress and egress.}
+  \label{fig:Light_curve_generated_using_EightBitTransit}
+\end{figure}
+
+% --------------------------------------------------------
+
+\subsection{Light-curve preprocessing}
+\label{subsec:preprocessing}
+Before the light curves were used as network inputs, we applied additional preprocessing steps to remove scaling variations in depth and duration, so that the model focuses primarily on the shape-dependent features of the transit morphology. This stage consisted of a vertical (flux) scaling and a horizontal (time) scaling.
+ 
+Vertical scaling normalizes the flux so that every light curve has the same transit depth, irrespective of the relative size of the transiting object. We applied a min-max scaling to each light curve, replacing the original flux value $F_{\rm old}$ by
+\begin{equation}
+F_{\rm new} = \frac{F_{\rm old}-F_{\rm min}}{F_{\rm max}-F_{\rm min}},
+\end{equation}
+where $F_{\rm min}$ and $F_{\rm max}$ are the minimum and maximum flux values of that light curve. This places all examples on the same vertical scale, with a unit transit depth, and removes the absolute depth information.
+
+Horizontal scaling standardizes the time axis. Because the transit duration changes with the size of the transiting object as the grid velocity is kept constant, we resampled each light curve onto a fixed-length window so that the model is not biased towards a particular transit duration. We first estimated the transit duration by counting the number of data points, $n$, whose normalized flux lies below $0.99$ (the data points being equally spaced in time). Starting from the mid-transit point, we then retained $(2/3)\,n$ data points on each side, so that the selected window always contains the same fraction of the transit (illustrated in Figure~\ref{fig:Method_of_horizontal_scaling}). This window was finally interpolated to a fixed length of 120 points with roughly 75\% of in-transit data points, which we adopt as the input dimension of the network. Applying the same procedure to every training and inference light curve guarantees a common, duration-independent input representation.
+
+\begin{figure}[htb!]
+  \centering
+    \includegraphics[width=0.97\columnwidth]{ demo_hz_scaling.pdf}
+  \caption{Schematic of the horizontal-scaling procedure. The approximate transit duration is estimated by counting the number of points $n$ with normalized flux below $0.99$; starting from the center of the transit, $(2/3)\,n$ points are retained on each side, and the resulting window is resampled to a fixed length. This standardizes the transit duration across all light curves.}
+  \label{fig:Method_of_horizontal_scaling}
+\end{figure}
+
+% --------------------------------------------------------
+
+\subsection{Noise forward modeling}
+\label{subsec:noise}
+\begin{figure*}
+  \centering
+    \includegraphics[width=0.95\linewidth]{ demo_noise_modelling.pdf}
+  \caption{Forward modeling of photometric noise. Because real light curves such as those from $\textit{Kepler}$ contain noise, Gaussian noise is added to the synthetic light curves. The left column shows the noise-free synthetic light curve from \texttt{EightBitTransit}, the middle column the noise realization to be added, and the right column the forward-modeled light curve (the sum of the first two). An SNR of 100 is shown here.}
+  \label{fig:Method_of_adding_Gaussian_Noise}
+\end{figure*}
+
+Real transit light curves, such as those from $\textit{Kepler}$, contain photometric noise. To make the model robust to realistic observing conditions, we forward-modeled our simulated light curves by adding Gaussian noise to them. We define the signal-to-noise ratio (SNR) in terms of the standard deviation $\sigma$ of the noise added to an ideal, noise-free light curve,
+\begin{equation}
+\mathrm{SNR} = \frac{\delta}{\sigma},
+\label{eqn:snr}
+\end{equation}
+where $\delta=1$ is the transit depth of the processed light curves. We then add to each flux value of the preprocessed light curve an independent Gaussian random number of zero mean and standard deviation $\sigma$,
+\begin{equation}
+F_{\rm noisy}(t) = \tilde{F}(t) + \mathcal{N}(0,\sigma^2),
+\end{equation}
+where $\tilde{F}(t)$ is the preprocessed light curve. The procedure is illustrated in Figure~\ref{fig:Method_of_adding_Gaussian_Noise}. Across the training set, the SNR is distributed uniformly between $\mathrm{SNR}=100$ and $\mathrm{SNR}=500$. We set the lower bound on the $\mathrm{SNR}$ to 100, as our experiments showed that training on $\mathrm{SNR}$ values below 100 does not improve the model performance.
+
+
+Importantly, the noise was not added once and frozen into the dataset. Instead, it was generated on the fly
+during training, so that the same underlying light curve was seen with many different noise realizations across epochs. We found that this dynamic augmentation performs better than storing a single noisy version of each light curve: with a fixed noisy dataset the network repeatedly sees the same noise realization and can begin to overfit to it, whereas on-the-fly augmentation forces the model to learn the underlying transit morphology rather than incidental noise patterns. We trained the model using a four-stage curriculum routine \citep{Bengio2009}, where for the first 25 epochs the model only saw light curves with $\mathrm{SNR}\in[400,500]$, and we then subsequently reduced the lower limit of the SNR by 100 every 25 epochs. After 75 epochs, we opened the training to the full range $\mathrm{SNR}\in[100,500]$; this curriculum-like strategy was found to improve learning stability. The final training dataset therefore consists of $\sim10^6$ processed light curves as input and their corresponding opacity maps as targets, which form the basis for supervised training discussed in Section~\ref{sec:Machine_Learning_Model}.
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Machine Learning Model} 
+\label{sec:Machine_Learning_Model}
+1-d convolutional neural networks \citep[CNNs;][]{2015_LeCun_Deep_Learning}
+are now widely used for classifying transiting objects \citep{Shallue2018, Exominer++}; here we use them for regression of the 2-d projection map instead. We map the light curve to the transiting shape using a CNN. The network architecture is shown in Figure~\ref{fig:CNN_Architecture}. The 120-point light curve first passes through a stack of one-dimensional convolutional layers with input, output and kernel sizes indicated and with ReLU activations, interleaved with max-pooling layers that reduce the dimensionality. The resulting features are flattened, passed through fully connected layers, and reshaped into a $38\times38$ feature map.
+This map is then passed through a stack of two-dimensional convolutional layers with ReLU activations after the first three layers and a final sigmoid activation that produces the predicted $38\times38$ map with pixel values in the range [0,1].
+
+\begin{figure}[htb!]
+  \centering
+  \includegraphics[width=\columnwidth, trim={10.5cm 0cm 17.0cm -3cm}, clip]{ CNN_architecture.pdf}  
+  \caption{Architecture of the CNN used to map a 120-point light curve onto a $38\times38$ opacity map, passing through 1-d convolutional and max-pooling layers, followed by flattening and a series of dense layers, finally being reshaped and passed through a stack of 2-d convolutional layers. (See text for further details.) The input, output and kernel sizes of the convolutional layers are indicated in the figure. The input and output choices, in particular, are scaled by a hyperparameter $n$, whose value is set to $n=4$ after experimentation.
+  }
+  \label{fig:CNN_Architecture}
+\end{figure}
+
+Our training procedure requires the loss function to be specified. The shape reconstruction can be thought of as a problem of optimization of a pixelated probability distribution. Therefore, a natural loss to optimize is the binary cross-entropy (BCE). However, the problem presents some subtleties, accounting for which requires modifications to the loss function.
+
+
+Firstly, we are more interested in the shape of the boundary of the reconstructed image, rather than the details of the flux distribution in its inner, connected region. We therefore introduce a weighting scheme that upweights the boundary pixels relative to the inner pixels. The construction of this boundary-weighted BCE loss \citep[$\mathcal{L}_{\mathrm{BCE}}$;][]{Ronneberger2015} is discussed in Appendix~\ref{app:loss_function}. Further, to allow the model to respond to overall shifts in the center-of-flux of the target image, we include a loss function -- the Dice loss $\mathcal{L}_{\mathrm{Dice}}$ \citep{Milletari2016} -- that encourages overall area overlap of the predicted and target images. We combine these two loss functions as a weighted sum $\mathcal{L}_{\mathrm{pix}} = \lambda_{\mathrm{BCE}}\mathcal{L}_{\mathrm{BCE}} + \lambda_{\mathrm{Dice}}\mathcal{L}_{\mathrm{Dice}}$, where the choice of weights $\lambda_{\mathrm{BCE}}$ and $\lambda_{\mathrm{Dice}}$ is discussed below.
+
+
+Another important effect to account for is that a shape and its mirror image about the horizontal axis produce identical light curves. One way of doing this is to minimize the smaller of the pixel losses $\mathcal{L}^N_{\mathrm{pix}}$ and $\mathcal{L}^F_{\mathrm{pix}}$ of the normal and flipped images, respectively. The resulting loss function, however, is non-differentiable and hence undesirable. We therefore implement a softened minimization using the differentiable ${\rm SoftMin}_\beta$ function, implemented as $\mathcal{L}_{\mathrm{pix}} = {\rm SoftMin}_\beta(\mathcal{L}^N_{\mathrm{pix}},\mathcal{L}^F_{\mathrm{pix}})$, where ${\rm SoftMin}_\beta(a,b) = -\log\left(e^{-\beta a}+e^{-\beta b}\right)/\beta$. The inverse-temperature parameter $\beta$ is increased linearly during training, causing the soft minimum to progressively approach the hard minimum while remaining differentiable. Finally, we also include a loss component $\mathcal{L}_{\mathrm{chord}}$ which is explicitly insensitive to vertical flips; this is described in Appendix~\ref{app:loss_function}.
+
+
+Our final composite loss function is:
+\begin{equation}
+\mathcal{L}_{\mathrm{composite}}
+=
+\mathcal{L}_{\mathrm{pix}}
++
+\lambda_{\mathrm{chord}}
+\mathcal{L}_{\mathrm{chord}}
+\label{eqn:compoloss}
+\end{equation}
+ 
+The weights $\lambda_{\mathrm{BCE}}$, $\lambda_{\mathrm{Dice}}$ and $\lambda_{\mathrm{chord}}$, along with the parameters defining the boundary weighting in $\mathcal{L}_{\mathrm{BCE}}$, are treated as tunable hyperparameters whose values we set by studying the trained model's performance on a small test dataset (generated independently of the training and validation samples). We find that the values $\lambda_{\mathrm{BCE}}=1$, $\lambda_{\mathrm{Dice}}=1$ and $\lambda_{\mathrm{chord}}=0.5$ produce reasonable performance.
+
+We trained the network using the AdamW optimizer \citep{loshchilov2018decoupled} and monitored the loss on a held-out validation set for early stopping to limit overfitting and unnecessary training. The initial learning rate and weight decay were set to \(\mathrm{0.001}\) and \(\mathrm{0.0001}\), respectively, with the learning rate adjusted using a \texttt{ReduceLROnPlateau} scheduler that reduces it by half if the monitored validation loss does not improve for 10 consecutive epochs. The training and validation loss history is shown in Figure~\ref{fig:Training_history}. We apply the early stopping on the validation loss with a patience of 100 epochs. The validation loss reaches its minimum at epcoh 174; training was therefore stopped at epoch 274, and we use the model from epoch 174 throughout. The neural network model definition and training were implemented using custom Python scripts built on standard PyTorch routines.
+
+\begin{figure}[htb!]
+  \centering
+  \includegraphics[width=0.99\columnwidth]{ epoch_vs_loss.pdf}
+    \caption{
+     Training (blue) and validation (crimson) loss versus epoch for the shape-reconstruction network. The training loss shows step-like behavior since we used a noise curriculum, in which the input SNR is progressively lowered as training proceeds (see Section~\ref{subsec:noise}).
+    As the task difficulty rises over training in curriculum, the near-constant loss following the initial drop reflects the model improving quickly enough to offset the added noise.
+    The validation loss is noisier than the training loss because each epoch's validation loss is averaged over far fewer samples.}
+  \label{fig:Training_history}
+\end{figure}
+
+% --------------------------------------------------------
+
+\subsection{Model Testing with Synthetic Test Dataset}
+\label{subsec:Model Testing}
+We generated a test dataset containing 300 objects using the same parameter distributions for the limb darkening and radius ratio (see Equations~\ref{eqn_ldc_train}, \ref{eqn_rsrp_train}) as used for generating the training dataset. We use this dataset to understand the variation of the composite loss and the MSE as a function of SNR (see Equations~\ref{eqn:compoloss}, \ref{eqn:symmetry_mse}).
+
+
+To account for the vertical (flip) degeneracy, we report \emph{symmetry-aware} metrics: for each test example we evaluate the composite loss and MSE against both the ground truth and its vertical flip and keep the smaller value, consistent with the loss of Equation~(\ref{eqn:compoloss}). The quoted values are means over the test set. As shown in Figure~\ref{fig:variation_loss_vs_snr_testdata}, both metrics decrease monotonically with increasing SNR, i.e.\ the reconstruction improves with data quality. The improvement, however, is only marginal, so one might wonder whether the network is indeed extracting useful information as noise decreases. This is further confounded by the fact that Figure~\ref{fig:variation_loss_vs_snr_testdata} averages over all radius ratio values at each SNR. We will show in Section~\ref{subsec:effic_class_scheme} that our classification Recall in fact increases with decreasing noise even at fixed radius ratio.
+
+
+\begin{figure}[htb!]
+  \centering
+  \includegraphics[width=\linewidth]{ snr_mse_bce.pdf}
+  \caption{Variation of the total loss (see Equation~\ref{eqn:compoloss}) and the mean square error (MSE)
+of the model predictions on the synthetic test dataset, as a function of the signal-to-noise ratio (SNR) of the input light curves. The black dashed curve is for composite loss and the blue curve is for the MSE loss.
+}
+  \label{fig:variation_loss_vs_snr_testdata}
+\end{figure}
+
+
+\begin{figure*}[htb!]
+  \centering
+    \includegraphics[width=0.45\linewidth]{ predictions_vs_snr.pdf}
+    \includegraphics[width=0.45\linewidth]{ predictions_vs_rsrp.pdf}
+        \includegraphics[width=0.45\linewidth]{ predictions_vs_lda.pdf}
+            \includegraphics[width=0.45\linewidth]{ predictions_vs_ldb.pdf}
+            
+  \caption{Predicted opacity maps for five irregular shapes and one circle. The irregular shapes were not included in the training dataset. For each panel, the red and black curves in the first column correspond to normalized light curves for the input parameter values of the third and last column, respectively. The second column is the original shape and the subsequent columns are CNN model predictions as the quantity on the x-axis is varied. \emph{Top left panel:} predicted shapes with increasing Gaussian noise added to the light curves. The radius ratio ($R_s/R_p$) and the limb-darkening coefficients ($a, b$) were set to fixed values (chosen arbitrarily) given in the y-axis label for all the shapes. \emph{Top right panel:} same as the top left panel, except showing the effect of varying $R_s/R_p$ keeping SNR, $a$ and $b$ fixed. \emph{Bottom left} and \emph{bottom right panels:} similar variations when varying $a$ and $b$, respectively. These figures indicate that prediction maps degrade strongly with decreasing object size in comparison to variations in the limb darkening or SNR. }
+  \label{fig:predictions_vs_parameters}
+\end{figure*}
+
+
+We additionally generated another test dataset (300 shapes) that contains an equal number of circular and irregular shapes. Among the irregular shapes, 20 were created manually, five of which are shown in Figure~\ref{fig:predictions_vs_parameters}, while the remaining irregular shapes were generated using B\'ezier curves. This dataset is used to benchmark the overall performance of the trained model, as discussed in detail in Section~\ref{sec:circ_or_mega}. Unless stated otherwise, all references to the test dataset in the remainder of the paper pertain to this dataset. 
+Figure~\ref{fig:predictions_vs_parameters} shows predicted opacity maps for six test shapes (five irregular shapes not in the training set and one circle) while varying one property at a time: the noise level (top left), the radius ratio $R_s/R_p$ (top right), and the limb-darkening coefficients $a$ and $b$ (bottom left and right). Figure~\ref{fig:predictions_vs_parameters_set2}, repeats the noise and size analysis at $R_s/R_p=10$ and SNR=200, closer to regime of $\textit{Kepler}$ targets discussed in Section~\ref{subsec:Machine_Learning_Inference_on_Kepler_Light_Curves}. The reconstructions stay recognizable across a wide range of noise levels and limb-darkening values, but degrade rapidly as the transiting object size shrinks ($R_s/R_p\geq10$) with irregular shapes losing their fine structure even at high SNR; we quantify this in Section~\ref{subsec:effic_class_scheme}. 
+
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Anomaly Classifier}
+\label{sec:circ_or_mega}
+Having obtained the predicted opacity maps from the light curves, our next task is to classify each shape as a planet or an anomaly candidate. A planet shape is assumed to be a circular disk, and anomalies are the shapes that deviate from circularity. In the subsections below, we describe our scheme for separating anomalous shapes from circular ones.
+
+% --------------------------------------------------------
+
+\subsection{Classification Scheme}
+\label{subsec:class scheme}
+In the predicted shape, the pixel values ($f^n$) are in the range [0,1] and represent the probability of a pixel being opaque, unlike the binary opacity maps used for training the CNN model.
+
+For the classification, we first extract the boundary of the predicted 2-d shape, which we define as the contour enclosing 95\% of the summed probabilities. This is the analogue of selecting a $2\sigma$ region around the peak, as would be appropriate for a Gaussian probability distribution in one dimension. Once the boundary is defined, we fit a circle to it by varying both its center and radius (see Figure~\ref{fig:circle_fit}). To do the fitting, we first find the center of mass $(x_{com},y_{com})$ of the image: $x_{com}=\sum_nf^nx^n/\sum_nf^n$, $y_{com}=\sum_nf^ny^n/\sum_nf^n$ with $(x^n,y^n)$ being the coordinates of the $n^{th}$ pixel. 
+
+We set up our minimization problem as follows. The goal is to minimize the separation between the contour and the `best fitting' circle. To do this, we first consider the line segment joining a given boundary pixel $(x^n,y^n)$ to the center of the chosen circle. This segment intersects the circle at some point $(x^n_C,y^n_C)$. We record the distance $d_n$ between these two points. Our minimization objective is then calculated as $\sum_{n=1}^{N} d_n^2/N$, where $N$ is the number of boundary pixels, i.e., the mean squared residual.
+
+In practice, the minimization is done over a bounded range for the radius and the location of the center of the circle. To ensure that the best-fit center does not stray too far from the center of mass of the image, we impose hard priors and bound the center to lie in $(x_{com}\pm\sqrt{\lambda_{min}},y_{com}\pm\sqrt{\lambda_{min}})$ and the radius in pixel units to be in the range [$3,\max(3\sqrt{\lambda_{max}},38/2)$], where $\lambda_{min},\lambda_{max}$ are the smaller and larger eigenvalues (in units of pixels$^2$), respectively, of the shape matrix of the image defined as
+
+\begin{align}
+\mathcal{S_M}&=
+\begin{pmatrix}
+     \sigma^2_x & \sigma^2_{xy} \\
+     \sigma^2_{xy} & \sigma^2_y \\
+\end{pmatrix}
+\label{eqn:Shape_matrix}
+\end{align}
+where 
+\begin{align}
+\sigma^2_x &= \sum_{n}w_{n}(x^n-x_{com})^2;\quad \sigma^2_y = \sum_{n}w_{n}(y^n-y_{com})^2\,,\notag\\ 
+\sigma^2_{xy} &= \sum_{n}w_{n}(y^n-y_{com})(x^n-x_{com})\,,
+\end{align} 
+and $w_{n} = f^n/\sum_{m}f^m$ are weights attached to each pixel.
+
+Using the smaller eigenvalue to control the location of the center excludes unphysical, runaway solutions that might occur for arbitrarily shaped contours (e.g., very elongated contours), for which the above procedure might lead to centers close to the image edges. The upper bound on the radius similarly ensures that the minimization does not pick arbitrarily large circles with substantial offsets between the center of the circle and center of mass of the shape. The lower bound on the radius simply excludes very small circles.
+ 
+
+Using the best-fit center and radius, we then evaluate two quantities,
+\begin{align}
+C_1 &= 1 - \frac{F_{\rm outside}}{F_{\rm circle}}, \label{eqn:CI} \\
+C_2 &= \frac{\sqrt{\sum_{i=1}^{N} (r_{i}-r_{\rm fit})^2/N }}{r_{\rm fit}}, \label{eqn:CII}
+\end{align}
+where $F_{\rm circle}$ is the summed probability of the region inside the fitted circle, $F_{\rm outside}$ is the summed probability of the region outside it, the $r_{i}$ are the radial distances of the $N$ contour pixels from the fitted center, and $r_{\rm fit}$ is the fitted radius. Thus $C_1$ reaches 1 when the opacity is concentrated inside the fitted circle, while $C_2$ measures the root-mean-square fractional deviation of the contour from a perfect circle.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.99\linewidth]{ megapart1_circle_overlay.pdf}
+    \caption{Predicted opacity map randomly chosen for demonstration. The original image ($38\times 38$) is padded with 0s on all sides. The contour boundary to which the circle is fitted is shown by dotted points with a vertical color bar indicating distances of the contour points from the fitted circle. The fitted circle is shown in cyan. The horizontal color bar shows the probability values of pixels in the image.}
+    \label{fig:circle_fit}
+\end{figure}
+
+
+For classification, we choose threshold values as defined below:
+\begin{align}
+C_1^{th} &= \bar{C_1} - 3 \sigma_{C_1}, \label{eqn:CIth} \\
+C_2^{th} &= \bar{C_2} + 3 \sigma_{C_2}, 
+\label{eqn:CIIth}
+\end{align}
+
+We calibrate the thresholds $C_1^{th}$ and $C_2^{th}$ using only circular (i.e. non-anomalous) shapes. For each $R_s/R_p$ bin we pass the light curves of binary circular maps through the network at SNR = 200 and estimate $C_1$ and $C_2$. Using these we compute the sample means ($\bar{C_1}, \bar{C_2}$) and standard deviations ($\sigma_{C_1}, \sigma_{C_1}$), which define the thresholds (see Equations~\ref{eqn:CIth}-\ref{eqn:CIIth}, Table~\ref{tab:threshold}). The thresholds are computed once and kept fixed for all SNRs. A shape is identified as non-circular if $C_1 < C_1^{th}$ and $C_2 > C_2^{th}$ and circular otherwise. The thresholds therefore approximately delimit the region of shape-parameter space that is consistent with a circle given the network noise; any shape beyond this region is identified as anomalous (see Figures~\ref{fig:CI_CII_distribution} and \ref{fig:CI_CII_distributionv2} in the Appendix).
+
+% --------------------------------------------------------
+
+\subsection{Efficiency of the Classification Scheme}
+\label{subsec:effic_class_scheme}
+Our goal is to use the trained neural network model to image the projected shapes of the transiting system, and thereafter separate standard planetary systems from anomalous events. We achieve this in two steps, in which the trained model first provides the expected shape and the classification scheme explained above then separates the planetary systems from anomalous ones. 
+
+We evaluate the overall performance of the proposed methodology (see Figure~\ref{fig:Methodology}) on the test dataset using the standard binary classification metrics, Precision and Recall. Precision measures the fraction of correctly identified positive instances among all instances predicted as positive, whereas Recall measures the fraction of actual positive instances that are correctly identified by the model. Mathematically, these metrics are defined as
+
+\begin{equation}
+\mathrm{Precision} = \frac{TP}{TP + FP},
+\end{equation}
+
+\begin{equation}
+\mathrm{Recall} = \frac{TP}{TP + FN},
+\end{equation}
+
+where $TP$, $FP$, and $FN$ denote the number of true positives, false positives, and false negatives, respectively.
+
+We split the full $R_s/R_p$ range (see Equation~\ref{eqn_rsrp_train}) into five bins, namely (2,5), (5,10), (10,15), (15,20) and (20,30). We generated synthetic light curves for the test dataset (binary masks) by randomly sampling $R_s/R_p$ within each bin and limb darkening as per Equation~\ref{eqn_ldc_train}. We then added noise to each set with SNR values of 500, 200, and 100, and predicted the projected opacity maps using the trained model. 
+
+To calculate the Precision and Recall metrics, we require ``true'' labels of our sample. Simply labeling each shape circular or non-circular would ignore the fact that the network itself introduces noise; a circle passed through the network comes out as a noisy, slightly distorted circle, with the amount of distortion depending on the $R_s/R_p$ and SNR. Therefore, we use the same, fixed thresholds (Table~\ref{tab:threshold}) to generate both the labels. The ``true" label of a shape is generated using $C_1^{th}$ and $C_2^{th}$ on the binary opacity map; it indicates whether a shape is distinguishable from a circle at this noise level. The predicted label is obtained by applying the same thresholds to the predicted opacity map. Precision and Recall therefore quantify how reliably the network identifies the shapes that are intrinsically distinguishable from a circle. Since the thresholds are fixed at $\mathrm{SNR}=200$, the results at other SNR values provide an independent test of their robustness.
+
+\begin{figure}[tb!]
+    \centering
+    \includegraphics[width=1\linewidth]{ precision_vs_rsrp.pdf}
+    \includegraphics[width=1\linewidth]{ recall_vs_rsrp.pdf}
+  \caption{Variation of Precision (top) and Recall (bottom) as a function of radius ratio bins ($R_s/R_p$) and of SNR of input light curves for the test dataset (see Section~\ref{subsec:effic_class_scheme}). Recall decreases with decreasing SNR and a smaller transiting object, while Precision stays above 0.95 throughout.
+}
+  \label{fig:recall_precision_vs_rsrp}
+\end{figure}
+\begin{deluxetable}{c c c}
+\tablewidth{\columnwidth}   
+\tablecaption{Threshold values of $C_1$ and $C_2$ used for classification
+\label{tab:threshold}}
+\tablehead{
+\colhead{$R_s/R_p$} Bin & \colhead{$C_1^{th}$} & \colhead{$C_2^{th}$}
+}
+\startdata
+2--5  & 0.925 & 0.105 \\
+5--10  & 0.916 & 0.124 \\
+10--15 & 0.921 & 0.111 \\
+15--20 & 0.923 & 0.110 \\
+20--30 & 0.922 & 0.103 \\
+\enddata
+\end{deluxetable}
+
+In this manner, we pass both the original binary maps and their predicted maps through our classification algorithm to generate their labels as `anomalous' (1, positive) or `circular' (0, negative). This method directly allows us to assess the performance of the trained model and the classification scheme combined at the final stage of the pipeline, whose task is to distinguish the anomalous candidates from planets.
+As is clear from Figure~\ref{fig:predictions_vs_parameters}, the performance of the trained model in predicting accurate shapes progressively degrades for smaller and smaller objects, i.e., as $R_s/R_p$ increases. Given this, we impose separate threshold values for each $R_s/R_p$ bin, so as to maximize the Precision and Recall.
+These threshold values are kept fixed across all SNRs for a fixed $R_s/R_p$ bin. We estimated the TP, FP, and FN using the labels generated for the original and predicted maps and calculated Precision and Recall for each $R_s/R_p$ bin. The variation of Precision and Recall as a function of $R_s/R_p$ and SNR is shown in Figure~\ref{fig:recall_precision_vs_rsrp}. We achieve excellent Precision ($\gtrsim97\%$) for all $R_s/R_p$ bins with $\mathrm{SNR} \geq 200$, indicating high fidelity in classifying true anomalies.  
+
+
+
+Turning to the Recall metric, we see that, for a fixed SNR, Recall decreases as the size of the transiting system decreases. Also, for a fixed size of the transiting system, it decreases further as the noise in the light curve increases.
+At $\mathrm{SNR} =500$, Recall falls from  $\sim88\%$ for $R_s/R_p$ = [2,5] to $\sim60\%$ for $R_s/R_p$ = [20,30]; at $\mathrm{SNR} =100$ it falls further, to $\sim34\%$ for $R_s/R_p$ = [20,30]. In other words, as the size of the transiting object decreases and the noise increases, the model starts predicting mostly near-circular blobs even for true anomalies. This degradation partly reflects the reduced shape information at the ingress/egress of smaller objects, which is possibly compounded by training a single model over a wide range of $R_s/R_p$; we aim to test the latter with models trained on narrower $R_s/R_p$ bins in future.
+
+Focusing on SNR $\gtrsim200$, our methodology is currently robust in identifying anomalies but struggles to recover all anomalous events and therefore is best suited for classifying systems with large sizes and good SNR. Note that throughout the classification, the thresholds $C_1^{th}$ and $C_2^{th}$ depend on the $R_s/R_p$ bin but not on SNR.
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Application to Out-of-Distribution Transit Data}
+\label{sec:Results_on_Kepler_Dataset}
+We perform a series of increasingly demanding tests on out-of-distribution (OOD) transit data to assess the performance and relative limitations of our training assumptions. We applied the model to idealized planet transits, to real $\textit{Kepler}$ light curves and finally to an exocomet light curve. We discuss the results of these tests in the following subsections.
+
+% --------------------------------------------------------
+
+\subsection{Inference on Idealized Planet Light Curves}
+\label{subsec:Machine_Learning_Inference_on_Batman_Light_Curves}
+Before applying the trained model to real transit data, we tested the model on idealized planet transits generated with \texttt{BATMAN} \citep{batman_2015}. We first generated six light curves by randomly sampling the radius ratio ($R_s/R_p$), limb-darkening coefficients and ratios of semi-major axis to stellar radius ($a/R_s$), with the impact parameter fixed to zero. Each light curve was then preprocessed following the procedure described in Section~\ref{subsec:preprocessing}, and Gaussian noise was added before it was passed to the network for inference. Figure~\ref{fig:batman_predictions} illustrates the model performance in recovering the circular shapes for a range of size ratios and limb-darkening coefficients.
+
+We separately generated 300 \texttt{BATMAN} light curves in the five radius-ratio bins, uniformly sampling $R_s/R_p$ and the limb-darkening coefficients within each bin as in Section~\ref{subsec:effic_class_scheme}, and $a/R_s$ in the range (10,25). Using the same values of $R_s/R_p$, limb-darkening coefficients and $a/R_s$, we produced two sets of light curves: one with zero impact parameter and one with impact parameter uniformly sampled in the range (0.1,1). The light curves were preprocessed, noise was added, and they were passed through the network to assess the reconstruction quality.
+
+The results follow the same trends as observed for the test dataset discussed in Section~\ref{subsec:effic_class_scheme}. The reconstruction improves as the $R_s/R_p$ ratio decreases (i.e.\ as the planet grows relative to the star) and as expected degrades as the noise increases. The performance also depends on the impact parameter ($b_t$). For $R_s/R_p$ in [5,10] at $\mathrm{SNR}=200$, 99\% of reconstructed shapes with $b_t<0.4$ are classified as circles, compared with only 37\% for $b_t\geq0.4$. Above  $b_t\geq0.4$, the reconstructions therefore become increasingly non-circular. This is expected, because the network was trained only on zero impact parameter, so non-zero values lie outside its training distribution. The results on the $\textit{Kepler}$ planet light curves, discussed below, support this further.
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.0\linewidth]{ batman_predictions_vs_snr.pdf}
+    \caption{Predictions for analytical planetary light curves generated with \texttt{BATMAN} for different values of $R_s/R_p$ and limb-darkening coefficients $(a,b)$. Each row corresponds to one \texttt{BATMAN} light curve with the indicated $R_s/R_p$ and $(a,b)$. The first column shows the input light curve at the SNRs of the second and last columns; the remaining columns show the predicted maps for decreasing SNR, from left to right. 
+  }  
+    \label{fig:batman_predictions}
+\end{figure}
+
+% --------------------------------------------------------
+
+\subsection{Inference on $\textit{Kepler}$ Light Curves}
+\label{subsec:Machine_Learning_Inference_on_Kepler_Light_Curves}
+In this subsection, we present a preliminary application of our trained model to a small sample of $\textit{Kepler}$ targets.
+
+Applying the model to real $\textit{Kepler}$ data is more demanding: the light curves are noisy and must be phase-folded, so performance depends heavily on preprocessing. We applied the model to three confirmed $\textit{Kepler}$ planets (Figure~\ref{fig:kepler_predictions}) selected from the NASA Exoplanet Archive list of confirmed $\textit{Kepler}$ planets \citep{Thompson2018, Akeson2013}. The targets were visually selected with SNR ($\sim300$) and large $R_s/R_p$ ($\sim 10$) as provided in the KOI cumulative table of the NASA Exoplanet Archive and whose phase-folded light curves are well sampled. We calculated the SNR using Equation~\ref{eqn:snr}, with the transit depths from the NASA Exoplanet Archive and $\sigma$ taken as the mean flux uncertainty of the phase-folded light curve. For these targets, we used the long-cadence (29.4\,min) light curves from the final data release, DR25, obtained from MAST (\dataset[doi:10.17909/T9488N]{https://doi.org/10.17909/T9488N}) and used Pre-search Data Conditioning Simple Aperture Photometry (PDCSAP) fluxes \citep{Smith2012,Stumpe2012,Stumpe2014}, which have been corrected for contamination by nearby stars and for instrumental systematics. We downloaded the data of all quarters and processed the light curves using \texttt{Lightkurve} \citep{lightkurve}.
+The light curves from each quarter were normalized and phase-folded using the orbital periods and mid-transit times from the NASA Exoplanet Archive and subsequently uniformly binned in phase such that there are roughly 120 points spanning $\pm1.5$ transit durations around mid-transit and smoothed using Savitzky-Golay filter \citep{Savitzky1964} using a window of 13 bins and a second-order polynomial. We finally applied our preprocessing steps discussed in Section~\ref{subsec:preprocessing} but without adding any extra Gaussian noise, as the observed light curves are already noisy, and passed them through the network to obtain the predicted opacity maps.
+For the classification of these targets, we used the threshold values obtained from $R_s/R_p$ = [5,10] (see Table~\ref{tab:threshold}).
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.99\linewidth]{ kepler_selected_predictions.pdf}
+        \caption{Predictions for phase-folded $\textit{Kepler}$ light curves of three high-SNR objects. The left column shows the input light curves, and the right column the corresponding predicted opacity maps, with the circle fitted to the boundary of each map shown in cyan. Our classification scheme identifies only $\textit{Kepler}$-77b as circular. The value $\delta_C$ gives the standardized distance of each object from the decision boundary in the  $C_1$--$C_2$ plane. The SNR values are estimated using Equation~\ref{eqn:snr} with transit depths from the NASA Exoplanet Archive, from which the $R_s/R_p$ and $b_t$ values are also taken.
+}    
+    \label{fig:kepler_predictions}
+\end{figure}
+
+We find that only one of the three $\textit{Kepler}$ targets is classified as a circle. These classifications remain consistent even for thresholds corresponding to $R_s/R_p=[10,15]$. To roughly assess the significance of this classification, we define a distance of each target from the decision boundary in the $C_1$--$C_2$ plane. We standardize all coordinate differences by the RMS dispersion ($\sigma_{C_1}$, $\sigma_{C_2}$) of the entire test dataset in each direction. Using this, for a target having values ($C_1, C_2$), we denote the standardized coordinate differences
+as: 
+
+\begin{equation}
+\delta_{C_1} = \left |\frac{ C_1-C_1^{th}}{\sigma_{C_1}}\right |, ~
+\delta_{C_2} = \left | \frac{ C_2-C_2^{th}}{\sigma_{C_2}} \right |
+\end{equation}
+These are next used to define the distance ($\delta_C$) of the target from
+the decision boundary. This is given by:
+
+\begin{align}
+\delta_{C} &= \sqrt{\delta_{C_1}^2+\delta_{C_2}^2}\,;\quad C_1< C_1^{\rm th}\,,C_2>C_2^{\rm th} \,, \\
+&= \delta_{C_1}\,;\quad C_1\geq C_1^{\rm th}\,,C_2>C_2^{\rm th} \,, \\
+&= \delta_{C_2}\,;\quad C_1< C_1^{\rm th}\,,C_2\leq C_2^{\rm th} \,, \\
+&= \sqrt{\delta_{C_1}^2+\delta_{C_2}^2}\,;\quad C_1\geq C_1^{\rm th}\,,C_2\leq C_2^{\rm th} \,
+\end{align}
+
+$\delta_C>1$ ($\delta_C<1$) indicates a confident (ambiguous) classification.
+Of the three, the target classified as a circle has $\delta_C\sim 0.63$, while the ones classified as anomalous have $\delta_C \sim 0.28$ and $\delta_C \sim 0.12$, respectively. This indicates that none of the classifications is confident; in other words, these three $\textit{Kepler}$ targets are too close to the decision boundary to make a robust statement (see the green points in the top right panel in Figure~\ref{fig:CI_CII_distribution}). Since $\sigma_{C_1}$ and $\sigma_{C_2}$ are dominated by the broad distribution of irregular shapes, $\delta_C$ is most informative for objects on the anomalous side of the boundary; for objects classified as circles it should be regarded as a conservative measure.
+We highlight that for analytic planet light curves, generated using \texttt{BATMAN} assuming zero impact parameter, the predicted maps are very circular. However, the $\textit{Kepler}$ targets have non-zero $b_t$ (see Figure~\ref{fig:kepler_predictions}). Kepler-412b has a large impact parameter, well outside the training distribution, which likely explains its non-circular reconstruction. For Kepler-71b, the deviation is more likely driven by correlated noise and the phase-folded and binning steps (Section~\ref{subsec:limitations}). We will see in the next subsection that the situation is dramatically different for genuinely anomalous targets such as exocomets. A statistical assessment on the full sample of confirmed $\textit{Kepler}$ planets is deferred to {\it Shukla et al. (in prep.)}.
+
+% --------------------------------------------------------
+
+\subsection{Inference on Exocomet Light Curve}
+\label{subsec:ML_Inference_on_Exocomet_Light_Curve}
+The catalog of known exocomets
+is growing \citep{Lecavelier2022, Dumond2025}.
+As a final test, we applied the model to an exocomet light curve. \citet{Zieba2019} detected an exocomet transiting the disk of $\beta$~Pictoris in \textit{TESS} data and fitted its light curve, which we use here. We took the fitted curve from their Figure~3, extrapolated it to return to unit flux, and applied the same vertical and horizontal scaling as for the synthetic data. The prediction (Figure~\ref{fig:prediction_exocomet}) is clearly non-circular, unlike the compact, near-circular blobs recovered for planetary transits.
+This reflects the asymmetry of the input light curve, whose ingress is steeper than its egress. Such an asymmetry is expected for a comet whose dust column becomes increasingly opaque towards the nucleus, so the leading head blocks more starlight at any given instant than the trailing tail.
+
+\begin{figure}[htb!]
+  \centering
+    \includegraphics[width=1\linewidth]{ exocomet_predictions.pdf}
+  \caption{Same as Figure~\ref{fig:kepler_predictions}, but for an exocomet transiting the stellar disk of $\beta$~Pictoris. The input shown is the preprocessed and normalized best-fitting model light curve of \citet{Zieba2019}, to which we have added Gaussian noise corresponding to $\mathrm{SNR}=200$. 
+}
+  \label{fig:prediction_exocomet}
+\end{figure}
+
+Using the methodology of Section~\ref{subsec:Machine_Learning_Inference_on_Kepler_Light_Curves}, we computed the standardized distance $\delta_C$ of this exocomet from the same decision boundary (assuming the threshold details are similar between the $\textit{Kepler}$ targets and this exocomet), finding $\delta_C\sim16$. Since for this exocomet $R_s/R_p$ is not known, the thresholds chosen are approximate. This $\delta_C$ value indicates a confident classification, which can be contrasted with the ambiguous classification of the $\textit{Kepler}$ targets discussed in Section~\ref{subsec:Machine_Learning_Inference_on_Kepler_Light_Curves}.
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Discussion}
+\label{sec:Discussion}
+Our results show that a CNN can indeed recover the projected shape of a transiting object from its 1-d light curve well enough to flag departures from circularity. Below, we discuss our techniques and results, highlighting the model's strengths and mentioning relevant caveats and limitations.
+
+% --------------------------------------------------------
+
+\subsection{Strengths and Caveats}
+\label{subsec:strengths}
+\paragraph{Strengths} 
+Here, we highlight the key strengths of our methodology and the trained model. Our methodology offers an advantage over existing anomaly search techniques \citep{Giles2019, 2021_Martinez,2024AJ_Zuckerman_BL_intern_Transit_Lightcurve}: rather than only flagging statistically unusual transits, it recovers the projected shape that encodes a specific, testable hypothesis --- a non-circular transiting object --- that can be inspected visually and targeted for follow-up, aiding \emph{interpretability}.
+Our search algorithm is \emph{fast}, compared to the per-object optimization of \citet{2019Sanford} for direct inversion, which makes it suitable for screening large volumes of transit survey data in a single forward pass \citep{borucki2010, Ricker2025, Rauer2025}. The algorithm also produces a highly \emph{pure} sample of anomalies reaching Precision of $\gtrsim97\%$ in all $R_s/R_p$ bins for $\mathrm{SNR}\geq200$, indicating that flagged events are genuinely non-circular reconstructions. The method responds very well to idealized \texttt{BATMAN} \citep{batman_2015} transits, recovering near-circular shapes for $\mathrm{SNR}\gtrsim200$ and $R_s/R_p\lesssim10$ and responds sensibly to a genuinely non-circular object. For the exocomet transit of $\beta$~Pictoris \citep{Zieba2019} it recovers a clearly non-circular, asymmetric shape, mirroring the asymmetric ingress and egress, and the classifier flags it with high confidence ($\delta_C\sim16$; Figure~\ref{fig:prediction_exocomet}).
+
+
+\paragraph{Caveats} 
+The quality of the reconstructed maps depends strongly on the size of the transiting object and the noise in the data, with a weak dependence on the limb-darkening profile. This shows up as a low Recall of $\sim44\%$ for the smallest objects (Figure~\ref{fig:recall_precision_vs_rsrp}) with $\mathrm{SNR}\geq200$. Since genuinely anomalous transits are expected to be rare, even a modest false-positive rate would dominate a blindly generated catalog; for candidate-list generation, high Precision is therefore more valuable than high Recall. Also, the model performance shown in Figure~\ref{fig:recall_precision_vs_rsrp} is assessed from a test dataset of finite size using a single trained network, without accounting for sample variance or training stochasticity. The classification thresholds $C_1^{th}$ and $C_2^{th}$ (Section~\ref{subsec:class scheme}) were tuned on the same simulation distributions used for evaluation, so the quoted performance may be optimistic. Due to the current limitations (see Section~\ref{subsec:limitations}), the model struggles to provide circular shapes when used on real planet light curves and needs further improvements as discussed in Section~\ref{sec:Conclusion}.
+
+% --------------------------------------------------------
+
+\subsection{Degeneracies and Limitations}
+\label{subsec:limitations}
+\paragraph{Degeneracies} 
+The light curve inversion problem is inherently degenerate. Significantly different 2-d projections of transiting objects could produce nearly indistinguishable light curves at finite SNR, with differences mostly confined to the ingress and egress regions \citep{2003Seager}. The vertical-flip degeneracy, which is exact for a central transit across a radially symmetric stellar disk, is an obvious case, which is handled by the loss in Equation~(\ref{eqn:compoloss}). However, the degeneracies arising from the intricate coupling of object size, shape, transit geometry and limb darkening are much harder to account for using a single light curve. These degeneracies are further aggravated by choices of preprocessing used for curating the training dataset. For example, the min-max and horizontal scaling remove the absolute depth and duration information, so that the model focuses on the differences at the ingress and egress. This can therefore confound fast-moving, large objects with slower, smaller objects, especially in cases where the ingress/egress shape is degenerate with impact parameter or poorly resolved due to noise. The predicted map of the object is thus a particular deterministic, prior-dependent solution consistent with the data, rather than a unique inversion. 
+
+
+\paragraph{Limitations} 
+Our training dataset assumes a single, fully opaque, rigid, non-rotating object on a central transit, moving with a constant projected velocity across a quadratically limb-darkened star, with ideal Gaussian noise added to the light curves. Departures from these assumptions, often encountered in real scenarios, would also lead to non-circular reconstructions. The ingress/egress duration changes for objects with a non-zero impact parameter, and grazing geometries can remove the flat bottom completely, thereby producing a V-shaped transit \citep{2003Seager}. Additionally, localized bumps introduced by starspot occultations break the time-symmetry of the transit \citep{Silva2003}, while unocculted active regions change the apparent depth \citep{Rackham2018}. Eccentric orbits further introduce unequal ingress and egress \citep{Kipping2008}, whereas gravity-darkened, rapidly rotating stars with non-zero impact parameter produce asymmetric transits \citep{Barnes2009}. 
+The complexity is further increased by effects such as the finite integration time and data binning, both of which smooth out the features at the ingress and egress of the light curve \citep{Kipping2010}. Transit-timing variations smear the shoulders when phase-folded \citep{Agol2005} and time-correlated stellar and instrumental noise can mimic structures within the transit \citep{Pont2006}, thus resulting in distorted transit profiles. These effects, individually or combined, lead to modifications in the ingress and egress regions and possible breaking of the intrinsic symmetry for the planet light curves, which our network expects. This can therefore lead to a non-circular reconstruction even for a genuinely spherical transiting object. The imperfectly circular prediction maps for the three $\textit{Kepler}$ targets at non-zero impact parameter (see Section~\ref{subsec:Machine_Learning_Inference_on_Kepler_Light_Curves}) are likely a consequence of the complex interplay of the above-mentioned effects and highlight the limitations of the current model. 
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Conclusion}
+\label{sec:Conclusion}
+We have presented a proof-of-concept machine-learning framework that reconstructs the projected shape of a transiting object from its light curve and uses the recovered morphology to flag transits inconsistent with a circular planetary disk. Such events are candidate non-planetary transiting objects with possible origins ranging from natural astrophysical scenarios such as disintegrating planets, exocomets and several others \citep{Brogi2012, Zieba2019} to technological signatures from artificial megastructures \citep{2005ApJ_Arnold, 2016_Wright_Ghat_megastructure}. A catalog of such events would narrow the search space for both real astrophysical anomalies and technosignature follow-ups. 
+
+We used a CNN that was trained on a sample of $\sim10^6$ input--output pairs, each consisting of a synthetic one-dimensional light curve and the corresponding two-dimensional projected shape of the transiting object on a $38\times38$ grid. Irregular shapes were generated using B\'ezier curves, and their light curves were simulated with the \texttt{EightBitTransit} code \citep{2019Sanford} over wide ranges of limb-darkening coefficients and stellar-to-object size ratios ($R_s/R_p$), with Gaussian noise added at SNR values of $100$--$500$.
+The model performance is assessed using a synthetic test dataset. The reconstruction quality of the projected shapes is strongly dependent on the size of the transiting system and improves with better SNR. In the favorable regime ($\mathrm{SNR}\geq200$), our anomaly classifier (see Section~\ref{sec:circ_or_mega}) achieves Precision $\gtrsim97\%$ across all $R_s/R_p$ bins, with a Recall of $\sim44$--$88\%$; at lower SNR ($\mathrm{SNR}=100$), up to $\sim66\%$ of anomalous small objects are classified as circular. On the real data of three $\textit{Kepler}$ planets with high SNR and large $R_s/R_p$, the reconstructions are not perfectly circular but are similar to each other, and all three classifications lie near the decision boundary. We attribute this to the non-zero impact parameters, correlated noise and preprocessing effects rather than reflecting genuine anomalies (see Section~\ref{subsec:Machine_Learning_Inference_on_Kepler_Light_Curves}). 
+For the $\beta$~Pictoris exocomet, on the other hand, the model correctly classifies the object as anomalous, i.e., non-circular. These real-data tests are only illustrative; a statistical assessment on the full $\textit{Kepler}$ sample is deferred to {\it Shukla et al. (in prep.)}. All results are subject to the limitations of Section~\ref{subsec:limitations}.
+
+
+There are several directions in which our method can be extended. To improve the completeness of our classification, we plan to train separate models in narrower $R_s/R_p$ bins and replace fixed thresholds with a flexible decision boundary in $(C_1,C_2,R_s/R_p,\mathrm{SNR})$ space. Application to real data requires several additional improvements. These include training sets forward-modeled with realistic, time-correlated and non-Gaussian noise \citep{Pont2006,Carter2009}, preprocessing that preserves intrinsic transit morphology, and injection--recovery tests in real $\textit{Kepler}$ photometry \citep{Christiansen2013}. To reduce the degeneracies of the inversion, one can supply the transit depth as an additional input, constrain limb darkening from stellar parameters \citep{Claret2011}, and exploit multi-epoch and multi-band photometry to identify evolving or rotating objects and to separate achromatic geometric signatures from chromatic stellar effects. 
+On the machine-learning side, since the information separating circular from non-circular transits is concentrated at ingress and egress, it would be interesting to explore architectures suited to sparse, localized features, such as residual networks \citep{He2016} and attention-based models \citep{Vaswani2017,Salinas2023}. We plan to explore all these avenues in the near future.
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section*{acknowledgments}
+We gratefully acknowledge the use of high-performance computing facilities at IUCAA, Pune, and IIT Mandi. This work was supported by the Technosignature Science and Technology Grants programme of the SETI Institute (Grant No. TCE003). The paper includes data collected by the
+\emph{$\textit{Kepler}$} mission. Funding for the \emph{$\textit{Kepler}$} mission is provided by the NASA Science Mission Directorate. All of the \emph{$\textit{Kepler}$} data presented in this paper were obtained from the Mikulski Archive for Space Telescopes (MAST). STScI is operated by the Association of Universities for Research in Astronomy, Inc., under NASA contract NAS5-26555. Support for MAST for non-HST data is provided by the NASA Office of Space Science via grant NNX09AF08G and by other grants and contracts. This research made use of Lightkurve, a Python package for
+$\textit{Kepler}$ and \textit{TESS} data analysis \citep{lightkurve}. We acknowledge the use of ChatGPT (OpenAI) and Claude (Anthropic) during the preparation of this manuscript and development of the associated research code. These tools were used to assist with language editing, improving manuscript clarity and structure, and code development, debugging, and refinement. All AI-assisted outputs were reviewed and verified by the authors, who take full responsibility for the accuracy of the manuscript, code, analyses, and conclusions. 
+GS thanks Oliver Hahn for his hospitality at the University of Vienna while this work was being completed.
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\appendix
+\restartappendixnumbering
+
+\section{Loss Functions}
+\label{app:loss_function}
+We trained the CNN using the composite loss function discussed in Section \ref{sec:Machine_Learning_Model}. Equations~\ref{eqn:bce}, \ref{eqn:dice}, \ref{eqn:chord} and \ref{eqn:symmetry_mse} define the BCE, Dice and chord loss terms and the symmetry-aware MSE metric, respectively. In the equations below, $H$ and $W$ are the height and width of the opacity map and $K$ is the number of samples over which the metric is averaged. $y_{ij}$ and $p_{ij}$ are the ground truth and predicted values for a pixel $ij$. For the flipped orientation $y^{\mathrm{F}}_{ij} = y_{H+1-i,j}$ and corresponding weights are $w^{\mathrm{F}}_{ij}=w_{H+1-i,j}$. \\[0.02cm]
+
+The BCE term is spatially weighted to emphasize pixels near the target boundary. The weights decrease progressively inwards, from a maximum value at the boundary to unity at an innermost ring located $n_{\mathrm{rings}}$ pixels inside the boundary, where $n_{\mathrm{rings}}$ is a tunable parameter. The peak (boundary) weight is likewise a tunable parameter.
+
+\begin{equation}
+\begin{aligned}
+\mathcal{L}_{\mathrm{BCE}}
+&= \frac{1}{HW}
+\sum_{i=1}^{H}\sum_{j=1}^{W} w_{ij}
+\\
+&\quad \times \Big[
+-y_{ij}\log(p_{ij})
+\\
+&\qquad -(1-y_{ij})\log(1-p_{ij})
+\Big].
+\end{aligned}
+\label{eqn:bce}
+\end{equation}
+
+The Dice term complements BCE by measuring normalized region overlap and reducing sensitivity to the substantial foreground/background
+imbalance in the reconstructed masks. It is defined as:
+
+\begin{equation}
+\begin{aligned}
+\mathcal{L}_{\mathrm{Dice}}
+&= 1 - \frac{2\sum_{i,j}y_{ij}p_{ij}+\epsilon}{\sum_{i,j}y_{ij}+\sum_{i,j}p_{ij}+\epsilon}
+\end{aligned}
+\label{eqn:dice}
+\end{equation}
+
+The chord loss $\mathcal{L}_{\mathrm{chord}}$ compares the column sums of the predicted and target opacity maps, thereby constraining the projected horizontal extent of the reconstructed object. More importantly, since the column sum is invariant under vertical reflection, it does not introduce an artificial preference between the two symmetry-related orientations. It is defined in the equation below.
+
+\begin{equation}
+\mathcal{L}_{\mathrm{chord}} =  \frac{\sum^W_{j=1}|m^t_j-m^p_j|}{\sum^W_{j=1} m^t_j }
+\label{eqn:chord}
+\end{equation}
+where $m^t_j=\sum_i y_{ij}$, $m^p_j=\sum_i p_{ij}.$
+
+
+Finally, the symmetry-aware mean squared error ($\mathcal{L}_{\mathrm{MSE}}$) is defined as:
+\begin{equation}
+\begin{aligned}
+\mathcal{L}_{\mathrm{MSE}}
+&= \frac{1}{K}\sum_{n=1}^{K}
+\min\left(
+\mathcal{L}_{n}^{\mathrm{N}},
+\mathcal{L}_{n}^{\mathrm{F}}
+\right)
+\end{aligned}
+\label{eqn:symmetry_mse}
+\end{equation}
+where the loss functions for the normal and flipped opacity maps are:\\
+$\mathcal{L}_{n}^{\mathrm{N}}
+= \frac{1}{HW}\sum_{i=1}^{H}\sum_{j=1}^{W}
+   \Bigl(y_{n,i,j} - p_{n,i,j}\Bigr)^2$ ~~~ and ~~~$\mathcal{L}_{n}^{\mathrm{F}}
+= \frac{1}{HW}\sum_{i=1}^{H}\sum_{j=1}^{W}
+   \Bigl(y_{n,\,H+1-i,\,j} - p_{n,i,j}\Bigr)^2$
+
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Diagnostic plots for classification scheme}
+Figure~\ref{fig:CI_CII_distribution} shows the distribution of $C_1$ and $C_2$ statistics and the threshold values used for the test dataset generated in four radius ratio bins, as discussed in Section~\ref{subsec:effic_class_scheme}; Figure~\ref{fig:CI_CII_distributionv2} shows the fifth bin, $R_s/R_p=[20,30]$. 
+
+\begin{figure*}[htb!]
+  \centering
+    \includegraphics[width=0.45\linewidth]{ CI_CII_rsrp2_rsrp5_snr200.pdf}
+    \includegraphics[width=0.45\linewidth]{ CI_CII_rsrp5_rsrp10_snr200.pdf}
+        \includegraphics[width=0.45\linewidth]{ CI_CII_rsrp10_rsrp15_snr200.pdf}
+            \includegraphics[width=0.45\linewidth]{ CI_CII_rsrp15_rsrp20_snr200.pdf}          
+  \caption{Distribution of $C_1$ and $C_2$ (see
+Equations~\ref{eqn:CI}, \ref{eqn:CII}) for binary opacity maps (irregular shapes: black; circular shapes: cyan) and the predicted opacity maps (irregular shapes: orange; circular shapes: red) for the test dataset for four radius ratio bins with noise (SNR = 200). The vertical and horizontal blue lines mark the threshold values $C_1^{th}$ and $C_2^{th}$, respectively, which are used for the classification of the shapes as irregular or circular. The green shaded region encloses the shapes that would be identified as circular by our classification scheme (see Section~\ref{subsec:class scheme}). The calculated values of $C_1$ and $C_2$ for three $\textit{Kepler}$ planets and the exocomet are shown in green and pink, respectively, in the top right panel.}
+  \label{fig:CI_CII_distribution}
+\end{figure*}
+
+
+\begin{figure*}[htb!]
+  \centering
+           \includegraphics[width=0.45\linewidth]{ CI_CII_rsrp20_rsrp30_snr200.pdf}            
+  \caption{ Same as Figure~\ref{fig:CI_CII_distribution}, but for $R_s/R_p=[20,30]$.
+}
+  \label{fig:CI_CII_distributionv2}
+\end{figure*}
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\section{Additional Diagnostic plots }
+Figure~\ref{fig:predictions_vs_parameters_set2} shows additional reconstruction examples that complement Figure~\ref{fig:predictions_vs_parameters}.
+\begin{figure*}[htb!]
+  \centering
+              \includegraphics[width=0.45\linewidth]{ predictions_vs_snr_rsrp10.pdf} 
+           \includegraphics[width=0.45\linewidth]{ predictions_vs_rsrp_snr200.pdf}         
+           
+  \caption{Same as the top panels of Figure~\ref{fig:predictions_vs_parameters}, but with $R_s/R_p=10$ fixed (left) and $\mathrm{SNR}=200$ fixed (right).
+}
+  \label{fig:predictions_vs_parameters_set2}
+\end{figure*}
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\clearpage
+\facility{$\textit{Kepler}$}
+\software{
+eightbittransit \citep{2019Sanford}, 
+batman \citep{batman_2015},
+pytorch \citep{NEURIPS2019_bdbca288},
+lightkurve \citep{lightkurve},
+astropy \citep{astropy2013, astropy2018, astropy2022},
+numpy \citep{numpy},
+scipy \citep{scipy},
+matplotlib \citep{matplotlib}
+}
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\bibliography{exoplanetref}{}
+\bibliographystyle{aasjournalv7}
+
+
+% --------------------------------------------------------
+% --------------------------------------------------------
+% --------------------------------------------------------
+
+\end{document}

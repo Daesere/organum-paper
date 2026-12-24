@@ -1,0 +1,169 @@
+% ---- file main.tex
+% ****** Start of file apssamp.tex ******
+%
+%   This file is part of the APS files in the REVTeX 4.2 distribution.
+%   Version 4.2a of REVTeX, December 2014
+%
+%   Copyright (c) 2014 The American Physical Society.
+%
+%   See the REVTeX 4 README file for restrictions and more information.
+%
+% TeX'ing this file requires that you have AMS-LaTeX 2.0 installed
+% as well as the rest of the prerequisites for REVTeX 4.2
+%
+% See the REVTeX 4 README file
+% It also requires running BibTeX. The commands are as follows:
+%
+%  1)  latex apssamp.tex
+%  2)  bibtex apssamp
+%  3)  latex apssamp.tex
+%  4)  latex apssamp.tex
+%
+\documentclass[journal=jacsat,manuscript=article]{achemso}
+\usepackage[version=3]{mhchem}
+\usepackage{graphicx}% Include figure files
+\usepackage{dcolumn}% Align table columns on decimal point
+\usepackage{bm}% bold math
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{amsmath} % or simply amstext
+\usepackage{ragged2e}
+\usepackage{color}
+\usepackage[breaklinks,linktocpage]{hyperref}
+\definecolor{darkred}{rgb}{0.25,0,0}
+\definecolor{darkgreen}{rgb}{0,0.25,0}
+\definecolor{darkblue}{rgb}{0,0,0.5}
+\hypersetup{colorlinks,linkcolor=darkblue,filecolor=black,urlcolor=darkblue,citecolor=darkblue}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[compact]{titlesec}
+\usepackage[utf8]{inputenc}
+\DeclareUnicodeCharacter{2212}{-}
+\DeclareUnicodeCharacter{0305}{-}
+
+\author{Jianshi Sun}%
+% \thanks{These authors contributed equally to this work.}%
+\affiliation{Division of Physical Science and Engineering, King Abdullah University of Science and Technology (KAUST), Thuwal 23955-6900, Saudi Arabia}
+
+\author{Cheng Shao}
+\affiliation{Thermal Science Research Center, Shandong Institute of Advanced Technology, Jinan, Shandong 250103, China}
+
+\author{Meng An}
+\affiliation{\footnotesize School of Materials Science and Engineering, Beijing Institute of Technology, Beijing 100081, China}
+\affiliation{\footnotesize Yangtze Delta Region Academy in Jiaxing, Beijing Institute of Technology, Jiaxing 314019, China}
+%
+
+\author{Ao Wang}
+\affiliation{European Theoretical Spectroscopy Facility, Institute of Condensed Matter and Nanosciences, Université catholique de Louvain, Chemin des Étoiles 8, B-1348 Louvain-la-Neuve, Belgium}
+
+\author{Shouhang Li}
+% \thanks{These authors contributed equally to this work.}%
+\email{shouhang.li@universite-paris-saclay.fr; shouhang3@gmail.com}
+\affiliation{Centre de Nanosciences et de Nanotechnologies, CNRS, Université Paris-Saclay, 10 Boulevard Thomas Gobert, Palaiseau 91120, France}
+
+\title{The Positive Temperature Coefficient of Hole Mobility in Two-dimensional Indium Selenide Driven by Van Hove Singularity}
+\begin{document}
+
+\clearpage
+\begin{abstract}
+Carrier mobility in semiconductors typically exhibits a negative temperature coefficient because the increasing phonon population at elevated temperatures enhances electron–phonon scattering. In contrast, using mode-resolved first-principles calculations, we demonstrate that the hole mobility in two-dimensional indium selenide (2D-InSe) can exhibit an anomalous positive temperature coefficient. This counterintuitive feature is attributed to the Van Hove singularity in the electronic density of state originating from the inverted Mexican-hat valence band structure, which induces a non-monotonic scattering rate profile with a distinct dip in the electron-phonon scattering rate. Thermal activation enables the low-energy electron states with relatively low electron-phonon scattering rates to contribute to hole transport at elevated temperatures. Therefore, the hole mobility of 2D-InSe is enhanced by 16.8\% at 600 K compared to the room-temperature value. Given the widespread presence of Mexican-hat band structures in the 2D III–VI and IV–VI families, including monolayers, multilayers, and their heterostructures, a positive temperature coefficient of carrier mobility is expected to be a common phenomenon in those systems.
+\end{abstract}
+%\begin{center}
+%\includegraphics[width=0.6\columnwidth]{figures/TOC.jpg}
+
+%TOC Graphic
+%\end{center}
+
+\clearpage
+
+\maketitle
+\section{Introduction}
+Charge carrier mobility ($\mu$) in semiconductors strongly determines the performance of electronic devices, including switching speed\cite{nakayama2011patternable}, power consumption\cite{gu1996power}, I-V characteristics\cite{wang2010carrier}, and cutoff frequency\cite{kitamura2009current}. The $\mu$ is mainly related to the charge carrier relaxation time and group velocity\cite{sun2024giant,sun2025unlocking}. The former is limited by a couple of scattering mechanisms, including electron-electron, electron-impurity, and electron-phonon scatterings\cite{ziman2001electrons}. Specifically, electron-phonon scattering becomes the dominant scattering mechanism near the Debye temperature and above, as it increases dramatically with temperature.
+
+In the late 1920s, Bloch first proposed adopting the periodic Bloch wave to describe the electron transport in ideal solid materials\cite{bloch1929quantenmechanik,bloch1930elektrischen}. Later, Wilson derived the analytical formulation for carrier transport of semiconductors\cite{wilson1931theory,wilson1931theory2}. Subsequently, Bardeen and Shockley established the deformation potential theory, which successfully provided a quantitative description of the $\mu$ in non-polar semiconductors (silicon and germanium)\cite{bardeen1950deformation}, that closely aligns with experimental data in a wide temperature range\cite{pearson1949electrical,pearson1950comment}. For polar semiconductors, Fröhlich introduced a theoretical model to quantify the long-range scattering of electrons by the macroscopic polarization associated with optical phonons\cite{frohlich1954electrons}. Thanks to the advancements in modern algorithms and computational resources, it has become possible to predict phonon-limited carrier transport properties using mode-level first-principles calculations\cite{ponce2019route,ponce2019hole,zhou2021ab,zhou2018electron,chen2026high,ma2018first,deng2023phonon,li2019dimensional,ding2025concurrent,liu2017first}. Both those analytical studies and numerical simulations concluded that the $\mu$ of semiconductors follows a power-law decreases with temperature (i.e., negative temperature coefficient), regardless of whether it is limited by acoustic phonon scattering\cite{rode1975low}, piezoelectric phonon scattering\cite{rode1971electron}, non-polar optical phonon scattering\cite{rode1975low}, or polar optical scattering\cite{ehrenreich1957electron,ehrenreich1959screening}. This phenomenon stems from the substantial increase in phonon occupation numbers, governed by the Bose-Einstein distribution, which significantly enhances electron-phonon scattering rates at elevated temperatures. In contrast, an increasing phenomenon of $\mu$ with temperature (i.e., positive temperature coefficient) is typically observed in transport regimes dominated by ionized impurity scattering\cite{conwell1950theory,chattopadhyay1981electron}. 
+
+Since the 2010s, two-dimensional (2D) semiconductors have aroused great interest from both academic and industrial communities. Compared to three-dimensional (3D) semiconductors, 2D semiconductors hold the advantages of a large surface-to-volume ratio\cite{zhang2015ultrathin}, structural stability\cite{sun2017two}, and ease of forming heterostructures\cite{duan2014lateral}, making them indispensable for continuing Moore’s law. There have been abundant theoretical\cite{sohier2021remote,sohier2018mobility,cheng2020two,zhang2022phonon,zhou2024guidelines,ma2020strain,cheng2018limits} and experimental\cite{li2014black,radisavljevic2013mobility,bandurin2017high,sucharitakul2015intrinsic} studies showing that the electron mobility ($\mu_e$) of 2D semiconductors also exhibits a negative temperature coefficient, similar to the observations in 3D semiconductors as described above. The investigation of hole transport in 2D semiconductors is relatively scarce compared to the electron transport. The existing reports showed that the hole mobility ($\mu_h$) of 2D semiconductors universally decreases with temperature\cite{ha2024high,ha2025ultrahigh,zhang2023two,ponce2023accurate}.
+
+In this Letter, in contrast, we show that the hole mobility can exhibit a positive temperature coefficient in two-dimensional indium selenide (2D-InSe). This counterintuitive phenomenon is ascribed to the Van Hove singularity in the band-edge DOS driven by the inverted Mexican-hat valence band structure. The anomalous DOS induces a non-monotonic scattering profile featuring a distinct dip in the electron-phonon scattering rates. At elevated temperatures, thermal activation enables low-energy electron states with relatively low scattering rates to make significant contribution to hole transport, thereby generating the positive temperature-dependent hole mobility.
+
+\section{Results and Discussion}
+Figures \ref{fig: Figure 1}(a-b) show the electronic band structure and corresponding density of states (DOS) of 2D-InSe. The valence band features a distinct inverted Mexican-hat (IMH) profile in the vicinity of the Brillouin zone center ($\Gamma$-point). The Fermi surface evolution of this unique band structure is closely related to a topological transition. As the Fermi level moves down, the electron states from low-energy valence bands contribute to the Fermi surface, whose connectivity inevitably undergoes a significant change, as shown by Figs. \ref{fig: Figure 1}(c)-(f). A detailed visualization of the dynamic evolution of the Fermi surfaces as a function of Fermi level is presented in the Supplemental Video. This topological transition gives rise to a Von-Hove singularity (VHS) in the band-edge DOS shown by Fig. \ref{fig: Figure 1}(b), featuring a dramatic deviation from conventional 2D systems, whose DOS is a constant\cite{davies1998physics}.
+
+\begin{figure}[H]
+    \includegraphics[width=0.8\columnwidth]{figures/Fig.1.pdf}
+    \caption {(a) The valence bands and (b) DOS for 2D-InSe. The electron energy is normalized to the valence band maximum (VBM). (c-f) The Fermi surfaces correspond to the four representative energy levels marked by the gray dashed lines in (a).}
+    \label{fig: Figure 1}
+\end{figure}
+
+The mode-resolved hole scattering rates are shown in Figs. \ref{fig: Figure 2}(a-c). We focus on the three critical phonon branches, namely in-plane longitudinal acoustic (LA), out-of-plane optical (ZO), and in-plane transverse optical (TO), which dominate electron-phonon scattering in the 300-600 K range. It should be noted that the scattering potential associated with out-of-plane acoustic (ZA) phonon displacements is odd under mirror symmetry, impeding the first-order electron-ZA phonon scattering\cite{fischetti2016mermin}. We observe a monotonic increase in the total scattering rates for all phonon branches as the temperature rises, which is attributed to the significant enhancement of phonon occupation numbers governed by the Bose-Einstein distribution. In conventional semiconductors, the electron-phonon scattering rates share a similar profile of electron DOS and monotonically increase with the decrease of the valence band energy\cite{wang2018calculation,witkoske2017thermoelectric}. In contrast, the total electron scattering rates exhibit a pronounced non-monotonic valence band energy dependence. There is a dip near 0.023 eV, marked by the arrows in Figs. \ref{fig: Figure 2}(a)-(c). Specifically, the scattering rates significantly increase with the decrease of valence band energy for electron states with the energy range of 0-0.016 eV, driven by the vast electron-phonon scattering phase space at the VHS. Then, they decay rapidly as the hole energy further moves away from the band edge, consistent with the DOS profile in Fig. \ref{fig: Figure 1}(b). Notably, the second peak appears in the scattering rates since the magnitude of the electron energy achieves the emission threshold of ZO phonon frequencies. Subsequently, the total scattering rate decreases again due to the decrease in electron DOS.
+
+It should be noted that the dip in the scattering rate is not far from the valence band edge. According to the Fermi-Dirac distribution, this energy range still has a significant contribution to hole transport\cite{miao2019deviational}, especially at high temperatures. To quantitatively evaluated the energy-resolved contribution to hole transport, the transport integrands at different temperatures are shown in Figs. \ref{fig: Figure 2}(d-f). At 300 K, the transport integrand is confined to a relatively narrow energy window near the VBM. This range strongly overlaps the VHS-induced DOS singularity, resulting in strong electron-phonon scattering. At higher temperatures (400-500 K), electron states with lower valence band energies contribute to hole transport via thermal activation. As a result, the transport integrand exhibits a pronounced thermal broadening at elevated temperatures, and electron states with relatively low scattering rates are involved in hole transport, as shown in Figs. \ref{fig: Figure 2}(d-f). Note that the energy corresponding to the peak value in the transport integrand moves downward, which demonstrates that the electron states with scattering rates near the arrows marked in Figs. \ref{fig: Figure 2}(a-c) play a more important role at higher temperatures.
+
+ \begin{figure*}[hbpt]
+    \centering
+    \includegraphics[width=1.0\columnwidth]{figures/Fig.2.pdf}
+    \caption {\justifying (a-c) Mode-resolved hole scattering rates for the electron states in the vicinity of the VBM at 300, 400, and 500 K, respectively. The arrows denote the dips in the total scattering rates. (d-f) The transport integrand is evaluated at different temperatures using the equation $\sum \int d^3\mathbf{k} / \Omega_{\text{BZ}} v_{n\mathbf{k}, \alpha} \partial_{E_\beta} f_{n\mathbf{k}}$ and represents the weight of electronic states at a given energy contributing to the hole mobility.}
+    \label{fig: Figure 2}
+\end{figure*}
+
+The profile of the Fermi surface determines the magnitude of electron-phonon scattering to a large extent\cite{sun2025over}. Therefore, we need to examine the evolution of Fermi surfaces as the Fermi level shifts downward to understand the dip in the electron scattering rate. There are six shells in the Fermi surface when the Fermi level crosses the first valence band, as shown in Fig. \ref{fig: Figure 1}(c). Those six shells get close to each other and become nested as the Fermi level moves downward (see Fig. \ref{fig: Figure 1}(d)). This behavior will induce phonon modes with a wide range of moment satisfying electron-phonon scattering, as shown by Section VI of the Supporting Information. As the Fermi level further moves downward, the six shells disappear, and two rings appear in the Fermi surface, as shown in Fig. \ref{fig: Figure 1}(e). Only a few phonon modes can satisfy the momentum conservation in the electron-phonon scattering. There will be only one ring in the Fermi surface if the Fermi level is below 0.041 eV, as shown in Fig. \ref{fig: Figure 1}(f). The electron-phonon scattering can be further filtered in this case, as shown by the large decrease in the total scattering rate regarding the low-energy electron states presented in Figs. \ref{fig: Figure 2}(a-c).
+
+Finally, we show the hole mobility of 2D-InSe in Fig. \ref{fig: Figure 3}. The hole mobility unusually increases with temperature and exhibits a positive temperature coefficient from 300 to 600 K, which is quite different from other semiconductors. Typically, hole mobility of conventional semiconductors exhibits a negative temperature dependence and follows a power law ($\mu \sim T^{-n}$), as phonons are significantly activated at elevated temperatures. For example, the hole mobility of 2D-$\mathrm{MoS_{2}}$ decreases a lot with temperature and holds a negative temperature coefficient of -2.22. As a contrast, the temperature coefficient of 2D-InSe is 0.33. This anomalous phenomenon is attributed to the VHS in the electron DOS, as discussed above. It should be noted that a fake negative temperature dependence ($\mu \sim T^{-1.25}$) emerges if the hole mobility is evaluated using the constant relaxation time approximation (CRTA)\cite{madsen2006boltztrap,pizzi2014boltzwann}. In this method, all electron states are thought to hold the same relaxation time, and the dip in the scattering rates shown in Figs. \ref{fig: Figure 2}(a-c) will be ignored. This further validates our explanation for the positive temperature coefficient in the hole mobility. In addition, it highlights the limitations of CRTA for semiconductors with complicated electron band structures. 
+
+The positive temperature dependence of hole mobility is of great importance for the application of nanoelectronic devices, where maintaining high mobility at elevated temperatures is highly desired to achieve excellent performance. Like 2D-InSe, the Mexican-hat band structure is prevalent across the 2D III-VI and IV-VI families (see Section VII of the Supporting Information), which has been experimentally confirmed by angle-resolved photoemission spectroscopy in various systems, such as GeSe/graphene heterostructures\cite{ben2017tunable,bradford2024epitaxy}, SnSe\cite{nagayama2018direct} and $\mathrm{In_{2}Se_{3}}$\cite{felton2025probing}. Therefore, it can be expected that the positive temperature coefficient will also be observed in the hole mobility of those materials. The electron transport in semiconductors can also be limited by defects, which is especially important in 2D semiconductors\cite{chhowalla2016two,li2016charge}. The electron-defect scatterings weaken the importance of electron-phonon scattering in hole transport. Therefore, the positive temperature dependence of hole mobility can be more easily observed in experiment for 2D semiconductors with high quality.
+
+\begin{figure}[H]
+    \includegraphics[width=0.8\columnwidth]{figures/Fig.3.pdf}
+    \caption{\justifying The hole mobility of 2D-InSe as a function of temperature is calculated using CRTA (square) and IBTE (star). The value of 2D-$\mathrm{MoS_{2}}$ (triangle) is shown for comparison.}
+    \label{fig: Figure 3}
+\end{figure}
+
+\section{Conclusions}
+In summary, we conducted a comprehensive first-principles investigation on the electron-phonon interactions and hole transport in 2D-InSe. We report an anomalous positive temperature coefficient of hole mobility, which is opposite to the power-law decay characteristic of conventional 2D semiconductors. This counterintuitive feature originates from the inverted Mexican-hat valence band, which drives a topological transition in the Fermi surface and induces a Von-Hove singularity (VHS) in the electronic density of state at the band edge. The VHS yields a non-monotonic profile with a pronounced dip in the electron-phonon scattering rate. At elevated temperatures, low-energy electron states with relatively low scattering rates are involved in hole transport, driving an increase in hole mobility with temperature.
+
+\section{Computational Details}
+According to the linearized electron Boltzmann transport equation\cite{ziman2001electrons}, the $\mu$ can be expressed as,
+\begin{equation}
+    \mu_{\alpha \beta}=\frac{e}{n_{c} \Omega} \sum_{n} \int \frac{d^{3} \mathbf{k}}{\Omega_{\mathrm{BZ}}} v_{n \mathbf{k}, \alpha} \partial_{E_{\beta}} f_{n \mathbf{k}},
+    \label{SE1}
+\end{equation}
+where $\alpha$ and $\beta$ are Cartesian coordinates, $\textit{e}$ is the elementary charge, and $n_{\textit{c}}$ is the charge carrier concentration determined by the Fermi level\cite{sun2024weak,sun2026diverse}. $\Omega$ and $\Omega_{\mathrm{BZ}}$ denote the volumes of the primitive cell and first Brillouin zone, respectively. $v_{n \mathbf{k}, \alpha}=\hbar^{-1} \partial \varepsilon_{n \mathbf{k}} / \partial k_{\alpha}$ is the electron group velocity of the electron mode $n\mathbf{k}$ with the Kohn-Sham energy $\varepsilon_{n \mathbf{k}}$. $\partial_{E_{\beta}} f_{n \mathbf{k}}$ is the perturbation to the Fermi-Dirac distribution due to the external electric field $\mathbf{E}$, and it is described as,
+\begin{equation}
+\begin{aligned}
+\partial_{E_{\beta}} f_{n \mathbf{k}} = & \, e \frac{\partial f_{n \mathbf{k}}^{0}}{\partial \varepsilon_{n \mathbf{k}}} v_{n \mathbf{k}, \beta} \tau_{n \mathbf{k}} \\
+& + \frac{2 \pi \tau_{n \mathbf{k}}}{\hbar} \sum_{m \nu} \int \frac{d \mathbf{q}}{\Omega_{\mathrm{BZ}}} \left| g_{m n \nu}(\mathbf{k}, \mathbf{q}) \right|^{2} \\
+& \times \left[ \left(n_{\mathbf{q} \nu}^{0} + 1 - f_{n \mathbf{k}}^{0}\right) \delta\left(\Delta \varepsilon_{\mathbf{k}, \mathbf{q}}^{n m} + \hbar \omega_{\mathbf{q} \nu}\right) \right. \\
+& \quad + \left. \left(n_{\mathbf{q} \nu}^{0} + f_{n \mathbf{k}}^{0}\right) \delta\left(\Delta \varepsilon_{\mathbf{k}, \mathbf{q}}^{n m} - \hbar \omega_{\mathbf{q} \nu}\right)\right] \partial_{E_{\beta}} f_{m \mathbf{k} + \mathbf{q}},
+\end{aligned}
+\label{SE2}
+\end{equation}
+where $\Delta \varepsilon_{\mathbf{k}, \mathbf{q}}^{n m}=\varepsilon_{n \mathbf{k}}-\varepsilon_{m \mathbf{k}+\mathbf{q}}$, $f_{n \mathbf{k}}^{0}$ is the Fermi-Dirac distribution, $n_{\mathbf{q} \nu}^{0}$ is the Bose-Einstein distribution, and $\omega_{\mathbf{q}\nu}$ is the phonon frequency for the phonon mode $\mathbf{q}\nu$.
+
+The electron−phonon matrix elements $g_{m n \nu}(\mathbf{k}, \mathbf{q})=\left(\hbar / 2 \omega_{\mathbf{q} \nu}\right)^{1 / 2}\left\langle m \mathbf{k}+\mathbf{q}\left|\Delta_{\mathbf{q} \nu} V\right| n \mathbf{k}\right\rangle$, which quantify the probability amplitude for scattering between the electronic states $n \mathbf{k}$ and $m \mathbf{k}+\mathbf{q}$, with $\Delta_{\mathbf{q} \nu} V$ the first-order differential of the Kohn−Sham potential with respect to atomic displacement. The electron-phonon scattering rate (the inverse of phonon-limited electron relaxation time $\tau_{n \mathbf{k}}$) is computed within the Fan-Migdal self-energy relaxation time approximation (SERTA)\cite{giustino2017electron},
+\begin{equation}
+\begin{aligned}
+\frac{1}{\tau_{n \mathbf{k}}} = & \frac{2 \pi}{\hbar} \sum_{m \mathbf{k}+\mathbf{q}} \left| g_{m n \nu}(\mathbf{k}, \mathbf{q}) \right|^{2} \times \\
+& \left\{ \left[n_{\mathbf{q} \nu}^{0} + f_{m \mathbf{k}+\mathbf{q}}^{0}\right] \delta\left(\Delta \varepsilon_{\mathbf{k}, \mathbf{q}}^{n m} + \hbar \omega_{\mathbf{q} \nu}\right) \right. \\
+& \quad + \left. \left[n_{\mathbf{q} \nu}^{0} + 1 - f_{m \mathbf{k}+\mathbf{q}}^{0}\right] \delta\left(\Delta \varepsilon_{\mathbf{k}, \mathbf{q}}^{n m} - \hbar \omega_{\mathbf{q} \nu}\right) \right\}.
+\end{aligned}
+\label{SE3}
+\end{equation}
+The Dirac delta functions represent energy conservation during the scattering processes, and the adaptive broadening approach is employed for their calculation\cite{macheda2018magnetotransport}. The SERTA result from Eq. \ref{SE2} is adopted as the initial value of $\partial_{E_{\beta}} f_{n \mathbf{k}}$, and then we iteratively solve Eqs. \ref{SE1} and \ref{SE2}, ultimately obtaining the converged value of $\mu_h$.
+
+The Quantum Espresso package\cite{giannozzi2009quantum} is employed for the first-principles calculations with the Perdew-Burke-Ernzerhof (PBE) form of the exchange-correlation functional\cite{perdew2008restoring} and optimized full relativistic norm-conserving pseudopotentials\cite{hamann2013optimized} from PseudoDojo\cite{van2018pseudodojo}. Since both indium and selenide are heavy atoms, the spin-orbit coupling (SOC) has significant effects on the valence band structure (see Section IV of the Supporting Information). Therefore, SOC is incorporated in our electronic band structure calculations. The harmonic force constants are calculated from density-functional perturbation theory (DFPT)\cite{fugallo2013ab,baroni2001phonons}. The dielectric constant and Born effective charge are calculated to account for the long-range electrostatic interactions. Additionally, the Born-Huang rotational invariance correction and Huang conditions correction\cite{lin2022general} are applied to the lattice dynamical matrices of 2D-InSe. The quantum anharmonicity (QA) correction to the harmonic force constants is further considered using the stochastic self-consistent harmonic approximation\cite{monacelli2021stochastic} (SSCHA) assisted by the neural equivariant interatomic potential\cite{batzner20223} (NequIP). However, the hole mobility is shown to decrease by only $\sim$3\% at 300 K and $\sim$7\% at 600 K. Therefore, QA effects are neglected in the subsequent calculations. The dynamical quadrupole tensors are calculated from linear response theory as implemented in ABINIT\cite{gonze2020abinit,romero2020abinit}. The electron-phonon scattering rates are calculated using the Electron-phonon Wannier (EPW) package\cite{ponce2016epw,lee2023electron}. The electron-phonon coupling matrix elements are first calculated under coarse $\mathbf{k/q}$-point meshes and then interpolated to dense meshes based on maximally localized Wannier functions\cite{marzari2012maximally}. In addition, we employed the finite-temperature retarded cumulant method\cite{zhou2021perturbo} to obtain spectral functions. It is found that no phonon satellite peaks are observed, which confirms that higher-order electron-phonon interactions\cite{zhou2019predicting} can be neglected (see Section V of the Supporting Information). Additional computational details and convergence tests are presented in Sections I-III of the Supporting Information.
+
+\begin{acknowledgement}
+S.L. was supported by the National Natural Science Foundation of China (Grant No. 12304039) and the Shanghai Municipal Natural Science Foundation (Grant No. 22YF1400100). The computational resources utilized in this research were provided by National Supercomputing Center in Shenzhen.
+\end{acknowledgement}
+
+\begin{suppinfo}
+Detailed information regarding computational details, convergence tests on the hole mobility, the effects of carrier concentration on hole mobility, valence band structures with and without SOC, spectral function, Fermi surface nesting functions, and valence band structures of monolayer III-VI and IV-VI families.
+\end{suppinfo}
+
+\bibliography{bibliography}% Produces the bibliography via BibTeX.
+
+\end{document}
+%
+% ****** End of file apssamp.tex ******

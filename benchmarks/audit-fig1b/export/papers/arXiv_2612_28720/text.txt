@@ -1,0 +1,745 @@
+% ---- file main.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[journal=ancac3,layout=twocolumn,email=false,manuscript=article]{achemso}
+\SectionNumbersOn
+
+%decreasing font size for twocolumn document
+\let\titlefont\undefined
+\makeatletter
+\let\l@addto@macro\relax
+\makeatother
+\usepackage[fontsize=9pt]{scrextend}
+
+\usepackage{charter}
+\usepackage{type1cm}
+\usepackage{lettrine} %for the dropcap
+\renewcommand{\LettrineTextFont}{\rmfamily}
+
+%%%%%%% added <<<<<<<
+\usepackage{etoolbox}% needed for the 
+\makeatletter
+\renewcommand*{\acs@author@fnsymbol@symbol}[1]{% Use numbers instead of symbols, * is for email
+    \ifcase #1 *\or
+    1\or
+    2\or
+    3\or
+    4\or
+    5\or
+    6\or
+    7\or
+    8\or
+    9\or
+    10
+    \fi
+}
+        
+\renewcommand*\acs@contact@details{% addd * before  E-mail
+    {\sffamily *\,E-mail: \acs@email@list }%
+    \acs@number@list
+}           
+
+\patchcmd{\acs@address@list@auxii}% superscript for numbers in affiliations
+{\acs@author@fnsymbol{\acs@affil@marker@cnt}}
+{\textsuperscript{\acs@author@fnsymbol{\acs@affil@marker@cnt}}}
+{}{}
+
+\patchcmd{\acs@address@list@auxii}% superscript for numbers in affiliations
+{{\acs@author@fnsymbol{\acs@affil@marker@cnt}\@nameuse{@altaffil@\@roman\@tempcnta}\par}}
+{{\textsuperscript{\acs@author@fnsymbol{\acs@affil@marker@cnt}}\@nameuse{@altaffil@\@roman\@tempcnta}\par}}
+{}{}        
+
+\makeatother    
+\usepackage{ragged2e}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%\hyphenation{hexagonal}
+\renewcommand{\figurename}{\textbf{Figure}}
+\renewcommand{\thefigure}{\textbf{\arabic{figure}}}
+%\renewcommand{\figurename}{\textbf{Fig.}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{amsmath,amssymb}
+%\usepackage[caption=false,labelformat=parens]{subfig}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{bbold}
+\usepackage{geometry}
+\geometry{a4paper,left=14mm,right=12mm,top=25mm,bottom=25mm,marginparsep=0mm}
+\setlength{\columnsep}{0.4cm}
+\usepackage{changepage}
+\usepackage{soul}
+
+\makeatletter
+\renewcommand*{\section}{
+\@startsection {section}{1}{\z@}%
+  {-2ex \@plus -0.5ex \@minus -.1ex}%
+  {0.7ex \@plus.1ex}%
+  {\normalfont\Large\bfseries}%
+}
+\makeatother
+
+%\usepackage[figurename=Fig.]{caption}
+\usepackage{caption}
+\captionsetup[figure]{font=small}
+\renewcommand{\floatpagefraction}{.95}
+\renewcommand{\dblfloatpagefraction}{.95}
+\renewcommand{\bibfont}{\normalfont\footnotesize}
+
+\usepackage[dvipsnames]{xcolor}
+%\usepackage[colorinlistoftodos,textsize=small]{todonotes}
+\usepackage{bm,bbm}
+\usepackage{upgreek,romannum}
+\AtBeginDocument{\pagenumbering{arabic}}
+\usepackage{dcolumn}% Align table columns on decimal point
+\newcolumntype{.}{D{.}{.}{-1}}
+\usepackage{booktabs}
+\definecolor{ncomorange}{rgb}{0.9219,0.4805,0}
+\definecolor{nphys}{rgb}{0.3477,0.3672,0.5273}
+\definecolor{citeblue}{rgb}{0.2305,0.4102,0.6172}
+
+\usepackage{microtype}
+\usepackage{enumerate}
+\definecolor{cream}{RGB}{222,217,201}
+\usepackage{color}
+\usepackage[separate-uncertainty=true]{siunitx}
+\sisetup{range-phrase=-}
+\sisetup{range-units=single}
+\DeclareSIUnit\angstrom{\text{\AA}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\GM}{$\overline{\Gamma \text{M}}$}
+\newcommand{\GK}{$\overline{\Gamma \text{K}}$}
+\newcommand{\BZ}{C$_{6}$H$_{6}$}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,citecolor=citeblue,urlcolor=citeblue,linkcolor=black}
+
+\sisetup{separate-uncertainty=true,exponent-product = \cdot, output-product = \cdot}
+
+\makeatletter
+\newcommand\footnoteref[1]{\protected@xdef\@thefnmark{\ref{#1}}\@footnotemark}
+\makeatother
+
+\let\oldmaketitle\maketitle
+\let\maketitle\relax
+
+\author{\raggedright N. J. Hourigan}
+\email{njhourigan@gmail.com}
+\affiliation{\small\raggedright Institute of Experimental Physics, Graz University of Technology, 8010 Graz, Austria}
+\author{L. Slocombe}
+\affiliation{\small\raggedright BEYOND Center for Fundamental Concepts in Science, Arizona State University, Arizona, USA}
+\altaffiliation{\small\raggedright Current address: School of Chemistry, University of Birmingham, Edgbaston, Birmingham B15 2TT, United Kingdom}
+\author{A. P. Motala}
+\affiliation{\small\raggedright Department of Chemistry, University of Surrey, Guildford GU2 7XH, United Kingdom}
+\author{E. Bahn}
+\affiliation{\small\raggedright Cavendish Laboratory, University of Cambridge, J J Thomson Avenue, Cambridge CB3 0HE, United Kingdom}
+\altaffiliation{\small\raggedright Institut Laue-Langevin, 71 Avenue des Martyrs, 38000 Grenoble, France}
+\author{B. Liu}
+\affiliation{\small\raggedright Cavendish Laboratory, University of Cambridge, J J Thomson Avenue, Cambridge CB3 0HE, United Kingdom}
+\author{J. Kelsall}
+\affiliation{\small\raggedright Cavendish Laboratory, University of Cambridge, J J Thomson Avenue, Cambridge CB3 0HE, United Kingdom}
+\author{M. Sacchi}
+\affiliation{\small\raggedright Department of Chemistry, University of Surrey, Guildford GU2 7XH, United Kingdom}
+\author{A. Tamt\"{o}gl}
+\affiliation{\small\raggedright Institute of Experimental Physics, Graz University of Technology, 8010 Graz, Austria}
+\email{tamtoegl@tugraz.at}
+
+\date{}
+
+\title[Diffusion on 2D Materials]{\raggedright{\textrm{\LARGE\bfseries Microscopic origin of contrasting molecular diffusion on atomically flat two-dimensional materials}}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document} 
+\renewcommand{\figureautorefname}{\textbf{Figure}\negthinspace}
+\newcommand{\suppfigref}[1]{Supplementary Figure~\ref{#1}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\twocolumn[
+\begin{@twocolumnfalse}
+\vspace*{-1.4cm}
+\oldmaketitle
+
+\vspace*{-0.8cm}
+{\textcolor{nphys}{\rule{\textwidth}{1pt}}}
+
+\vspace*{0.2cm}
+\textbf{Molecular diffusion at surfaces underpins processes ranging from heterogeneous catalysis to molecular self-assembly, yet its microscopic mechanisms are often inferred indirectly from macroscopic observables, such as diffusion coefficients. Here, we use benzene as a prototypical molecular adsorbate to investigate diffusion on graphene/Ni(111) and h-BN/Ni(111) using helium spin-echo spectroscopy, van der Waals density functional theory and Green--Kubo calculations. Despite forming the same commensurate molecular overlayer as on graphite, both supported interfaces exhibit thermally activated jump diffusion, in contrast to the previously established continuous Brownian motion on graphite. Moreover, despite nearly identical activation barriers, the two supported 2D materials display contrasting microscopic dynamics, revealing differences in diffusion pathways and intermolecular correlations. On graphene, diffusion is dominated by short-range hopping and pronounced collective correlations associated with repulsive intermolecular interactions, whereas h-BN supports anisotropic motion, longer-range jumps and an additional confined-motion component. Calculations further reveal a substantial influence of the supporting Ni substrate on molecular friction. These findings demonstrate that macroscopic transport properties and activation barriers alone cannot fully describe microscopic diffusion, which instead emerges from the interplay of the adsorption-energy landscape, intermolecular correlations and dissipative coupling.}
+{\textcolor{nphys}{\rule{\textwidth}{1pt}}}
+\vspace*{0.2cm}
+\end{@twocolumnfalse}
+]
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+{
+\renewcommand{\thefootnote}{\fnsymbol{footnote}}
+\footnotetext[1]{E-mail: \href{mailto:tamtoegl@tugraz.at}{tamtoegl@tugraz.at},\; \href{mailto:njhourigan@gmail.com}{njhourigan@gmail.com}}
+}
+
+\section*{Main}
+Molecular diffusion across surfaces underpins heterogeneous catalysis, crystal growth, molecular self-assembly and nanoscale transport \cite{Barth2005,Grimsdale2005,Bruch2007,Cai2010,
+ONeill2011,Ling2015,Liu2016Rev,Song2018,Galeotti2020,
+He2021,Ma2022,Shuck2024}. The underlying dynamics are governed by a complex interplay between adsorbate--substrate interactions, intermolecular forces and energy dissipation.
+However, these microscopic contributions are often inferred
+indirectly from macroscopic observables, such as diffusion
+coefficients, using simplified descriptions of the interactions involved. Such quantities alone cannot establish how molecules move across a surface or distinguish the influence of the
+substrate from collective intermolecular effects.
+
+Weakly bound aromatic molecules on atomically flat substrates provide particularly sensitive probes of these microscopic interactions \cite{Hedgeland2009,Rotter2016,Tsuge2023}. Graphene and hexagonal boron nitride (h-BN) offer an especially revealing comparison: both possess closely related honeycomb lattices, yet differ fundamentally in their chemical and electronic properties \cite{Wang2017}. Their structural similarity and chemical contrast therefore provide an opportunity to disentangle how the local adsorption landscape, intermolecular correlations and
+dissipative coupling determine molecular transport.
+Benzene (\BZ) is the archetypal aromatic adsorbate for such a comparison \cite{Tamtogl2025}. As shown in \autoref{fig:ads}(a), its flat physisorption geometry and dispersion-dominated interaction with graphite, graphene and metal-supported surfaces are well established experimentally and theoretically \cite{Liu2014Rev,Maurer2016Rev,Hermann2017}. A substantial body of work has examined its adsorption structure, energetics and electronic response on graphitic and related surfaces \cite{Berland2013,Petucci2013,Burke2015,Zhao2017,Karlicky2017,Bahn2017,Fredon2017,Tamtogl2018,Sahithi2020,Zhan2022,Fiedler2023,Tamtoegl2024,Payne2025,Tamtogl2025,Skladanova2025,Shuttleworth2026}. Previously, linewidth broadening measurements using helium and neutron scattering for benzene on graphite established rapid motion on pico- to nanosecond timescales and a near-continuous Brownian-diffusion benchmark for weakly corrugated graphitic surfaces \cite{Hedgeland2009,CalvoAlmazan2014,Min2026}.
+
+By contrast, considerably less is known about benzene dynamics on h-BN. Calculations for free-standing h-BN predict an N-top adsorption site \cite{Berland2013}, while experiments have so far established a planar adsorption geometry and thermal stability for benzene on supported h-BN \cite{Szitas2022}. More generally, work on related adsorbates has shown that the supporting metal can substantially reshape adsorption and diffusion on nominally similar 2D layers \cite{Seiler2025,Tamtogl2021,Tocci2014}. Helium spin-echo spectroscopy (HeSE) is particularly well suited to resolve such effects because the momentum-transfer dependence of the intermediate scattering function distinguishes continuous diffusion, activated jumps, confined motion and collective correlations without perturbing the molecular motion \cite{Jardine2009,Tamtogl2025}.
+
+Here, we use benzene as a prototypical molecular adsorbate to investigate how microscopic diffusion emerges from the interplay of substrate interactions, intermolecular correlations and energy dissipation. Combining momentum- and time-resolved HeSE measurements with atomistic calculations, we compare benzene motion on graphene/Ni(111) and h-BN/Ni(111) against the established Brownian diffusion on graphite. Despite exhibiting the same commensurate molecular overlayer structure as on graphite, both supported interfaces show thermally activated jump diffusion rather than continuous Brownian motion. Moreover, despite nearly identical activation barriers, the two supported 2D materials exhibit contrasting microscopic dynamics, differing in both diffusion pathways and intermolecular correlations. On graphene, molecular motion is dominated by short-range hopping and pronounced collective correlations associated with repulsive intermolecular interactions. In contrast, h-BN exhibits anisotropic diffusion pathways, a larger contribution from longer-range jumps and an additional confined-motion component. The combined experimental and theoretical analysis reveals that neither the adsorption structure nor the diffusion barrier alone provides a sufficient description of molecular transport. Instead, the topology of the adsorption-energy landscape, collective interactions and frictional dissipation emerge as distinct but interconnected factors governing motion at two-dimensional interfaces.
+
+\section*{Results}
+Graphene and h-BN monolayers were prepared on Ni(111), followed by benzene deposition. Details of sample preparation, benzene dosing and coverage calibration are provided in \nameref{sec:methods} and the Supplementary Information.
+
+\subsection*{Common static structure on graphene and h-BN}
+Despite their different chemical properties, graphite, graphene/Ni(111) and h-BN/Ni(111) exhibit remarkably similar benzene overlayers at monolayer coverage. On exfoliated graphite, benzene forms a commensurate $(\sqrt{7}\times\sqrt{7})R19^\circ$ structure \cite{Bahn2014}. We observe the same periodicity on graphene/Ni(111) and h-BN/Ni(111) following deposition of 1~ML of \BZ, as shown by the one-dimensional helium diffraction scans in \autoref{fig:ads}(b).
+%#########################
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{Figure1.png}
+\caption[Adsorption geometry, diffraction and potential-energy surface of benzene on graphene and h-BN]{
+\textbf{Adsorption structure and potential-energy landscape of \BZ\ on graphene/Ni(111) and h-BN/Ni(111).}
+(a) Side and top views of the adsorption geometry of \BZ\ on h-BN/Ni(111) (left) and graphene/Ni(111) (right). Benzene adopts a planar adsorption geometry on both surfaces, characteristic of predominantly van der Waals interactions. For h-BN/Ni(111), vdW-DFT calculations identify the most favourable configuration with the molecular $C_3$ centre above a nitrogen atom.
+(b) One-dimensional diffraction scans of \BZ\ monolayers on graphene/Ni(111) and h-BN/Ni(111), recorded along an azimuth rotated by $19^\circ$ relative to the substrate \GM\ direction. The vertical dash-dotted lines mark the expected diffraction peak positions $\mathbf{G}_{hk}$ of the commensurate $(\sqrt{7}\times\sqrt{7})R19^\circ$ superstructure, labelled by their $(hk)$ indices. The observed peak positions confirm the same overlayer periodicity on both substrates, although the diffraction intensities are considerably weaker on h-BN/Ni(111). The rotational orientation is further confirmed by two-dimensional diffraction measurements (see text).
+(c) vdW-DFT potential-energy surface for the lateral position of \BZ\ on h-BN/Ni(111), with the h-BN lattice superimposed. The most favourable adsorption configurations place the molecular $C_3$ centre above nitrogen ($E_{\mathrm{ads}}=-0.625$~eV), while boron-centred configurations are the least favourable. The resulting lateral corrugation gives rise to distinct diffusion pathways between equivalent adsorption minima.}
+\label{fig:ads}
+\end{figure}
+%#########################
+
+The scans were recorded along an azimuth rotated by $19^\circ$ relative to the substrate \GM\ direction, corresponding to one of the two possible rotational domains of the benzene overlayer. The diffraction angles were converted into parallel momentum transfer $\Delta K$ according to \eqref{eq:momentumtransfer}, using the scattering geometry described in \nameref{sec:methods}. The vertical dash-dotted lines in \autoref{fig:ads}(b) indicate the expected positions of the reciprocal-lattice vectors $\mathbf{G}_{hk}$ for the $(\sqrt{7}\times\sqrt{7})R19^\circ$ superstructure, with the corresponding diffraction orders labelled
+by their $(hk)$ indices. 
+
+The rotational orientation is further confirmed by
+two-dimensional diffraction measurements, which reveal
+both domains rotated by $\pm 19^\circ$ relative to the
+substrate lattice, as shown in \nameref{sec:SI_struct}
+and \suppfigref{fig:2D_diff} of the SI. Although the diffraction intensities are considerably weaker on h-BN/Ni(111), both supported surfaces exhibit the same characteristic intermolecular spacing and
+commensurate overlayer periodicity.
+%#########################
+
+%#########################
+
+The adsorption energetics, however, are more sensitive to the underlying substrate. On graphite, dispersion-corrected calculations
+give adsorption energies around $-0.64$~eV
+\cite{CalvoAlmazan2016,ChakarovaKaeck2006}, while thermal desorption measurements yield approximately $0.5$~eV \cite{Zacharia2004,Ulbricht2006}. For free-standing graphene and h-BN, calculations predict top and N-top adsorption sites with
+similar energies of $-0.49$ and $-0.48$~eV, respectively \cite{ChakarovaKaeck2006,Berland2013}.
+Our vdW-DFT calculations for supported h- BN/Ni(111) instead yield a minimum adsorption energy of $E_{\mathrm{ads}}=-0.625$~eV,
+with the threefold ($C_3$) centre of \BZ\ positioned above a nitrogen atom (\autoref{fig:ads}(a) and \autoref{fig:ads}(c)). The stronger binding compared with free-standing h-BN highlights the influence of the metal support, consistent with observations for other adsorbates on supported 2D materials \cite{Seiler2025}. Thermal desorption
+measurements also indicate stronger benzene adsorption on h-BN/Ni(111) than on graphene/Ni(111), as detailed in
+\nameref{sec:SI_Ads} of the Supplementary Information. 
+
+The vdW-DFT potential-energy surface for h-BN/Ni(111), shown in \autoref{fig:ads}(c), further reveals that N-centred configurations are energetically preferred, whereas adsorption above boron is least favourable. The N-centred adsorption geometry also matches the experimentally observed $(\sqrt{7}\times\sqrt{7})R19^\circ$ structure, whose intermolecular spacing is compatible with adsorption at equivalent nitrogen sites. The resulting lateral corrugation creates non-equivalent pathways between adsorption minima, providing a microscopic basis for the
+anisotropic molecular diffusion discussed below.
+
+%#########################
+
+%#########################
+
+
+\subsection*{From Brownian motion to jump diffusion}
+The closely related adsorption structures provide a common starting point for comparing molecular mobility on the two surfaces. Following the adsorption of approximately $0.2\,$ML of \BZ, the dynamics were investigated by helium spin-echo (HeSE) spectroscopy, which probes the intermediate scattering function (ISF) as a function of spin-echo time $t_{\mathrm{SE}}$ and parallel momentum transfer $\Delta K$ (see \nameref{sec:methods} and \autoref{fig:HeSE}(a)). Varying $\Delta K$ allows molecular dynamics to be probed on different lateral length scales and along different crystallographic directions. The temporal decay of the ISF reflects the dephasing associated with molecular motion and
+was described by 
+%####################
+\begin{equation}
+    I(\Delta K,t_{\mathrm{SE}})
+    =
+    a(\Delta K)\exp[-\alpha(\Delta K)t_{\mathrm{SE}}]
+    +b(\Delta K),
+    \label{eq:ISFfit}
+\end{equation}
+%####################
+where $\alpha(\Delta K)$ is the dephasing rate, while $a$ and $b$ of the decaying component and a non-decaying contribution, respectively. On h-BN/Ni(111), a single exponential adequately describes the measured decay. On graphene/Ni(111), an additional fast component is observed within the first approximately 45~ps, and the slower component is used for the comparison of translational diffusion. Representative ISFs are provided in \nameref{sec:SI_ISF} of the Supplementary Information.
+
+The momentum-transfer dependence of the dephasing rate distinguishes different diffusion mechanisms. For continuous Brownian diffusion, $\alpha(\Delta K)$ follows an approximately parabolic dependence, $\alpha=D\Delta K^2$, as previously established for benzene on graphite \cite{Hedgeland2009,CalvoAlmazan2014}. In contrast, both h-BN/Ni(111) and graphene/Ni(111) exhibit an oscillatory dependence on momentum transfer (\autoref{fig:DephasingRates}), characteristic of thermally activated jumps between discrete adsorption sites. Thus, despite their closely related benzene overlayers, both Ni-supported 2D materials exhibit jump diffusion rather than the approximately continuous Brownian motion observed on graphite.
+
+The dephasing rates were analysed using the Chudley--Elliott (CE) model, including jumps between the first three shells of neighbouring adsorption sites, as illustrated for h-BN/Ni(111) in \autoref{fig:Adsorption Sites}(a)
+\cite{Jardine2009,Tamtogl2025,Chudley1961},
+%###################
+\begin{equation}
+    \alpha(\Delta\mathbf{K}) =
+    \frac{2}{\tau}\sum_{n=1}^{3}
+    p_n\sin^2\left(
+    \frac{\Delta\mathbf{K}\cdot\mathbf{l}_n}{2}
+    \right)+C,
+    \label{eq: Benzene CE model}
+\end{equation}
+%###################
+where $p_n$ is the probability of a jump to the $n$-th neighbour shell, $\mathbf{l}_n$ is the corresponding jump vector, $\tau$ is the mean residence time between jumps, and $C$ represents an additional momentum-independent contribution. The oscillatory dependence of $\alpha$ on $\Delta\mathbf{K}$ reflects the discrete jump lengths and
+directions, allowing the relative contributions of different
+jump pathways to be determined.
+%##############################
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.95\linewidth]{Figure2.png}
+\caption[Jump-diffusion analysis from momentum-resolved HeSE measurements.]{\textbf{Jump-diffusion analysis from momentum-resolved HeSE measurements.} Dephasing rate $\alpha$ as a function of parallel momentum transfer for approximately 0.2~ML of \BZ\ on h-BN/Ni(111) (upper panel, 130~K) and graphene/Ni(111) (lower panel, 110~K). Both systems exhibit the oscillatory momentum dependence characteristic of jump diffusion, in contrast to the approximately parabolic Brownian behaviour previously observed on graphite. Dash-dotted lines represent Chudley--Elliott fits including jumps between the first three neighbouring adsorption-site shells (\autoref{eq: Benzene CE model}). For h-BN/Ni(111), the finite offset as $\Delta K\rightarrow0$ indicates an additional localised motion component, while the red arrow marks a weak indication of de Gennes narrowing. For graphene/Ni(111), the measured coherent dephasing rates (grey circles) exhibit a pronounced peak--dip structure associated with repulsive intermolecular interactions. The corresponding incoherent dephasing rates, describing single-particle diffusion, are obtained by correcting for these correlations and used for the jump-diffusion analysis.}
+\label{fig:DephasingRates}
+\end{figure}
+%##############################
+
+Importantly, HeSE measures the coherent ISF, which probes collective dynamics and therefore includes correlations between adsorbed molecules. In contrast, the incoherent ISF describes single-particle motion, with its dephasing rate reflecting the underlying molecular jump dynamics. This distinction is particularly relevant for graphene/Ni(111), where the coherent dephasing rate exhibits a pronounced peak--dip structure characteristic of de Gennes narrowing (\autoref{fig:DephasingRates}). This feature is consistent with repulsive interactions between benzene molecules \cite{Tamtogl2020,Alexandrowicz2006,Ward2021}. Its increasing prominence and the shift of the dip towards higher momentum transfers with increasing coverage provide further evidence for repulsive intermolecular interactions, as detailed in \nameref{sec:SICov} in the Supplementary Information. A much weaker indication of de Gennes narrowing is also observed on h-BN/Ni(111), illustrated by the red arrow in \autoref{fig:DephasingRates}.
+
+To isolate the single-particle diffusion on graphene/Ni(111), the contribution from intermolecular correlations was removed using an approximate treatment of the scattering form factor \cite{Ward2021,Tamtogl2020}. The resulting incoherent dephasing rates, also shown in \autoref{fig:DephasingRates}, were used for the CE analysis. Both supported surfaces therefore exhibit activated jump diffusion, but their momentum-dependent dephasing rates reveal pronounced differences in the underlying diffusion pathways.
+%##################
+\begin{table}[htbp]
+\centering
+\caption{Summary of diffusion parameters for \BZ\ on graphene/Ni(111) and h-BN/Ni(111) extracted from HeSE and Chudley--Elliott analysis. The activation energy $E_{\mathrm{a}}$, jump probability distribution ($p_{1}$--$p_{3}$) with associated residence time $\tau$, and diffusion coefficient $D$ (evaluated at fixed temperature) are reported for both systems. Despite comparable activation energies, h-BN/Ni(111) exhibits a greater contribution from longer-range jumps and pronounced anisotropy in the molecular motion.}
+\label{tab:DiffParam}
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{l | c | c c c c | c}
+\toprule
+System 
+& $E_{\mathrm{a}}$ (meV) & $p_1$ & $p_2$ & $p_3$ & $\tau$ (ns) & $D$ ($10^{-10} \mathrm{m^2\,s^{-1}}$) \\
+\midrule
+Gr/Ni & $27 \pm 4$ & $64\%$ & $24\%$ & $12\%$ & 0.13 &  $3.3\pm0.2 $ (@$110\,$ K)\\
+h-BN/Ni  & $29 \pm 3$ & $66\%$ & $\approx 0\%$ & $34\%$ & 0.16 & $4.4\pm0.3$ (@$130\,$ K) \\
+\bottomrule
+\end{tabular}
+\end{table}
+%###################
+%##############################
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.97\linewidth]{Figure3.png}
+    \caption[Adsorption sites and diffusion pathways of benzene on h-BN/Ni(111)]{\textbf{Microscopic diffusion pathways of \BZ\ on h-BN/Ni(111).} (a) Schematic of the preferred N-centred adsorption sites,
+    showing the first-, second- and third-neighbour jump vectors considered in the Chudley--Elliott model and the surface
+    directions used for the vdW-DFT calculations. (b) Calculated diffusion-energy profiles along the $y$ direction (upper panel) and $x$ direction (lower panel) indicated in (a). The profiles compare translations without molecular rotation with pathways allowing rotations of $0^\circ$ to $30^\circ$ or $0^\circ$ to $60^\circ$.
+    Along $y$, the molecule traverses an unfavourable B-centred region, producing a higher and spatially broader barrier without a pronounced intermediate minimum.
+    The $x$ direction exhibits a lower barrier, which is further reduced by molecular rotation. The anisotropic
+    barriers provide a microscopic basis for the preferred jump pathways observed experimentally.}
+    \label{fig:Adsorption Sites}
+\end{figure}
+%##############################
+
+\subsection*{Contrasting microscopic diffusion pathways}
+The CE analysis reveals substantially different jump distributions on the two supported surfaces, as summarised in \autoref{tab:DiffParam}. On graphene/Ni(111), diffusion is dominated by first-neighbour jumps, with $p_1=(64\pm6)\%$, $p_2=(24\pm8)\%$ and $p_3=(12\pm10)\%$, and a mean residence time of $\tau=\SI{0.13}{ns}$. In contrast, h-BN/Ni(111) exhibits $p_1=(66\pm13)\%$, a negligible second-neighbour contribution ($p_2\approx0$), and a substantial third-neighbour probability of $p_3=(34\pm11)\%$, with $\tau=\SI{0.16}{ns}$. Thus, although first-neighbour jumps dominate on both surfaces, longer-range jumps contribute substantially more strongly on h-BN/Ni(111). Such behaviour may be facilitated by low diffusion barriers, allowing multiple or correlated jumps \cite{Schunack2002,Rotter2016,Tamtogl2025}. In addition, the molecular motion on h-BN/Ni(111) exhibits a pronounced directional dependence. Anisotropic molecular diffusion has previously been observed on crystalline surfaces \cite{Civita2020,Hou2026} due to directional preferences arising from surface topography, such as step edges. Here, however, graphene and h-BN possess closely related, atomically flat hexagonal lattices and support the same benzene overlayer structure, yet pronounced anisotropy is observed only on h-BN/Ni(111). This points to differences in the microscopic adsorption-energy landscape rather than surface morphology, as discussed below.
+
+The suppression of second-neighbour jumps on h-BN/Ni(111) suggests that the jump distribution is governed not simply by the distance between adsorption sites, but also by the underlying potential-energy landscape. As illustrated in \autoref{fig:Adsorption Sites}(a), the preferred N-centred adsorption sites are connected by different possible jump vectors. The vdW-DFT calculations reveal pronounced directional differences in the diffusion barriers (\autoref{fig:Adsorption Sites}(b)). Along the $y$ direction, the diffusion pathway traverses an energetically unfavourable B-centred region, resulting in a higher and spatially broader barrier without a pronounced intermediate minimum. In contrast, the pathway along $x$ exhibits a lower barrier, which is further reduced when molecular rotation is allowed. These differences provide a microscopic explanation for the anisotropic diffusion on h-BN/Ni(111), consistent with the suppression of certain jump pathways and the substantial third-neighbour contribution.
+
+The coupling between translational and rotational motion is further illustrated by the lowest-energy diffusion pathway obtained from vdW-DFT  (\autoref{fig:DFTBarrier}(a)). Along this pathway, benzene undergoes a continuous in-plane rotation of approximately $30^\circ$ while moving between equivalent N-centred adsorption sites. The resulting diffusion barrier of approximately 29~meV is in excellent agreement with the experimental activation energy of $(29\pm3)$~meV, determined from the temperature-dependent HeSE measurements discussed below. This agreement supports the importance of molecular rotation in facilitating diffusion on h-BN/Ni(111).
+
+A further feature of h-BN/Ni(111) is the finite offset \(C\approx\SI{4}{ns^{-1}}\) as \(\Delta K\rightarrow0\), indicative of an additional localised-motion component \cite{Kyrkjeboe2023,CalvoAlmazan2016,Lechner2013}. Although the vdW-DFT calculations establish the role of in-plane rotation in facilitating translational jumps, they do not establish the microscopic origin of this offset. The amplitude of the exponentially decaying ISF component remains substantial at small parallel momentum transfer (\suppfigref{fig:SAmplitude}), where the sensitivity to purely in-plane translational motion vanishes. This observation favours an additional contribution involving out-of-plane displacement, such as hindered molecular vibrations or flapping motion of the benzene hydrogen atoms \cite{Lechner2013}. The available measurements do not, however, allow individual confined modes to be identified unambiguously.
+%##########################
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\linewidth]{Figure4.png}
+    \caption[Calculated diffusion pathway and experimental activation barriers of benzene]{
+    \textbf{Calculated diffusion pathway and experimental activation barriers of benzene.}
+    (a) Lowest-energy diffusion pathway of benzene on h-BN/Ni(111) obtained from vdW-DFT. Snapshots of the molecular configuration along the calculated pathway between equivalent N-centred adsorption sites illustrate the continuous in-plane rotation of benzene during translation. The corresponding adsorption-energy variation (blue filled circles, left axis) and molecular rotation angle (red diamonds, right axis) are shown along the centre-of-mass trajectory. The molecule rotates by approximately $30^\circ$, reducing the calculated diffusion barrier to approximately 29~meV, in close agreement with the experimental activation energy of $(29\pm3)$~meV.
+    (b) Arrhenius plots of the HeSE dephasing rates for \BZ\ on h-BN/Ni(111) and graphene/Ni(111). Measurements were performed at $\Delta K=\SI{0.33}{\angstrom^{-1}}$ for h-BN/Ni(111) and $\Delta K=\SI{0.77}{\angstrom^{-1}}$ for graphene/Ni(111), where the influence of collective correlations is comparatively weak. Linear fits yield apparent activation energies of $E_a=\SI{29\pm3}{\meV}$ for h-BN/Ni(111) and $E_a=\SI{27\pm4}{\meV}$ for graphene/Ni(111) at approximately 0.2~ML. At higher benzene coverage ($\approx0.6$~ML) on graphene/Ni(111), the apparent activation energy increases to $E_a=\SI{59\pm3}{\meV}$, consistent with an increasing contribution from repulsive intermolecular interactions to the collective dynamics.}
+    \label{fig:DFTBarrier}
+\end{figure}
+%##########################
+
+\subsection*{Activation barriers and interfacial friction}
+The temperature dependence provides an independent energetic comparison of molecular transport on the two interfaces. The dephasing rates were fitted using an Arrhenius expression,
+%#####################
+\begin{equation}
+    \alpha(T)=\alpha_0\exp\left(-\frac{E_a}{k_{\mathrm B}T}\right),
+    \label{eq:Arrhenius}
+\end{equation}
+%#####################
+where $E_a$ is the apparent activation energy and $\alpha_0$ the corresponding pre-exponential factor. The resulting Arrhenius plots are shown in \autoref{fig:DFTBarrier}(b).
+
+For h-BN/Ni(111), the analysis yields $E_a=\SI{29\pm3}{\meV}$, in excellent agreement with the approximately 29~meV barrier obtained from vdW-DFT for the lowest-energy diffusion pathway involving molecular rotation (\autoref{fig:DFTBarrier}(a)). For graphene/Ni(111), measurements at a momentum transfer where the influence of collective intermolecular correlations is comparatively weak give $E_a=\SI{27\pm4}{\meV}$. Thus, within experimental uncertainty, the activation energies for benzene diffusion on graphene/Ni(111) and h-BN/Ni(111) are essentially identical at intermediate coverage ($\approx0.2$~ML), despite their contrasting microscopic jump pathways.
+
+These activation energies are comparatively low relative to those reported for benzene diffusion on bare metal surfaces \cite{Hedgeland2016}. A comparison with other benzene--surface systems is provided in the Supplementary Information.
+
+A different behaviour emerges as benzene coverage on graphene increases. At approximately 0.6~ML, where repulsive intermolecular interactions become more pronounced, the apparent activation energy increases to $E_a=\SI{59\pm3}{\meV}$. Because HeSE probes coherent dynamics, the measured temperature dependence reflects not only individual molecular jumps but also collective adsorbate correlations. The substantially higher apparent activation energy at increased coverage therefore reflects the growing importance of intermolecular interactions rather than necessarily a change in the underlying single-particle diffusion barrier. The additional momentum-transfer dependence of the apparent activation energy is discussed in \nameref{sec:SICov} of the Supplementary Information.
+
+These results indicate that the energetic scale governing individual benzene jumps is comparable on the two supported surfaces, whereas repulsive interactions can substantially modify the collective dynamics on graphene/Ni(111).
+
+%################################
+
+%################################
+
+The absolute diffusion coefficients reported in \autoref{tab:DiffParam} were determined at different temperatures and therefore do not provide a direct comparison of molecular mobility. More generally, previous studies have demonstrated substantial variations in benzene diffusion on different substrates \cite{Hedgeland2016,Min2026}, while related investigations of water on supported 2D materials highlight the influence of both the adsorbate and substrate \cite{Tamtogl2021,Kyrkjeboe2023,Seiler2025}. A more detailed comparison is provided in the Supplementary Information.
+
+The experimental findings also provide a benchmark for theoretical descriptions of molecular diffusion on supported 2D materials. Previous calculations have primarily addressed benzene on graphite and free-standing graphene \cite{Tamtogl2025,Berland2013,Kikkawa2025}, whereas the supported interfaces considered here remain less extensively studied. The present vdW-DFT results demonstrate how the local adsorption landscape and molecular rotation influence the diffusion pathways on h-BN/Ni(111). However, the activation barrier alone does not fully describe molecular transport, since the dissipation of energy during motion also depends on the coupling to the substrate. This motivates the following analysis of molecular friction.
+
+The Green--Kubo calculations provide an independent characterisation of dissipative coupling between benzene and the underlying surface. The area-normalised lateral friction coefficient $\lambda$ is obtained from the equilibrium autocorrelation of the net in-plane force acting on benzene (see Methods). As shown in \autoref{fig:friction}, friction is comparatively weak on both free-standing layers, whereas supporting the layers on Ni(111) substantially enhances the friction. The enhancement is particularly pronounced for h-BN, with h-BN/Ni(111) exhibiting the largest friction coefficient of the four interfaces. Thus, the dissipative coupling of benzene to a two-dimensional layer depends strongly on its interaction with the supporting substrate. Compared with water \cite{Seiler2025}, the influence of the supporting substrate on molecular friction is considerably more pronounced for benzene, with friction coefficients on the Ni-supported layers approximately an order of magnitude larger than those on their free-standing counterparts.
+
+%###########################
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{FrictionPrelim.png}
+    \caption{\textbf{Interfacial friction of benzene on free-standing and Ni(111)-supported graphene and h-BN.} Area-normalised lateral friction coefficients $\lambda$ obtained from equilibrium Green--Kubo calculations at 200~K. The insets illustrate the four model interfaces. Supporting the layers on Ni(111) enhances the friction relative to the respective free-standing layers, with the largest coefficient obtained for h-BN/Ni(111).}
+    \label{fig:friction}
+\end{figure}
+%###########################
+
+The contrast between the two supported layers is particularly noteworthy given their almost identical experimental activation energies (27 and 29~meV). Whereas the activation barrier characterises the energetic cost of moving between adsorption sites, the Green--Kubo friction coefficient depends on both the magnitude and the temporal correlations of the fluctuating molecule--surface forces. The observed enhancement of friction upon supporting the layers on Ni(111) may therefore reflect changes in the local interaction landscape and in the atomic dynamics of the overlayer and substrate. For water, pronounced differences in friction have been reported even for structurally similar graphene and h-BN interfaces \cite{Tocci2014}, and the importance of the underlying support has also been demonstrated experimentally \cite{Seiler2025}. For benzene, the comparatively small contrast between the free-standing layers suggests that coupling to Ni(111), rather than the chemical difference between the isolated layers alone, plays a central role in establishing the frictional contrast between the supported interfaces.
+
+Recent atomically resolved measurements of sliding friction over aromatic bonds have also highlighted the sensitivity of dissipation to the local bonding environment, with variations in friction correlating with bond order and the associated electron-density distribution \cite{Nam2026}. Although these measurements probe a different contact geometry, they illustrate how changes in the microscopic interaction landscape can influence the dissipative response. The present atomistic calculations account for the atomic degrees of freedom of the molecule and substrate and changes in their interactions, but do not explicitly include non-adiabatic electronic energy loss. They therefore do not resolve the electronic and vibrational contributions to friction separately.
+
+The calculated coefficients describe the direction-averaged friction of an individual benzene molecule at 200~K, rather than the finite-coverage dynamics observed by HeSE at lower temperatures. In particular, the larger calculated friction on h-BN/Ni(111) does not by itself explain its greater fraction of longer-range jumps. A direct quantitative link would require accounting for the anisotropic adsorption-energy landscape, translation--rotation coupling and dissipation under the experimental conditions. Taken together, the results demonstrate that the energetic scale of activated hopping and dissipative coupling provide complementary information on molecular transport, and need not vary in parallel.
+
+\section*{Conclusions}
+Understanding the microscopic origins of molecular diffusion on atomically flat two-dimensional materials is important for controlling surface transport and interfacial processes. Here, we use benzene as a prototypical molecular adsorbate to investigate diffusion on two of the most widely studied two-dimensional materials, graphene and hexagonal boron nitride. Their closely related atomic structures but distinct chemical and electronic properties provide an ideal platform for examining how the local adsorption landscape and energy dissipation govern molecular motion. Moreover, the well-established Brownian diffusion of benzene on graphite provides a benchmark against which the influence of the supported two-dimensional interfaces can be assessed. Our results reveal that closely related molecular overlayers can nevertheless exhibit fundamentally different microscopic dynamics. Whereas benzene on graphite undergoes nearly continuous Brownian motion, both graphene/Ni(111) and h-BN/Ni(111) support thermally activated jump diffusion. Yet the two supported interfaces display contrasting transport mechanisms: diffusion on graphene is dominated by short-range hopping and collective intermolecular interactions, whereas h-BN exhibits anisotropic pathways, a greater contribution from longer-range jumps and an additional confined motion component. These differences arise despite comparable activation barriers, demonstrating that the energetic scale of diffusion alone does not determine how molecules move across a surface.
+
+By combining momentum-resolved measurements with atomistic calculations, we identify the adsorption-energy landscape, intermolecular correlations and frictional dissipation as distinct but interconnected factors governing molecular transport. In particular, the strong influence of the underlying Ni substrate on molecular friction demonstrates that the properties of a two-dimensional material cannot be considered independently of its supporting interface.
+This sensitivity to the supporting interface is consistent with substrate-dependent molecular dynamics previously reported for water on two-dimensional materials \cite{Seiler2025}.
+The sensitivity of molecular dynamics to the supporting interface opens possibilities for tailoring nanoscale diffusion through substrate selection and interfacial coupling, allowing not only diffusion rates but also preferred pathways and collective dynamics to be controlled. More broadly, our findings extend the established benchmark of benzene diffusion on graphite to supported two-dimensional materials, providing a basis for testing microscopic descriptions of molecular transport and energy dissipation. Such insights are relevant for the controlled functionalisation, molecular assembly and engineering of two-dimensional material interfaces.
+
+\section*{Methods}
+\label{sec:methods}
+\subsection*{Helium spin-echo measurements}
+All measurements were performed using the helium-3-spin-echo (HeSE) instrument located at the Cavendish Laboratory, University of Cambridge. A near-monochromatic beam of polarised $^3$He is generated with an incident beam energy of $\SI{8}{\meV}$. This beam scatters off the sample to the detector via a fixed $44.4^\circ$ source-sample-detector geometry. The momentum transfer parallel to the surface,  $\Delta K = |\Delta \mathbf{K}_{\parallel}|$ is given by
+%####################
+\begin{equation}
+\begin{aligned}
+    \Delta K
+    &= k_f \sin(\vartheta_f) - k_i \sin(\vartheta_i) \\
+    &= k_i \left[\sin(\vartheta_f)-\sin(\vartheta_i)\right],
+\end{aligned}
+\label{eq:momentumtransfer}
+\end{equation}
+%####################
+where $k_i$ and $k_f$ are the incident and final helium
+wave numbers, respectively, and $\vartheta_i$ and
+$\vartheta_f$ are the corresponding angles measured
+relative to the surface normal. The second line of \autoref{eq:momentumtransfer} is exact for elastic scattering and remains a good approximation for quasi-elastic scattering. With the fixed scattering geometry, $\vartheta_i+\vartheta_f=44.4^\circ$, the parallel
+momentum transfer is varied by rotating the sample relative to the incident beam, with $\Delta K=0$ corresponding to specular scattering. For elastic diffraction, the momentum transfer satisfies
+the surface Laue condition, $\Delta\mathbf{K}_{\parallel}=\mathbf{G}_{hk}$, where $\mathbf{G}_{hk}$ is a reciprocal-lattice vector of the substrate or molecular overlayer. In HeSE measurements, by contrast, $\Delta K$ is varied continuously to probe molecular motion on different lateral length scales.
+%#################################
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{Figure6.png} \caption{\textbf{Helium spin-echo spectroscopy and diffraction from h-BN/Ni(111).} (a) Schematic illustration of the HeSE technique, showing temporally separated helium wavepackets scattering from the surface, with their separation characterised by the spin-echo time $t_{\mathrm{SE}}$. (b) Diffraction scans of bare Ni(111) (blue) and h-BN/Ni(111) (red), confirming the commensurate $(1 \times 1)$ structure of h-BN. The enhanced first-order diffraction peak indicates a greater electronic corrugation of h-BN/Ni(111) compared with bare Ni(111).}
+    \label{fig:HeSE}
+\end{figure}
+%#################################
+
+While helium diffraction provides information on the static surface structure, HeSE probes the temporal correlations associated with molecular motion at a given $\Delta K$. Therefore, the spin-echo technique exploits the nuclear spin of $^3$He: A polarised He beam is split into two wave packets defined by their opposite nuclear spins. The wave packets are separated by a time delay, $t_{SE}$, during which the motion of the adsorbates will cause a loss of polarisation upon recombination of the scattered wave packets. The experimentally accessible loss of polarisation is known as the intermediate scattering function (ISF). The form of the ISF as a function of the momentum transfer, $\Delta K$, and the surface temperature, provides details on the diffusion mechanism and energy barrier. Further details about the experimental setup and theoretical background are available in \cite{Jardine2009,Sacchi2023,Tamtogl2025}.
+
+\subsection*{Sample preparation}
+A commensurate overlayer of h-BN was produced via the Chemical Vapour Deposition (CVD) of borazine onto a hot Ni(111) crystal ($T = \SI{1050}{K}$). This is a self-terminating process ensuring a single monolayer of h-BN forms. The first order diffraction peak was monitored \textit{in-situ}, showing a large drop as dosing begins, corresponding to the loss of surface order. Once the overlayer has formed, the reflectivity grows in intensity to a greater amount than initially seen, owing to the greater electronic corrugation of h-BN cf. bare nickel. This is evident in the comparison of diffraction scans shown in \autoref{fig:HeSE}(b). Similarly, a monolayer of graphene on Ni(111) was grown by dosing ethene (C$_2$H$_4$) while heating the Ni crystal to $730\,$K as described in more detail in Ref.\cite{Tamtogl2015}
+
+Following the production of the h-BN or graphene overlayer, benzene can be dosed onto the surface. Again, this is monitored \textit{in-situ} via the He reflectivity, where a drop to one third of the initial reflectivity corresponds to a benzene coverage of $\approx$\SI{0.2}{ML}, a coverage chosen to allow any intermolecular forces between benzene molecules to become clear whilst not saturating the surface. Further details on coverage calibration can be found in \nameref{sec:SI_Ads} and \nameref{sec:SICov} in the SI
+
+\subsection*{Density functional theory}
+We performed periodic spin-polarised density functional theory calculations using CASTEP. We used the PBE exchange--correlation functional and Grimme D3 dispersion correction, along with Vanderbilt ultrasoft pseudopotentials, a \(550\) eV plane-wave cutoff, and a \(3\times3\times1\) Monkhorst--Pack grid. The SCF energy tolerance was \(1\cdot10^{-7}\) eV and geometry optimisations were converged to \(0.025\,\mathrm{eV\,\AA^{-1}}\).
+
+We represented the Ni(111) substrate with a five-layer \(4\times4\) supercell based on a calculated bulk lattice parameter of \(3.50\) \AA, with the lower two layers fixed. We placed a monolayer of h-BN \(2.15\) \AA\ above Ni(111), with B and N occupying fcc and top sites, respectively. Adsorption energies were calculated as
+\[
+E_{\mathrm{ads}}=E_{\mathrm{sur+mol}}-E_{\mathrm{sur}}-E_{\mathrm{mol}}.
+\]
+Diffusion and rotation barriers were obtained from geometry optimisations with the ipso (C1) and para (C4) carbon atoms constrained in the \(x\) and \(y\) directions while motion along \(z\) remained unrestricted.
+
+\subsection*{Interfacial Friction}
+We evaluated interfacial friction using equilibrium molecular dynamics with MACE-MH-1~\cite{batatia2025crosslearning} fine-tuned on VASP PBE data for Ni(111) and its graphene and h-BN overlayers (head `ni\_surface\_pbe', started from `oc20\_usemppbe'), evaluated with TurboMACE~\cite{soulas2026turbomace}, which also adds a PBE-parameterised D3(BJ) dispersion correction~\cite{Grimme2010,grimme2011effect}.
+The head was obtained by multihead fine-tuning with replay from 271 PBE single points: bulk Ni, the bare Ni(111) slab and the free-standing sheets, height and registry scans of each sheet on Ni(111), the relaxed interfaces, rippled h-BN/Ni(111), and benzene on the free-standing sheets. The labels contain no dispersion term, since D3(BJ) is added at run time. Benzene on the Ni-supported sheets was not part of the training set. We prepared 20 independent replicas for each surface, each with one benzene molecule above a randomly chosen overlayer atom. The free-standing sheets used $9\times9$ primitive cells (162 atoms); the Ni-supported surfaces used five-layer Ni(111) slabs carrying the $(1\times1)$ sheet, in a $(\sqrt{7}\times\sqrt{7})R19.1^\circ$ cell repeated $3\times3$ for graphene/Ni(111) (441 atoms) and $4\times3$ for the rippled h-BN/Ni(111) (588 atoms). The reference cells are VASP PBE+D3(BJ) relaxations: graphene/Ni(111) physisorbed in the top-fcc registry and h-BN/Ni(111) chemisorbed and rippled. The free-standing sheets were relaxed at their own in-plane lattice constant, and the Ni-supported slabs were strained onto the bulk Ni lattice of the potential. All atoms remained mobile. After geometry optimisation, we drew velocities from a Maxwell--Boltzmann distribution at 200 K and removed the total centre-of-mass momentum. Each replica underwent 1 ps of Langevin equilibration, with a damping rate of 0.01 fs$^{-1}$, followed by microcanonical production dynamics using velocity Verlet with a 0.5 fs timestep, for 20.5 ps on the free-standing sheets and 5.5 ps on the Ni-supported sheets. We removed total momentum again before production. We saved forces every step and discarded the first 0.5 ps of production, leaving 20 ps or 5 ps, respectively, for analysis. We used the nominal temperature of 200 K to normalise the friction estimators.
+
+We obtained the net lateral force on benzene by summing the forces on its 12 atoms. The running Green--Kubo coefficient was calculated as
+
+\[ \lambda_{\mathrm{GK}}(t)= \frac{1}{2Ak_{\mathrm B}T} \int_0^t \left\langle F_x(\tau)F_x(0)+F_y(\tau)F_y(0)\right\rangle \,\mathrm d\tau . \]
+
+We evaluated force autocorrelations using zero-padded Fourier transforms, normalised by the number of contributing time-origin pairs at each lag, and averaged across replicas with equal weight before integration. The mean force was not subtracted. The area \(A\) was the mean projected van der Waals footprint of benzene, evaluated on a 0.05~\AA grid over the final 10\% of retained frames. 
+
+Here, \(\lambda_{\mathrm{GK}}(t)\) is the running Green--Kubo friction coefficient, \(t\) is the correlation lag time, and \(\tau\) is the integration variable. The quantities \(F_x(\tau)\) and \(F_y(\tau)\) are the components of the net force on benzene parallel to the surface, obtained by summing the corresponding atomic forces over all 12 molecular atoms. The forces \(F_x(0)\) and \(F_y(0)\) refer to the chosen time origin. Angular brackets denote an equilibrium average, estimated over time origins within each trajectory and subsequently averaged across replicas. The factor \(1/2\) averages the two in-plane directions. The normalisation uses the mean projected van der Waals area of benzene, \(A\), the Boltzmann constant, \(k_{\mathrm B}\), and the nominal analysis temperature, \(T=200\) K.
+
+We accounted for finite-system relaxation using the biexponential procedure of Oga \textit{et al.}~\cite{oga2019greenkubo}, also employed by Thiemann \textit{et al.}~\cite{thiemann2022waterflow}. The pooled running integral was fitted over 0--4 ps (free-standing) or 0--2 ps (Ni-supported) to
+
+\[ \Lambda(t)=\lambda_0\!\left(e^{-t/t_1}-e^{-t/t_2}\right), \qquad \lambda=\lambda_0\frac{1-t_2/t_1}{1+t_2/t_1}, \quad t_1>t_2 . \]
+
+The function \(\Lambda(t)\) represents the biexponential model fitted to the running Green--Kubo coefficient. Its parameters are the amplitude \(\lambda_0\) and the slow and fast decay times \(t_1\) and \(t_2\), respectively, with \(t_1>t_2>0\). These are decay times of the fitted running integral. The ratio \(t_2/t_1\) is dimensionless, and \(\lambda\) denotes the corrected friction coefficient calculated from these fitted parameters.
+
+As a fit-free check, we also solved the Volterra equation that links the force autocorrelation to the friction kernel, using the reduced mass of benzene against the rest of the cell, and took $\lambda$ as the mean of the kernel's running integral, $\lambda_c(t)$, over the second half of the fit window. We used the fitted coefficient as the primary estimate. We calculated standard errors for both estimators using a leave-one-replica-out jackknife analysis, repeating the pooling and correction while holding area, temperature, and reduced mass fixed. These errors quantify sampling variability; they exclude uncertainty in those fixed inputs and systematic effects associated with the potential, kernel model, and analysis window.
+
+\subsection*{Data availability}
+The code, workflow scripts, reference structures and PBE training data for the fine-tuned MACE-MH-1 head used in the interfacial-friction calculations, together with the computed friction coefficients, will be made available at \url{https://github.com/LouieSlocombe/}.
+
+\subsection*{Code availability}
+The \texttt{bghbn} Python package and the scripts used to fine-tune MACE-MH-1, run the molecular dynamics simulations and carry out the Green--Kubo friction analysis will be made available under the MIT licence at \url{https://github.com/LouieSlocombe/}, and will be archived on Zenodo. The simulations used the publicly available MACE-MH-1 foundation model~\cite{batatia2025crosslearning} and TurboMACE~\cite{soulas2026turbomace}; the PBE training data were computed with VASP.
+
+\subsection*{Acknowledgements}
+
+This research was funded in whole, or in part, by the Austrian Science Fund (FWF) [\href{https://doi.org/10.55776/P34704}{10.55776/P34704} and \href{https://doi.org/10.55776/PAT2446026}{10.55776/PAT2446026}]. For the purpose of open access, the author has applied a CC BY public copyright licence to any Author Accepted Manuscript version arising from this submission. The work was performed in part at CORDE, the Collaborative R\&D Environment established to provide access to physics-related facilities at the Cavendish Laboratory, University of Cambridge. The authors acknowledge Research Computing at Arizona State University for providing HPC resources on the Sol supercomputer~\cite{jennewein2023sol} that have contributed to the research results reported within this paper.
+
+% --- References Section -------------------------
+\setlength{\bibsep}{0.0pt}
+\input{main.bbl}
+
+\vfill
+
+\clearpage
+
+
+% SI information
+%########################################
+%%%%%%%%%% Prefix Supplementary
+\setcounter{equation}{0}
+\setcounter{figure}{0}
+\setcounter{table}{0}
+\setcounter{section}{0}
+\providecommand{\theHfigure}{}
+\providecommand{\theHtable}{}
+\providecommand{\theHequation}{}
+\providecommand{\theHsection}{}
+\renewcommand{\theHfigure}{S.\arabic{figure}}
+\renewcommand{\theHtable}{S.\arabic{table}}
+\renewcommand{\theHequation}{S.\arabic{equation}}
+\renewcommand{\theHsection}{S.\arabic{section}}
+\makeatletter
+
+\renewcommand{\figureautorefname}{Supplementary Figure}
+\renewcommand{\tableautorefname}{Supplementary Table}
+\renewcommand{\thefigure}{\arabic{figure}}
+\renewcommand{\thetable}{\arabic{table}}
+\renewcommand{\figurename}{Supplementary Figure}
+\renewcommand{\tablename}{Supplementary Table}
+
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+                                  {-3.5ex \@plus -1ex \@minus -.2ex}%
+                                  {2.3ex \@plus.2ex}%
+                                  {\normalfont\large\bfseries}}
+\makeatother
+
+\twocolumn[\begin{@twocolumnfalse}
+\LARGE{Supplementary Information for}\\ \textbf{\Large{Microscopic origin of contrasting molecular diffusion on atomically flat two-dimensional materials}
+}
+\newline \large{N. J. Hourigan \emph{et al.}}
+~\\
+~\\
+\end{@twocolumnfalse}]
+
+% page & line numbers
+%\nolinenumbers
+% Continuous page numbering for the combined arXiv manuscript.
+%\setcounter{linenumber}{1}
+%
+\section{Benzene adsorption and desorption}
+\label{sec:SI_Ads}
+The adsorption of benzene (\BZ) on graphene/Ni(111) and h-BN/Ni(111) was characterised by monitoring the specular helium reflectivity as a function of benzene exposure, prior to the HeSE measurements of molecular dynamics. The adsorption of benzene reduces the specular helium intensity owing to the diffuse scattering introduced by the adsorbates. Although the relationship between reflectivity and surface coverage is generally non-linear, the attenuation provides a sensitive means of following the uptake of benzene and establishing reproducible coverage conditions.
+
+\autoref{fig:SUptake}(a) compares the uptake curves for graphene/Ni(111), h-BN/Ni(111) and bulk h-BN. The same reduction in reflectivity is reached at substantially lower exposures on graphene/Ni(111) than on monolayer h-BN/Ni(111), while bulk h-BN requires the largest exposure. These differences indicate a more efficient initial uptake of benzene on graphene/Ni(111), consistent with a larger effective sticking probability under the experimental conditions. However, the uptake also depends on the surface temperature and the competing desorption rate. In particular, the h-BN/Ni(111) measurements were performed at 115~K, compared with 110 and 130~K for graphene/Ni(111). The lower temperature suppresses desorption and allows a larger surface population to accumulate. At 130~K, the graphene/Ni(111) uptake curve approaches a steady-state reflectivity, indicating that adsorption and desorption become comparable under the applied benzene flux. 
+
+For the quantitative comparison of molecular dynamics, the exposure was converted into a nominal surface coverage, as illustrated in \autoref{fig:SUptake}(b). Here, one monolayer (1~ML) is defined with respect to the completion of the first adsorbed benzene layer with the $(\sqrt{7}\times\sqrt{7})R19.1^\circ$ superstructure. The corresponding exposure was identified from the uptake behaviour, including a weak maximum associated with monolayer completion, which is more clearly resolved when the reflectivity is displayed on a logarithmic scale in the inset of \autoref{fig:SUptake}(a). The conversion provides an experimental coverage scale, subject to uncertainties associated with the non-linear response of helium reflectivity. Most of the dynamical measurements were performed at intermediate coverages of approximately 0.2~ML, corresponding to the shaded reflectivity range in \autoref{fig:SUptake}(b).
+
+An independent consistency check of this coverage assignment is provided by the position of the de Gennes narrowing feature in the momentum-transfer-dependent HeSE measurements, discussed in \autoref{sec:SICov}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{ExposureCoverage.png}
+    \caption[Adsorption of benzene on graphene and h-BN surfaces.]{
+    \textbf{Benzene uptake and coverage calibration.}
+    (a) Normalised specular helium reflectivity, $I/I_0$, as a function of benzene exposure for graphene/Ni(111), h-BN/Ni(111) and bulk h-BN at the indicated temperatures. Benzene adsorption reduces the specular intensity, with a more rapid attenuation observed for graphene/Ni(111) than for monolayer h-BN/Ni(111) and bulk h-BN. The inset on the right shows the low-reflectivity region on a logarithmic scale, highlighting the weak maximum associated with completion of the first adsorbed layer.
+    (b) Uptake curves for graphene/Ni(111) and h-BN/Ni(111), expressed in terms of nominal monolayer coverage. The shaded horizontal band indicates the reflectivity range corresponding to the intermediate coverages, approximately 0.2~ML, used for most of the molecular dynamics measurements. The coverage calibration was established before the HeSE measurements and independently checked against the characteristic intermolecular correlations observed in the coherent scattering signal.}
+    \label{fig:SUptake}
+\end{figure}
+
+The thermal stability of adsorbed benzene was further investigated by monitoring the recovery of the specular helium intensity during controlled heating. Upon desorption, the removal of benzene reduces diffuse scattering and restores the reflectivity of the clean surface. Consequently, the temperature derivative of the specular intensity provides an indirect measure of the desorption rate, provided that the reflectivity varies monotonically with the adsorbate population over the relevant coverage range.
+
+The resulting desorption profiles are shown in \autoref{fig:TPDPlot}. The maximum desorption rate occurs at approximately 215~K for benzene on h-BN/Ni(111), compared with approximately 150~K for graphene/Ni(111). Although the measurements were performed at different heating rates, the substantially higher desorption temperature on h-BN/Ni(111) indicates stronger benzene binding on this surface.
+
+The desorption energies were estimated using the classical Redhead analysis for first-order desorption. Starting from the Polanyi--Wigner equation,
+
+\begin{equation}
+    -\frac{\mathrm{d}\Theta}{\mathrm{d}t}
+    =
+    \nu\Theta
+    \exp\left(-\frac{E_{\mathrm{des}}}{k_{\mathrm{B}}T}\right),
+\end{equation}
+
+where $\Theta$ is the adsorbate coverage, $\nu$ the frequency prefactor and $E_{\mathrm{des}}$ the desorption energy, the condition for the maximum desorption rate at temperature $T_p$ gives
+
+\begin{equation}
+    \frac{E_{\mathrm{des}}}{k_{\mathrm{B}}T_p^2}
+    =
+    \frac{\nu}{\beta}
+    \exp\left(-\frac{E_{\mathrm{des}}}{k_{\mathrm{B}}T_p}\right),
+    \label{eq:RedheadExact}
+\end{equation}
+
+with $\beta=\mathrm{d}T/\mathrm{d}t$ denoting the linear heating rate. For first-order desorption and $E_{\mathrm{des}}\gg k_{\mathrm{B}}T_p$, the standard Redhead approximation is
+
+\begin{equation}
+    E_{\mathrm{des}}
+    \simeq
+    k_{\mathrm{B}}T_p
+    \left[
+    \ln\left(\frac{\nu T_p}{\beta}\right)-3.64
+    \right].
+    \label{eq:Redhead}
+\end{equation}
+
+In the absence of measurements at multiple heating rates, the prefactor cannot be independently extracted. We therefore considered a range of $\nu=5\times10^{13}$--$5\cdot10^{15}$~s$^{-1}$, consistent with values reported for the desorption of comparable aromatic molecules \cite{Lei2004,Tait2005,Fichthorn2002,Smith2018}. Using the measured peak temperatures and heating rates, the estimated desorption energies are 0.63--0.72~eV for \BZ\ on h-BN/Ni(111) and 0.46--0.52~eV for \BZ\ on graphene/Ni(111).
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.99\linewidth]{TPD_both}
+    \caption[Thermal desorption of benzene from graphene and h-BN.]{
+    \textbf{Thermal desorption of benzene from graphene/Ni(111) and h-BN/Ni(111).}
+    Desorption profiles obtained from the temperature derivative of the specular helium reflectivity during linear heating. The recovery of specular intensity as benzene leaves the surface allows the desorption rate to be followed indirectly. The maxima occur at approximately 150~K for graphene/Ni(111) and 215~K for h-BN/Ni(111). The different heating rates, indicated in the legend, are accounted for in the first-order Redhead analysis. The higher desorption temperature on h-BN/Ni(111) is consistent with stronger benzene adsorption.
+    }
+    \label{fig:TPDPlot}
+\end{figure}
+
+These values indicate stronger adsorption of benzene on h-BN/Ni(111), in agreement with its higher desorption temperature. The estimates are subject to uncertainties in the assumed prefactor and to the use of the specular helium intensity as an indirect measure of the desorption rate. Nevertheless, they provide a useful comparison of the relative adsorption strengths on the two surfaces.
+
+\section{Benzene overlayer structure}
+\label{sec:SI_struct}
+The ordering of the benzene monolayer on graphene/Ni(111) and h-BN/Ni(111) was investigated using two-dimensional diffraction scans, as shown in \autoref{fig:2D_diff}. After dosing \BZ\ up to monolayer coverage, as described above, the substrate diffraction features are almost entirely suppressed and distinct superstructure peaks are observed, indicating the formation of an ordered molecular overlayer.
+
+For both substrates, the diffraction patterns reveal two rotational domains, with the benzene superstructure rotated by approximately $\pm 19^\circ$ relative to the substrate lattice. The positions of the diffraction peaks are consistent with a $(\sqrt{7}\times\sqrt{7})R19.1^\circ$ superstructure (see red arrows in \autoref{fig:2D_diff} for the rotation and several diffraction peaks indicated by their corresponding Miller indices) While the two-dimensional diffraction scans allow the rotational orientation of the overlayer to be determined, the corresponding $\sqrt{7}$ lattice  periodicity is more accurately established from the one-dimensional diffraction scan along the azimuth rotated by $19^\circ$ relative to the substrate, as shown in Figure \ref{fig:ads}(b) of the main text. Although the two-dimensional scan for h-BN/Ni(111) was acquired on a somewhat coarser sampling grid, both rotational domains remain clearly identifiable.
+%#############################
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.99\linewidth]{BZ_2D_diffraction.png}
+    \caption[]{\textbf{Two-dimensional diffraction patterns and real-space structure of the benzene monolayer.} \textbf{Upper panels:} Contour plots of the diffraction intensity for monolayer \BZ\ on graphene/Ni(111) (a) and h-BN/Ni(111) (b). Additional diffraction peaks reveal two rotational domains, oriented at approximately $\pm 19^\circ$ relative to the substrate lattice, consistent with an approximately $(\sqrt{7}\times\sqrt{7})R19.1^\circ$ superstructure. The diffraction scan for h-BN/Ni(111) was acquired with a somewhat coarser sampling grid, but the superstructure peaks of both rotational domains are nevertheless clearly resolved.
+    \textbf{Lower panel:} Schematic real-space arrangement for the 2 rotations of \BZ\ molecules on graphene/Ni (a) and h-BN/Ni (b), illustrating the rotated benzene superstructure unit cell (red dashed rhombus) relative to the primitive h-BN unit cell (blue dashed rhombus).}
+    \label{fig:2D_diff}
+\end{figure}
+%#############################
+
+A schematic representation of the molecular arrangement is shown in the lower panels of
+\autoref{fig:2D_diff} for graphene in (a) and h-BN/Ni(111) in (b). The benzene molecules form a hexagonal overlayer whose unit cell is rotated relative to that of the underlying hexagonal lattice. The two rotational domains observed experimentally correspond to the $\pm 19^\circ$ orientations of this structure. The red dashed rhombus indicates the  $(\sqrt{7}\times\sqrt{7})R19.1^\circ$ benzene superstructure unit cell, while the blue dashed rhombus marks the primitive substrate unit cell.
+
+\section{ISFs and dephasing-rate analysis}
+\label{sec:SI_ISF}
+Representative intermediate scattering functions (ISFs) for approximately 0.2~ML of \BZ\ on h-BN/Ni(111) and graphene/Ni(111) are shown in \autoref{fig:SEISFs}. The measurements were performed at 130~K and 110~K, respectively. The decay of the ISF reflects the loss of time-dependent adsorbate correlations due to molecular motion.
+
+For h-BN/Ni(111), the ISF is well described by a
+single exponential decay, as defined in \autoref{eq:ISFfit}. On graphene/Ni(111), an additional rapid decay is observed at short spin-echo times, within approximately the first 45~ps. To characterise the slower translational dynamics, this initial time range was excluded from the single-exponential fit. The resulting dephasing rates were subsequently analysed as a function of momentum transfer, as
+discussed in the main text.
+%#############################
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.99\linewidth]{ISFs.png}
+    \caption[Representative intermediate scattering functions of benzene on supported 2D materials]{
+    \textbf{Representative helium spin-echo intermediate
+    scattering functions of benzene on supported 2D materials.}
+    Normalised ISFs for approximately 0.2~ML of \BZ\
+    on (a) h-BN/Ni(111) at 130~K and
+    $\Delta K=0.20$~\AA$^{-1}$, and
+    (b) graphene/Ni(111) at 110~K and
+    $\Delta K=0.22$~\AA$^{-1}$.
+    Solid curves represent exponential fits used to determine the dephasing rates. The h-BN/Ni(111) data are described by a single relaxation process, whereas the graphene/Ni(111) data exhibit an
+    additional fast component at short times.
+    For graphene, the first approximately 45~ps
+    are excluded from the fit of the slower relaxation.}
+    \label{fig:SEISFs}
+\end{figure}
+%#############################
+
+\section{Coverage dependence and lateral interactions on graphene/Ni(111)}
+\label{sec:SICov}
+The momentum-transfer dependence of the dephasing rate provides additional information about lateral interactions between benzene molecules on graphene/Ni(111). In particular, the peak--dip structure in $\alpha(\Delta K)$, discussed in the main text, is characteristic of de Gennes narrowing, which arises from spatial correlations within the adsorbed layer. Such correlations are commonly observed in interacting adsorbate systems and can significantly influence their collective diffusion dynamics \cite{Tamtogl2020,Jardine2009,Tamtogl2021,Alexandrowicz2008,Alexandrowicz2006}.
+
+The coherent intermediate scattering function measured by HeSE probes the time-dependent density correlations of the adsorbate ensemble rather than the motion of an isolated molecule. Consequently, the measured dephasing rate contains contributions from both single-particle mobility and lateral adsorbate--adsorbate correlations. In the vicinity of a maximum in the static structure factor, density fluctuations decay more slowly, giving rise to a reduction in the coherent dephasing rate known as de Gennes narrowing. Under suitable approximations, corrections for the contribution of the static structure factor can be used to estimate the corresponding single-particle dynamics \cite{Ward2021,Tamtogl2020}.
+
+To examine the influence of intermolecular interactions, $\alpha(\Delta K)$ was measured at several benzene coverages on graphene/Ni(111), as shown in \autoref{fig:SE Surface Coverage}. At the lowest coverage, approximately 0.1~ML, the momentum-transfer dependence is comparatively weakly structured. As the coverage increases to 0.2 and 0.6~ML, the peak--dip structure becomes increasingly pronounced, with a substantial enhancement of the dephasing rate at intermediate momentum transfers and a shift of the narrowing feature towards larger $\Delta K$.
+
+This evolution indicates that lateral correlations become more important as the molecular density increases. In particular, a shift of the characteristic correlation feature towards higher momentum transfer is consistent with a reduction in the average intermolecular separation. The increasing prominence of the feature provides further evidence for collective effects arising from lateral benzene--benzene interactions on graphene/Ni(111).
+%######################
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{CovDepGrNi.eps}
+    \caption[Coverage dependence of de Gennes narrowing on graphene/Ni(111).]{
+    \textbf{Coverage dependence of the coherent dephasing rate for benzene on graphene/Ni(111).}
+    Momentum-transfer dependence of the HeSE dephasing rate, $\alpha(\Delta K)$, measured at 110~K for nominal benzene coverages of approximately 0.1, 0.2 and 0.6~ML. With increasing coverage, the peak--dip structure associated with de Gennes narrowing becomes more pronounced and shifts towards higher momentum transfer. This behaviour reflects the increasing importance of lateral adsorbate correlations and the reduction in characteristic intermolecular separation as the benzene coverage increases. Error bars represent the uncertainties in the fitted dephasing rates.}
+    \label{fig:SE Surface Coverage}
+\end{figure}
+%######################
+
+The position of the de Gennes narrowing feature also provides an independent estimate of the absolute benzene coverage. The saturated benzene monolayer forms a $(\sqrt{7}\times\sqrt{7})R19.1^\circ$ structure, with one molecule per surface unit cell. Using the Ni(111) surface lattice constant $a_{\mathrm{Ni}} \approx 2.49$~\AA, the corresponding intermolecular
+spacing is $r_{\mathrm{ML}}=\sqrt{7}a_{\mathrm{Ni}}\approx6.59$~\AA.
+Assuming a locally quasi-hexagonal arrangement, the characteristic intermolecular separation $r$ can be related to the position of the de Gennes dip through
+\begin{equation}
+    \Delta K_{\mathrm{dip}}
+    \simeq \frac{4\pi}{\sqrt{3}\,r}.
+    \label{eq:DegennesSpacing}
+\end{equation}
+Since the molecular density scales as $r^{-2}$, the coverage relative to the saturated monolayer is given by 
+\begin{equation}
+    \Theta =
+    \left(\frac{r_{\mathrm{ML}}}{r}\right)^2
+    =
+    \left(
+    \frac{\sqrt{3}\,r_{\mathrm{ML}}\Delta K_{\mathrm{dip}}}
+    {4\pi}
+    \right)^2.
+    \label{eq:DegennesCoverage}
+\end{equation}
+
+For a dip at $\Delta K_{\mathrm{dip}}\approx0.5$~\AA$^{-1}$,
+this yields an intermolecular separation of approximately 14.5~\AA\ and a coverage of $\Theta\approx0.21$~ML. This provides an independent confirmation of the approximately
+0.2~ML coverage obtained from the adsorption measurements in \autoref{sec:SI_Ads}. A comparable narrowing feature is observed
+for benzene on h-BN/Ni(111), supporting the assignment of similar
+submonolayer coverages on both substrates.
+
+The importance of lateral interactions is further reflected in the temperature dependence of the dephasing rate. \autoref{fig:SI_CovDepArrhenius} presents Arrhenius plots for benzene on graphene/Ni(111) at two coverages and two momentum transfers. Assuming thermally activated behaviour, the measured rates are described by
+
+\begin{equation}
+    \alpha(\Delta K,T)
+    =
+    \alpha_0(\Delta K)
+    \exp\left(
+    -\frac{E_{\mathrm{a}}^{\mathrm{app}}(\Delta K)}
+    {k_{\mathrm{B}}T}
+    \right),
+    \label{eq:SI_Arrhenius}
+\end{equation}
+
+where $\alpha_0(\Delta K)$ is a momentum-transfer-dependent prefactor and $E_{\mathrm{a}}^{\mathrm{app}}$ denotes the apparent activation energy extracted from the temperature dependence of the coherent dephasing rate.
+
+At the intermediate coverage of approximately 0.2~ML, the Arrhenius analysis yields apparent activation energies of $(27\pm4)$~meV at $\Delta K=0.33$~\AA$^{-1}$ and $(44\pm4)$~meV at $\Delta K=0.77$~\AA$^{-1}$. At the higher coverage of approximately 0.6~ML, these increase to $(55\pm5)$ and $(59\pm3)$~meV, respectively. Thus, the apparent activation energy increases significantly with coverage, while its dependence on momentum transfer becomes less pronounced at the higher coverage.
+
+This behaviour demonstrates that the temperature dependence of the coherent HeSE signal is sensitive to the collective response of the adsorbed layer. In the presence of lateral interactions, the measured relaxation rate depends not only on the underlying molecular mobility but also on the temperature and momentum-transfer dependence of adsorbate correlations. Consequently, the apparent activation energies extracted from coherent dephasing rates need not coincide with the intrinsic single-particle diffusion barrier.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{ArrheniusCov.eps}
+    \caption[Coverage and momentum-transfer dependence of benzene diffusion on graphene/Ni(111).]{
+    \textbf{Coverage and momentum-transfer dependence of the Arrhenius behaviour of benzene on graphene/Ni(111).}
+    Natural logarithm of the coherent HeSE dephasing rate, $\ln\alpha$, plotted against inverse temperature for nominal benzene coverages of approximately 0.2 and 0.6~ML, measured at momentum transfers $\Delta K=0.33$ and 0.77~\AA$^{-1}$. Lines represent Arrhenius fits yielding apparent activation energies of $(27\pm4)$ and $(44\pm4)$~meV at 0.2~ML, and $(55\pm5)$ and $(59\pm3)$~meV at 0.6~ML, for the lower and higher momentum transfers, respectively. The increase in apparent activation energy with coverage, together with its momentum-transfer dependence, demonstrates the influence of lateral correlations on the measured collective dynamics. These apparent activation energies should therefore not be interpreted directly as isolated-molecule diffusion barriers.
+    }
+    \label{fig:SI_CovDepArrhenius}
+\end{figure}
+
+In particular, the stronger coverage dependence observed here is consistent with the increasing influence of intermolecular interactions identified through de Gennes narrowing in \autoref{fig:SE Surface Coverage}. The relatively low activation energy measured at intermediate coverage and low momentum transfer is in agreement with the low diffusion barrier discussed in the main text, whereas the larger values at higher coverage reflect the increasingly correlated dynamics of the molecular overlayer. The coverage dependence therefore supports the interpretation that benzene diffusion on graphene/Ni(111) is governed by a combination of molecular motion on a weakly corrugated potential energy surface and lateral adsorbate--adsorbate interactions.
+
+\section{Confined motion}
+\label{sec:SIconf}
+In addition to translational jump diffusion, the dephasing rates of \BZ\ on h-BN/Ni(111) exhibit a finite offset as $\Delta K\rightarrow0$, indicating an additional localised motion component. Further information about its nature can
+be obtained from the momentum-transfer dependence of the amplitude $a(\Delta K)$ of the exponential decay in the
+intermediate scattering function (ISF), as defined in \autoref{eq:ISFfit}.
+
+For purely in-plane translational motion, the ISF becomes insensitive to molecular displacement as the parallel momentum transfer approaches zero, and the corresponding relaxation contribution vanishes. In contrast, motion perpendicular to the surface can remain visible in the helium scattering signal because of the finite perpendicular momentum transfer in the experimental geometry. As shown in \autoref{fig:SAmplitude}, the amplitude of the decaying component remains substantial at small $\Delta K$. This behaviour therefore supports an additional confined motion component involving displacement perpendicular to the surface, such as hindered out-of-plane vibrations or flapping motion of the benzene hydrogen atoms \cite{Lechner2013}.
+%####################
+\begin{figure}[htbp]
+    \centering
+\includegraphics[width=0.98\linewidth]{FigS7.png}
+    \caption[Momentum-transfer dependence of the ISF amplitude for benzene on h-BN/Ni(111)]{Amplitude $a(\Delta K)$ of the exponential component of the ISF for \BZ\ on h-BN/Ni(111), measured along the \GM\ azimuth. The amplitude remains substantial at small parallel momentum transfer, consistent with an additional confined motion component involving displacement perpendicular to the surface, such as hindered vibrations or out-of-plane motion of the benzene hydrogen atoms.}
+    \label{fig:SAmplitude}
+\end{figure}
+%####################
+
+Although in-plane molecular rotations may contribute to the dynamics, the persistence of the decaying amplitude at small parallel momentum transfer favours a contribution from out-of-plane motion. The present measurements do not, however, allow the individual confined modes to be identified unambiguously.
+
+\section{Discussion and comparison with other adsorbates}
+Previous studies of benzene diffusion on metal surfaces have reported activation energies in the range of $90$--$120$~meV \cite{Hedgeland2016}. A lower activation energy of approximately 42~meV has been reported for benzene on graphene/Ru(0001) \cite{stoerzinger2011}, closer to the values obtained here for the two Ni-supported interfaces at intermediate coverage. Repulsive lateral interactions have also been observed for benzene on Cu(001) \cite{Hedgeland2016}, indicating that such collective effects are not restricted to benzene on supported two-dimensional materials.
+
+For broader context, the tracer diffusion coefficients extracted in the present work are of order \(10^{-10}\,\mathrm{m^2\,s^{-1}}\) at the respective measurement temperatures. HeSE measurements for \BZ/Cu(001) reported diffusion coefficients of \((3.1\pm0.4)\cdot10^{-9}\,\mathrm{m^2\,s^{-1}}\) and \((3.6\pm0.3)\cdot10^{-9}\,\mathrm{m^2\,s^{-1}}\), depending on direction, at \SI{170}{K} \cite{Hedgeland2016,Min2026}. For water on graphene/Ni(111), a value of \((4.1\pm0.2)\cdot10^{-10}\,\mathrm{m^2\,s^{-1}}\) was reported at \SI{125}{K} \cite{Tamtogl2021}, whereas quasi-freestanding graphene/Ir(111) gives an approximate upper bound below \(10^{-12}\,\mathrm{m^2\,s^{-1}}\) \cite{Kyrkjeboe2023}. Water on h-BN/Ni(111) shows \(D=(0.26\pm0.5)\cdot10^{-9}\,\mathrm{m^2\,s^{-1}}\) at \SI{120}{K} \cite{Seiler2025}. Because these values refer to different adsorbates and temperatures, they are included here only as qualitative context.
+
+% \section{Preliminary benzene dynamics on bulk h-BN}
+
+% A small set of data for \BZ\ dynamics on bulk h-BN is shown in \autoref{fig:BulkhBNDynamics}. The accessible momentum-transfer range is comparatively narrow and the uncertainties are larger than for monolayer h-BN/Ni(111), but the measured dephasing rates are consistently higher. The data therefore provide preliminary evidence that the supporting substrate modifies the molecular dynamics, although the present dataset is insufficient to establish a microscopic transport mechanism \cite{Seiler2025}.
+
+
+% %###########################
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.85\linewidth]{BulkDephasingRatesComp.png}
+%     \caption{Comparison of the dephasing rate \(\alpha\) for benzene on monolayer h-BN/Ni(111) (blue circles) versus bulk h-BN (red circles) illustrates that $\alpha$ is considerably larger for bulk h-BN. Error bars are included for all data points, but are too small to be seen for benzene on monolayer h-BN}
+%     \label{fig:BulkhBNDynamics}
+% \end{figure}
+% %###########################
+
+\end{document}

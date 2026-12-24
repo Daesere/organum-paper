@@ -1,0 +1,1845 @@
+% ---- file main.tex
+\documentclass{article}
+
+\pdfminorversion=7
+\let\SIoriginalnormalsize\normalsize
+\let\SIoriginalsmall\small
+\let\SIoriginalfootnotesize\footnotesize
+\let\SIoriginalscriptsize\scriptsize
+\let\SIoriginaltiny\tiny
+\let\SIoriginallarge\large
+\let\SIoriginalLarge\Large
+\let\SIoriginalLARGE\LARGE
+\let\SIoriginalhuge\huge
+\let\SIoriginalHuge\Huge
+\let\SIoriginalsection\section
+\let\SIoriginalsubsection\subsection
+\let\SIoriginalsubsubsection\subsubsection
+\let\SIoriginaltable\table
+\let\SIoriginalendtable\endtable
+\let\SIoriginaltopfraction\topfraction
+\let\SIoriginalbottomfraction\bottomfraction
+\let\SIoriginaltextfraction\textfraction
+\let\SIoriginalfloatpagefraction\floatpagefraction
+\usepackage{arxiv}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[british]{babel}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{placeins}
+\usepackage{longtable,array,tocloft,xurl}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage[super,sort&compress]{natbib}
+\renewcommand{\bibnumfmt}[1]{#1}
+\usepackage{doi}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\pkg}[1]{\texttt{#1}}
+\newcommand{\tm}{TurboMACE}
+\newcommand{\sxl}{Symmetrix-XL}
+\newcommand{\mt}{\pkg{mace-torch}}
+\newcommand{\cueq}{cuEquivariance}
+\newcommand{\us}{\,\textmu s}
+\newcommand{\coderev}{\texttt{007aaee}}
+\providecommand{\pathsrc}[1]{\nolinkurl{#1}}
+
+\title{\tm{}: Fast and Memory-Efficient Inference for MACE Interatomic Potentials}
+
+\author{
+  \href{https://orcid.org/0009-0003-1376-945X}{\includegraphics[scale=0.06]{orcid.pdf}\hspace{1mm}Oskar G. Soulas}\thanks{Corresponding author.}\quad
+  \href{https://orcid.org/0000-0002-6986-5526}{\includegraphics[scale=0.06]{orcid.pdf}\hspace{1mm}Louie Slocombe}\quad
+  \href{https://orcid.org/0009-0006-9620-3241}{\includegraphics[scale=0.06]{orcid.pdf}\hspace{1mm}George E. H. Smith}\quad
+  \href{https://orcid.org/0000-0001-9174-8601}{\includegraphics[scale=0.06]{orcid.pdf}\hspace{1mm}David O. Scanlon} \\
+  School of Chemistry\\
+  University of Birmingham\\
+  Birmingham B15 2TT, United Kingdom \\
+  \texttt{ogs353@bham.ac.uk} \\
+}
+
+\renewcommand{\shorttitle}{\tm{}: fast and memory-efficient inference for MACE}
+
+\hypersetup{
+  hidelinks,
+pdftitle={TurboMACE: Fast and Memory-Efficient Inference for MACE Interatomic Potentials},
+pdfsubject={cond-mat.mtrl-sci, physics.comp-ph, cs.DC},
+pdfauthor={Oskar Soulas, Louie Slocombe, George Smith, David Scanlon},
+pdfkeywords={machine-learning interatomic potentials, MACE, equivariant message passing, inference engine, molecular dynamics, domain decomposition, LAMMPS},
+}
+
+
+
+
+% Use the standalone supplement's Times math font families in the SI.
+\DeclareMathVersion{SI}
+\SetSymbolFont{operators}{SI}{OT1}{ztmcm}{m}{n}
+\SetSymbolFont{letters}{SI}{OML}{ztmcm}{m}{it}
+\SetSymbolFont{symbols}{SI}{OMS}{ztmcm}{m}{n}
+\SetSymbolFont{largesymbols}{SI}{OMX}{ztmcm}{m}{n}
+\SetMathAlphabet{\mathbf}{SI}{OT1}{ptm}{bx}{n}
+\SetMathAlphabet{\mathit}{SI}{OT1}{ptm}{m}{it}
+\begin{document}
+\addtocontents{toc}{\protect\setcounter{tocdepth}{-2}}
+\maketitle
+
+\begin{abstract}
+Machine-learned interatomic potentials can approach the accuracy of density functional theory at length and time scales beyond standard methods. With suitable training data, they can describe systems ranging from solvated proteins to interfaces and crystalline or disordered solids. However, even with a trained potential, the time and memory needed to evaluate forces at every step limit how far a simulation can reach. Here, we present \tm{}, an inference engine for trained MACE potentials that allows rapid simulation of systems containing millions of atoms on a single GPU, vastly pushing the boundary of scale. The engine precomputes distance-dependent interactions, generates model-specific code for angular interactions, and reuses memory across successive groups of atoms. Batching and tiling also make better use of the GPU in ASE and i-PI workflows, enabling nuclear quantum simulations at scale. In a 32-bead water simulation, native bead batching delivered $14.5\times$ the throughput of the fastest i-PI setup tested. For a SrTiO$_3$ test system, on one A100 80\,GB card and 65.89\,GB of pinned host memory, \tm{} completed three consecutive energy, force, and stress evaluations for 25.74~million atoms, 2.9 times as many atoms as tiled \sxl{} handled under the same criterion. In contrast, \mt{} accelerated with \cueq{} only reached 61,000 atoms. By using compute resources more efficiently, \tm{} brings much larger systems within reach. At the same time, faster force calculations let researchers follow atomic motion over longer physical times within the same computing budget.
+\end{abstract}
+
+\keywords{machine-learning interatomic potentials \and MACE \and equivariant message passing \and inference engine \and molecular dynamics \and domain decomposition \and LAMMPS}
+
+\section{Introduction}
+\label{sec:intro}
+
+Calculating atomic forces from electronic structure at every step limits the sizes and timescales accessible to first-principles simulations of molecules and materials. Machine-learned interatomic potentials are trained on electronic-structure data to approximate the potential energy surface.\citep{behler2007symmetry,bartok2010gap} These potentials make longer molecular dynamics (MD) trajectories practical. For example, Kov{\'a}cs and co-workers used MACE-OFF24 to follow a 15-residue polyalanine chain as it folded in vacuum.\citep{kovacs2023maceoff} The Matbench Discovery benchmark\citep{riebesell2025matbench} used pretrained potentials, including the Crystal Hamiltonian Graph Neural Network (CHGNet)\citep{deng2023chgnet} and MACE-MP-0,\citep{batatia2023foundation} to relax candidate crystals and predict their thermodynamic stability.
+
+Like the Neural Equivariant Interatomic Potential (NequIP),\citep{batzner2022nequip} MACE\citep{batatia2022mace} is an equivariant message-passing potential in which each atom combines features from neighbours within a cutoff radius. At the next layer, those neighbours pass on features that already describe their own surroundings.\citep{batatia2022mace,batatia2025jcp} An atom in a dense crystal can have dozens of neighbours within the cutoff, so each layer processes many more interactions than there are atoms. Computing forces by differentiating the predicted energy requires intermediate values from these interactions. Storing them all can exhaust graphics processing unit (GPU) memory in a large system, while recomputing them adds time to each evaluation. As the atoms move, the distances and directions between neighbours change. The trained weights and the rules for combining angular features stay fixed, so an inference engine can use the saved model, or checkpoint, to prepare operations once and reuse them across configurations.
+
+Other approaches reduce evaluation cost by changing the potential: smooth dynamic cutoffs reduce the number of neighbour interactions,\citep{han2026cutoffs} while distillation trains a cheaper model on a more expensive model's predictions, as demonstrated for MACE-to-DeePMD transfer in liquid water.\citep{lian2026distillation}
+
+Once a MACE potential has been tested for an application, changing how it is evaluated can make longer trajectories or larger cells accessible with the same trained weights. In \mt{}, for example, \cueq{} provides GPU kernels that accelerate the tensor products coupling a neighbour's features to its direction from the central atom.\citep{nvidia2024cuequivariance} William C. Witt developed Symmetrix, a stand-alone MACE evaluator.\citep{witt2025symmetrix,fu2026symmetrixxl} Its fork, \sxl{}, reduces the memory needed for large cells by streaming neighbour interactions and reusing the same GPU workspace across groups of atoms.\citep{fu2026symmetrixxl} Even when neighbour interactions are processed in groups, the memory needed to retain atomic features from earlier layers for the force calculation still grows with the number of atoms.
+
+Here we present \tm{}, a stand-alone inference engine that evaluates trained MACE potentials with their original weights. For a given checkpoint, \tm{} generates kernels for its angular couplings and tabulates radial functions that depend only on interatomic distance. For large cells, it processes groups of receiving atoms in turn and can keep selected layer inputs in host memory until they are needed to compute forces. In an MD simulation, time is also spent updating neighbour lists and integrating the equations of motion. Figure~\ref{fig:landing} therefore compares throughput for three measurements taken separately. We time the force evaluation with the neighbour graph already built, the complete calculator call, and the MD integration loop in the Large-scale Atomic/Molecular Massively Parallel Simulator (LAMMPS).
+
+\begin{figure}[!b]
+  \centering
+  \makebox[\textwidth][c]{\includegraphics[width=171mm]{figures/timing_scopes/timing_scopes.pdf}}
+  \caption{Throughput at three timing boundaries for 40,000 SrTiO$_3$ atoms on one A100 80\,GB with float32 MACE-OMAT-0 medium. We use float32 and float64 for single and double precision, respectively, abbreviated fp32 and fp64 in the figures. The top pair starts with the neighbour graph already built. The middle pair includes neighbour construction and transfers in the \tm{} call and times the full Atomic Simulation Environment (ASE) calculator call for \sxl{} 0.2.0 in its capacity profile, the faster of the two profiles at this size. The bottom pair measures 100 LAMMPS steps from ideal crystal positions. The two inference tests use randomly displaced atoms. Each ratio uses the comparator on its row. The inset shows ideal SrTiO$_3$, rendered with hofmann.\citep{morganHofmann}}
+  \label{fig:landing}
+\end{figure}
+
+\section{Evaluating a trained MACE potential}
+\label{sec:design}
+
+Each pair of neighbouring atoms contributes to the local features that MACE\citep{batatia2022mace} uses to predict atomic energies. The two atoms exchange messages along directed edges, one in each direction. To form a message, MACE couples the sending atom's features to spherical harmonics of the edge direction and weights the result by a learned function of the interatomic distance. Summing the incoming messages at each atom completes the convolution. The atomic cluster expansion constructs many-body functions from products of neighbour-density projections.\citep{drautz2019ace,dusson2022ace} MACE applies a symmetric contraction to products of the summed features at each layer.\citep{batatia2022mace,batatia2025jcp} Terms that depend on several neighbours at once encode many-body interactions. At each layer, a readout maps the atom's features to an energy contribution. Some MACE checkpoints include a \href{https://github.com/ACEsuit/mace/blob/v0.3.16/mace/modules/models.py}{short-range pair contribution} based on Ziegler--Biersack--Littmark repulsion.\citep{ziegler1985zbl} Summing the atomic energies gives the total energy $E$. The full interaction equations are given in Section~\ref{si:interaction} of the Supporting Information (SI).
+
+The force on atom $i$ follows from the response of the total energy $E$ to a displacement of that atom, $\mathbf{F}_i=-\partial E/\partial\mathbf{r}_i$. The stress tensor follows from the response of the same energy to a homogeneous strain $\boldsymbol{\varepsilon}$ of the periodic cell, $\boldsymbol{\sigma}=V^{-1}\partial E/\partial\boldsymbol{\varepsilon}$, where $V$ is the cell volume. To compute these derivatives, the \href{https://github.com/ACEsuit/mace}{\mt{} reference implementation} first evaluates $E$ in a forward pass using PyTorch\citep{paszke2019pytorch} and \pkg{e3nn}.\citep{geiger2022e3nn} PyTorch then applies automatic differentiation in a reverse pass through those same operations to obtain the forces and stress.
+
+Both passes process the directed edges of the neighbour graph. With the model's 6\,\AA{} cutoff, atoms in dense SrTiO$_3$ receive about 74 messages per interaction layer on average. We timed a double-precision \mt{} call on a 1080-atom SrTiO$_3$ cell layer by layer on an A100 using events from NVIDIA's Compute Unified Device Architecture (CUDA). The convolution tensor products accounted for 55\,\% of the call time, with 12.8\,\% spent in the forward pass and 42.0\,\% in the reverse pass. In single precision, the corresponding shares were 11.6\,\% and 31.5\,\%. The reverse pass needs intermediate values from the forward calculation. Saving these values for every edge requires memory proportional to the number of edges, while recomputing them adds work to the reverse pass (Figure~\ref{fig:overview}c).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/radial_tradeoff/overview.pdf}
+  \caption{Radial tabulation, angular coupling, and memory use in MACE force calculations. The label cuEq denotes cuEquivariance, used with \mt{}. Grey rows show the reference calculation, and green rows show how the native engine performs it. MLP stands for multilayer perceptron. (a) Median times over three rounds of 50 force, energy, and stress calls on prepared 1080-atom graphs on an A100. For float32 SrTiO$_3$, tabulating the radial functions at a tolerance of $10^{-7}$ halves the call time. Against float64 \mt{}, the largest float32 force error was $4.5\times10^{-6}$\,eV/\AA{} with the tables and $8.3\times10^{-6}$\,eV/\AA{} with exact evaluation. (b) The 55\,\% convolution share comes from a separate float64 profile of \mt{}. For a 2560-atom synthetic model of correlation order four, switching to the depth-first CUDA kernel reduced the median time for a complete double-precision energy, force, and stress call from 52.4 to 11.5\,ms. (c) Reusing storage for atomic features and gradients and removing spare capacity reduced internal GPU storage from 219 to 72\,kB per atom at 135,000 atoms. The bars show a separate measurement at the largest float32 cell each engine could evaluate on one A100 80\,GB. At its own limit, \mt{} with \cueq{} used 1.37\,MB of device memory per atom (grey). With tiling and layer-input offload, \tm{} used 3.3\,kB of device memory and a further 2.56\,kB of pinned host memory per atom (SI, Table~\ref{tab:si-capacity}). Memory profiles are schematic. Unless otherwise stated, the checkpoint is MACE-OMAT-0 medium.}
+  \label{fig:overview}
+\end{figure}
+
+\subsection{Checkpoint-specific precomputation}
+\label{sec:program}
+
+A trained MACE checkpoint fixes the radial functions that weight neighbour messages and the rules for coupling angular features. To run the model outside \mt{}, \tm{} exports the trained weights and operations with one output head or, for supported multi-head checkpoints, several heads in the same file. Each head gives the energy prediction for a particular task or dataset. A PyTorch executor evaluates these operations and differentiates the energy automatically. Its results provide a reference for the native implementation. Across 24 test architectures with random weights, the executor agreed with \mt{} to a relative error of about $10^{-15}$ (SI, Section~\ref{app:variants}).
+
+For a fixed checkpoint and element pair, a radial network whose only input is distance can be tabulated once and reused across neighbour edges. However, if an attention block also depends on evolving atomic features, its output can change even at the same distance, so the block must be evaluated directly (SI, Sections~\ref{app:splines} and~\ref{app:implementation}). DP Compress, a compression scheme for Deep Potential models, similarly tabulates one-dimensional embedding networks using piecewise fifth-degree polynomials.\citep{lu2022dpcompress} For MACE, Symmetrix tabulates eligible radial functions with cubic Hermite splines, as described by Fu and co-workers.\citep{witt2025symmetrix,fu2026symmetrixxl} JET-MLIPs also combines cubic Hermite radial tabulation with fused equivariant convolutions for pretrained MACE and other NequIP-family models.\citep{yoo2026jet} The native MACE evaluator in \pkg{fastatomstruct} combines the Accelerated Linear Algebra compiler with fused CUDA convolutions that use quintic Hermite radial tables.\citep{fastatomstruct2026mace} \tm{} stores the radial weights and their derivatives on a grid of interatomic distances. Between adjacent grid points, a cubic Hermite polynomial matches the value and slope of each weight at both endpoints. Differentiating that polynomial gives the radial derivative used to calculate forces. During table construction, \tm{} selects the grid spacing using a target for the sampled, normalised errors in radial values and slopes. At the requested relative tolerance of $10^{-7}$, tabulation reduced the median single-precision call time from 6.11 to 3.01\,ms for a 1080-atom SrTiO$_3$ cell on an A100, measured after warm-up with the neighbour graph already built (Figure~\ref{fig:overview}a).
+
+Each neighbour message also depends on the edge direction through a tensor product that couples the sending atom's features to spherical harmonics of that direction. The values of the harmonics change as the atoms move. Angular-momentum coupling rules determine which combinations of input and output angular orders are allowed, and the checkpoint specifies which of those coupling paths the model uses. The selected paths can therefore be identified once per layer and reused across edges. \cueq{} provides specialised GPU kernels for these tensor products,\citep{nvidia2024cuequivariance} OpenEquivariance fuses them with the graph convolution,\citep{bharadwaj2025openequivariance} and FlashTP exploits sparsity in the angular couplings.\citep{lee2025flashtp} Gaunt tensor products use a Fourier basis to multiply spherical functions efficiently.\citep{luo2024gaunt}
+
+The NequIP framework supports ahead-of-time compilation for inference,\citep{tan2025nequip} and \sxl{} generates kernels for the coupling paths in a trained MACE checkpoint.\citep{fu2026symmetrixxl} On CUDA, \tm{} uses the checkpoint's coupling paths and coefficients to generate specialised kernels for the convolution and symmetric contraction. The engine compiles each kernel at run time or loads it from a cache for reuse across structures. Generic kernels handle cases where specialisation is unavailable. Encoding the products directly in the kernels lets the compiler unroll loops and keep partial sums in registers. PACE evaluates higher-order terms in the atomic cluster expansion recursively, reusing lower-order products.\citep{lysogorskiy2021pace} In \tm{}'s specialised CUDA depth-first kernel, the symmetric contraction follows one branch of products to completion before starting the next, limiting the number of intermediate values held at once (Figure~\ref{fig:overview}b). Each operator implements an explicit reverse pass for the force calculation. In the convolution, receiving atoms compute derivatives for their incoming edges, and each sending atom sums the contributions from its outgoing edges to obtain the energy gradient with respect to its own features (SI, Sections~\ref{app:paths} and \ref{sec:eval-arch}).
+
+\subsection{Memory management for large graphs}
+\label{sec:memory}
+
+In the convolution, each receiving atom sums messages from its neighbours. Storing all messages before summation requires more memory as the number of directed edges or the number of features per message grows. On a large graph, these arrays can exhaust GPU memory, especially when intermediate values from the forward pass are retained for the force calculation. Streaming limits this storage by adding each message to the receiver's running sum as it is computed. Sobek applies this principle to equivariant tensor-product convolutions and their derivatives.\citep{chorosajev2026sobek} For two-layer MACE, Liu and co-workers group receiving atoms in a three-pass schedule that recomputes first-layer intermediates for the reverse pass.\citep{liu2026macemillion}
+
+The forward and reverse passes need different atomic features and gradients at different times. Once a value has been read for the last time, \tm{} can reuse its storage. In a single-precision MACE-OMAT-0 medium calculation on 135,000 SrTiO$_3$ atoms, reuse reduced internal GPU storage from 219 to 85\,kB per atom. Sizing the shared buffer to the peak requirement brought this down to 72\,kB. The largest subsequent saving came from processing the receivers in groups of 4096 atoms, called tiles. Each receiver still draws on all its neighbours, including those outside its tile, while the edge workspace holds intermediate features for one tile at a time. Evaluating each layer's energy readout while the tile's features are available lets the engine reuse their storage for the next tile. Together these changes reduced internal storage to 16.0\,kB per atom. Computing edge geometry and accumulating forces and virials tile by tile reduced it to 11.2\,kB, and using compact neighbour and sender lists and reusing the tile workspace brought it to 8.3\,kB (SI, Table~\ref{tab:memory-ladder}).
+
+Recomputation and host-memory offload are established ways to reduce the storage needed for reverse differentiation, as illustrated by activation checkpointing in neural networks\citep{chen2016checkpointing} and the vDNN (virtualised deep neural networks) memory manager.\citep{rhu2016vdnn} As the graph grows, even one list of edges or one array of features for every atom can exhaust GPU memory. When all interaction layers are tiled on CUDA, \tm{} can regenerate each tile's edges from a cell list and build its sender list only when the reverse pass needs it. Saving the narrow readout inputs lets the engine release the wider features that produced them. It can also recompute the first layer's inputs from the atomic species when the reverse pass needs them. If the remaining convolution inputs leave too little GPU memory for the reverse pass, the engine can move them to pinned host memory after their last use in the forward pass. This memory is held at fixed addresses for transfers to the GPU. As each tile is processed, the GPU fetches only the sender rows missing from its cache and can reuse those rows across tiles. In a separate capacity test on 25.74 million atoms, peak GPU memory was 3.3\,kB per atom, with a further 2.56\,kB per atom in pinned host memory for convolution inputs (SI, Table~\ref{tab:si-capacity}).
+
+\section{Accuracy, throughput, and memory}
+\label{sec:eval}
+
+The main inference benchmark uses SrTiO$_3$ supercells with atoms randomly displaced from their ideal sites. For each cell, we compute the total energy, atomic forces, and stress tensor with the ACEsuit MACE-OMAT-0 medium checkpoint,\citep{macefoundations} trained on the Open Materials 2024 inorganic materials dataset.\citep{barrosoluque2024omat}
+
+\subsection{Agreement with the reference model and energy conservation}
+\label{sec:eval-fidelity}
+
+For the prepared-graph calculation on the 40,000-atom SrTiO$_3$ cell, we compared single-precision \tm{} forces on a 40\,GB A100 with those from an independent double-precision \mt{} calculation on the central processing unit (CPU). The largest absolute difference in any Cartesian force component was $5.3\times10^{-6}$\,eV/\AA{} at the starting geometry and $5.5\times10^{-6}$\,eV/\AA{} on a later snapshot taken after neighbour-list rebuilds (SI, Section~\ref{si:throughput}).
+
+We extended the comparison to energies and stress by evaluating MACE-MP-0 medium\citep{batatia2023foundation} and MACE-OMAT-0 medium on the same five geometries. For each model, we compared direct and tabulated radial evaluation on the CPU and A100 against double-precision \mt{}. Across the single-precision calculations, the largest absolute differences were $8.2\times10^{-7}$\,eV/atom in total energy per atom, $3.4\times10^{-6}$\,eV in an individual atomic energy, and $8.0\times10^{-6}$\,eV/\AA{} in a force component. For the three fully periodic geometries, the largest single-precision stress-component difference on the A100 was $9.9\times10^{-8}$\,eV/\AA$^3$ with direct radial evaluation and $2.8\times10^{-8}$\,eV/\AA$^3$ with tabulation. In double precision, direct radial evaluation reproduced the reference energies, forces, and stresses to numerical round-off on both devices. With tabulation, the largest double-precision force-component difference across both devices was $8.8\times10^{-7}$\,eV/\AA{} (SI, Section~\ref{si:cpu-requalification}).
+
+We tracked the total energy (kinetic plus potential) of three 135-atom SrTiO$_3$ replicas over 30\,ps of molecular dynamics. Each replica started at 300\,K and evolved in 1\,fs steps at fixed volume without a thermostat. We ran MACE-OMAT-0 medium in single precision on an A100 and explicitly enabled the three-product TensorFloat-32 (TF32) calculation in selected linear layers. The control used standard single-precision operations from NVIDIA's cuBLAS library of basic linear algebra subprograms in those layers. Across the three replicas, the magnitude of the energy drift was at most $2\times10^{-5}$\,meV/atom/ps with the three TF32 products and at most $1\times10^{-5}$\,meV/atom/ps with cuBLAS (SI, Section~\ref{si:trajectories}).
+
+\subsection{Throughput on a single GPU}
+\label{sec:eval-throughput}
+
+For the single-precision benchmarks on one A100, throughput in atom-steps/s is the number of atoms divided by the time per force evaluation or molecular-dynamics step. With the neighbour graph already built, \tm{} reached 547,000 atom-steps/s for the 40,000-atom SrTiO$_3$ cell, or $5.97\times$ the throughput of \mt{} with \cueq{}. For the complete call, including neighbour construction and input and output transfers, native \tm{} reached 511,000 atom-steps/s, or $2.01\times$ the throughput we measured with the ASE\citep{larsen2017ase} calculator for \sxl{} 0.2.0 (Table~\ref{tab:timings}). We report the \sxl{} capacity profile because it was the faster of the two profiles tested at this size. Over 100 molecular-dynamics steps in LAMMPS, including integration and neighbour-list updates, \tm{} delivered $1.94\times$ the throughput of the same \sxl{} profile (Figure~\ref{fig:landing} and Table~\ref{tab:timings}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Throughput in thousands of atom-steps/s for 40,000 SrTiO$_3$ atoms on one A100 80\,GB with float32 MACE-OMAT-0 medium. Both \sxl{} rows use its capacity profile, the faster profile at this size. For the randomly displaced cells, we timed 21 interleaved rounds per engine on the prepared graph and three per engine for the calculator. In LAMMPS, we timed six 100-step loops per engine at fixed atom number, volume, and energy (NVE) after setup, starting from ideal crystal positions. Ratios use unrounded median rates (SI, Table~\ref{tab:si-t1-repeat} and Section~\ref{si:lammps}).}
+  \label{tab:timings}
+  \input{supporting_information/table1}
+\end{table}
+
+Across a roughly 24-fold increase in SrTiO$_3$ cell size, single-precision throughput on prepared graphs stayed within 3\,\% of the 40,000-atom rate, reaching 533,000 atom-steps/s at 975,560 atoms. At five million atoms, throughput fell to 414,000 atom-steps/s and declined further to 379,000 at ten million atoms (Figure~\ref{fig:throughput}). For short runs, the time to the first result also matters. At 40,000 atoms, loading the model and completing the first evaluation took 1.48\,s with an empty CUDA kernel cache and 0.40\,s with a populated cache. We measured each cache condition once in a fresh process (SI, Table~\ref{tab:si-first}).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/current_throughput.pdf}
+  \caption{Single-cell throughput on an A100 80\,GB with MACE-OMAT-0 medium on SrTiO$_3$. The labels cuEq and OpenEq denote cuEquivariance and OpenEquivariance, respectively, each used with \mt{}. The upper panels show throughput with the neighbour graph already built. The lower panels include the complete call, from input transfer to return of the results. For \sxl{} 0.2.0, the capacity profile chooses a plan to fit device memory and the speed profile favours throughput. The curves show the full size sweeps. Table~\ref{tab:timings} reports the matched repeat measurements for the calculators at 40,000 atoms. Routine reference checks extend to 3000 atoms, with a separate float64 \mt{} check at 40,000. All timed float64 \sxl{} calls from 40 to 1080 atoms exceeded the $10^{-6}$\,eV/\AA{} force tolerance (SI, Table~\ref{tab:si-t1-host}).}
+  \label{fig:throughput}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!tb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/current_capacity.pdf}
+  \caption{Single-GPU capacity for SrTiO$_3$ on one 80\,GB A100. Each bar shows the largest cell that completed three consecutive energy, force, and stress evaluations in our tests. The \tm{} measurements include neighbour construction. The single-precision \tm{} bars use the repeat sweep. The tiled \sxl{} 0.2.0 bars use its LAMMPS pair style, which reached larger cells than its tiled ASE calculator. The untiled \sxl{} 0.2.0 bars show the higher capacity of the two ASE profiles. The speed profile reached the larger cell in both precisions. The search tolerances for local runs were 3\% for \tm{} and 5\% for the comparators, and the tiled \sxl{} LAMMPS searches ended at adjacent cubic cells (SI, Section~\ref{si:capacity}).}
+  \label{fig:capacity}
+\end{figure}
+
+\subsection{Single-GPU capacity}
+\label{sec:eval-capacity}
+
+We defined single-precision capacity as the largest SrTiO$_3$ cell tested for which \tm{} completed three consecutive energy, force, and stress evaluations on one 80\,GB A100. Without tiling, \tm{} reached 1.60 million atoms using gradient checkpointing to recompute intermediate values during the reverse pass. Processing receiving atoms in tiles and offloading convolution inputs to host memory allowed all three calls to complete at 25.74 million atoms. At that size, the offloaded inputs occupied 65.89\,GB of pinned host memory and the third call took 119\,s. The next larger cell tested, at 26.19 million atoms, exceeded the available memory. In double precision, tiled \tm{} completed all three evaluations at 13.05 million atoms (Figure~\ref{fig:capacity} and SI Table~\ref{tab:si-capacity}).
+
+Under the same three-call criterion, the untiled \sxl{} 0.2.0 ASE calculator reached 1.35 million SrTiO$_3$ atoms in single precision on one 80\,GB A100 with its speed profile and 1.08 million with its capacity profile. In double precision, the two profiles reached 0.54 and 0.45 million atoms. With tiling, the \sxl{} 0.2.0 LAMMPS pair style completed three evaluations with 8.86 million atoms in single precision and 5.46 million in double precision. For the next larger cells, with 9.08 and 5.62 million atoms, LAMMPS failed to allocate a Kokkos communication buffer. Through ASE, tiled \sxl{} 0.2.0 completed three calls with 4.15 million atoms in single precision. Every larger cell tested failed with a CUDA illegal-memory-access error. The smallest such cell contained 4.29 million atoms and was using only 36\,GB of device memory when the error occurred (SI, Section~\ref{si:capacity}). Using the same MACE-OMAT-0 medium checkpoint and GPU model, Fu and co-workers reported 11.24 million SrTiO$_3$ atoms with tiled \sxl{} in LAMMPS, from an initial force evaluation and one timed evaluation.\citep{fu2026symmetrixxl} Under the same two-evaluation protocol, our LAMMPS installation of \sxl{} 0.2.0 completed the 8.86-million-atom case. At 9.08 million atoms, the same communication buffer allocation failed. At 11.24 million atoms, the allocation of 23.26\,GiB for the first-layer feature gradients failed. In our single-precision LAMMPS tests with the same checkpoint on one 80\,GB A100, \pkg{mace-million}\citep{liu2026macemillion} completed five molecular dynamics steps with 4.42 million SrTiO$_3$ atoms and ran out of GPU memory at 5.31 million atoms.
+
+We compared single-precision \tm{} forces with double-precision \mt{} forces for SrTiO$_3$ cells containing up to 40,000 atoms. To test \tm{} at larger sizes, we repeated a 135-atom periodic cell to form supercells containing 1.08 to 25 million atoms. Replication preserves each atom's local environment, so its force should match that of the corresponding atom in the parent cell. Across all four supercells, the largest absolute difference in any force component stayed close to $4\times10^{-6}$\,eV/\AA{}. In a separate molecular dynamics test with 19.72 million atoms, \tm{} completed two consecutive 100-step runs at fixed atom number, volume, and temperature in one process, rebuilding the neighbour list during each run (SI, Section~\ref{si:trajectories}).
+
+\section{Supported calculations and measured speedups}
+\label{sec:features}
+
+\tm{} evaluates energies, atomic forces, and cell stresses for individual structures or batches. Its drivers use these quantities for fixed- and variable-cell relaxation, classical molecular dynamics, and path-integral molecular dynamics. Finite differences of forces give molecular vibrations and crystal phonons (SI, Section~\ref{si:phonons}). Independent displacements can be distributed across devices.
+
+Local MACE models run on CPUs, NVIDIA GPUs through CUDA, and Apple GPUs through Metal. The engine also supports polar models, fixed-charge electrostatics, and the D3(BJ)\citep{grimme2010d3,grimme2011bj} and D4\citep{caldeweyher2019d4,caldeweyher2020d4periodic} dispersion corrections. SI Table~\ref{tab:si-backends} lists the devices and interfaces available for each calculation, and SI Section~\ref{si:cpu-history} gives CPU timings.
+
+Table~\ref{tab:workflow-speedups} gives the measured gain for each GPU benchmark. We timed the force calculation on a prepared neighbour graph against \mt{} with \cueq{}, and used \sxl{} for the complete calculator call and the LAMMPS trajectory. The relaxation and bead-batching comparisons hold the \tm{} force engine fixed and change the driver.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Speedups for selected calculations on NVIDIA A100 GPUs. The first three rows use single-precision MACE-OMAT-0 medium on 40,000 SrTiO$_3$ atoms (Table~\ref{tab:timings}). Both \sxl{} comparisons use the 0.2.0 capacity profile. Each benchmark uses one GPU except the final scaling test.}
+  \label{tab:workflow-speedups}
+  \begin{tabular}{@{}p{0.22\linewidth}p{0.57\linewidth}r@{}}
+    \toprule
+    Calculation & Timed work and comparator & Speedup \\
+    \midrule
+    Single-point evaluation & Energy, forces, and stress on a prepared graph, versus \mt{} with \cueq{}. & $5.97\times$ \\
+    Complete calculator call & Neighbour construction, evaluation, and input and output transfers, versus the \sxl{} ASE calculator. & $2.01\times$ \\
+    Classical MD & 100 constant-energy LAMMPS steps, including integration and neighbour-list updates, versus the \sxl{} pair style. & $1.94\times$ \\
+    \addlinespace
+    Variable-cell relaxation & 256 crystals in one batch with matched L-BFGS settings. After warm-up, the native driver took 0.68\,s and TorchSim took 3.61\,s (SI Table~\ref{tab:si-relax256}). & $5.3\times$ \\
+    Path-integral MD & 32 water molecules with 32 beads. The native driver evaluated 6364 beads/s, versus 439 for four i-PI clients sharing the GPU (SI Table~\ref{tab:si-pimd-ipi}). & $14.5\times$ \\
+    Ring-polymer contraction & MACE on all 32 beads with the added D3 term approximated on four configurations. The step took 38\,ms, versus 140\,ms with full D3 (SI Table~\ref{tab:si-pimd-contraction}). & $3.67$--$3.69\times$ \\
+    Multi-GPU MD & One 6.655-million-atom SrTiO$_3$ cell. A Langevin step took 0.809\,s on 30 GPUs and 23.96\,s on one, giving 98.7\% parallel efficiency (SI Table~\ref{tab:si-sulis}). & $29.6\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{From force calls to simulations}
+\label{sec:impl}
+
+\tm{} can evaluate several configurations in one call, whether they are structures undergoing independent relaxations or beads at the same step of a path-integral trajectory. For a single large cell, the native driver can instead distribute each force evaluation across several NVIDIA GPUs by assigning one spatial region to each device.
+
+\subsection{Relaxing many small structures}
+\label{sec:eval-drivers}
+
+In a batch of relaxations, some cells converge dozens of steps before others. TorchSim supports \href{https://torchsim.github.io/torch-sim/tutorials/autobatching_tutorial.html}{in-flight batching} for relaxation.\citep{torchsim2025} The native \tm{} driver likewise replaces a converged cell with a new candidate. The next force call evaluates the new candidate alongside the unfinished cells, returning an energy and a set of forces for each cell. To measure how batch size affects force evaluation, we timed single-precision \tm{} calls for 60-atom SrTiO$_3$ cells with their neighbour graphs already built. On one 80\,GB A100, aggregate throughput rose from 108,000 atom-steps/s for one cell to 465,000 atom-steps/s for a batch of 64 (Figure~\ref{fig:batch}).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\linewidth]{figures/current_batch.pdf}
+  \caption{Throughput on prepared graphs as independent SrTiO$_3$ cells are added to a batch. Each cell contains 60 or 180 atoms. Rates count all atoms in a float32 MACE-OMAT-0 medium call on one A100 80\,GB. SI Section~\ref{si:batches} gives the per-cell reference checks.}
+  \label{fig:batch}
+\end{figure}
+
+We held the \tm{} force engine fixed to test whether the choice of relaxation driver affected the screening result. The native driver and TorchSim used MACE-OMAT-0 medium and double-precision limited-memory Broyden--Fletcher--Goldfarb--Shanno (L-BFGS) optimisation\citep{nocedal1980limited,liu1989lbfgs} for variable-cell relaxations of the same 256 structures (2--24 atoms per cell). All relaxations reached the force threshold of $0.01$\,eV/\AA{}. Independent rescoring with double-precision \mt{} showed that the drivers agreed on the lowest energy per atom found for each of the five compositions. Where different candidates ranked first, their energies were within $0.01$\,meV/atom of each other. With TorchSim's default L-BFGS settings, the two drivers gave final energies more than 1\,meV/atom apart for eight TiO$_2$ starting structures. Matching the L-BFGS settings reduced that count to four, while the largest difference changed little, from 74 to 72\,meV/atom (SI, Section~\ref{si:relaxation}).
+
+After warm-up on one 40\,GB A100, relaxing all 256 structures took 0.68\,s with the native driver and 3.6--4.4\,s across the TorchSim settings. In this run, TorchSim spent 162\,s of its 164\,s setup time probing GPU memory to choose a batch size. With the L-BFGS settings matched and all 256 structures assigned to one batch, TorchSim took 2.0\,s to set up, compared with 2.25\,s for the native driver (SI, Table~\ref{tab:si-relax256}).
+
+We next held the optimiser fixed and changed the force engine to test the energy ordering of three ZnS polymorphs. \tm{} and \mt{} used the same MACE-OMAT-0 medium weights and the same starting structure for each polymorph. We used ASE's double-precision Broyden--Fletcher--Goldfarb--Shanno optimiser\citep{broyden1970bfgs,fletcher1970,goldfarb1970,shanno1970} to relax the atomic positions and cell at zero external pressure, then rescored all six relaxed structures with a separate double-precision \mt{} calculator. Zincblende had the lowest energy in both sets of relaxed structures. Wurtzite lay 2.60\,meV/atom above zincblende and rocksalt 296.32\,meV/atom above it (SI, Table~\ref{tab:si-polymorphs}).
+
+\subsection{Batching the beads of a path integral}
+\label{sec:eval-pimd}
+
+Path-integral molecular dynamics accounts for nuclear quantum effects at thermal equilibrium by representing each nucleus as a ring of replicas, or beads, coupled by harmonic springs.\citep{chandler1981isomorphism,parrinello1984pimd} At each imaginary-time slice, the beads from all nuclei form one configuration of the whole system. In the uncontracted benchmark below, each simulation step requires one MACE force evaluation per configuration. These evaluations are independent because each uses only the coordinates of its own slice. i-PI\citep{ceriotti2014ipi,litman2024ipi3} sends individual configurations through sockets to one or more force clients. The native \tm{} driver evaluates all bead configurations in one call.
+
+We compared the drivers over 400 steps of a 32-bead trajectory for 32 water molecules on one 80\,GB A100. Both used \tm{} to evaluate the \href{https://github.com/ACEsuit/mace-off/tree/main/mace_off23}{MACE-OFF23 small checkpoint}\citep{kovacs2023maceoff} in double precision. The native driver delivered 6,364 bead evaluations/s, compared with 394 for i-PI with one \tm{} client and 439 with four clients sharing the GPU. The reported native rate is the fastest of three warm runs. For i-PI, we divided the total number of force requests by the active time of the longest-running client. The native driver achieved $14.5\times$ the bead throughput of the fastest i-PI configuration tested (SI, Table~\ref{tab:si-pimd-ipi}).
+
+Ring-polymer contraction approximates a slowly varying contribution to the energy by evaluating it on fewer configurations.\citep{markland2008contraction} We evaluated MACE-OFF23 small in single precision on all 32 beads and Grimme's third-generation dispersion correction (D3) with Becke--Johnson damping\citep{grimme2010d3,grimme2011bj} on four configurations reconstructed from the lowest-frequency ring-polymer modes. The standard MACE-OFF23 checkpoint was trained on dispersion-inclusive reference data.\citep{kovacs2023maceoff} Adding D3 can therefore double-count dispersion. We use this composite potential to benchmark the contraction algorithm. Its use here does not establish a calibrated water model. We timed eight trajectories of 32 water molecules at 300\,K on one 40\,GB A100. Across two 400-step runs, contracting D3 from 32 configurations to four reduced the time per step from about 140 to 38\,ms, a 3.67--3.69-fold speedup. In separate paired trajectories, the centroid-virial estimate\citep{yamamoto2005virial} of the nuclear kinetic energy increased by $0.141\pm0.138$\,meV per molecule relative to full D3 (95\% confidence interval). The interval for the potential-energy difference included zero, as did the intervals for differences in the radial distribution functions after adjustment across bins (SI, Table~\ref{tab:si-pimd-contraction}).
+
+\subsection{Molecular dynamics in LAMMPS}
+\label{sec:lammps}
+
+LAMMPS integrates the equations of motion.\citep{thompson2022lammps} Our \tm{} pair style loads the exported model and supplies the energies and forces. For a 40,000-atom SrTiO$_3$ cell on one 80\,GB A100, each engine ran six interleaved 100-step NVE simulations with MACE-OMAT-0 medium in single precision. \tm{} delivered $1.94\times$ the throughput of the \sxl{} 0.2.0 capacity profile (Table~\ref{tab:timings}). Peak GPU memory was about 13.6\,GB for \tm{} and 3.9\,GB for \sxl{}.
+
+In a separate test with \sxl{} 0.2.0, we compared single-precision forces from both engines against double-precision \mt{} on the same randomly displaced 40,000-atom cell. The largest absolute difference in any force component was $4.8\times10^{-6}$\,eV/\AA{} for \tm{} and $4.9\times10^{-5}$\,eV/\AA{} for \sxl{}. On common snapshots taken after neighbour-list rebuilds, single-precision \tm{} again gave the smaller maximum difference, this time relative to double-precision \tm{}. In NVE runs from the ideal and randomly displaced cells, both engines kept the total energy within $3.6\times10^{-5}$\,eV/atom of its initial value over 500 steps of 1\,fs. We also tested \pkg{mace-million}\citep{liu2026macemillion} and the LAMMPS ML-IAP interface\citep{lammps_mliap,mace_mliap_guide} for machine-learning interatomic potentials. SI Section~\ref{si:lammps} gives those measurements, the rebuild counts, and the results at 975,560 atoms.
+
+\subsection{Sharing one trajectory across GPUs}
+\label{sec:eval-distributed}
+
+DistMLIP distributes existing message-passing potentials, including MACE, by partitioning the graph across GPUs within one node.\citep{han2026distmlip} The native \tm{} driver divides a single periodic cell into spatial domains, one per GPU. Atoms near a domain boundary can have neighbours on another GPU. During the forward pass, neighbouring GPUs exchange boundary-atom features at each interaction layer, as in SevenNet.\citep{park2024sevennet} To calculate forces, the reverse pass sends the energy gradients with respect to those features back to the GPUs that own the atoms, as in the parallel scheme of Xia and Jiang.\citep{xia2026parallel} Exchanging features at each layer limits the width of the copied region around each domain to one interaction cutoff plus the neighbour-list skin, the margin that lets the list be reused as atoms move.
+
+We measured strong scaling by holding the SrTiO$_3$ cell size fixed as we increased the number of GPUs. The tests ran on Sulis, with three 40\,GB A100 GPUs per node and 100\,Gb/s InfiniBand between nodes. For 6,655,000 atoms, the mean time per Langevin step fell from 23.96\,s on one GPU to 0.809\,s on 30 GPUs, giving 98.7\% parallel efficiency (Figure~\ref{fig:domain-scaling}a). At 2.03 million atoms, efficiency on 30 GPUs fell to 90.4\%. For 344,605 atoms, increasing the GPU count from 27 to 30 barely changed the mean step time (54.8 to 54.7\,ms). With about 11,500 atoms per GPU, the wait for boundary data averaged 16.5\,ms, or 30\% of the step.
+
+For the weak-scaling tests, we held the number of atoms per GPU approximately constant as we increased the cell size and GPU count together. At a target of one million atoms per GPU, throughput per device on 30 GPUs was 87.3\% of the single-GPU value (Figure~\ref{fig:domain-scaling}b). A separate capacity probe with host offload completed two MD steps at 270.05 million atoms across the same ten nodes. The smallest cell that failed under these settings contained 292.06 million atoms. SI Section~\ref{si:sulis} gives the timings and run lengths for each scaling test.
+
+\begin{figure}[!tbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/domain_scaling.pdf}
+  \caption{Scaling of a single SrTiO$_3$ trajectory on Sulis. (a) At fixed cell size, parallel efficiency is the single-GPU step time divided by the product of the GPU count and the measured step time. (b) With the number of atoms per GPU held approximately constant, efficiency is the per-GPU throughput relative to that on one GPU, using the actual atom count of each supercell. The dashed line marks ideal scaling. Timings include neighbour-list rebuilds after warm-up. The 2,026,120-atom series uses a single run at each measured count up to nine GPUs and the mean of two runs thereafter. The other series use three runs per point, except for two runs at 6,655,000 atoms on 24 GPUs.}
+  \label{fig:domain-scaling}
+\end{figure}
+
+\section{Discussion and conclusions}
+\label{sec:limitations}
+
+Most performance comparisons used MACE-OMAT-0 medium on SrTiO$_3$. The water benchmarks extend the timings to a second chemistry, while the eight-element perovskite shows how additional element pairs increase the memory required for radial tables. Agreement between implementations tests numerical fidelity to a checkpoint. Assessing the checkpoint's suitability for a material or observable requires independent physical validation.\citep{morrow2023validation} Across trained potentials, Fu and co-workers found that errors on held-out structures tracked errors in predicted physical properties more closely for models that passed an MD energy-conservation test.\citep{fu2025esen}
+
+In single-precision LAMMPS runs with 40,000 SrTiO$_3$ atoms on one A100, \tm{} delivered $1.94\times$ the throughput of the \sxl{} 0.2.0 capacity profile over complete NVE steps. When the native \tm{} driver distributes a trajectory across GPUs, each device can compute interactions for interior atoms while exchanging boundary data. At 345,000 atoms, increasing the GPU count from 27 to 30 barely shortened the step. On 30 GPUs, waiting for boundary data took nearly a third of each step on average. For the 6.66-million-atom cell, the mean Langevin step with the same trained potential fell from nearly 24 seconds on one GPU to below one second on 30 GPUs across ten nodes.
+
+\section*{Author contributions}
+
+\textbf{Oskar G. Soulas:} Conceptualization, Methodology, Software, Data curation, Formal analysis, Investigation, Validation, Visualization, Writing -- original draft, and Writing -- review \& editing.
+
+\textbf{Louie Slocombe:} Methodology, Software, Data curation, Formal analysis, Investigation, Validation, Visualization, and Writing -- review \& editing.
+
+\textbf{George E. H. Smith:} Methodology, Software, Data curation, Formal analysis, Investigation, Validation, Visualization, and Writing -- review \& editing.
+
+\textbf{David O. Scanlon:} Software, Formal analysis, Investigation, Validation, Writing -- review \& editing, Supervision, Project administration, and Funding acquisition.
+
+\section*{Conflicts of interest}
+
+There are no conflicts to declare.
+
+\section*{Data availability}
+
+
+The \tm{} source code is available at \url{https://github.com/SMTG-Bham/TurboMACE} under the MIT licence, with third-party licences retained. A tagged Zenodo deposit of the code, supporting data and benchmark records is planned.
+
+\section*{Supporting information}
+
+
+The Supporting Information presents the interaction equations, benchmark protocols and results, errors by checkpoint, and measurements from successive stages of engine development. Section~\ref{si:functionality} summarises the supported models and workflows and their device restrictions.
+
+\section*{Acknowledgements}
+
+
+We performed most calculations on the University of Birmingham's BlueBEAR high-performance computing service, which supports the University's research community. See \url{http://www.birmingham.ac.uk/bear} for more details. We ran the scaling benchmarks on the Sulis GPU cluster at the University of Warwick. Sulis is funded by EPSRC grant EP/T022108/1 and the HPC Midlands+ consortium.
+
+The authors used GPT-6/6.2 Astra (OpenAI), Claude Opus 5.5 (Anthropic), and Fable 5.1/5.2 (Anthropic) for drafting, software checks and plotting, and used Grammarly for language editing. The authors reviewed and edited the text and take full responsibility for the published article.
+
+\FloatBarrier
+\begingroup
+\raggedright
+\input{article-references}
+\endgroup
+
+\clearpage
+\input{supporting_information}
+\end{document}
+
+
+% ---- file article-references.tex
+\providecommand*{\mcitethebibliography}{\thebibliography}
+\csname @ifundefined\endcsname{endmcitethebibliography}
+{\let\endmcitethebibliography\endthebibliography}{}
+\begin{mcitethebibliography}{61}
+\providecommand*{\natexlab}[1]{#1}
+\providecommand*{\mciteSetBstSublistMode}[1]{}
+\providecommand*{\mciteSetBstMaxWidthForm}[2]{}
+\providecommand*{\mciteBstWouldAddEndPuncttrue}
+  {\def\EndOfBibitem{\unskip.}}
+\providecommand*{\mciteBstWouldAddEndPunctfalse}
+  {\let\EndOfBibitem\relax}
+\providecommand*{\mciteSetBstMidEndSepPunct}[3]{}
+\providecommand*{\mciteSetBstSublistLabelBeginEnd}[3]{}
+\providecommand*{\EndOfBibitem}{}
+\mciteSetBstSublistMode{f}
+\mciteSetBstMaxWidthForm{subitem}
+{(\emph{\alph{mcitesubitemcount}})}
+\mciteSetBstSublistLabelBeginEnd{\mcitemaxwidthsubitemform\space}
+{\relax}{\relax}
+
+\bibitem[Behler and Parrinello(2007)]{behler2007symmetry}
+J.~Behler and M.~Parrinello, \emph{Phys. Rev. Lett.}, 2007, \textbf{98},
+  146401, \href{http://dx.doi.org/10.1103/PhysRevLett.98.146401}{DOI:
+  10.1103/PhysRevLett.98.146401}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Bart{\'o}k \emph{et~al.}(2010)Bart{\'o}k, Payne, Kondor, and
+  Cs{\'a}nyi]{bartok2010gap}
+A.~P. Bart{\'o}k, M.~C. Payne, R.~Kondor and G.~Cs{\'a}nyi, \emph{Phys. Rev.
+  Lett.}, 2010, \textbf{104}, 136403,
+  \href{http://dx.doi.org/10.1103/PhysRevLett.104.136403}{DOI:
+  10.1103/PhysRevLett.104.136403}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Kov{\'a}cs \emph{et~al.}(2025)Kov{\'a}cs, Moore, Browning, Batatia,
+  Horton, Pu, Kapil, Witt, Magd{\u{a}}u, Cole, and
+  Cs{\'a}nyi]{kovacs2023maceoff}
+D.~P. Kov{\'a}cs, J.~H. Moore, N.~J. Browning, I.~Batatia, J.~T. Horton, Y.~Pu,
+  V.~Kapil, W.~C. Witt, I.-B. Magd{\u{a}}u, D.~J. Cole and G.~Cs{\'a}nyi,
+  \emph{J. Am. Chem. Soc.}, 2025, \textbf{147}, 17598--17611,
+  \href{http://dx.doi.org/10.1021/jacs.4c07099}{DOI:
+  10.1021/jacs.4c07099}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Riebesell \emph{et~al.}(2025)Riebesell, Goodall, Benner, Chiang, Deng,
+  Ceder, Asta, Lee, Jain, and Persson]{riebesell2025matbench}
+J.~Riebesell, R.~E.~A. Goodall, P.~Benner, Y.~Chiang, B.~Deng, G.~Ceder,
+  M.~Asta, A.~A. Lee, A.~Jain and K.~A. Persson, \emph{Nat. Mach. Intell.},
+  2025, \textbf{7}, 836--847,
+  \href{http://dx.doi.org/10.1038/s42256-025-01055-1}{DOI:
+  10.1038/s42256-025-01055-1}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Deng \emph{et~al.}(2023)Deng, Zhong, Jun, Riebesell, Han, Bartel, and
+  Ceder]{deng2023chgnet}
+B.~Deng, P.~Zhong, K.~Jun, J.~Riebesell, K.~Han, C.~J. Bartel and G.~Ceder,
+  \emph{Nat. Mach. Intell.}, 2023, \textbf{5}, 1031--1041,
+  \href{http://dx.doi.org/10.1038/s42256-023-00716-3}{DOI:
+  10.1038/s42256-023-00716-3}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Batatia \emph{et~al.}(2025)Batatia, Benner, Chiang, Elena,
+  Kov{\'{a}}cs, Riebesell, Advincula, Asta, Avaylon, Baldwin, Berger,
+  Bernstein, Bhowmik, Bigi, Blau, C{\u{a}}rare, Ceriotti, Chong, Darby, De,
+  Della~Pia, Deringer, Elijo{\v{s}}ius, El-Machachi, Fako, Falcioni, Ferrari,
+  Gardner, Gawkowski, Genreith-Schriever, George, Goodall, Grandel, Grey,
+  Grigorev, Han, Handley, Heenen, Hermansson, Ho, Hofmann, Holm, Jaafar, Jakob,
+  Jung, Kapil, Kaplan, Karimitari, Kermode, Kourtis, Kroupa, Kullgren, Kuner,
+  Kuryla, Liepuoniute, Lin, Margraf, Magd{\u{a}}u, Michaelides, Moore, Naik,
+  Niblett, Norwood, O'Neill, Ortner, Persson, Reuter, Rosen, Rosset, Schaaf,
+  Schran, Shi, Sivonxay, Stenczel, Sutton, Svahn, Swinburne, Tilly, van~der
+  Oord, Vargas, Varga-Umbrich, Vegge, Vondr{\'{a}}k, Wang, Witt, Wolf, Zills,
+  and Cs{\'{a}}nyi]{batatia2023foundation}
+I.~Batatia, P.~Benner, Y.~Chiang, A.~M. Elena, D.~P. Kov{\'{a}}cs,
+  J.~Riebesell, X.~R. Advincula, M.~Asta, M.~Avaylon, W.~J. Baldwin, F.~Berger,
+  N.~Bernstein, A.~Bhowmik, F.~Bigi, S.~M. Blau, V.~C{\u{a}}rare, M.~Ceriotti,
+  S.~Chong, J.~P. Darby, S.~De, F.~Della~Pia, V.~L. Deringer,
+  R.~Elijo{\v{s}}ius, Z.~El-Machachi, E.~Fako, F.~Falcioni, A.~C. Ferrari,
+  J.~L.~A. Gardner, M.~J. Gawkowski, A.~Genreith-Schriever, J.~George, R.~E.~A.
+  Goodall, J.~Grandel, C.~P. Grey, P.~Grigorev, S.~Han, W.~Handley, H.~H.
+  Heenen, K.~Hermansson, C.~H. Ho, S.~Hofmann, C.~Holm, J.~Jaafar, K.~S. Jakob,
+  H.~Jung, V.~Kapil, A.~D. Kaplan, N.~Karimitari, J.~R. Kermode, P.~Kourtis,
+  N.~Kroupa, J.~Kullgren, M.~C. Kuner, D.~Kuryla, G.~Liepuoniute, C.~Lin, J.~T.
+  Margraf, I.-B. Magd{\u{a}}u, A.~Michaelides, J.~H. Moore, A.~A. Naik, S.~P.
+  Niblett, S.~W. Norwood, N.~O'Neill, C.~Ortner, K.~A. Persson, K.~Reuter,
+  A.~S. Rosen, L.~A.~M. Rosset, L.~L. Schaaf, C.~Schran, B.~X. Shi,
+  E.~Sivonxay, T.~K. Stenczel, C.~Sutton, V.~Svahn, T.~D. Swinburne, J.~Tilly,
+  C.~van~der Oord, S.~Vargas, E.~Varga-Umbrich, T.~Vegge, M.~Vondr{\'{a}}k,
+  Y.~Wang, W.~C. Witt, T.~Wolf, F.~Zills and G.~Cs{\'{a}}nyi, \emph{J. Chem.
+  Phys.}, 2025, \textbf{163}, 184110,
+  \href{http://dx.doi.org/10.1063/5.0297006}{DOI: 10.1063/5.0297006}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Batzner \emph{et~al.}(2022)Batzner, Musaelian, Sun, Geiger, Mailoa,
+  Kornbluth, Molinari, Smidt, and Kozinsky]{batzner2022nequip}
+S.~Batzner, A.~Musaelian, L.~Sun, M.~Geiger, J.~P. Mailoa, M.~Kornbluth,
+  N.~Molinari, T.~E. Smidt and B.~Kozinsky, \emph{Nat. Commun.}, 2022,
+  \textbf{13}, 2453, \href{http://dx.doi.org/10.1038/s41467-022-29939-5}{DOI:
+  10.1038/s41467-022-29939-5}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Batatia \emph{et~al.}(2022)Batatia, Kov{\'a}cs, Simm, Ortner, and
+  Cs{\'a}nyi]{batatia2022mace}
+I.~Batatia, D.~P. Kov{\'a}cs, G.~N.~C. Simm, C.~Ortner and G.~Cs{\'a}nyi,
+  Advances in Neural Information Processing Systems, 2022, pp. 11423--11436,
+  \url{https://papers.nips.cc/paper_files/paper/2022/hash/4a36c3c51af11ed9f34615b81edb5bbc-Abstract-Conference.html},
+  \href{http://dx.doi.org/10.52202/068431-0830}{DOI:
+  10.52202/068431-0830}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Batatia \emph{et~al.}(2025)Batatia, Batzner, Kov{\'a}cs, Musaelian,
+  Simm, Drautz, Ortner, Kozinsky, and Cs{\'a}nyi]{batatia2025jcp}
+I.~Batatia, S.~Batzner, D.~P. Kov{\'a}cs, A.~Musaelian, G.~N.~C. Simm,
+  R.~Drautz, C.~Ortner, B.~Kozinsky and G.~Cs{\'a}nyi, \emph{Nat. Mach.
+  Intell.}, 2025, \textbf{7}, 56--67,
+  \href{http://dx.doi.org/10.1038/s42256-024-00956-x}{DOI:
+  10.1038/s42256-024-00956-x}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Han \emph{et~al.}(2026)Han, Cong, Deng, and
+  Barati~Farimani]{han2026cutoffs}
+K.~Han, H.~Cong, B.~Deng and A.~Barati~Farimani, Proceedings of the 43rd
+  International Conference on Machine Learning, 2026, pp. 39672--39690,
+  \url{https://proceedings.mlr.press/v306/han26g.html}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Lian and Pasquarello(2026)]{lian2026distillation}
+X.~Lian and A.~Pasquarello, \emph{J. Chem. Theory Comput.}, 2026, \textbf{22},
+  8730--8739, \href{http://dx.doi.org/10.1021/acs.jctc.6c00917}{DOI:
+  10.1021/acs.jctc.6c00917}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{NVIDIA Corporation}()]{nvidia2024cuequivariance}
+{NVIDIA Corporation}, \emph{{cuEquivariance}},
+  \url{https://github.com/NVIDIA/cuEquivariance}, GitHub repository. Accessed 8
+  December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{Symmetrix developers}()]{witt2025symmetrix}
+{Symmetrix developers}, \emph{{Symmetrix}},
+  \url{https://github.com/wcwitt/symmetrix}, GitHub repository. Accessed 8
+  December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Fu \emph{et~al.}(2026)Fu, Feng, Li, Du, He, Wu, Bao, Zhang, Deng, Lu,
+  and Zhu]{fu2026symmetrixxl}
+L.~Fu, Z.~Feng, Y.~Li, H.~Du, X.~He, J.~Wu, K.~Bao, Y.~Zhang, Z.~Deng, Z.~Lu
+  and B.~Zhu, \emph{Train for Accuracy, Execute at Scale:
+  Architecture-Preserving Inference for Equivariant Atomistic Foundation
+  Models}, arXiv preprint arXiv:2610.01036, 2026,
+  \href{http://dx.doi.org/10.48550/arXiv.2610.01036}{DOI:
+  10.48550/arXiv.2610.01036}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Morgan(2026)]{morganHofmann}
+B.~J. Morgan, \emph{{hofmann}}, Version 0.21.1, Zenodo, 2026, Accessed 8
+  December 2026, \href{http://dx.doi.org/10.5281/zenodo.22238713}{DOI:
+  10.5281/zenodo.22238713}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Drautz(2019)]{drautz2019ace}
+R.~Drautz, \emph{Phys. Rev. B}, 2019, \textbf{99}, 014104,
+  \href{http://dx.doi.org/10.1103/PhysRevB.99.014104}{DOI:
+  10.1103/PhysRevB.99.014104}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Dusson \emph{et~al.}(2022)Dusson, Bachmayr, Cs{\'a}nyi, Drautz, Etter,
+  van~der Oord, and Ortner]{dusson2022ace}
+G.~Dusson, M.~Bachmayr, G.~Cs{\'a}nyi, R.~Drautz, S.~Etter, C.~van~der Oord and
+  C.~Ortner, \emph{J. Comput. Phys.}, 2022, \textbf{454}, 110946,
+  \href{http://dx.doi.org/10.1016/j.jcp.2022.110946}{DOI:
+  10.1016/j.jcp.2022.110946}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Ziegler \emph{et~al.}(1985)Ziegler, Biersack, and
+  Littmark]{ziegler1985zbl}
+J.~F. Ziegler, J.~P. Biersack and U.~Littmark, \emph{The Stopping and Range of
+  Ions in Solids}, Pergamon, New York, 1985, vol.~1\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Paszke \emph{et~al.}(2019)Paszke, Gross, Massa, Lerer, Bradbury,
+  Chanan, Killeen, Lin, Gimelshein, Antiga, Desmaison, Kopf, Yang, DeVito,
+  Raison, Tejani, Chilamkurthy, Steiner, Fang, Bai, and
+  Chintala]{paszke2019pytorch}
+A.~Paszke, S.~Gross, F.~Massa, A.~Lerer, J.~Bradbury, G.~Chanan, T.~Killeen,
+  Z.~Lin, N.~Gimelshein, L.~Antiga, A.~Desmaison, A.~Kopf, E.~Yang, Z.~DeVito,
+  M.~Raison, A.~Tejani, S.~Chilamkurthy, B.~Steiner, L.~Fang, J.~Bai and
+  S.~Chintala, Advances in Neural Information Processing Systems, 2019, pp.
+  7994--8005,
+  \url{https://proceedings.neurips.cc/paper_files/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Geiger and Smidt(2022)]{geiger2022e3nn}
+M.~Geiger and T.~Smidt, \emph{{e3nn}: Euclidean Neural Networks}, arXiv
+  preprint arXiv:2207.09453, 2022,
+  \href{http://dx.doi.org/10.48550/arXiv.2207.09453}{DOI:
+  10.48550/arXiv.2207.09453}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Lu \emph{et~al.}(2022)Lu, Jiang, Chen, Zhang, Jia, Wang, and
+  Chen]{lu2022dpcompress}
+D.~Lu, W.~Jiang, Y.~Chen, L.~Zhang, W.~Jia, H.~Wang and M.~Chen, \emph{J. Chem.
+  Theory Comput.}, 2022, \textbf{18}, 5559--5567,
+  \href{http://dx.doi.org/10.1021/acs.jctc.2c00102}{DOI:
+  10.1021/acs.jctc.2c00102}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Yoo and Ju(2026)]{yoo2026jet}
+J.~Yoo and S.~Ju, \emph{Accelerating Equivariant Interatomic Potentials for
+  Molecular Dynamics through Radial tabulation and Kernel Fusion}, arXiv
+  preprint arXiv:2611.31865, 2026, \url{https://arxiv.org/abs/2611.31865}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Holle(2026)]{fastatomstruct2026mace}
+N.~C. Holle, \emph{{fastatomstruct} 2.3.0: {MACECalculator}},
+  \url{https://ag-salinga.zivgitlabpages.uni-muenster.de/fastatomstruct/calculators/mace.html},
+  2026, \url{https://pypi.org/project/fastatomstruct/2.3.0/}, Software
+  documentation. Version 2.3.0 released 19 November 2026. Accessed 8 December
+  2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Bharadwaj \emph{et~al.}(2025)Bharadwaj, Glover, Bulu{\c{c}}, and
+  Demmel]{bharadwaj2025openequivariance}
+V.~Bharadwaj, A.~Glover, A.~Bulu{\c{c}} and J.~Demmel, 2025 Proceedings of the
+  Conference on Applied and Computational Discrete Algorithms ({ACDA}), 2025,
+  pp. 32--46, \href{http://dx.doi.org/10.1137/1.9781611979084.3}{DOI:
+  10.1137/1.9781611979084.3}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Lee \emph{et~al.}(2025)Lee, Kim, Park, Jeong, Han, Park, and
+  Lee]{lee2025flashtp}
+S.~Y. Lee, H.~Kim, Y.~Park, D.~Jeong, S.~Han, Y.~Park and J.~W. Lee,
+  Proceedings of the 42nd International Conference on Machine Learning, 2025,
+  pp. 33143--33156, \url{https://proceedings.mlr.press/v267/lee25l.html}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Luo \emph{et~al.}(2024)Luo, Chen, and Krishnapriyan]{luo2024gaunt}
+S.~Luo, T.~Chen and A.~S. Krishnapriyan, The Twelfth International Conference
+  on Learning Representations, 2024, pp. 5148--5183,
+  \url{https://proceedings.iclr.cc/paper_files/paper/2024/hash/6b61c278e483954fee502b49fe71cd14-Abstract-Conference.html}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Tan \emph{et~al.}(2026)Tan, Descoteaux, Kotak, de~Miranda~Nascimento,
+  Kavanagh, Zichi, Wang, Saluja, Hu, Smidt, Johansson, Witt, Kozinsky, and
+  Musaelian]{tan2025nequip}
+C.~W. Tan, M.~L. Descoteaux, M.~Kotak, G.~de~Miranda~Nascimento, S.~R.
+  Kavanagh, L.~Zichi, M.~Wang, A.~Saluja, Y.~R. Hu, T.~Smidt, A.~Johansson,
+  W.~C. Witt, B.~Kozinsky and A.~Musaelian, \emph{Digital Discovery}, 2026,
+  \textbf{5}, 1558--1567, \href{http://dx.doi.org/10.1039/D5DD00423C}{DOI:
+  10.1039/D5DD00423C}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Lysogorskiy \emph{et~al.}(2021)Lysogorskiy, van~der Oord, Bochkarev,
+  Menon, Rinaldi, Hammerschmidt, Mrovec, Thompson, Cs{\'a}nyi, Ortner, and
+  Drautz]{lysogorskiy2021pace}
+Y.~Lysogorskiy, C.~van~der Oord, A.~Bochkarev, S.~Menon, M.~Rinaldi,
+  T.~Hammerschmidt, M.~Mrovec, A.~Thompson, G.~Cs{\'a}nyi, C.~Ortner and
+  R.~Drautz, \emph{npj Comput. Mater.}, 2021, \textbf{7}, 97,
+  \href{http://dx.doi.org/10.1038/s41524-021-00559-9}{DOI:
+  10.1038/s41524-021-00559-9}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Choro{\v{s}}ajev and B{\'e}ny(2026)]{chorosajev2026sobek}
+V.~Choro{\v{s}}ajev and C.~B{\'e}ny, \emph{{Sobek}: Streaming Equivariant
+  Tensor Product Convolutions}, arXiv preprint arXiv:2607.18074, 2026,
+  \href{http://dx.doi.org/10.48550/arXiv.2607.18074}{DOI:
+  10.48550/arXiv.2607.18074}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Liu \emph{et~al.}(2026)Liu, Wang, and Shen]{liu2026macemillion}
+X.~Liu, Y.~Wang and L.~Shen, \emph{Foundation-Model Supervision of Distilled
+  Potentials for Million-Atom Molecular Dynamics}, arXiv preprint
+  arXiv:2610.23371, 2026,
+  \href{http://dx.doi.org/10.48550/arXiv.2610.23371}{DOI:
+  10.48550/arXiv.2610.23371}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Chen \emph{et~al.}(2016)Chen, Xu, Zhang, and
+  Guestrin]{chen2016checkpointing}
+T.~Chen, B.~Xu, C.~Zhang and C.~Guestrin, \emph{Training Deep Nets with
+  Sublinear Memory Cost}, arXiv preprint arXiv:1604.06174, 2016,
+  \href{http://dx.doi.org/10.48550/arXiv.1604.06174}{DOI:
+  10.48550/arXiv.1604.06174}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Rhu \emph{et~al.}(2016)Rhu, Gimelshein, Clemons, Zulfiqar, and
+  Keckler]{rhu2016vdnn}
+M.~Rhu, N.~Gimelshein, J.~Clemons, A.~Zulfiqar and S.~W. Keckler, 2016 49th
+  Annual IEEE/ACM International Symposium on Microarchitecture ({MICRO}), 2016,
+  pp. 1--13, \href{http://dx.doi.org/10.1109/MICRO.2016.7783721}{DOI:
+  10.1109/MICRO.2016.7783721}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{ACEsuit}()]{macefoundations}
+{ACEsuit}, \emph{{MACE} foundation models},
+  \url{https://github.com/ACEsuit/mace-foundations}, GitHub repository.
+  Accessed 8 December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Barros-Luque \emph{et~al.}(2026)Barros-Luque, Shuaibi, Fu, Wood,
+  Dzamba, Gao, Rizvi, Uyttendaele, Zitnick, and Ulissi]{barrosoluque2024omat}
+L.~Barros-Luque, M.~Shuaibi, X.~Fu, B.~M. Wood, M.~Dzamba, M.~Gao, A.~Rizvi,
+  M.~Uyttendaele, C.~L. Zitnick and Z.~W. Ulissi, \emph{Nat. Comput. Sci.},
+  2026, \textbf{6}, 642--652,
+  \href{http://dx.doi.org/10.1038/s43588-026-00996-w}{DOI:
+  10.1038/s43588-026-00996-w}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Larsen \emph{et~al.}(2017)Larsen, Mortensen, Blomqvist, Castelli,
+  Christensen, Du{\l}ak, Friis, Groves, Hammer, Hargus, Hermes, Jennings,
+  Jensen, Kermode, Kitchin, Kolsbjerg, Kubal, Kaasbjerg, Lysgaard, Maronsson,
+  Maxson, Olsen, Pastewka, Peterson, Rostgaard, Schi{\o}tz, Sch{\"{u}}tt,
+  Strange, Thygesen, Vegge, Vilhelmsen, Walter, Zeng, and
+  Jacobsen]{larsen2017ase}
+A.~H. Larsen, J.~J. Mortensen, J.~Blomqvist, I.~E. Castelli, R.~Christensen,
+  M.~Du{\l}ak, J.~Friis, M.~N. Groves, B.~Hammer, C.~Hargus, E.~D. Hermes,
+  P.~C. Jennings, P.~B. Jensen, J.~Kermode, J.~R. Kitchin, E.~L. Kolsbjerg,
+  J.~Kubal, K.~Kaasbjerg, S.~Lysgaard, J.~B. Maronsson, T.~Maxson, T.~Olsen,
+  L.~Pastewka, A.~Peterson, C.~Rostgaard, J.~Schi{\o}tz, O.~Sch{\"{u}}tt,
+  M.~Strange, K.~S. Thygesen, T.~Vegge, L.~Vilhelmsen, M.~Walter, Z.~Zeng and
+  K.~W. Jacobsen, \emph{J. Phys.: Condens. Matter}, 2017, \textbf{29}, 273002,
+  \href{http://dx.doi.org/10.1088/1361-648X/aa680e}{DOI:
+  10.1088/1361-648X/aa680e}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Grimme \emph{et~al.}(2010)Grimme, Antony, Ehrlich, and
+  Krieg]{grimme2010d3}
+S.~Grimme, J.~Antony, S.~Ehrlich and H.~Krieg, \emph{J. Chem. Phys.}, 2010,
+  \textbf{132}, 154104, \href{http://dx.doi.org/10.1063/1.3382344}{DOI:
+  10.1063/1.3382344}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Grimme \emph{et~al.}(2011)Grimme, Ehrlich, and Goerigk]{grimme2011bj}
+S.~Grimme, S.~Ehrlich and L.~Goerigk, \emph{J. Comput. Chem.}, 2011,
+  \textbf{32}, 1456--1465, \href{http://dx.doi.org/10.1002/jcc.21759}{DOI:
+  10.1002/jcc.21759}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Caldeweyher \emph{et~al.}(2019)Caldeweyher, Ehlert, Hansen,
+  Neugebauer, Spicher, Bannwarth, and Grimme]{caldeweyher2019d4}
+E.~Caldeweyher, S.~Ehlert, A.~Hansen, H.~Neugebauer, S.~Spicher, C.~Bannwarth
+  and S.~Grimme, \emph{J. Chem. Phys.}, 2019, \textbf{150}, 154122,
+  \href{http://dx.doi.org/10.1063/1.5090222}{DOI: 10.1063/1.5090222}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Caldeweyher \emph{et~al.}(2020)Caldeweyher, Mewes, Ehlert, and
+  Grimme]{caldeweyher2020d4periodic}
+E.~Caldeweyher, J.-M. Mewes, S.~Ehlert and S.~Grimme, \emph{Phys. Chem. Chem.
+  Phys.}, 2020, \textbf{22}, 8499--8512,
+  \href{http://dx.doi.org/10.1039/D0CP00502A}{DOI: 10.1039/D0CP00502A}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Cohen \emph{et~al.}(2025)Cohen, Riebesell, Goodall, Kolluru, Falletta,
+  Krause, Colindres, Ceder, and Gangan]{torchsim2025}
+O.~Cohen, J.~Riebesell, R.~Goodall, A.~Kolluru, S.~Falletta, J.~Krause,
+  J.~Colindres, G.~Ceder and A.~S. Gangan, \emph{AI for Science}, 2025,
+  \textbf{1}, 025003, \href{http://dx.doi.org/10.1088/3050-287X/ae1799}{DOI:
+  10.1088/3050-287X/ae1799}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Nocedal(1980)]{nocedal1980limited}
+J.~Nocedal, \emph{Math. Comput.}, 1980, \textbf{35}, 773--782,
+  \href{http://dx.doi.org/10.1090/s0025-5718-1980-0572855-7}{DOI:
+  10.1090/s0025-5718-1980-0572855-7}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Liu and Nocedal(1989)]{liu1989lbfgs}
+D.~C. Liu and J.~Nocedal, \emph{Math. Program.}, 1989, \textbf{45}, 503--528,
+  \href{http://dx.doi.org/10.1007/BF01589116}{DOI: 10.1007/BF01589116}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Broyden(1970)]{broyden1970bfgs}
+C.~G. Broyden, \emph{J. Inst. Math. Its Appl.}, 1970, \textbf{6}, 222--231,
+  \href{http://dx.doi.org/10.1093/imamat/6.3.222}{DOI:
+  10.1093/imamat/6.3.222}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Fletcher(1970)]{fletcher1970}
+R.~Fletcher, \emph{Comput. J.}, 1970, \textbf{13}, 317--322,
+  \href{http://dx.doi.org/10.1093/comjnl/13.3.317}{DOI:
+  10.1093/comjnl/13.3.317}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Goldfarb(1970)]{goldfarb1970}
+D.~Goldfarb, \emph{Math. Comput.}, 1970, \textbf{24}, 23--26,
+  \href{http://dx.doi.org/10.1090/s0025-5718-1970-0258249-6}{DOI:
+  10.1090/s0025-5718-1970-0258249-6}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Shanno(1970)]{shanno1970}
+D.~F. Shanno, \emph{Math. Comput.}, 1970, \textbf{24}, 647--656,
+  \href{http://dx.doi.org/10.1090/s0025-5718-1970-0274029-x}{DOI:
+  10.1090/s0025-5718-1970-0274029-x}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Chandler and Wolynes(1981)]{chandler1981isomorphism}
+D.~Chandler and P.~G. Wolynes, \emph{J. Chem. Phys.}, 1981, \textbf{74},
+  4078--4095, \href{http://dx.doi.org/10.1063/1.441588}{DOI:
+  10.1063/1.441588}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Parrinello and Rahman(1984)]{parrinello1984pimd}
+M.~Parrinello and A.~Rahman, \emph{J. Chem. Phys.}, 1984, \textbf{80},
+  860--867, \href{http://dx.doi.org/10.1063/1.446740}{DOI:
+  10.1063/1.446740}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Ceriotti \emph{et~al.}(2014)Ceriotti, More, and
+  Manolopoulos]{ceriotti2014ipi}
+M.~Ceriotti, J.~More and D.~E. Manolopoulos, \emph{Comput. Phys. Commun.},
+  2014, \textbf{185}, 1019--1026,
+  \href{http://dx.doi.org/10.1016/j.cpc.2013.10.027}{DOI:
+  10.1016/j.cpc.2013.10.027}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Litman \emph{et~al.}(2024)Litman, Kapil, Feldman, Tisi,
+  Begu{\v{s}}i{\'c}, Fidanyan, Fraux, Higer, Kellner, Li, P{\'o}s, Stocco,
+  Trenins, Hirshberg, Rossi, and Ceriotti]{litman2024ipi3}
+Y.~Litman, V.~Kapil, Y.~M.~Y. Feldman, D.~Tisi, T.~Begu{\v{s}}i{\'c},
+  K.~Fidanyan, G.~Fraux, J.~Higer, M.~Kellner, T.~E. Li, E.~S. P{\'o}s,
+  E.~Stocco, G.~Trenins, B.~Hirshberg, M.~Rossi and M.~Ceriotti, \emph{J. Chem.
+  Phys.}, 2024, \textbf{161}, 062504,
+  \href{http://dx.doi.org/10.1063/5.0215869}{DOI: 10.1063/5.0215869}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Markland and Manolopoulos(2008)]{markland2008contraction}
+T.~E. Markland and D.~E. Manolopoulos, \emph{J. Chem. Phys.}, 2008,
+  \textbf{129}, 024105, \href{http://dx.doi.org/10.1063/1.2953308}{DOI:
+  10.1063/1.2953308}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Yamamoto(2005)]{yamamoto2005virial}
+T.~M. Yamamoto, \emph{J. Chem. Phys.}, 2005, \textbf{123}, 104101,
+  \href{http://dx.doi.org/10.1063/1.2013257}{DOI: 10.1063/1.2013257}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Thompson \emph{et~al.}(2022)Thompson, Aktulga, Berger, Bolintineanu,
+  Brown, Crozier, in~'t Veld, Kohlmeyer, Moore, Nguyen, Shan, Stevens,
+  Tranchida, Trott, and Plimpton]{thompson2022lammps}
+A.~P. Thompson, H.~M. Aktulga, R.~Berger, D.~S. Bolintineanu, W.~M. Brown,
+  P.~S. Crozier, P.~J. in~'t Veld, A.~Kohlmeyer, S.~G. Moore, T.~D. Nguyen,
+  R.~Shan, M.~J. Stevens, J.~Tranchida, C.~Trott and S.~J. Plimpton,
+  \emph{Comput. Phys. Commun.}, 2022, \textbf{271}, 108171,
+  \href{http://dx.doi.org/10.1016/j.cpc.2021.108171}{DOI:
+  10.1016/j.cpc.2021.108171}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{LAMMPS developers}()]{lammps_mliap}
+{LAMMPS developers}, \emph{\texttt{pair\_style mliap} command},
+  \url{https://docs.lammps.org/pair_mliap.html}, Documentation. Accessed 8
+  December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{ACEsuit}()]{mace_mliap_guide}
+{ACEsuit}, \emph{{MACE} in {LAMMPS} with {ML-IAP}},
+  \url{https://mace-docs.readthedocs.io/en/latest/guide/lammps_mliap.html},
+  Accessed 9 December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Han \emph{et~al.}(2026)Han, Deng, Barati~Farimani, and
+  Ceder]{han2026distmlip}
+K.~Han, B.~Deng, A.~Barati~Farimani and G.~Ceder, The Fourteenth International
+  Conference on Learning Representations, 2026,
+  \url{https://proceedings.iclr.cc/paper_files/paper/2026/file/4fabfb6a9079e58fc9ebef209fbc3047-Paper-Conference.pdf},
+  {DistMLIP}: A Distributed Inference Platform for Machine Learning Interatomic
+  Potentials\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Park \emph{et~al.}(2024)Park, Kim, Hwang, and Han]{park2024sevennet}
+Y.~Park, J.~Kim, S.~Hwang and S.~Han, \emph{J. Chem. Theory Comput.}, 2024,
+  \textbf{20}, 4857--4868,
+  \href{http://dx.doi.org/10.1021/acs.jctc.4c00190}{DOI:
+  10.1021/acs.jctc.4c00190}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Xia and Jiang(2026)]{xia2026parallel}
+J.~Xia and B.~Jiang, \emph{JACS Au}, 2026, \textbf{6}, 3239--3248,
+  \href{http://dx.doi.org/10.1021/jacsau.6c00210}{DOI:
+  10.1021/jacsau.6c00210}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Morrow \emph{et~al.}(2023)Morrow, Gardner, and
+  Deringer]{morrow2023validation}
+J.~D. Morrow, J.~L.~A. Gardner and V.~L. Deringer, \emph{J. Chem. Phys.}, 2023,
+  \textbf{158}, 121501, \href{http://dx.doi.org/10.1063/5.0139611}{DOI:
+  10.1063/5.0139611}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Fu \emph{et~al.}(2025)Fu, Wood, Barroso-Luque, Levine, Gao, Dzamba,
+  and Zitnick]{fu2025esen}
+X.~Fu, B.~M. Wood, L.~Barroso-Luque, D.~S. Levine, M.~Gao, M.~Dzamba and C.~L.
+  Zitnick, Proceedings of the 42nd International Conference on Machine
+  Learning, 2025, pp. 17875--17893,
+  \url{https://proceedings.mlr.press/v267/fu25h.html}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\end{mcitethebibliography}
+
+
+% ---- file si-references.tex
+\providecommand*{\mcitethebibliography}{\thebibliography}
+\csname @ifundefined\endcsname{endmcitethebibliography}
+{\let\endmcitethebibliography\endthebibliography}{}
+\begin{mcitethebibliography}{32}
+\providecommand*{\natexlab}[1]{#1}
+\providecommand*{\mciteSetBstSublistMode}[1]{}
+\providecommand*{\mciteSetBstMaxWidthForm}[2]{}
+\providecommand*{\mciteBstWouldAddEndPuncttrue}
+  {\def\EndOfBibitem{\unskip.}}
+\providecommand*{\mciteBstWouldAddEndPunctfalse}
+  {\let\EndOfBibitem\relax}
+\providecommand*{\mciteSetBstMidEndSepPunct}[3]{}
+\providecommand*{\mciteSetBstSublistLabelBeginEnd}[3]{}
+\providecommand*{\EndOfBibitem}{}
+\mciteSetBstSublistMode{f}
+\mciteSetBstMaxWidthForm{subitem}
+{(\emph{\alph{mcitesubitemcount}})}
+\mciteSetBstSublistLabelBeginEnd{\mcitemaxwidthsubitemform\space}
+{\relax}{\relax}
+
+\bibitem[{ACEsuit}()]{SI-macefoundations}
+{ACEsuit}, \emph{{MACE} foundation models},
+  \url{https://github.com/ACEsuit/mace-foundations}, GitHub repository.
+  Accessed 8 December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Thompson \emph{et~al.}(2022)Thompson, Aktulga, Berger, Bolintineanu,
+  Brown, Crozier, in~'t Veld, Kohlmeyer, Moore, Nguyen, Shan, Stevens,
+  Tranchida, Trott, and Plimpton]{SI-thompson2022lammps}
+A.~P. Thompson, H.~M. Aktulga, R.~Berger, D.~S. Bolintineanu, W.~M. Brown,
+  P.~S. Crozier, P.~J. in~'t Veld, A.~Kohlmeyer, S.~G. Moore, T.~D. Nguyen,
+  R.~Shan, M.~J. Stevens, J.~Tranchida, C.~Trott and S.~J. Plimpton,
+  \emph{Comput. Phys. Commun.}, 2022, \textbf{271}, 108171,
+  \href{http://dx.doi.org/10.1016/j.cpc.2021.108171}{DOI:
+  10.1016/j.cpc.2021.108171}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{NVIDIA Corporation}()]{SI-nvidia2024cuequivariance}
+{NVIDIA Corporation}, \emph{{cuEquivariance}},
+  \url{https://github.com/NVIDIA/cuEquivariance}, GitHub repository. Accessed 8
+  December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Larsen \emph{et~al.}(2017)Larsen, Mortensen, Blomqvist, Castelli,
+  Christensen, Du{\l}ak, Friis, Groves, Hammer, Hargus, Hermes, Jennings,
+  Jensen, Kermode, Kitchin, Kolsbjerg, Kubal, Kaasbjerg, Lysgaard, Maronsson,
+  Maxson, Olsen, Pastewka, Peterson, Rostgaard, Schi{\o}tz, Sch{\"{u}}tt,
+  Strange, Thygesen, Vegge, Vilhelmsen, Walter, Zeng, and
+  Jacobsen]{SI-larsen2017ase}
+A.~H. Larsen, J.~J. Mortensen, J.~Blomqvist, I.~E. Castelli, R.~Christensen,
+  M.~Du{\l}ak, J.~Friis, M.~N. Groves, B.~Hammer, C.~Hargus, E.~D. Hermes,
+  P.~C. Jennings, P.~B. Jensen, J.~Kermode, J.~R. Kitchin, E.~L. Kolsbjerg,
+  J.~Kubal, K.~Kaasbjerg, S.~Lysgaard, J.~B. Maronsson, T.~Maxson, T.~Olsen,
+  L.~Pastewka, A.~Peterson, C.~Rostgaard, J.~Schi{\o}tz, O.~Sch{\"{u}}tt,
+  M.~Strange, K.~S. Thygesen, T.~Vegge, L.~Vilhelmsen, M.~Walter, Z.~Zeng and
+  K.~W. Jacobsen, \emph{J. Phys.: Condens. Matter}, 2017, \textbf{29}, 273002,
+  \href{http://dx.doi.org/10.1088/1361-648X/aa680e}{DOI:
+  10.1088/1361-648X/aa680e}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Batatia \emph{et~al.}(2025)Batatia, Benner, Chiang, Elena,
+  Kov{\'{a}}cs, Riebesell, Advincula, Asta, Avaylon, Baldwin, Berger,
+  Bernstein, Bhowmik, Bigi, Blau, C{\u{a}}rare, Ceriotti, Chong, Darby, De,
+  Della~Pia, Deringer, Elijo{\v{s}}ius, El-Machachi, Fako, Falcioni, Ferrari,
+  Gardner, Gawkowski, Genreith-Schriever, George, Goodall, Grandel, Grey,
+  Grigorev, Han, Handley, Heenen, Hermansson, Ho, Hofmann, Holm, Jaafar, Jakob,
+  Jung, Kapil, Kaplan, Karimitari, Kermode, Kourtis, Kroupa, Kullgren, Kuner,
+  Kuryla, Liepuoniute, Lin, Margraf, Magd{\u{a}}u, Michaelides, Moore, Naik,
+  Niblett, Norwood, O'Neill, Ortner, Persson, Reuter, Rosen, Rosset, Schaaf,
+  Schran, Shi, Sivonxay, Stenczel, Sutton, Svahn, Swinburne, Tilly, van~der
+  Oord, Vargas, Varga-Umbrich, Vegge, Vondr{\'{a}}k, Wang, Witt, Wolf, Zills,
+  and Cs{\'{a}}nyi]{SI-batatia2023foundation}
+I.~Batatia, P.~Benner, Y.~Chiang, A.~M. Elena, D.~P. Kov{\'{a}}cs,
+  J.~Riebesell, X.~R. Advincula, M.~Asta, M.~Avaylon, W.~J. Baldwin, F.~Berger,
+  N.~Bernstein, A.~Bhowmik, F.~Bigi, S.~M. Blau, V.~C{\u{a}}rare, M.~Ceriotti,
+  S.~Chong, J.~P. Darby, S.~De, F.~Della~Pia, V.~L. Deringer,
+  R.~Elijo{\v{s}}ius, Z.~El-Machachi, E.~Fako, F.~Falcioni, A.~C. Ferrari,
+  J.~L.~A. Gardner, M.~J. Gawkowski, A.~Genreith-Schriever, J.~George, R.~E.~A.
+  Goodall, J.~Grandel, C.~P. Grey, P.~Grigorev, S.~Han, W.~Handley, H.~H.
+  Heenen, K.~Hermansson, C.~H. Ho, S.~Hofmann, C.~Holm, J.~Jaafar, K.~S. Jakob,
+  H.~Jung, V.~Kapil, A.~D. Kaplan, N.~Karimitari, J.~R. Kermode, P.~Kourtis,
+  N.~Kroupa, J.~Kullgren, M.~C. Kuner, D.~Kuryla, G.~Liepuoniute, C.~Lin, J.~T.
+  Margraf, I.-B. Magd{\u{a}}u, A.~Michaelides, J.~H. Moore, A.~A. Naik, S.~P.
+  Niblett, S.~W. Norwood, N.~O'Neill, C.~Ortner, K.~A. Persson, K.~Reuter,
+  A.~S. Rosen, L.~A.~M. Rosset, L.~L. Schaaf, C.~Schran, B.~X. Shi,
+  E.~Sivonxay, T.~K. Stenczel, C.~Sutton, V.~Svahn, T.~D. Swinburne, J.~Tilly,
+  C.~van~der Oord, S.~Vargas, E.~Varga-Umbrich, T.~Vegge, M.~Vondr{\'{a}}k,
+  Y.~Wang, W.~C. Witt, T.~Wolf, F.~Zills and G.~Cs{\'{a}}nyi, \emph{J. Chem.
+  Phys.}, 2025, \textbf{163}, 184110,
+  \href{http://dx.doi.org/10.1063/5.0297006}{DOI: 10.1063/5.0297006}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Bharadwaj \emph{et~al.}(2025)Bharadwaj, Glover, Bulu{\c{c}}, and
+  Demmel]{SI-bharadwaj2025openequivariance}
+V.~Bharadwaj, A.~Glover, A.~Bulu{\c{c}} and J.~Demmel, 2025 Proceedings of the
+  Conference on Applied and Computational Discrete Algorithms ({ACDA}), 2025,
+  pp. 32--46, \href{http://dx.doi.org/10.1137/1.9781611979084.3}{DOI:
+  10.1137/1.9781611979084.3}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Fu \emph{et~al.}(2026)Fu, Feng, Li, Du, He, Wu, Bao, Zhang, Deng, Lu,
+  and Zhu]{SI-fu2026symmetrixxl}
+L.~Fu, Z.~Feng, Y.~Li, H.~Du, X.~He, J.~Wu, K.~Bao, Y.~Zhang, Z.~Deng, Z.~Lu
+  and B.~Zhu, \emph{Train for Accuracy, Execute at Scale:
+  Architecture-Preserving Inference for Equivariant Atomistic Foundation
+  Models}, arXiv preprint arXiv:2610.01036, 2026,
+  \href{http://dx.doi.org/10.48550/arXiv.2610.01036}{DOI:
+  10.48550/arXiv.2610.01036}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Liu \emph{et~al.}(2026)Liu, Wang, and Shen]{SI-liu2026macemillion}
+X.~Liu, Y.~Wang and L.~Shen, \emph{Foundation-Model Supervision of Distilled
+  Potentials for Million-Atom Molecular Dynamics}, arXiv preprint
+  arXiv:2610.23371, 2026,
+  \href{http://dx.doi.org/10.48550/arXiv.2610.23371}{DOI:
+  10.48550/arXiv.2610.23371}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Batatia \emph{et~al.}(2022)Batatia, Kov{\'a}cs, Simm, Ortner, and
+  Cs{\'a}nyi]{SI-batatia2022mace}
+I.~Batatia, D.~P. Kov{\'a}cs, G.~N.~C. Simm, C.~Ortner and G.~Cs{\'a}nyi,
+  Advances in Neural Information Processing Systems, 2022, pp. 11423--11436,
+  \url{https://papers.nips.cc/paper_files/paper/2022/hash/4a36c3c51af11ed9f34615b81edb5bbc-Abstract-Conference.html},
+  \href{http://dx.doi.org/10.52202/068431-0830}{DOI:
+  10.52202/068431-0830}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Ziegler \emph{et~al.}(1985)Ziegler, Biersack, and
+  Littmark]{SI-ziegler1985zbl}
+J.~F. Ziegler, J.~P. Biersack and U.~Littmark, \emph{The Stopping and Range of
+  Ions in Solids}, Pergamon, New York, 1985, vol.~1\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Grimme \emph{et~al.}(2010)Grimme, Antony, Ehrlich, and
+  Krieg]{SI-grimme2010d3}
+S.~Grimme, J.~Antony, S.~Ehrlich and H.~Krieg, \emph{J. Chem. Phys.}, 2010,
+  \textbf{132}, 154104, \href{http://dx.doi.org/10.1063/1.3382344}{DOI:
+  10.1063/1.3382344}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Grimme \emph{et~al.}(2011)Grimme, Ehrlich, and Goerigk]{SI-grimme2011bj}
+S.~Grimme, S.~Ehrlich and L.~Goerigk, \emph{J. Comput. Chem.}, 2011,
+  \textbf{32}, 1456--1465, \href{http://dx.doi.org/10.1002/jcc.21759}{DOI:
+  10.1002/jcc.21759}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Caldeweyher \emph{et~al.}(2019)Caldeweyher, Ehlert, Hansen,
+  Neugebauer, Spicher, Bannwarth, and Grimme]{SI-caldeweyher2019d4}
+E.~Caldeweyher, S.~Ehlert, A.~Hansen, H.~Neugebauer, S.~Spicher, C.~Bannwarth
+  and S.~Grimme, \emph{J. Chem. Phys.}, 2019, \textbf{150}, 154122,
+  \href{http://dx.doi.org/10.1063/1.5090222}{DOI: 10.1063/1.5090222}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Caldeweyher \emph{et~al.}(2020)Caldeweyher, Mewes, Ehlert, and
+  Grimme]{SI-caldeweyher2020d4periodic}
+E.~Caldeweyher, J.-M. Mewes, S.~Ehlert and S.~Grimme, \emph{Phys. Chem. Chem.
+  Phys.}, 2020, \textbf{22}, 8499--8512,
+  \href{http://dx.doi.org/10.1039/D0CP00502A}{DOI: 10.1039/D0CP00502A}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Paszke \emph{et~al.}(2019)Paszke, Gross, Massa, Lerer, Bradbury,
+  Chanan, Killeen, Lin, Gimelshein, Antiga, Desmaison, Kopf, Yang, DeVito,
+  Raison, Tejani, Chilamkurthy, Steiner, Fang, Bai, and
+  Chintala]{SI-paszke2019pytorch}
+A.~Paszke, S.~Gross, F.~Massa, A.~Lerer, J.~Bradbury, G.~Chanan, T.~Killeen,
+  Z.~Lin, N.~Gimelshein, L.~Antiga, A.~Desmaison, A.~Kopf, E.~Yang, Z.~DeVito,
+  M.~Raison, A.~Tejani, S.~Chilamkurthy, B.~Steiner, L.~Fang, J.~Bai and
+  S.~Chintala, Advances in Neural Information Processing Systems, 2019, pp.
+  7994--8005,
+  \url{https://proceedings.neurips.cc/paper_files/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{LAMMPS developers}()]{SI-lammps_mliap}
+{LAMMPS developers}, \emph{\texttt{pair\_style mliap} command},
+  \url{https://docs.lammps.org/pair_mliap.html}, Documentation. Accessed 8
+  December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{ACEsuit}()]{SI-mace_mliap_guide}
+{ACEsuit}, \emph{{MACE} in {LAMMPS} with {ML-IAP}},
+  \url{https://mace-docs.readthedocs.io/en/latest/guide/lammps_mliap.html},
+  Accessed 9 December 2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Nocedal(1980)]{SI-nocedal1980limited}
+J.~Nocedal, \emph{Math. Comput.}, 1980, \textbf{35}, 773--782,
+  \href{http://dx.doi.org/10.1090/s0025-5718-1980-0572855-7}{DOI:
+  10.1090/s0025-5718-1980-0572855-7}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Liu and Nocedal(1989)]{SI-liu1989lbfgs}
+D.~C. Liu and J.~Nocedal, \emph{Math. Program.}, 1989, \textbf{45}, 503--528,
+  \href{http://dx.doi.org/10.1007/BF01589116}{DOI: 10.1007/BF01589116}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Cohen \emph{et~al.}(2025)Cohen, Riebesell, Goodall, Kolluru, Falletta,
+  Krause, Colindres, Ceder, and Gangan]{SI-torchsim2025}
+O.~Cohen, J.~Riebesell, R.~Goodall, A.~Kolluru, S.~Falletta, J.~Krause,
+  J.~Colindres, G.~Ceder and A.~S. Gangan, \emph{AI for Science}, 2025,
+  \textbf{1}, 025003, \href{http://dx.doi.org/10.1088/3050-287X/ae1799}{DOI:
+  10.1088/3050-287X/ae1799}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Broyden(1970)]{SI-broyden1970bfgs}
+C.~G. Broyden, \emph{J. Inst. Math. Its Appl.}, 1970, \textbf{6}, 222--231,
+  \href{http://dx.doi.org/10.1093/imamat/6.3.222}{DOI:
+  10.1093/imamat/6.3.222}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Fletcher(1970)]{SI-fletcher1970}
+R.~Fletcher, \emph{Comput. J.}, 1970, \textbf{13}, 317--322,
+  \href{http://dx.doi.org/10.1093/comjnl/13.3.317}{DOI:
+  10.1093/comjnl/13.3.317}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Goldfarb(1970)]{SI-goldfarb1970}
+D.~Goldfarb, \emph{Math. Comput.}, 1970, \textbf{24}, 23--26,
+  \href{http://dx.doi.org/10.1090/s0025-5718-1970-0258249-6}{DOI:
+  10.1090/s0025-5718-1970-0258249-6}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Shanno(1970)]{SI-shanno1970}
+D.~F. Shanno, \emph{Math. Comput.}, 1970, \textbf{24}, 647--656,
+  \href{http://dx.doi.org/10.1090/s0025-5718-1970-0274029-x}{DOI:
+  10.1090/s0025-5718-1970-0274029-x}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[{ASE developers}()]{SI-ase_frechet}
+{ASE developers}, \emph{{ASE} filters: {FrechetCellFilter}},
+  \url{https://ase.gitlab.io/ase/ase/filters.html}, Accessed 9 December
+  2026\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Ceriotti \emph{et~al.}(2014)Ceriotti, More, and
+  Manolopoulos]{SI-ceriotti2014ipi}
+M.~Ceriotti, J.~More and D.~E. Manolopoulos, \emph{Comput. Phys. Commun.},
+  2014, \textbf{185}, 1019--1026,
+  \href{http://dx.doi.org/10.1016/j.cpc.2013.10.027}{DOI:
+  10.1016/j.cpc.2013.10.027}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Litman \emph{et~al.}(2024)Litman, Kapil, Feldman, Tisi,
+  Begu{\v{s}}i{\'c}, Fidanyan, Fraux, Higer, Kellner, Li, P{\'o}s, Stocco,
+  Trenins, Hirshberg, Rossi, and Ceriotti]{SI-litman2024ipi3}
+Y.~Litman, V.~Kapil, Y.~M.~Y. Feldman, D.~Tisi, T.~Begu{\v{s}}i{\'c},
+  K.~Fidanyan, G.~Fraux, J.~Higer, M.~Kellner, T.~E. Li, E.~S. P{\'o}s,
+  E.~Stocco, G.~Trenins, B.~Hirshberg, M.~Rossi and M.~Ceriotti, \emph{J. Chem.
+  Phys.}, 2024, \textbf{161}, 062504,
+  \href{http://dx.doi.org/10.1063/5.0215869}{DOI: 10.1063/5.0215869}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Ceriotti \emph{et~al.}(2010)Ceriotti, Parrinello, Markland, and
+  Manolopoulos]{SI-ceriotti2010pile}
+M.~Ceriotti, M.~Parrinello, T.~E. Markland and D.~E. Manolopoulos, \emph{J.
+  Chem. Phys.}, 2010, \textbf{133}, 124104,
+  \href{http://dx.doi.org/10.1063/1.3489925}{DOI: 10.1063/1.3489925}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Kov{\'a}cs \emph{et~al.}(2025)Kov{\'a}cs, Moore, Browning, Batatia,
+  Horton, Pu, Kapil, Witt, Magd{\u{a}}u, Cole, and
+  Cs{\'a}nyi]{SI-kovacs2023maceoff}
+D.~P. Kov{\'a}cs, J.~H. Moore, N.~J. Browning, I.~Batatia, J.~T. Horton, Y.~Pu,
+  V.~Kapil, W.~C. Witt, I.-B. Magd{\u{a}}u, D.~J. Cole and G.~Cs{\'a}nyi,
+  \emph{J. Am. Chem. Soc.}, 2025, \textbf{147}, 17598--17611,
+  \href{http://dx.doi.org/10.1021/jacs.4c07099}{DOI:
+  10.1021/jacs.4c07099}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Markland and Manolopoulos(2008)]{SI-markland2008contraction}
+T.~E. Markland and D.~E. Manolopoulos, \emph{J. Chem. Phys.}, 2008,
+  \textbf{129}, 024105, \href{http://dx.doi.org/10.1063/1.2953308}{DOI:
+  10.1063/1.2953308}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\bibitem[Yamamoto(2005)]{SI-yamamoto2005virial}
+T.~M. Yamamoto, \emph{J. Chem. Phys.}, 2005, \textbf{123}, 104101,
+  \href{http://dx.doi.org/10.1063/1.2013257}{DOI: 10.1063/1.2013257}\relax
+\mciteBstWouldAddEndPuncttrue
+\mciteSetBstMidEndSepPunct{\mcitedefaultmidpunct}
+{\mcitedefaultendpunct}{\mcitedefaultseppunct}\relax
+\EndOfBibitem
+\end{mcitethebibliography}
+
+
+% ---- file supporting_information.tex
+\setcounter{section}{0}
+\setcounter{subsection}{0}
+\setcounter{table}{0}
+\setcounter{figure}{0}
+\setcounter{equation}{0}
+\setcounter{footnote}{0}
+\let\normalsize\SIoriginalnormalsize
+\let\small\SIoriginalsmall
+\let\footnotesize\SIoriginalfootnotesize
+\let\scriptsize\SIoriginalscriptsize
+\let\tiny\SIoriginaltiny
+\let\large\SIoriginallarge
+\let\Large\SIoriginalLarge
+\let\LARGE\SIoriginalLARGE
+\let\huge\SIoriginalhuge
+\let\Huge\SIoriginalHuge
+\let\section\SIoriginalsection
+\let\subsection\SIoriginalsubsection
+\let\subsubsection\SIoriginalsubsubsection
+\let\table\SIoriginaltable
+\let\endtable\SIoriginalendtable
+\let\topfraction\SIoriginaltopfraction
+\let\bottomfraction\SIoriginalbottomfraction
+\let\textfraction\SIoriginaltextfraction
+\let\floatpagefraction\SIoriginalfloatpagefraction
+\normalsize
+
+\setlength{\paperwidth}{210mm}
+\setlength{\paperheight}{297mm}
+\pdfpagewidth=\paperwidth
+\pdfpageheight=\paperheight
+\newgeometry{layoutwidth=210mm,layoutheight=297mm,textwidth=165.1mm,textheight=245mm,headheight=14pt}
+\mathversion{SI}
+\thinmuskip=2mu
+\medmuskip=2.5mu plus 1mu minus 1mu
+\thickmuskip=4mu plus 1.5mu minus 1mu
+\pagenumbering{arabic}
+\fussy\raggedbottom
+\setlength{\parindent}{15pt}
+\setlength{\parskip}{0pt plus 1pt}
+\setlength{\abovecaptionskip}{10pt}
+\setlength{\belowcaptionskip}{0pt}
+\setlength{\cftsecnumwidth}{2.8em}
+\setcounter{tocdepth}{1}
+\addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
+\renewcommand{\theHsection}{SI.\arabic{section}}
+\renewcommand{\theHsubsection}{\theHsection.\arabic{subsection}}
+\renewcommand{\theHtable}{SI.\arabic{table}}
+\renewcommand{\theHfigure}{SI.\arabic{figure}}
+\renewcommand{\theHequation}{SI.\arabic{equation}}
+\pdfbookmark[0]{Supporting Information}{si-title}
+\hypersetup{bookmarksnumbered=true,bookmarksdepth=2}
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\renewcommand{\thepage}{S\arabic{page}}
+\renewcommand{\contentsname}{Contents}
+\setcounter{tocdepth}{1}
+\setlength{\emergencystretch}{2em}
+\setlength{\LTpre}{8pt}
+\setlength{\LTpost}{8pt}
+\setlength{\LTcapwidth}{0.86\textwidth}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small TurboMACE}
+\fancyhead[R]{\small Supporting Information}
+\fancyfoot[C]{\thepage}
+
+\let\SIsection\section
+\renewcommand{\section}{\FloatBarrier\SIsection}
+\thispagestyle{plain}
+\begin{center}
+{\Large\bfseries Supporting Information\par}
+\vspace{5mm}
+{\LARGE\bfseries TurboMACE: Fast and Memory-Efficient Inference for MACE Interatomic Potentials\par}
+\vspace{4mm}
+\href{https://orcid.org/0009-0003-1376-945X}{Oskar G. Soulas}$^{*}$,\quad
+\href{https://orcid.org/0000-0002-6986-5526}{Louie Slocombe},\quad
+\href{https://orcid.org/0009-0006-9620-3241}{George E. H. Smith},\quad
+\href{https://orcid.org/0000-0001-9174-8601}{David O. Scanlon}\par
+\vspace{3mm}
+School of Chemistry, University of Birmingham,\par
+Birmingham B15 2TT, United Kingdom\par
+\vspace{2mm}
+$^{*}$Corresponding author: \href{mailto:ogs353@bham.ac.uk}{\texttt{ogs353@bham.ac.uk}}\par
+\end{center}
+
+\tableofcontents
+
+\section{Timing a force evaluation}
+\label{si:methods}
+\label{si:records}
+
+With the neighbour graph already built, we timed only the evaluation of energy, forces, and stress. The complete calculator call also includes neighbour construction and input and output transfers. A molecular dynamics (MD) step adds integration and neighbour-list updates. Table~\ref{tab:si-t1-repeat} compares all three timings at the same system size.
+
+\subsection{Single-cell timings and force checks}
+\label{si:throughput}
+
+We used MACE-OMAT-0 medium\citep{SI-macefoundations} on cubic SrTiO$_3$ ($a=3.905$\,\AA{}, five atoms per unit cell). For single force calls, we displaced atoms from their ideal sites with Gaussian noise (standard deviation 0.02\,\AA{}, seed 1). The LAMMPS\citep{SI-thompson2022lammps} runs started from the ideal crystal with velocities drawn at 300\,K. All three timing comparisons used float32 on an NVIDIA A100-SXM4-80GB.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Median timings at 40,000 atoms. We interleaved the engines within each round. The prepared-graph runs spanned six jobs on three nodes. The calculator and LAMMPS loop measurements each came from one job. Both \sxl{} 0.2.0 comparisons use the capacity profile, the faster profile at this size.}
+\label{tab:si-t1-repeat}
+\begin{tabular}{llrrrr}
+\toprule
+Work timed & Comparator & Rounds & \tm{} & Comparator & Ratio \\
+\midrule
+Prepared graph & \mt{} + \cueq{}\citep{SI-nvidia2024cuequivariance} & 21 & 73.10\,ms & 436.6\,ms & $5.97\times$ \\
+Native call / ASE calculator & \sxl{} & 3 & 78.22\,ms & 157.6\,ms & $2.01\times$ \\
+100-step LAMMPS loop & \sxl{} & 6 & 7.872\,s & 15.295\,s & $1.94\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We used CUDA events to time calls on prepared graphs. For wall-clock timings of native and Atomic Simulation Environment (ASE)\citep{SI-larsen2017ase} calculator calls, we synchronised the device before and after each call. LAMMPS loop timings began after setup. Timing both engines through ASE gave 76.39\,ms for \tm{} and 157.60\,ms for \sxl{} at 40,000 atoms. Section~\ref{si:lammps} gives the trajectory checks.
+
+The size sweeps report median times after warm-up. The protocol used three warm-up calls and one pilot before 15--50 timed calls. For sizes repeated across processes, the archive gives the median of the process medians, the full range of timed calls, and the total sample count. Throughput counts all atoms in a call and uses the unrounded timing. The accompanying \href{https://github.com/SMTG-Bham/TurboMACE-paper/blob/b68967f/supporting_information/records.csv}{single-cell and batch records} give all sizes, failures, and contributing runs (T1 and B1).
+
+For routine checks against float64 \mt{}, a timing passed if the errors in total energy per atom, force components, and stress components all met their limits. The float32 limits were $10^{-3}$\,eV/atom, $5\times10^{-3}$\,eV/\AA{}, and $5\times10^{-4}$\,eV/\AA$^3$, respectively. The float64 limit was $10^{-6}$ in each of these units. The reference generally covered single cells up to 3000 atoms. Table~\ref{tab:si-t1-host} gives the force errors at every checked size in the float64 calculator sweep.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Largest absolute force-component error (eV/\AA) against float64 \mt{} in the float64 calculator sweep. The reference check used the first round.}
+\label{tab:si-t1-host}
+\begin{tabular}{rrrr}
+\toprule
+Atoms & \tm{} & \sxl{} capacity & \sxl{} speed \\
+\midrule
+40    & $6.88\times10^{-7}$ & $4.22\times10^{-5}$ & $4.22\times10^{-5}$ \\
+135   & $7.05\times10^{-7}$ & $4.16\times10^{-5}$ & $4.16\times10^{-5}$ \\
+320   & $7.35\times10^{-7}$ & $4.20\times10^{-5}$ & $4.20\times10^{-5}$ \\
+1080  & $7.85\times10^{-7}$ & $4.52\times10^{-5}$ & $4.52\times10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 40,000 atoms, we checked two configurations separately against CPU float64 \mt{}. On an A100 40\,GB, the float32 \tm{} prepared-graph call gave a maximum force-component error of $5.3\times10^{-6}$\,eV/\AA{} on the starting cell and $5.5\times10^{-6}$\,eV/\AA{} after neighbour-list rebuilds. The largest absolute differences in energy per atom and stress were 0.0009\,meV/atom and $5\times10^{-6}$\,GPa. Float32 \mt{} with \cueq{} differed from the same reference by up to $1.9\times10^{-4}$\,eV/\AA{} and 0.5\,meV/atom.
+
+For water with MACE-MPA-0 medium\citep{SI-batatia2023foundation,SI-macefoundations}, float32 \tm{} reached 447,000 and 445,000 atom-steps/s on prepared graphs of 192,000 and 648,000 atoms, respectively. The water molecules occupied a grid with 3.1\,\AA{} spacing, random rotations, and 0.02\,\AA{} displacements. Table~\ref{tab:si-first} gives the separate startup cost for SrTiO$_3$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Seconds to load the model and complete its first evaluation at 40,000 atoms on one A100 80\,GB. We measured each entry once in a fresh process with an empty (cold) or populated (warm) kernel cache in job 63953229.}
+\label{tab:si-first}
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Float32} & \multicolumn{2}{c}{Float64}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Engine & Cold & Warm & Cold & Warm \\
+\midrule
+\tm{} & 1.48 & 0.40 & 1.92 & 0.44 \\
+\sxl{} 0.2.0, capacity profile & 5.29 & 2.69 & 6.29 & 3.71 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Independent structures in a batch}
+\label{si:batches}
+
+Each batch contained 1, 8, 64, 256, or 1024 independent SrTiO$_3$ cells of 60 or 180 atoms ($2\times2\times3$ or $3\times3\times4$ unit cells). Cell $i$ used displacement seed $1+i$, starting at $i=0$. For the 60-atom cell, one float32 \tm{} call on a prepared graph took 0.556\,ms. A batch of 64 took 8.253\,ms in total. Throughput rose from 108,000 to 465,000 atom-steps/s.
+
+Most multi-structure timings lack independent reference forces. In separate tests on a 40\,GB A100, we checked every cell against float64 \mt{} in batches of 64 for both cell sizes. The largest errors were $4.1\times10^{-6}$\,eV/\AA{} in force, $1.1\times10^{-3}$\,meV/atom in energy, and $8.6\times10^{-6}$\,GPa in stress.
+
+\section{Single-GPU capacity and memory}
+\label{si:capacity}
+
+We defined capacity as the largest SrTiO$_3$ cell to complete three consecutive energy, force, and stress evaluations on one A100 80\,GB. The calculator probes perturbed the coordinates between calls. The tiled \sxl{} LAMMPS probes evaluated the initial ideal cell and two MD steps with energy and pressure output at each step. The search tolerances were 3\% for \tm{} and 5\% for the comparators. Table~\ref{tab:si-capacity} reports the largest cell that passed each test. Section~\ref{si:trajectories} gives the lengths of the sustained trajectories.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Largest cells to complete three consecutive calls with MACE-OMAT-0 medium. Memory is peak device usage in decimal GB, including runtime allocations. For LAMMPS we report sampled peaks. The tiled \tm{} runs also used 65.89\,GB (float32) and 66.79\,GB (float64) of pinned host memory for layer inputs. The tiled ASE search covered float32 only.}
+\label{tab:si-capacity}
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Float32} & \multicolumn{2}{c}{Float64}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Engine and configuration & Atoms & Device GB & Atoms & Device GB\\
+\midrule
+\tm{}, tiled with host offload & 25,738,940 & 84.23 & 13,045,140 & 83.90\\
+\tm{}, untiled & 1,595,280 & 82.48 & 847,000 & 83.04\\
+\sxl{} 0.2.0, tiled LAMMPS & 8,857,805 & 83.79 & 5,463,635 & 83.96\\
+\sxl{} 0.2.0, tiled ASE & 4,152,920 & 34.78 & --- & ---\\
+\sxl{} 0.2.0, untiled ASE, speed & 1,352,000 & 83.32 & 541,440 & 84.34\\
+\sxl{} 0.2.0, untiled ASE, capacity & 1,080,000 & 84.57 & 445,500 & 84.56\\
+\mt{} + \cueq{} & 60,835 & 83.63 & 29,160 & 80.42\\
+\mt{} + OpenEquivariance\citep{SI-bharadwaj2025openequivariance} & 34,295 & 82.80 & 16,875 & 81.45\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the float32 \tm{} limit, the third call took 118.974\,s. The next cell (26,187,875 atoms) exhausted device memory. Peak device usage was 52\,kB/atom at the untiled limit and 3.3\,kB/atom at the tiled limit, with a further 2.56\,kB/atom on the host for tiled inputs. These values depend on the chosen schedule. At moderate sizes (1080 to 196,520 atoms), where the engine could retain edge gradients, the fitted device-memory slope was 221\,kB/atom.
+
+For tiled \sxl{}, we enabled fixed-workspace tiling in the capacity profile. The next larger cubic LAMMPS cells (9,079,240 atoms in float32 and 5,624,320 in float64) failed to allocate a Kokkos communication buffer. Through ASE, every larger float32 cell tested aborted with a CUDA illegal-address error, beginning at 4,286,875 atoms with 36.3\,GB in use. Fu and co-workers reported 11,240,455 atoms with an initial evaluation and one timed step.\citep{SI-fu2026symmetrixxl} Our LAMMPS installation also reached 8,857,805 atoms under that protocol. In a separate test, \pkg{mace-million}\citep{SI-liu2026macemillion} completed five steps with 4,423,680 atoms and exhausted device memory at 5,306,040.
+
+\subsection{Where tiling saves memory}
+\label{app:development}
+
+\begin{table}[htbp]
+  \caption{Internal GPU storage for a 135,000-atom SrTiO$_3$ cell on an A100 at successive stages of development. Each measurement used single-precision MACE-OMAT-0 medium for energy, forces, and stress. Fixed process allocations are excluded.}
+  \label{tab:memory-ladder}
+  \centering
+  \small
+  \begin{tabular}{p{11cm}r}
+    \toprule
+    Execution stage & kB per atom \\
+    \midrule
+    Keep all intermediate values and gradients & 219 \\
+    Reuse storage after the last read of each atomic feature or gradient & 85 \\
+    Allocate the shared buffer to the exact size required & 72 \\
+    Tile the receivers and evaluate each readout in the layer that supplies it & 16.0 \\
+    Compute edge geometry and accumulate forces and virials per tile & 11.2 \\
+    Compact the neighbour and sender lists and reuse the tile workspace & 8.3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+For a fixed cell size, smaller tiles increased the time per call. On a 400,000-atom cell, a float32 call took 1.02\,s untiled. With roughly 32,000 rows per tile, the call took 1.35\,s when the engine retained intermediate values and 1.73\,s when it recomputed them. Reducing the tile to about 1000 rows with recomputation raised the time to 2.35\,s.
+
+\section{Accuracy against the reference checkpoints}
+\label{si:accuracy}
+
+\subsection{Trained checkpoints on CPU and CUDA}
+\label{si:cpu-requalification}
+
+Every force component met its tolerance across 80 tests of MACE-MP-0 medium\citep{SI-batatia2023foundation} and MACE-OMAT-0 medium. Energy and stress were more sensitive to the radial approximation and the device (Table~\ref{tab:si-failures}). Each checkpoint used its default head. The test set comprised strained SrTiO$_3$ (135 atoms), rutile TiO$_2$ (72), a non-periodic cluster (40), a short triclinic cell (5), and an isolated O atom. We tested each geometry on an Intel Ice Lake CPU and a 40\,GB A100 in both precisions with direct and tabulated radial functions. The spline tests required the tables to fit in memory at a tolerance of $10^{-7}$. We used CPU float64 \mt{} as the reference and checked stress for the three fully periodic cells.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Absolute error limits and number of geometries meeting every applicable limit (out of five). E is the total-energy error per atom (eV/atom), NE the largest atomic-energy error (eV), and F and S the largest force and stress component errors (eV/\AA{} and eV/\AA$^3$). Each pair lists the number of passing geometries for MP-0, then OMAT-0.}
+\label{tab:si-strict}\label{tab:si-failures}
+\begin{tabular}{lrrrrcc}
+\toprule
+& \multicolumn{4}{c}{Error limit} & \multicolumn{2}{c}{Geometries passing}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+Mode & E & NE & F & S & CPU & A100\\
+\midrule
+Float64 direct & $10^{-10}$ & $5\times10^{-9}$ & $10^{-9}$ & $10^{-10}$ & 5 / 5 & 5 / 5\\
+Float64 spline & $5\times10^{-10}$ & $5\times10^{-9}$ & $10^{-6}$ & $10^{-8}$ & 3 / 2 & 3 / 2\\
+Float32 direct & $5\times10^{-7}$ & $10^{-5}$ & $10^{-5}$ & $5\times10^{-8}$ & 2 / 2 & 2 / 2\\
+Float32 spline & $5\times10^{-7}$ & $10^{-5}$ & $10^{-5}$ & $5\times10^{-8}$ & 2 / 3 & 5 / 5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Direct float64 evaluation passed on every geometry. With float64 splines, the same five model--geometry combinations exceeded a limit on both devices. For MP-0, the exceptions were atomic energy on strained SrTiO$_3$ ($5.13\times10^{-9}$\,eV) and stress in the short cell ($1.76\times10^{-8}$\,eV/\AA$^3$). For OMAT-0, total energy exceeded its limit on strained SrTiO$_3$, rutile, and the short cell, reaching $1.14\times10^{-9}$\,eV/atom on rutile. The largest float64 spline force error was $8.8\times10^{-7}$\,eV/\AA{}.
+
+All six float32 failures on CUDA involved stress on periodic geometries with direct radial evaluation. The largest stress error was $9.88\times10^{-8}$\,eV/\AA$^3$ with direct radials and $2.8\times10^{-8}$\,eV/\AA$^3$ with splines. Eleven float32 CPU cases exceeded an energy or stress limit. The largest energy error was $8.19\times10^{-7}$\,eV/atom for isolated O with MP-0. The \href{https://github.com/SMTG-Bham/TurboMACE-data-store/tree/af1e20b/bench/baselines/review-response-2026-12/mi210-cpu-cuda}{qualification records} include the arrays and the hashes for the geometries and checkpoints.
+
+\subsection{Earlier comparisons by checkpoint}
+
+The earlier OFF23 and OMAT-0 comparisons are recorded in \pathsrc{docs/workflow/accuracy.md} at \texttt{9bd35151}. The OFF23 tests covered a water box, periodic organic structures, and a non-periodic cluster. The OMAT-0 tests covered displaced and strained SrTiO$_3$, rutile, and a cluster. Table~\ref{tab:fidelity} shows how enabling the global TensorFloat-32 (TF32) option changed errors for each checkpoint.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Maximum absolute errors against float64 \mt{}. Units are as in Table~\ref{tab:si-strict}. The float64 spline tolerance was $10^{-7}$. Float64 CPU and CUDA results agreed to the digits shown. Single-precision values are for CUDA on an A100. Dashes denote unreported values.}
+\label{tab:fidelity}
+\begin{tabular}{llrrrr}
+\toprule
+Model & Mode & E & NE & F & S\\
+\midrule
+OFF23 small & Float64 spline & $1.7\times10^{-11}$ & $8.0\times10^{-10}$ & $2.6\times10^{-7}$ & $1.2\times10^{-9}$\\
+OFF23 medium & Float64 spline & $4.4\times10^{-12}$ & $4.4\times10^{-10}$ & $1.8\times10^{-7}$ & $5.4\times10^{-10}$\\
+OMAT-0 medium & Float64 spline & $9.2\times10^{-11}$ & $5.5\times10^{-10}$ & $1.7\times10^{-7}$ & $1.8\times10^{-9}$\\
+MPA-0 medium & Float64 & $1.3\times10^{-10}$ & --- & $1.4\times10^{-7}$ & ---\\
+\midrule
+OFF23 small & Float32 & $4.8\times10^{-8}$ & $1.9\times10^{-6}$ & $2.1\times10^{-6}$ & $2.4\times10^{-9}$\\
+OFF23 medium & Float32 & $8.7\times10^{-8}$ & $1.2\times10^{-6}$ & $1.7\times10^{-6}$ & $2.2\times10^{-9}$\\
+OMAT-0 medium & Float32 & $1.1\times10^{-7}$ & $1.8\times10^{-6}$ & $2.8\times10^{-6}$ & $1.0\times10^{-8}$\\
+MPA-0 medium & Float32 & $4.2\times10^{-8}$ & --- & $2.4\times10^{-6}$ & ---\\
+\midrule
+OFF23 small & Float32 + TF32 & $8.0\times10^{-5}$ & $1.6\times10^{-3}$ & $3.2\times10^{-3}$ & $2.3\times10^{-6}$\\
+OFF23 medium & Float32 + TF32 & $6.9\times10^{-5}$ & $9.2\times10^{-4}$ & $2.4\times10^{-3}$ & $3.3\times10^{-6}$\\
+OMAT-0 medium & Float32 + TF32 & $4.6\times10^{-4}$ & $2.1\times10^{-3}$ & $3.3\times10^{-3}$ & $3.6\times10^{-5}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Interaction equations and kernel timings}
+\label{app:splines}
+
+\subsection{Energy and forces in a residual interaction block}
+\label{si:interaction}
+
+In MACE,\citep{SI-batatia2022mace} the features $h_i^{(t)}$ of atom $i$ at layer $t$ transform as irreducible representations of $O(3)$. The medium checkpoints examined here use 128 scalar and 128 vector channels. For each receiver $i$, the interaction gathers messages from neighbours $j$ within the cutoff into a one-particle basis
+\begin{equation}
+  A^{(t)}_{i,k l_3 m_3} = \sum_{l_1 m_1, l_2 m_2} C^{l_3 m_3}_{l_1 m_1, l_2 m_2}
+  \sum_{j \in \mathcal{N}(i)} R^{(t)}_{k l_1 l_2 l_3}(r_{ij})\, Y^{m_1}_{l_1}(\hat{\mathbf r}_{ij}) \sum_{\tilde k} W^{(t)}_{k \tilde k l_2}\, h^{(t)}_{j, \tilde k l_2 m_2},
+  \label{eq:conv}
+\end{equation}
+where $C$ denotes Clebsch--Gordan coefficients, $Y$ real spherical harmonics of the edge direction, and $W$ a learned channel map. The radial network takes a basis expansion of the distance $r_{ij}$ and supplies a weight $R^{(t)}$ for each channel and coupling path. The symmetric contraction at the receiver forms products of degree $\nu$,
+\begin{equation}
+  B^{(t)}_{i,\eta_\nu k L M} = \sum_{\mathbf{lm}} \mathcal{C}^{L M}_{\eta_\nu, \mathbf{lm}} \prod_{\xi=1}^{\nu} A^{(t)}_{i, k l_\xi m_\xi},
+  \label{eq:symcon}
+\end{equation}
+with fixed generalised Clebsch--Gordan coefficients $\mathcal C$. The medium checkpoints considered here use terms up to correlation order three. With species-dependent weights, the message $m_i^{(t)}=\sum_{\nu,\eta_\nu}W^{(t)}_{\eta_\nu,z_i}B^{(t)}_{i,\eta_\nu}$ updates the features through
+\begin{equation}
+  h_i^{(t+1)} = U^{(t)}\!\left(m_i^{(t)}\right) + W^{(t)}_{\mathrm{res}}\, h_i^{(t)}
+  \label{eq:update}
+\end{equation}
+Layer readouts give $E_i=\sum_t\mathcal R_t(h_i^{(t)})$, with a per-element scale and shift. Checkpoints that enable pair repulsion add a Ziegler--Biersack--Littmark term.\citep{SI-ziegler1985zbl} Position derivatives of the total energy give forces $\mathbf F_i=-\nabla_i E$, and strain derivatives give the virial and stress.
+
+\subsection{Radial interpolation and its limits}
+
+For a fixed element pair, each tabulated radial weight depends only on distance. A cubic Hermite polynomial on each interval matches the values $R(r_i), R(r_{i+1})$ and slopes $R'(r_i), R'(r_{i+1})$ at its endpoints. Forward-mode differentiation of the radial network supplies the slopes. The force calculation differentiates the same polynomial used for the energy. Attention blocks whose weights depend on evolving atomic features require direct evaluation.
+
+The builder divides $[0.4\,\text{\AA},r_{\max}]$ into 128 segments. Within each segment, it selects the coarsest candidate grid that meets the tolerance for both values and slopes in every column. It checks the quarter points and midpoint of each interval and normalises errors by the corresponding column maximum over the radial range. The tolerance applies at those sample points. The force checks in Section~\ref{si:cpu-requalification} measure how interpolation propagates through the whole model.
+
+At a tolerance of $10^{-7}$, tabulation reduced the 1080-atom SrTiO$_3$ float32 call from 6.11 to 3.01\,ms (three rounds of 50 calls on prepared graphs, A100 80\,GB). In an earlier eight-element perovskite test, the float32 tables required 5227\,MiB at that tolerance, exceeding the 4\,GiB budget and triggering direct evaluation. At $10^{-5}$, the tables fitted within the budget. The call time fell from 13.76 to 6.80\,ms, with a maximum force difference of $1.48\times10^{-5}$\,eV/\AA{} from native float64 direct evaluation. The eight-element study predates the three-element repeat. Its build revision was not recorded.
+
+\subsection{Kernel timings by architecture}
+\label{sec:eval-arch}
+
+Kernel changes had their largest effect when the corresponding operator dominated the force call. Following a branch of the symmetric contraction to completion reduced the float64 call time from 52.4 to 11.5\,ms for the 2560-atom model of correlation order four. For the density block in MACE-MPA-0, fusing the density sum changed the float32 call from 4.19 to 4.13\,ms. Both comparisons timed complete energy, force, and stress calls, alternating the baseline and modified builds on a reserved A100 80\,GB. On 16 pinned Ice Lake cores, storing exact radial weights once per edge reduced a float32 MACE-OMAT-0 call on 320 atoms from 1530 to 55.8\,ms.
+
+\subsection{CPU throughput}
+\label{si:cpu-history}
+
+On 16 pinned Ice Lake cores, we compared both engines through ASE using MACE-OMAT-0 medium and 15 calls per size and precision. For 10,000 atoms, median float32 times were 523\,ms for \tm{} and 563\,ms for \sxl{} 0.1.1 (capacity profile). In float64, the times were 958 and 1154\,ms. At 40 atoms, \sxl{} was faster in both precisions.
+
+\section{Models, devices, and interfaces}
+\label{app:implementation}
+\label{si:functionality}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Workflows in the source at \texttt{492422ab}. Host denotes CPU execution for a GPU model. MPI denotes the Message Passing Interface. A dash marks an unavailable or inapplicable path.}
+\label{tab:si-backends}
+\begin{tabular}{@{}p{4.8cm}p{2.6cm}p{3.5cm}p{4.15cm}@{}}
+\toprule
+Calculation & CPU & NVIDIA CUDA & Apple Metal \\
+\midrule
+Local network, exact or tabulated radials & float32/64 & float32/64 & float32 \\
+Polar network & Yes & Yes & Host polar terms \\
+D3(BJ)\citep{SI-grimme2010d3,SI-grimme2011bj}, D4\citep{SI-caldeweyher2019d4,SI-caldeweyher2020d4periodic} corrections & Yes & Device & Host \\
+Sum of potentials, fixed-charge solver & Yes & Single device & --- \\
+ASE and position autograd & Yes & Yes & Yes \\
+TorchSim & Yes & Yes & Yes \\
+Classical MD, relaxation & Yes & Yes & Host or device state \\
+Path-integral MD & Yes & Yes & Host state \\
+Vibrations, phonons & Yes & Yes & Yes \\
+Independent GPU batches & --- & Yes & --- \\
+Python spatial domains & --- & Fully periodic & --- \\
+LAMMPS pair style & Yes & Yes, also Kokkos & One MPI rank \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:si-backends} lists the device requirements for each workflow. The audited exporter wrote one output head per file. Revision \texttt{70e53218} added multiple heads in one file for MACE and ScaleShiftMACE. CPU and CUDA float32 local networks retain double precision for edge geometry, spherical harmonics, and final energy, force, and virial sums. The native path-integral driver requires a non-polar model, unconstrained atoms, and fixed cell vectors in an isolated or fully periodic system. Integrators, optimisers, and interface settings are listed in \pathsrc{reproducibility/engine-workflows.md}.
+
+\subsection{Exporter coverage}
+\label{app:variants}
+
+Across 24 architectures with random weights, the PyTorch\citep{SI-paszke2019pytorch} evaluation of the exported operations agreed with \mt{} to a relative error of about $10^{-15}$. The tests included residual, density-normalised, non-linear, attention, and agnostic blocks, one- and three-layer networks, correlation orders two to four, and scalar and higher-angular-order features. We also varied radial bases and distance transforms, multi-head readouts, and charge and spin embeddings across the test set. For the trained MP-0 and OMAT-0 checkpoints in Section~\ref{si:cpu-requalification}, the PyTorch export agreed with the reference to within $2\times10^{-14}$ in each reported quantity.
+
+\subsection{Agreement across execution paths}
+\label{app:paths}
+
+On a 134-atom synthetic batch, building the neighbour graph on the GPU, regenerating edges, or toggling CUDA graph replay produced outputs bitwise identical to those of the respective controls. Receiver tiling changed the reduction order. Relative to the default untiled path, the largest relative force differences were $1.2\times10^{-15}$ in float64 and $5.2\times10^{-7}$ in float32. Splines used tolerances of $10^{-10}$ and $10^{-7}$, respectively. In the separate comparison of two- and eight-rank domain decomposition with whole-cell \mt{}, the maximum relative force differences were $4.0\times10^{-10}$ (float64) and $7.3\times10^{-7}$ (float32).
+
+\section{Simulation benchmarks}
+\label{si:workflows}
+
+\subsection{Energy conservation and trajectory length}
+\label{si:trajectories}
+
+Three 135-atom SrTiO$_3$ replicas started at 300\,K and ran for 30\,ps at constant particle number, volume, and total energy (NVE), with a 1\,fs step. With float32 MACE-OMAT-0 medium on an A100, the energy drift was at most $2\times10^{-5}$\,meV/atom/ps when selected linear layers used three TF32 products (\pkg{TM\_LIN\_TC=1}), and $1\times10^{-5}$\,meV/atom/ps for the cuBLAS float32 control (\pkg{TM\_LIN\_TC=0}). The standard deviation of the conserved energy was about 0.002\,meV/atom for both. This test applies to the selected linear layers. Long-trajectory drift with global TF32 enabled remains unmeasured.
+
+At 19,721,560 atoms, two consecutive constant-temperature runs in one process each completed 100 steps on one GPU. They took 6498 and 6426\,s and rebuilt the neighbour list nine and eight times, respectively. At 25,738,940 atoms, the test covered three force calls. Independent float64 \mt{} checks extend to 40,000 atoms. A separate internal check replicated a 135-atom cell to 1.08--25 million atoms, preserving each atom's environment. The largest float32 force-component differences from the parent cell stayed near $4\times10^{-6}$\,eV/\AA{}.
+
+\subsection{LAMMPS throughput and force agreement}
+\label{si:lammps}
+
+For the 40,000-atom timing in Table~\ref{tab:si-t1-repeat}, each engine ran six interleaved 100-step NVE loops with a 0.5\,\AA{} neighbour skin. Half-second memory samples gave peaks of 13.55--13.64\,GB for \tm{}, 3.92\,GB for the \sxl{} capacity profile, and 3.59\,GB for its speed profile. The speed profile took 17.780\,s per loop. In the preceding three-run comparison at 975,560 atoms, median throughput over 20-step loops was 518,000 atom-steps/s for \tm{} and 254,000 for \sxl{}. In its patched LAMMPS environment, \pkg{mace-million} reached 99,000 atom-steps/s at 40,000 atoms (three runs) and 114,000 at 975,560 (one run). The untuned ML-IAP interface\citep{SI-lammps_mliap,SI-mace_mliap_guide} with \mt{} exhausted memory at 40,000 atoms on an A100 80\,GB.
+
+On the randomly displaced 40,000-atom starting structure, maximum force-component errors against CPU float64 \mt{} were $4.8\times10^{-6}$\,eV/\AA{} for float32 \tm{} and $4.9\times10^{-5}$\,eV/\AA{} for float32 \sxl{}. For snapshots after rebuilds and at steps 100 and 500, the reference was float64 \tm{}. Maximum errors were then at most $6.2\times10^{-6}$\,eV/\AA{} for float32 \tm{} and $5.4$--$6.1\times10^{-5}$\,eV/\AA{} for float32 \sxl{}. Over 500 NVE steps of 1\,fs, both engines in both precisions recorded 26 rebuilds from displaced positions and 23 from ideal positions, with no dangerous builds. The maximum total-energy excursion was $2.2\times10^{-5}$\,eV/atom from the displaced start and $3.6\times10^{-5}$\,eV/atom from the ideal one.
+
+\subsection{One trajectory across GPU nodes}
+\label{si:sulis}
+
+On Sulis, each GPU owned one spatial domain of a fully periodic SrTiO$_3$ cell. Each node held three PCIe-connected A100 40\,GB GPUs. NCCL exchanged boundary features and gradients over PCIe or 100\,Gb/s InfiniBand while the GPUs computed interior interactions. GPU remote direct memory access was disabled. All runs used float32 MACE-OMAT-0 medium, initial displacements of 0.02\,\AA{}, a 2\,fs Langevin step, and a 0.5\,\AA{} neighbour skin.
+
+We measured the elapsed time from step 10 to the last logged step, including neighbour-list rebuilds. Table~\ref{tab:si-sulis} gives the endpoints of each series. The 2,026,120-atom curve used one run each on 1, 3, 6, and 9 GPUs and two each on 12, 18, 24, and 30. The other curves used three runs per point, except at 6,655,000 atoms on 24 GPUs (two). The larger fixed cells recomputed layer outputs in 32,768-row tiles. The million-atoms-per-GPU series retained tile outputs. The smaller cells ran untiled.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mean Langevin step time on Sulis. Efficiency is throughput per GPU relative to one GPU, using the actual atom count at each endpoint. The first three rows keep the cell fixed. The last two increase its size with GPU count.}
+\label{tab:si-sulis}
+\begin{tabular}{lrrrr}
+\toprule
+Cell size & Timed steps & 1 GPU (ms) & 30 GPUs (ms) & Efficiency\\
+\midrule
+344,605 atoms & 30 & 753.4 & 54.7 & 45.9\%\\
+2,026,120 atoms & 10 & 7170 & 264.3 & 90.4\%\\
+6,655,000 atoms & 20--30$^{a}$ & 23,958 & 809.1 & 98.7\%\\
+$\sim$170,000 atoms/GPU & 30 & 355.6 & 434.1 & 85.9\%\\
+$\sim$1 million atoms/GPU & 30 & 2661 & 3141 & 87.3\%\\
+\bottomrule
+\multicolumn{5}{l}{$^{a}$20 steps on one to three GPUs, 30 steps at higher counts.}
+\end{tabular}
+\end{table}
+
+With 344,605 atoms on 30 GPUs, waiting for boundary data took 16.5\,ms of the 54.7\,ms step. In separate capacity probes, every rank had to initialise and complete two MD steps. On 30 GPUs, the largest cells to complete both steps contained 12.03 million atoms untiled, 179.69 million with tiled recomputation, and 270.05 million with host offload. The next larger cells tested failed at 13.43, 201.77, and 292.06 million atoms, respectively. The \href{https://github.com/SMTG-Bham/TurboMACE-data-store/tree/46975fd/bench/baselines/sulis-dd-2026-11}{Sulis archive} gives individual step timings and build settings for each GPU count.
+
+\subsection{Relaxing a batch of candidate structures}
+\label{si:relaxation}
+
+To isolate the effect of the relaxation driver, we held the force engine fixed. The batch contained 256 strained and displaced cells of NaCl, Si, Cu, MgO, and fluorite TiO$_2$ (2--24 atoms per cell, 1886 atoms in total). Strains and atomic displacements were drawn with standard deviations of 0.03 and 0.08\,\AA{}, respectively (seed 0). Both float64 limited-memory BFGS (L-BFGS) drivers\citep{SI-nocedal1980limited,SI-liu1989lbfgs} reached the force threshold of $f_{\max}=0.01$\,eV/\AA{} for every variable-cell relaxation within 1500 steps. The matched TorchSim\citep{SI-torchsim2025} settings used the native driver's step limit (0.2\,\AA{}), history length (20), and initial curvature (70). TorchSim checked convergence every five steps.
+
+\begin{table}[htbp]
+  \centering\small\setlength{\tabcolsep}{4pt}
+  \caption{Seconds to set up and relax all 256 cells with \tm{} on one A100 40\,GB. Warm times are medians of alternating runs (five native, two per TorchSim 0.5.2 setting). We timed the automatic batch-size probe once.}
+  \label{tab:si-relax256}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Driver & Load & First call & Warm-up & Probe & Setup & Warm \\
+    \midrule
+    \pkg{turbomace.relax}                 & 1.31 & 0.06 & 0.88 & --    & 2.25 & 0.68 \\
+    TorchSim, default, auto batch & 0.37 & 0.60 & 0.99 & 161.9 & 163.9 & 4.41 \\
+    TorchSim, matched, auto batch & 0.37 & 0.60 & 0.99 & 161.9 & 163.9 & 3.95 \\
+    TorchSim, matched, one batch & 0.37 & 0.60 & 0.99 & --    & 2.0  & 3.61 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On independent rescoring with float64 \mt{}, the lowest energies from the two drivers agreed within 0.01\,meV/atom for each composition. With TorchSim's default settings, eight pairs of TiO$_2$ endpoints differed by more than 1\,meV/atom (maximum 74\,meV/atom). Matching the optimiser settings reduced the count to four (maximum 72\,meV/atom).
+
+\subsection{Ranking ZnS polymorphs}
+\label{si:polymorphs}
+
+To isolate the effect of the force engine, we held the optimiser fixed. ASE 3.29.0 generated primitive zincblende ($a=5.42$\,\AA{}), wurtzite ($a=3.82$, $c=6.25$\,\AA{}), and rocksalt ($a=5.10$\,\AA{}) cells. Both engines started from identical random displacements (0.02\,\AA{}, seed 174) and used float64 MACE-OMAT-0 medium. ASE's Broyden--Fletcher--Goldfarb--Shanno (BFGS) optimiser\citep{SI-broyden1970bfgs,SI-fletcher1970,SI-goldfarb1970,SI-shanno1970} with \pkg{FrechetCellFilter}\citep{SI-ase_frechet} relaxed all cell and atomic degrees of freedom at zero external pressure to a maximum generalised force of 0.001\,eV/\AA{}. \tm{} used Zn and S radial tables at $10^{-7}$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{ZnS endpoints rescored with an independent float64 \mt{} calculator. Column headings identify the engine used during relaxation. Both energy columns use the reference-relaxed zincblende structure as zero. The largest atomic force norm on rescoring was below $5.7\times10^{-4}$\,eV/\AA{}.}
+\label{tab:si-polymorphs}
+\input{supporting_information/zns-polymorphs}
+\end{table}
+
+\FloatBarrier
+\subsection{Bead batching in water}
+\label{si:pimd}
+
+The bead-batching benchmark held the water model fixed and changed how the driver requested forces. i-PI 3.3.1\citep{SI-ceriotti2014ipi,SI-litman2024ipi3} sent each bead to a socket client. The native driver evaluated the beads together. On the same GPU, batching gave $14.5\times$ the rate of the fastest i-PI configuration tested for a single trajectory (Table~\ref{tab:si-pimd-ipi}). We initialised the water molecules on a grid at a density of 1\,g/cm$^3$ and used a local path-integral Langevin thermostat (PILE-L)\citep{SI-ceriotti2010pile} with a 100\,fs centroid time constant.
+
+\input{supporting_information/pimd-ipi.tex}
+
+\subsection{Contracting the dispersion correction in water}
+\label{si:pimd-contraction}
+
+In a second water test, we evaluated MACE-OFF23 small\citep{SI-kovacs2023maceoff} on all 32 beads. We evaluated the added D3 dispersion correction with Becke--Johnson damping and PBE parameters\citep{SI-grimme2010d3,SI-grimme2011bj} on configurations reconstructed from the lowest-frequency ring-polymer modes.\citep{SI-markland2008contraction} The checkpoint was trained on dispersion-inclusive reference data, so adding D3 can count dispersion twice. The reference for contraction error is full-bead evaluation of this composite potential.
+
+Timing and equilibrium sampling used separate runs (Table~\ref{tab:si-pimd-contraction}). We paired walkers by identifier, random stream, and initial box. Evaluating D3 on four beads increased the centroid-virial estimate\citep{SI-yamamoto2005virial} of the kinetic energy by $0.141\pm0.138$\,meV/molecule. The 95\% interval for the potential-energy difference included zero, as did the intervals for differences in the O--O, O--H, and H--H radial distribution functions (RDFs) after correction for multiple comparisons across bins.
+
+\input{supporting_information/pimd-contraction.tex}
+
+\subsection{Finite-displacement phonons}
+\label{si:phonons}
+
+Phonon frequencies depend on differences between forces at nearby displacements. A cubic Hermite interpolant has a continuous first derivative, but its second derivative can jump at a knot. We therefore compared two- and four-point finite differences with float64 direct radials as the reference, varying displacement, precision, radial settings, and supercell size for Si, MgO, and solid CO$_2$. The CUDA series covered 0.02 to 0.00005\,\AA{} and included a 512-atom Si cell. ASE supplied the mass weighting, eigendecomposition, and periodic phonon analysis.
+
+
+
+
+
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\begingroup
+\raggedright
+\input{si-references}
+\endgroup
+
+
+% ---- file supporting_information/pimd-contraction.tex
+{\small\setlength{\tabcolsep}{4pt}
+\begin{longtable}{rrrrrr}
+\caption{Contraction of D3(BJ)/PBE for 32 water molecules at 300\,K. Eight walkers used float32 MACE-OFF23 small on all 32 beads and a 2\,\AA{} dispersion skin. The two timings per entry are independent 400-step runs on an idle A100 40\,GB. Each speed-up uses the full-D3 time in the same run. Equilibrium observables come from separate 2\,ps trajectories after 2\,ps of classical equilibration. The first 0.5\,ps of each trajectory was discarded. Energy differences are paired means in meV/molecule with 95\% $t$-interval half-widths over eight walkers. The 8- and 1-bead configurations use later builds paired with the full-D3 reference. RDF counts are pointwise and Bonferroni-adjusted.}\label{tab:si-pimd-contraction}\\
+\toprule
+D3 beads & ms/step & Speed-up & $\Delta V$ & $\Delta K_\mathrm{cv}$ & RDF bins \\
+\midrule\endfirsthead
+\multicolumn{6}{l}{\textit{Table~\thetable{} continued}}\\
+\toprule
+D3 beads & ms/step & Speed-up & $\Delta V$ & $\Delta K_\mathrm{cv}$ & RDF bins \\
+\midrule\endhead
+\midrule\multicolumn{6}{r}{\textit{Continued on next page}}\\\endfoot
+\bottomrule\endlastfoot
+32 & 139.93 / 139.94 & 1.00 / 1.00 & reference & reference & -- \\
+16 & -- & -- & $-1.31 \pm 1.75$ & $+0.085 \pm 0.094$ & 7 / 0 of 102 \\
+8 & -- & -- & $+1.17 \pm 2.13$ & $+0.101 \pm 0.100$ & 18 / 0 of 103 \\
+4 & 38.10 / 37.96 & 3.67 / 3.69 & $-0.25 \pm 0.98$ & $+0.141 \pm 0.138$ & 1 / 0 of 103 \\
+1 & 24.05 / 23.87 & 5.82 / 5.86 & $+0.41 \pm 1.06$ & $+0.257 \pm 0.213$ & 4 / 0 of 103 \\
+\end{longtable}}
+
+
+% ---- file supporting_information/pimd-ipi.tex
+{\small\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{5.6cm}rrp{6.2cm}}
+\caption{Path-integral force throughput for 32 water molecules (96 atoms) in a periodic box with 32 beads. Both drivers used MACE-OFF23 small in float64 on one A100 80\,GB PCIe GPU and ran 400 steps of 0.25\,fs with PILE-L at 300\,K from a grid-initialised box. i-PI requested forces for each bead from a socket client. The native driver evaluated all beads of all walkers in one batched call. Rates are in bead evaluations per second. The eight-walker row gives aggregate throughput. Each other row gives the throughput for one trajectory.}\label{tab:si-pimd-ipi}\\
+\toprule
+Forces & Walkers & Rate & Rate calculation \\
+\midrule\endfirsthead
+\multicolumn{4}{l}{\textit{Table~\thetable{} continued}}\\
+\toprule
+Forces & Walkers & Rate & Rate calculation \\
+\midrule\endhead
+\midrule\multicolumn{4}{r}{\textit{Continued on next page}}\\\endfoot
+\bottomrule\endlastfoot
+i-PI 3.3.1, 1 \tm{} CUDA client & 1 & 394 & 12,832 requests / 32.6\,s (longest client) \\
+i-PI 3.3.1, 4 \tm{} CUDA clients & 1 & 439 & 12,832 requests / 29.2\,s (longest client) \\
+i-PI 3.3.1, 4 \tm{} CPU clients, 2 threads each & 1 & 224 & 12,832 requests / 57.2\,s (longest client) \\
+Native driver, CUDA & 1 & 6,364 & 1 $\times$ 32 $\times$ 400 / 2.011\,s (fastest of 3) \\
+Native driver, CUDA & 8 & 8,563 & 8 $\times$ 32 $\times$ 400 / 11.958\,s (fastest of 3) \\
+\end{longtable}}
+
+
+% ---- file supporting_information/table1.tex
+\begin{tabular}{llrrr}
+\toprule
+Work timed & Comparator & \tm{} & Comparator rate & Ratio \\
+\midrule
+Prepared graph & \mt{} + cuEquivariance 0.13 & 547 & 92 & $5.97\times$ \\
+End-to-end / ASE calculator & Symmetrix-XL 0.2.0 & 511 & 254 & $2.01\times$ \\
+LAMMPS loop, 100 steps & Symmetrix-XL 0.2.0 & 508 & 262 & $1.94\times$ \\
+\bottomrule
+\end{tabular}
+
+
+% ---- file supporting_information/zns-polymorphs.tex
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{BFGS steps} & \multicolumn{2}{c}{$\Delta E$ (meV/atom)} \\
+Start & \mt{} & \tm{} & \mt{} & \tm{} \\
+\midrule
+Zincblende & 11 & 11 & 0.00 & 0.00 \\
+Wurtzite & 26 & 26 & 2.60 & 2.60 \\
+Rocksalt & 11 & 11 & 296.32 & 296.32 \\
+\bottomrule
+\end{tabular}

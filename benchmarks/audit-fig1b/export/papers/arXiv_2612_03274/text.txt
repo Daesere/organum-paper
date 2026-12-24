@@ -1,0 +1,1169 @@
+% ---- file main.tex
+%% arXiv version (single column) -- Springer Nature LaTeX template sn-jnl, Version 3
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\newcommand{\Sp}{\mathrm{Sp}}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\sign}{\operatorname{sign}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\muCZ}{\mu_{\mathrm{CZ}}}
+\newcommand{\muRS}{\mu_{\mathrm{RS}}}
+\newcounter{tabrem}
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+
+\raggedbottom
+
+\begin{document}
+
+\title[Frame dependence of transient eigenvalue excursions]{Frame dependence of transient eigenvalue
+excursions of periodic orbits and the Conley--Zehnder index}
+
+\author*{\fnm{Fu-Yuen} \sur{Hsiao}}\email{fyhsiao@mail.tku.edu.tw}
+
+\affil*{\orgdiv{Department of Aerospace Engineering}, \orgname{Tamkang University},
+\orgaddress{\city{New Taipei City}, \country{Taiwan}}}
+
+\abstract{The eigenvalues of the state transition matrix (STM) of a periodic orbit are often monitored
+within a period; their excursions off the unit circle have been interpreted as transient instability.
+We show that these eigenvalues depend on the frame in which the errors are expressed, even among physically realizable periodic orthogonal frames; singular values, by contrast, are
+unchanged under orthogonal frame changes. For a stable Earth--Moon distant retrograde orbit, the largest
+intra-period eigenvalue modulus is 19.6 in synodic axes and 9.4 in radial/in-track/cross-track axes, while
+the STM norm is identical. In orthogonal or symplectic frames, excursions are sufficient but
+not necessary indicators of error amplification, and when the transverse monodromy is semisimple and elliptic they can
+be removed by a contractible periodic symplectic change of frame. Their content invariant under contractible symplectic changes of frame is the
+Conley--Zehnder index, the signed count of eigenvalue passages through $1$. We give an interval
+formula for this count that needs no crossing locations, an adjugate-based diagnostic for
+missed equal-sign crossing pairs, and a rule that transfers the index along a family to orbits
+arbitrarily close to a degenerate one. The method is validated on 175 published
+benchmark orbits of the circular restricted three-body problem: it reproduces 180 of the 184 published
+indices of identified orbits, and the few remaining differences are accounted for.
+The results apply to navigation and station keeping on periodic orbits, to catalogues of orbit
+families for cislunar mission design, and potentially to rendezvous near periodic orbits.}
+
+\keywords{State transition matrix, Periodic orbits, Conley--Zehnder index, Krein signature, Floquet
+theory, Circular restricted three-body problem}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+Linear stability of a periodic orbit is decided by its monodromy matrix, the state transition matrix
+(STM) evaluated after one period. Within a period the STM carries more information, and it is natural to
+ask what that information means. For Hamiltonian systems the STM $\Phi(t)$ is symplectic at every
+instant, its eigenvalues come in reciprocal pairs, and one can follow them as $t$ runs from $0$ to $T$.
+Two earlier studies by the author and Scheeres took this view. The first considered formation flight
+about a halo orbit of the Hill problem that had been stabilized by feedback
+\citep{HsiaoScheeres2002}: all monodromy eigenvalues lie on the unit circle, the winding numbers of the
+relative motion are set by the control gain, and the total winding angle of each mode is known only
+modulo $2\pi$. The second followed the eigenvalues of $\Phi(t)$ within one period
+\citep{HsiaoScheeres2006}. It derived differential equations for their motion, necessary and sufficient
+conditions for them to leave the unit circle (a Krein-type collision in the time parameter), and
+conditions for them to return. It called the phenomenon \emph{transient instability} and related it to
+the growth of the scaled norm of the STM and to the amplification of navigation errors.
+
+This paper asks which part of that intra-period eigenvalue motion is physical. The question has close
+relatives in other fields. Floquet's theorem \citep{Floquet1883} reduces a periodic linear system to a
+constant one by a periodic change of variables, so quantities computed inside a period depend on the
+variables used; the monodromy is preserved up to conjugacy, and hence its Floquet multipliers are
+unchanged. In control theory it is well known that the
+instantaneous (frozen-time) eigenvalues of $A(t)$ do not decide the stability of $\dot x=A(t)x$
+\citep{JosicRosenbaum2008}. In fluid mechanics, eigenvalue-based vortex criteria were found to depend on
+the rotation of the observer, which led to frame-indifferent definitions \citep{Haller2005}. In
+mathematics, the eigenvalues of a symplectic path $\Psi(t)$ and their bifurcations as $t$ varies have
+been studied in their own right \citep{Ekeland1990,ChangLongWang2019}, and the topology of such paths is
+captured by the Conley--Zehnder (CZ) index \citep{ConleyZehnder1984,RobbinSalamon1993,SalamonZehnder1992,Long2002}.
+In astrodynamics the CZ index has recently become a practical tool for organizing families of periodic
+orbits of the circular restricted three-body problem (CR3BP) into bifurcation graphs
+\citep{Aydin2023arXiv,Moreno2024,AydinBatkhin2025,Aydin2025arXiv,Aydin2026arXiv,JoungVanKoert2025,JoungKohVanKoert2026}.
+
+To our knowledge these strands have not been brought together for the intra-period eigenvalues of
+Hamiltonian periodic orbits. In particular, it has not been stated explicitly in the astrodynamics
+literature that the excursions studied in \citep{HsiaoScheeres2006} depend on the frame, nor which part of
+them survives a change of frame. This paper answers both questions and turns the answer into a
+computational method. The underlying mathematics is classical; the contributions lie in its formulation
+for this problem and in the computations. In particular, the localization of the index at crossings and
+its behaviour at degenerate end points are due to \citet{RobbinSalamon1993}; what
+Sections~\ref{sec:compute} and~\ref{sec:family} add is a formulation based on the adjugate, which avoids
+crossing eigenvectors and applies unchanged to the end-point path of a family. With this in mind, the
+contributions of the paper are the following.
+\begin{enumerate}
+\item[(C1)] \emph{Frame dependence and error growth} (Section~\ref{sec:frame}). Intra-period eigenvalues
+change under periodic changes of frame, including physically realizable orthogonal frames, while
+singular values are unchanged by orthogonal frames. In orthogonal or symplectic frames an excursion off
+the unit circle implies error amplification, but the converse is false, and if the transverse monodromy is semisimple and elliptic, every excursion
+can be removed by a
+contractible periodic frame. What cannot be removed is the signed count of passages through $1$, i.e.\
+the CZ index.
+\item[(C2)] \emph{A crossing-form computation of the index} (Section~\ref{sec:compute}) that does not
+need to locate crossings, with an adjugate-based condition that rules out missed equal-sign crossing
+pairs when it is verified throughout an interval.
+\item[(C3)] \emph{Index transfer along families} (Section~\ref{sec:family}) for orbits arbitrarily close
+to a bifurcation, using only the end-point monodromy.
+\item[(C4)] \emph{Numerical evidence} (Section~\ref{sec:numerics}): an Earth--Moon distant retrograde
+orbit; the 175 benchmark orbits of \citet{Moreno2024}; a comparison with the $\rho$-winding method of
+\citep{Aydin2023arXiv,Moreno2024}; and an explanation of the four benchmark indices that are
+not reproduced.
+\end{enumerate}
+
+The rest of the paper is organized as follows. Section~\ref{sec:background} collects the background on symplectic paths and the CZ index.
+Section~\ref{sec:discussion} discusses implications and limitations, and Section~\ref{sec:conclusions}
+concludes. Proofs not given in the text are in Appendix~\ref{app:proofs}, conventions in
+Appendix~\ref{app:conv}.
+
+%======================================================================
+\section{Background}\label{sec:background}
+
+\subsection{STM, monodromy and the transverse path}
+Let $z=(q,p)\in\mathbb R^{2N}$ and $\dot z=J\nabla H(z)$ with
+$J=\begin{pmatrix}0&I\\-I&0\end{pmatrix}$. Linearizing about a solution gives
+\begin{equation}\label{eq:stm}
+\begin{gathered}\dot\Phi(t)=J\,S(t)\,\Phi(t),\qquad \Phi(0)=I,\\ S(t)=\nabla^2H(z(t))=S(t)^\top .\end{gathered}
+\end{equation}
+Because $S$ is symmetric, $\Phi(t)^\top J\Phi(t)=J$ for all $t$: $\Phi(t)$ lies in the symplectic group
+$\Sp(2N)$. Its eigenvalues therefore occur in quadruples $\lambda,1/\lambda,\bar\lambda,1/\bar\lambda$,
+and a Hamiltonian periodic orbit can at best be spectrally stable (all eigenvalues on the unit circle).
+
+For a $T$-periodic orbit of an autonomous system, $M=\Phi(T)$ is the monodromy matrix. It always has
+the eigenvalue $1$ with algebraic multiplicity at least two: the flow direction $X_H$ is an
+eigenvector, and a direction transverse to the energy surface completes, in general, a Jordan block
+(the energy--period shear). The linearized flow preserves $\ker dH$ along the orbit and maps $X_H$ to
+$X_H$, so it induces a flow on the quotient $\ker dH/\mathrm{span}\{X_H\}$, which is symplectic of
+dimension $2n$, $n=N-1$. Representing this induced flow in a periodic symplectic frame gives a path
+$W:[0,T]\to\Sp(2n)$, the \emph{transverse} (reduced) STM; the chosen complement is only a way of
+representing the quotient and is not itself preserved by the full linearized flow. We use the frame of \citet{Moreno2024}, which is built from $\nabla H$ and
+is periodic with the orbit; then $W(0)=I$ and $W(T)$ is the transverse monodromy. For the spatial CR3BP
+$N=3$ and $n=2$.
+
+\subsection{Floquet decomposition}
+Since $\Phi(t+T)=\Phi(t)M$, choosing a real matrix $B$ with $e^{BT}=M$ (for $M$ without negative real
+eigenvalues; otherwise over $2T$) gives
+\begin{equation}\label{eq:floquet}
+\Phi(t)=P(t)\,e^{Bt},\quad P(t+T)=P(t),\quad P(0)=I .
+\end{equation}
+In the \emph{Floquet frame} $\zeta=P(t)^{-1}x$ the STM is $e^{Bt}$, whose eigenvalues $e^{\nu t}$ move
+monotonically in modulus. The periodic factor $P(t)$ thus carries all intra-period behaviour that is not
+already present in the monodromy.
+
+\subsection{The Maslov cycle and the Conley--Zehnder index}
+The \emph{Maslov cycle} is $\Sigma=\{W\in\Sp(2n):\det(W-I)=0\}$, the set of symplectic matrices with
+eigenvalue $1$; its top stratum $\Sigma_1$ (one-dimensional kernel) is a smooth hypersurface. A path $W$
+with $W(0)=I$ and $W(T)\notin\Sigma$ is called non-degenerate. Write $\dot W=JS_W W$ with $S_W$
+symmetric. A time $t_k\in(0,T)$ with $W(t_k)\in\Sigma$ is a \emph{crossing}; its \emph{crossing form}
+is the restriction of $S_W(t_k)$ to $\ker(W(t_k)-I)$. If all crossings are regular (non-degenerate
+crossing forms), the CZ index, i.e.\ the Robbin--Salamon index of the graph of $W$ relative to the
+diagonal, is \citep{RobbinSalamon1993}
+\begin{equation}\label{eq:rs}
+\muCZ(W)=\tfrac12\sign S_W(0)+\sum_{0<t_k<T}\sign\big(S_W(t_k)|_{\ker(W(t_k)-I)}\big),
+\end{equation}
+where $\sign$ is the signature. The index is thus a count of passages through the eigenvalue $1$
+weighted by crossing-form signatures, with the prescribed half contribution of the start point;
+degenerate end points are treated by the rules of \citet{RobbinSalamon1993}. Below we call it, for
+short, the signed count of passages through $1$. The index is invariant under homotopies of $W$ that keep $W(0)=I$ and
+keep $W(T)$ off $\Sigma$, and it satisfies the parity rule
+$\sgn\det(I-W(T))=(-1)^{n-\muCZ(W)}$ \citep{SalamonZehnder1992,Long2002}. For orbit families it is
+constant along a family and changes only when the end point $W(T)$ meets $\Sigma$, i.e.\ at
+bifurcations through the eigenvalue $1$; this is the basis of the bifurcation graphs of
+\citep{Aydin2023arXiv,Moreno2024}.
+
+In $\Sp(2)$ the picture is elementary (Fig.~\ref{fig:sp2}). The eigenvalues satisfy
+$\lambda+1/\lambda=\tr W$, so $|\tr W|<2$ is the elliptic band, $\tr W>2$ and $\tr W<-2$ are the
+positive and negative hyperbolic regions, and $\Sigma=\{\tr W=2\}$ since $\det(W-I)=2-\tr W$. For a
+rotation by total angle $\theta\notin2\pi\mathbb Z$ one has $\muCZ=2\lfloor\theta/2\pi\rfloor+1$: the
+index counts complete turns that the monodromy alone, which knows $\theta$ only modulo $2\pi$, cannot
+see. This is precisely the information on winding numbers that was missing in
+\citep{HsiaoScheeres2002}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig1_sp2.pdf}
+\caption{Trace of a path in $\Sp(2)$ over two periods of $\ddot q+(0.8+0.9\cos t)q=0$. The path starts
+at $\Psi(0)=I$ on the Maslov cycle $\tr\Psi=2$, makes a transient excursion into the negative
+hyperbolic region (which does not meet $\Sigma$) and one into the positive hyperbolic region, which
+crosses $\Sigma$ twice (open circles), and ends elliptic. Both crossings have positive crossing form, so
+$\muCZ=\tfrac12\cdot2+1+1=3$, the index of an elliptic rotation by an angle in $(2\pi,4\pi)$. The
+excursion through $+1$ is thus not a removable artefact: its signed count is the invariant}
+\label{fig:sp2}
+\end{figure*}
+
+\paragraph{Conventions.} Moreno et al.\ \citep{Moreno2024} use $\Omega=-J$. The index formulas, Lemma~\ref{lem:adj} and
+Theorems~\ref{thm:interval}, \ref{thm:degen} and~\ref{thm:jump} hold verbatim with $\Omega$ in place of $J$,
+provided $S$ is defined with the same matrix; the computations of Section~\ref{sec:numerics} use $\Omega$. Normal forms for symplectic
+matrices follow \citet{Gutt2014NF}; the parabolic sign $s$ of the block
+$\bigl(\begin{smallmatrix}1&s\\0&1\end{smallmatrix}\bigr)$ equals $-b$ in Long's notation $N_1(1,b)$ \citep{Long2002}, after
+the change of convention described in Appendix~\ref{app:conv}. The sign $s$, the sign in
+Eq.~\eqref{eq:csign} and Corollary~\ref{cor:bif}, and the map $\rho$ are stated for $J$; with $\Omega$ the
+sign of $s$ is reversed (Appendix~\ref{app:conv}). Table~\ref{tab:conv} collects these conventions.
+
+\begin{table*}[t]\centering\small
+\caption{Sign conventions. Details in Appendix~\ref{app:conv}}\label{tab:conv}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & $J$ (this paper) & $\Omega=-J$ \citep{Moreno2024}, Sect.~\ref{sec:numerics}\\
+\midrule
+Linearized flow & $\dot\Psi=JS\Psi$ & $\dot\Psi=\Omega S\Psi$\\
+Eq.~\eqref{eq:rs}, Lemma~\ref{lem:adj}, Thms~\ref{thm:interval}, \ref{thm:degen}, \ref{thm:jump} & as stated & unchanged, $\Omega$ for $J$\\
+Parabolic sign in Eq.~\eqref{eq:csign}, Cor.~\ref{cor:bif} & $s$ & $-s$\\
+Polar map $\rho_{\rm pol}$ & $\det_{\mathbb C}(X+iY)$ & $\det_{\mathbb C}(X-iY)$\\
+Positive index for positive definite quadratic $H$ & $\dot z=J\nabla H$ & $\dot z=\Omega\nabla H$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+%======================================================================
+\section{Frame dependence of intra-period eigenvalues}\label{sec:frame}
+
+A \emph{frame} is a continuous map $C:[0,T]\to GL(2N,\mathbb R)$ (or $GL(2n,\mathbb R)$ for transverse
+paths); the error expressed in the frame is $\tilde x(t)=C(t)x(t)$. The frame is \emph{periodic} if
+$C(T)=C(0)$, \emph{orthogonal} if each $C(t)$ is orthogonal with respect to the Euclidean metric of the
+coordinates in which the errors are expressed, and \emph{symplectic} if each $C(t)$ lies in $\Sp(2N)$ in
+canonical coordinates. Propositions~\ref{prop:frame} and~\ref{prop:growth}(i) hold for any frame,
+Proposition~\ref{prop:growth}(iii) concerns orthogonal ones, and Theorems~\ref{thm:loop}
+and~\ref{thm:remove} concern symplectic frames in canonical coordinates. The two notions are different. Expressing position and velocity errors in axes that
+rotate with time, for example synodic axes or radial/in-track/cross-track (RIC) axes attached to the
+spacecraft, is an orthogonal frame of the form $C(t)=Q(t)\oplus Q(t)$ with $Q(t)\in SO(3)$. Here the
+error state is $(\delta r,\delta\dot r)$, position and velocity relative to the synodic frame, and
+$Q(t)\oplus Q(t)$ resolves both vectors in the instantaneous axes; it is not the kinematic transformation
+$\bigl(\begin{smallmatrix}Q&0\\\dot Q&Q\end{smallmatrix}\bigr)$ that results from differentiating a rotated position error,
+which is not orthogonal. The coordinates $(r,\dot r)$ differ from the canonical $(q,p)$ by a constant
+linear map that is not orthogonal, so eigenvalues agree in the two, but norms do not, and the STM
+expressed in $(r,\dot r)$ preserves the symplectic form pulled back from $(q,p)$, not the standard $J$.
+Expressed in canonical coordinates, $Q\oplus Q$ is symplectic when $Q(t)$ is a rotation about the axis
+of the frame rotation (it then commutes with the cross-product matrix of that axis); this holds for the
+synodic axes and for the RIC axes of a planar orbit, so in the example below both frames are orthogonal
+and symplectic, whereas the RIC axes of a spatial orbit are orthogonal but in general not symplectic.
+
+\begin{proposition}[Change of frame]\label{prop:frame}
+In the frame $C$ the STM is $\tilde\Phi(t)=C(t)\Phi(t)C(0)^{-1}$. If $C$ is constant, the eigenvalues of
+$\tilde\Phi(t)$ and $\Phi(t)$ agree for all $t$. If $C$ is periodic, they agree at $t=T$, but in general
+not for $0<t<T$.
+\end{proposition}
+\begin{proof}
+$\tilde x(t)=C(t)\Phi(t)x(0)=C(t)\Phi(t)C(0)^{-1}\tilde x(0)$. A similarity requires the same matrix on
+both sides, which holds for all $t$ when $C$ is constant and at $t=T$ when $C(T)=C(0)$. That the
+intra-period eigenvalues differ in general is shown by the example at the end of this section
+(Fig.~\ref{fig:dro}).
+\end{proof}
+
+\begin{proposition}[Eigenvalues versus error growth]\label{prop:growth}
+Let $A$ be a real square matrix.
+\begin{enumerate}
+\item[(i)] $\max_i|\lambda_i(A)|\le\|A\|_2=\sigma_{\max}(A)$.
+\item[(ii)] If $A\in\Sp(2N)$, then $\|A\|_2\ge1$, with equality if and only if $A$ is orthogonal. In particular, all eigenvalues
+on the unit circle do not imply $\|A\|_2=1$.
+\item[(iii)] If $C$ is an orthogonal frame, the singular values of $\tilde\Phi(t)$ and $\Phi(t)$ coincide
+for every $t$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(i) The spectral radius is bounded by any induced norm. (ii) $A^\top A$ is symplectic and positive
+definite, so its eigenvalues occur in pairs $\sigma^2,\sigma^{-2}$; hence $\sigma_{\max}\ge1$, with
+equality iff $A^\top A=I$. The shear $\begin{pmatrix}1&c\\0&1\end{pmatrix}$, $c\neq0$, has both
+eigenvalues equal to $1$ and norm $>1$. (iii) Multiplication by orthogonal matrices on either side
+preserves singular values.
+\end{proof}
+
+Proposition~\ref{prop:growth}(i) shows that, in any frame, a spectral radius greater than one implies
+amplification in the Euclidean norm of that frame. If $|\det\tilde\Phi(t)|=1$, which holds for the
+Hamiltonian STM in orthogonal or symplectic frames, an eigenvalue off the unit circle forces one of
+modulus greater than one, so the implication drawn in \citep{HsiaoScheeres2006} holds in such frames:
+if an eigenvalue of $\tilde\Phi(t)$ leaves the unit circle, some initial error is amplified at time $t$.
+For general invertible frames it fails; for instance $C(t)=e^{-\sin^2(\pi t/T)}I$ applied to
+$\Phi\equiv I$ moves all eigenvalues inside the unit circle while contracting every error. Part (ii) shows that the converse fails: an error can be amplified while all eigenvalues stay
+on the unit circle, the typical case being along-track drift, where a velocity error is converted into
+a growing position error. Part (iii) shows that the amount of amplification is the same in all orthogonal
+frames, for a fixed choice of error coordinates and Euclidean metric, whereas the eigenvalues are not
+(Proposition~\ref{prop:frame}).
+
+The next two results say how much freedom a frame has. Let $\mu(G)\in\mathbb Z$ denote the Maslov index
+of a loop $G$ in $\Sp(2n)$, the generator of $\pi_1(\Sp(2n))\cong\mathbb Z$ being a full rotation in one
+symplectic plane.
+
+\begin{theorem}[Frame loops]\label{thm:loop}
+Let $W$ be a non-degenerate transverse path and $C$ a periodic symplectic frame. Then
+\[
+\begin{gathered}\muCZ\big(C\,W\,C(0)^{-1}\big)=\muCZ(W)+2\mu(G),\\ G(t)=C(t)C(0)^{-1}.\end{gathered}
+\]
+In particular, a contractible periodic symplectic frame does not change the index.
+\end{theorem}
+\begin{proof}
+$CWC(0)^{-1}=G\cdot\big(C(0)WC(0)^{-1}\big)$. Conjugation by a constant symplectic matrix does not change
+the index, and multiplying a path by a loop $G$ adds $2\mu(G)$
+\citep{RobbinSalamon1993,SalamonZehnder1992}.
+\end{proof}
+
+\begin{theorem}[Excursions can be removed]\label{thm:remove}
+Let $M\in\Sp(2n)$ be semisimple with all eigenvalues on the unit circle and $1\notin\sigma(M)$ (the last
+condition is needed only for $\muCZ$ to be defined; the construction does not use it). Then
+every homotopy class of paths from $I$ to $M$ (with fixed end points) contains a path $W'$ with
+$\sigma(W'(t))\subset S^1$ for all $t$. Consequently, for every path $W$ from $I$ to $M$ there is a
+contractible periodic symplectic frame $C$ with $C(0)=I$ such that all eigenvalues of $C(t)W(t)$ lie on the unit
+circle for every $t$.
+\end{theorem}
+\begin{proof}
+The first statement uses the Krein normal form of $M$ and $\pi_1(\Sp(2n))\cong\mathbb Z$; the proof is in
+Appendix~\ref{app:proofs}. For the second, take $W'$ in the homotopy class of $W$ and set
+$C(t)=W'(t)W(t)^{-1}$. Then $C(0)=C(T)=I$, the loop $C$ is contractible because $W'$ and $W$ are
+homotopic with fixed end points, and $C(t)W(t)=W'(t)$.
+\end{proof}
+
+\begin{remark}[What the transient excursions measure]\label{rem:2006}
+For an orbit whose transverse monodromy is semisimple and elliptic, Theorems~\ref{thm:loop}
+and~\ref{thm:remove} separate the intra-period eigenvalue motion into a part that a contractible
+symplectic frame can remove (every excursion off the unit circle) and a part that no contractible
+symplectic frame can change. For fixed end points the latter is the relative homotopy class of the
+transverse path, which is characterized by the CZ index, the signed count of passages through $1$; the
+index does not, of course, contain all dynamical information about the orbit. The frame achieving this
+is in general neither orthogonal nor realizable by rotating physical axes. Interior passages through
+$-1$, or excursions into quadruples, do not enter the crossing formula for the given path; an end-point
+multiplier $-1$ is preserved by periodic frames and becomes a degeneracy at $+1$ for the double cover. The
+same orbit may therefore look transiently unstable in one frame and not in another, while the amount of
+error amplification, measured by singular values, is frame independent among orthogonal frames
+(Proposition~\ref{prop:growth}). Fig.~\ref{fig:sp2} shows the complementary point: an excursion through
+$+1$ leaves a signed count that cannot be removed; a frame can only move it, for instance into a passage
+through $W=I$.
+\end{remark}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig2_dro_frames.pdf}
+\caption{Earth--Moon distant retrograde orbit ($\mu=0.012150586$, $x_0=1-\mu+0.2$, period $T=3.365$),
+spectrally stable. (a) The orbit in the synodic frame. (b) Largest eigenvalue modulus of the STM during
+one period, with errors expressed in synodic axes, in RIC axes (both orthogonal and periodic), and in
+the Floquet frame. (c) The STM norm in synodic and RIC axes; the two curves coincide to $4\times10^{-14}$.
+At $t=T$ all eigenvalues are on the unit circle, yet $\|M\|_2=45$. Errors are $(\delta r,\delta\dot r)$
+in the respective axes; in canonical coordinates $(q,p)$ the eigenvalues are the same and
+$\|M\|_2=27.6$}
+\label{fig:dro}
+\end{figure*}
+
+\begin{example}[Earth--Moon DRO]
+Fig.~\ref{fig:dro} illustrates the three statements on a planar distant retrograde orbit of the
+Earth--Moon CR3BP whose monodromy has all eigenvalues on the unit circle. Expressing the errors in
+synodic axes gives a largest intra-period eigenvalue modulus of $19.6$; in RIC axes, $9.4$; in the
+Floquet frame the eigenvalues stay on the unit circle. The STM norm, by contrast, is identical in
+synodic and RIC axes and reaches $45$ at $t=T$, although the monodromy is spectrally stable. An inertial
+frame is not periodic for this orbit (the orbit is not closed in inertial space); the transformation
+formula of Proposition~\ref{prop:frame} still applies, but its conclusion about the end-point spectrum
+does not, and at $t=T$ the largest eigenvalue modulus is $3.29$ instead of $1$.
+The Floquet frame used here is that of the full $6\times6$ STM, whose monodromy has a $2\times2$ Jordan
+block at the eigenvalue $1$ (energy--period shear); its periodic factor $P(t)$ removes all excursions
+but need not be contractible. Theorem~\ref{thm:remove} is the statement for the reduced, semisimple
+transverse monodromy, where a contractible frame always exists. In canonical coordinates $(q,p)$ the
+intra-period eigenvalues are those of the synodic axes, while $\|M\|_2=27.6$ instead of $45$; the
+qualitative statements are unchanged.
+\end{example}
+
+%======================================================================
+\section{Computing the index from crossings}\label{sec:compute}
+
+The crossing formula~\eqref{eq:rs} requires every crossing to be found and its crossing form to be
+evaluated. For orbits of the CR3BP a transverse path typically has $10$--$20$ crossings per period
+(Fig.~\ref{fig:crossings}), some of them separated by less than $10^{-3}T$, and two crossings of equal
+sign that lie between two samples are invisible to the sign of $\det(W-I)$: the count is then wrong by
+$\pm2$ while the parity rule still holds. This section gives a formula for the contribution of a
+whole time interval that needs neither the location nor the number of the crossings in it, together
+with a scalar test that excludes the $\pm2$ error. Throughout, $\Psi:[a,b]\to\Sp(2n)$ is a $C^1$ path
+with $\dot\Psi=JS\Psi$, $S$ symmetric, and
+\[
+\begin{aligned}d(t)&=\det\big(\Psi(t)-I\big),\\ h_y(t)&=y^\top\operatorname{adj}\big(\Psi(t)-I\big)\,J\,y,\quad y\in\mathbb R^{2n},\end{aligned}
+\]
+where $\operatorname{adj}$ is the adjugate (transposed cofactor matrix). We write $\sgn0=0$ and
+$\Sigma_1=\{W\in\Sp(2n):\dim\ker(W-I)=1\}$.
+
+\subsection{The adjugate at a corank-one point}
+
+\begin{lemma}[Adjugate at a corank-one point]\label{lem:adj}
+Let $W\in\Sigma_1$ with $\ker(W-I)=\mathbb Rv$. Then
+\begin{enumerate}
+\item[(i)] $(Jv)^\top W=(Jv)^\top$, i.e.\ $\ker(W-I)^\top=\mathbb R\,Jv$;
+\item[(ii)] $\operatorname{adj}(W-I)=c\,v\,(Jv)^\top$ for a unique $c\neq0$;
+\item[(iii)] $h_y(W)=c\,(v^\top y)^2$ for every $y$;
+\item[(iv)] if $W=\Psi(t_0)$, then $d'(t_0)=c\,v^\top S(t_0)\,v$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) From $W^\top JW=J$ we get $JW=W^{-\top}J$, so $v^\top JW=(W^{-1}v)^\top J=v^\top J$; transpose and
+use $J^\top=-J$. (ii) $A=W-I$ has rank $2n-1$, so $\operatorname{adj}A$ has rank one, and
+$A\operatorname{adj}A=\operatorname{adj}A\,A=\det A\,I=0$. Hence the columns of $\operatorname{adj}A$ lie in
+$\ker A=\mathbb Rv$ and its rows in $\ker A^\top=\mathbb R\,Jv$. (iii)
+$\operatorname{adj}(A)J=c\,v\,v^\top J^\top J=c\,vv^\top$. (iv) By Jacobi's formula,
+$d'(t_0)=\tr\big(\operatorname{adj}A\,\dot\Psi(t_0)\big)=c\,(Jv)^\top JS\Psi v=c\,v^\top J^\top JSv=c\,v^\top Sv$.
+\end{proof}
+
+Part (iv) says that at a simple crossing the sign of the crossing form $v^\top Sv$ is the sign of
+$d'$ multiplied by $\sgn c$. Part (iii) says that $\sgn c$ can be read off from \emph{any} vector
+$y$ that is not orthogonal to the kernel, without computing the kernel. No assumption on the Jordan
+structure of the eigenvalue $1$ is needed. When the eigenvalue $1$ has algebraic multiplicity two
+(the generic case on $\Sigma_1$), $c$ has a normal-form meaning:
+\begin{equation}\label{eq:csign}
+\sgn c=(-1)^{h_+(W)}\,\sgn s,
+\end{equation}
+where $h_+(W)$ is the number of eigenvalues of $W$ in $(1,\infty)$ and $s$ is the parabolic sign of
+the eigenvalue-$1$ block in the normal form $\begin{pmatrix}1&s\\0&1\end{pmatrix}$ of
+\citet{Gutt2014NF} (Appendix~\ref{app:conv}). In $\Sp(2)$, $\sgn s$ distinguishes the two nappes of
+the cone $\{\tr W=2\}$.
+
+\subsection{The interval formula}
+
+\begin{theorem}[Interval sign-change formula]\label{thm:interval}
+Let $\Psi\in C^1([a,b],\Sp(2n))$ satisfy
+\begin{enumerate}
+\item[\textup{(H1)}] $\dim\ker(\Psi(t)-I)\le1$ for all $t\in[a,b]$, and
+\item[\textup{(H2)}] there is $y\in\mathbb R^{2n}$ with $h_y(t)\neq0$ for all $t\in[a,b]$.
+\end{enumerate}
+Then, with $\kappa=\sgn h_y$ (constant on $[a,b]$),
+\[
+\muRS\big(\Psi|_{[a,b]}\big)=\kappa\,\frac{\sgn d(b)-\sgn d(a)}{2},
+\]
+where $d(a)$ or $d(b)$ may vanish. In particular the contribution of $[a,b]$ to the index is
+determined by three signs.
+\end{theorem}
+\begin{proof}[Proof for regular crossings]
+Suppose $d(a)d(b)\neq0$ and all crossings $t_1<\dots<t_r$ in $(a,b)$ are regular. They are simple by
+(H1). By Lemma~\ref{lem:adj}, $h_y(t_i)=c_i(v_i^\top y)^2$, so $\sgn c_i=\kappa$ for all $i$, and
+$d'(t_i)=c_i\,v_i^\top Sv_i\neq0$. Thus the zeros of $d$ are exactly the crossings, all simple, the
+signs of $d'(t_i)$ alternate, and $\sum_i\sgn d'(t_i)=\tfrac12(\sgn d(b)-\sgn d(a))$. By
+\eqref{eq:rs}, $\muRS=\sum_i\sgn(v_i^\top Sv_i)=\kappa\sum_i\sgn d'(t_i)$. The general case (irregular
+crossings, end points on $\Sigma_1$) is proved in Appendix~\ref{app:proofs}.
+\end{proof}
+
+\begin{corollary}[Equal-sign pairs]\label{cor:pair}
+Let $t_1<t_2$ be consecutive crossings, both simple and regular, with crossing forms of the same sign.
+Then $h_y$ has a zero in $[t_1,t_2]$ for every $y$. Such a pair contributes $\pm2$ to the index while
+$d$ has the same sign before $t_1$ and after $t_2$; it cannot occur inside an interval that satisfies
+\textup{(H2)}.
+\end{corollary}
+\begin{proof}
+The zeros $t_1,t_2$ of $d$ are simple and consecutive, so $\sgn d'(t_1)=-\sgn d'(t_2)$. With equal
+crossing-form signs, Lemma~\ref{lem:adj}(iv) gives $\sgn c_1=-\sgn c_2$, and by (iii)
+$h_y(t_1)h_y(t_2)\le0$.
+\end{proof}
+
+In $\Sp(2)$ an equal-sign pair is a passage through both nappes of the cone $\{\tr W=2\}$, i.e.\ a
+rotation that winds once around the vertex $W=I$; this is how an elliptic block gains $+2$ per turn
+(Fig.~\ref{fig:sp2}). In $\Sp(4)$ a second mechanism exists: two different eigenvalue pairs cross $1$
+in quick succession. Then $\sgn c$ changes because, by~\eqref{eq:csign}, the other pair has entered or
+left the positive hyperbolic set, although $\sigma_{2n-1}(\Psi-I)$ stays bounded away from zero.
+Only (H2) detects this case.
+
+\begin{corollary}[Global formula]\label{cor:global}
+Let $\Psi:[0,T]\to\Sp(2n)$ be $C^1$ with $\Psi(0)=I$, $S(0)$ non-degenerate and $\Psi(T)\notin\Sigma$.
+Let $0<\tau_0<\tau_1<\dots<\tau_K=T$ be such that $\Psi(t)-I$ is invertible on $(0,\tau_0]$ and each
+$[\tau_{k-1},\tau_k]$ either satisfies \textup{(H1)}--\textup{(H2)} with some $y_k$ (type A) or contains
+exactly one crossing $t_k^\ast$, which is regular and lies in the open interval $(\tau_{k-1},\tau_k)$
+(type B). Assume in addition that $\Psi(\tau_k)\notin\Sigma$ for all $k$. Then
+\begin{align*}
+\muCZ(\Psi)=\tfrac12\sign S(0)&+\sum_{k\in A}\kappa_k\,\frac{\sgn d(\tau_k)-\sgn d(\tau_{k-1})}{2}\\
+&+\sum_{k\in B}\sign\big(S(t_k^\ast)|_{\ker(\Psi(t_k^\ast)-I)}\big).
+\end{align*}
+\end{corollary}
+\begin{proof}
+Catenation of the Robbin--Salamon index \citep{RobbinSalamon1993}, with~\eqref{eq:rs} on $[0,\tau_0]$
+and on type-B intervals, and Theorem~\ref{thm:interval} on type-A intervals.
+\end{proof}
+
+\subsection{Algorithm}
+
+Corollary~\ref{cor:global} leads to the following procedure for a transverse path $W$ of a CR3BP orbit.
+\begin{enumerate}
+\item[1.] Compute $S(0)=-\tfrac12\big(J\dot W(0)+(J\dot W(0))^\top\big)$ and the start term
+$\tfrac12\sign S(0)$.
+\item[2.] Sample $W$ on a uniform grid $t_0=\epsilon<t_1<\dots<t_N=T$ ($\epsilon=10^{-6}T$). At each node
+store $\sgn d$, the singular values of $W-I$ and the right singular vector $v_{\min}$ belonging to
+$\sigma_{\min}$.
+\item[3.] On each subinterval $[t_{k-1},t_k]$ take $y=v_{\min}$ at the end with the smaller
+$\sigma_{\min}$ and check, at both ends, $\sigma_{2n-1}(W-I)>\tau_2$ (sampled (H1)) and equal signs of
+$h_y$ (sampled (H2)). If both checks pass, add $\sgn h_y\,(\sgn d(t_k)-\sgn d(t_{k-1}))/2$;
+otherwise bisect. If the checks still fail at the maximum depth, or once the total bisection
+budget is exhausted (then for every remaining interval that fails the checks), the formula is applied
+with the end-point value of $h_y$ and the interval is flagged as unresolved; the number and total length
+of flagged intervals, including those flagged after the budget is exhausted, are reported with every
+index. Contributions assigned on flagged intervals are heuristic estimates, not consequences of
+Theorem~\ref{thm:interval}; an output containing flagged intervals is therefore a provisional index
+estimate and is checked against the separate crossing-form computation. Conversely, an output without
+flagged intervals is not certified either: the checks that it passed were made at the grid nodes
+only.
+\item[4.] Verify the parity rule $\sgn\det(I-W(T))=(-1)^{n-\muCZ}$.
+\end{enumerate}
+Step 3 uses the scalar $h_y$ only; no crossing is located and no eigenvector of a crossing is
+needed. Two remarks bound what the procedure guarantees. First, the checks in step 3 are made at the
+nodes only: a double sign change of $h_y$ inside one subinterval is not seen. Each undetected pair
+contributes $\pm2$ (Corollary~\ref{cor:pair}); several such pairs give an even error, possibly zero, and
+none is detected by the parity rule. A certified version
+replaces the sampled checks by bounds on the variation of $W$ over each subinterval
+(Weyl's inequality for $\sigma_{2n-1}$ and a perturbation bound for the adjugate); with rigorous
+enclosures of $W$ this becomes a computer-assisted proof, which is left to future work. Second,
+intervals on which $\sgn d$ is equal at both ends and $\sigma_{\min}(W-I)/\sigma_{\max}(W-I)>0.05$ are
+accepted without checks, for speed, and so are intervals with equal $\sgn d$ near the start, where
+$\sigma_{\max}(W-I)<0.1$. The cost of these simplifications is quantified in Sections~\ref{sec:bench}
+and~\ref{sec:rho}. The parameters used are $\tau_2=10^{-3}\min\{1,\sigma_{\max}(W-I)\}$, a maximum
+depth of $10$ bisections per grid interval and a total budget of $6\times10^{4}$ bisections. For the
+start, the smooth CR3BP variational flow gives $W(t)-I=tJS(0)+O(t^2)$, so $\det(W(t)-I)$ has the sign of
+$\det S(0)$ and no crossing occurs on $(0,\epsilon]$ for sufficiently small $\epsilon$ when $S(0)$ is
+non-degenerate. The implementation checks that $\sgn d(\epsilon)=\sgn\det S(0)$; this end-point sign check
+is a consistency test, not a certification that $(0,\epsilon]$ contains no crossing, and a failure would
+require a smaller $\epsilon$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig3_crossings.pdf}
+\caption{Crossing structure of one benchmark orbit (Jupiter--Europa, $x$-axis-symmetric branch from
+LPO2$^3$, $\Gamma=3.00302231$, data of \citet{Moreno2024}). (a) $\sigma_{\min}(W(t)-I)$ with the 18
+crossings: solid lines for crossing form $+1$, dashed lines for $-1$; the last crossing is at
+$t=0.9991\,T$. (b) Running crossing-form count (triangles mark the two negative crossings), starting from $\tfrac12\sign S(0)=1$. The crossings at $0.169T$ and $0.175T$ have opposite
+signs and cancel; $\muCZ=1+16-2=15$, equal to the published value}
+\label{fig:crossings}
+\end{figure*}
+
+%======================================================================
+\section{Degenerate end points and index transfer along families}\label{sec:family}
+
+The index is defined only when $W(T)\notin\Sigma$. Near a bifurcation through the eigenvalue $1$,
+$\sigma_{\min}(W(T)-I)\to0$ and every method that evaluates the index on the orbit itself becomes
+ill-conditioned: on the benchmark, three of the four published indices that are not reproduced
+(two disagreements and one undecided case) belong to orbits within $6\times10^{-6}$ in $\Gamma$ of a
+degenerate orbit. This section shows how
+the index behaves at and near such orbits, using only the end-point monodromy.
+
+\begin{theorem}[Paths ending on $\Sigma_1$]\label{thm:degen}
+Let $\Psi:[0,T]\to\Sp(2n)$ be continuous, $\Psi(0)=I$, $\Psi(T)\in\Sigma_1$ with kernel $\mathbb Rv$, and
+$\varepsilon=\sgn h_v(\Psi(T))\in\{\pm1\}$. Then
+\begin{enumerate}
+\item[(a)] $\muRS(\Psi)\in\mathbb Z+\tfrac12$;
+\item[(b)] there is $\delta>0$ such that every continuous $\tilde\Psi$ with $\tilde\Psi(0)=I$,
+$\sup_t\|\tilde\Psi(t)-\Psi(t)\|<\delta$ and $\tilde\Psi(T)\notin\Sigma$ satisfies
+\[
+\muCZ(\tilde\Psi)=\muRS(\Psi)+\tfrac12\,\varepsilon\,\sgn\det\big(\tilde\Psi(T)-I\big);
+\]
+\item[(c)] both values $\muRS(\Psi)\pm\tfrac12$ occur; the larger one occurs exactly on the side
+$\varepsilon\det(\tilde\Psi(T)-I)>0$.
+\end{enumerate}
+\end{theorem}
+The proof is in Appendix~\ref{app:proofs}. That the Robbin--Salamon index of a degenerate path lies
+halfway between the indices of nearby non-degenerate paths is known in substance
+\citep{RobbinSalamon1993,Long2002,Gutt2014GCZ}; what Theorem~\ref{thm:degen} adds is the side rule in terms of the
+computable sign $\varepsilon$, which requires no normal form.
+
+Consider now a family of periodic orbits with parameter $s$, transverse paths
+$\Psi_s:[0,T_s]\to\Sp(2n)$ in a frame that depends continuously on the orbit, continuous in $(s,t/T_s)$,
+and $C^1$ end-point path $F(s)=\Psi_s(T_s)$. The parameter must be regular along the family; the
+initial coordinate $x_0$ or pseudo-arclength serves, whereas $\Gamma$ fails at turning points (see
+Remark~\ref{rem:fold}).
+
+\begin{theorem}[Index jumps along a family]\label{thm:jump}
+If $F$ satisfies \textup{(H1)} and \textup{(H2)} on $[s_a,s_b]$ with $\kappa=\sgn h_y(F(s))$, then
+for $s_a\le s_1<s_2\le s_b$
+\[
+\muRS(\Psi_{s_2})-\muRS(\Psi_{s_1})=\kappa\,\frac{\sgn\det(F(s_2)-I)-\sgn\det(F(s_1)-I)}{2}.
+\]
+Across a single transverse passage of $F$ through $\Sigma_1$ the index jumps by $\pm1$; at a tangency
+without sign change of $\det(F-I)$ it does not jump; a degenerate member has
+$\muRS=\muCZ(\Psi_{s_1})-\tfrac12\kappa\sgn\det(F(s_1)-I)$.
+\end{theorem}
+\begin{proof}
+$H(r,\tau)=\Psi_{s(r)}(\tau T_{s(r)})$, $s(r)=s_1+r(s_2-s_1)$, is a continuous map of the square. Its
+edge $\tau=0$ is the constant $I$, which has index $0$; its edge $\tau=1$ is $F|_{[s_1,s_2]}$.
+Homotopy invariance and catenation give
+$\muRS(\Psi_{s_2})=\muRS(\Psi_{s_1})+\muRS(F|_{[s_1,s_2]})$ (Lemma~\ref{lem:square}), and
+Theorem~\ref{thm:interval} applied to $F$ evaluates the last term.
+\end{proof}
+
+Theorem~\ref{thm:jump} is a one-parameter statement in $s$; it does not depend on how many crossings
+each $\Psi_s$ has in $t$. It transfers the index from a well-conditioned member $s_1$ to an
+ill-conditioned member $s_2$ arbitrarily close to the degenerate orbit, using the signs of
+$\det(F-I)$ and of one scalar $h_y$ on the end-point path only.
+
+\begin{corollary}[Elliptic to positive hyperbolic]\label{cor:bif}
+Suppose $F(s_0)$ has the eigenvalue $1$ with algebraic multiplicity two and geometric multiplicity
+one, that on one side of $s_0$ the corresponding pair is elliptic and on the other positive
+hyperbolic, and that the rest of the spectrum stays away from $1$. Then
+\[
+\muCZ(\text{hyp.\ side})-\muCZ(\text{ell.\ side})=-\sgn s,
+\]
+where $s$ is the parabolic sign of $F(s_0)$, independently of the other eigenvalues.
+\end{corollary}
+\begin{proof}
+For $W\notin\Sigma$, $\sgn\det(W-I)=(-1)^{h_+(W)}$: an elliptic pair contributes $2-2\cos\theta>0$, a
+positive hyperbolic pair $2-\lambda-\lambda^{-1}<0$, negative hyperbolic pairs and quadruples positive
+factors. With $h_F$ the number of eigenvalues in $(1,\infty)$ outside the transiting pair, $\sgn\det(F-I)$
+is $(-1)^{h_F}$ on the elliptic side and $-(-1)^{h_F}$ on the hyperbolic side, and
+$\kappa=(-1)^{h_F}\sgn s$ by~\eqref{eq:csign}. Theorem~\ref{thm:jump} gives
+$\kappa(-(-1)^{h_F}-(-1)^{h_F})/2=-\sgn s$.
+\end{proof}
+
+In $\Sp(2)$ an elliptic block with total rotation angle $\theta\in(2\pi k,2\pi(k+1))$ has index $2k+1$.
+If the pair reaches $1$ as $\theta\downarrow2\pi k$, the hyperbolic side has index $2k$ ($s>0$); if it
+reaches $1$ as $\theta\uparrow2\pi(k+1)$, it has $2k+2$ ($s<0$). Thus $\sgn s$ records from which side
+of the unit circle the eigenvalues arrive at $1$. \citet{Aydin2025arXiv} tracks index changes along
+families in the same way and determines the direction of the jump from the Krein signature of the
+colliding multipliers. The Krein signature is read from eigenvectors of the colliding multipliers on the
+elliptic side of the passage. Theorem~\ref{thm:jump} provides the corresponding statement for an
+arbitrary corank-one passage in terms of an eigenvector-free scalar, evaluated on the end-point matrices
+themselves on either side and at the degenerate member, together with a proof, and
+Theorem~\ref{thm:degen} gives the half-integer value at the degenerate member.
+
+\begin{remark}[Turning points of the energy]\label{rem:fold}
+If $W(T)\notin\Sigma$, the orbit lies on a smooth family that is locally parametrized by the energy
+(the cylinder theorem; \citealp{MeyerHallOffin2009}). Hence at a turning point of $\Gamma$ along a
+family the end point lies on $\Sigma$. If $\det(F-I)$ changes sign there, the two orbits of the family
+that have the same $\Gamma$ on either side of the turning point have indices that differ by one.
+An orbit specified only by its Jacobi constant is then ambiguous, and so is its index; the initial
+condition must be given as well. Fig.~\ref{fig:family} shows such a case from the benchmark.
+\end{remark}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig4_family.pdf}
+\caption{The family through benchmark row 86 (Jupiter--Europa, $xz$-symmetric branch from the third
+cover of $g$-LPO1, published $\Gamma_{\rm pub}=3.0027677$, published index $14$), followed by
+pseudo-arclength continuation and plotted against $x_0$. (a) $\Gamma$ has a turning point at
+$\Gamma^\ast=\Gamma_{\rm pub}-5.62\times10^{-6}$. (b) $\det(F(s)-I)$ changes sign at the same member
+$s_\ast$ (dashed vertical line). (c) $h_{v_\ast}$, with $v_\ast$ the kernel vector at $s_\ast$, keeps its sign, so
+Theorem~\ref{thm:jump} applies with $\kappa=+1$ and predicts the jump $13\to14$ from right to left.
+The published initial condition (filled square, $|x_0-x_{0,\rm pub}|=2\times10^{-8}$) has index 13 by
+direct count; the orbit of the same family with the same $\Gamma$ on the other side of the turning
+point (open square, $x_0-x_{0,\rm pub}=-3.84\times10^{-4}$) has index 14, the published value}
+\label{fig:family}
+\end{figure*}
+
+%======================================================================
+\section{Numerical methods and results}\label{sec:numerics}
+
+All computations use the spatial CR3BP in the synodic frame with the transverse frame of
+\citet{Moreno2024}, integration by DOP853 (relative tolerance $10^{-13}$) of the state and the
+$6\times6$ STM, and symmetric differential correction. A large language model was used in preparing
+this work; its use is described in Section~\ref{sec:llm}. The code is described in
+Appendix~\ref{app:repro}.
+
+\subsection{Methods and validation}\label{sec:methods}
+\subsubsection{Synthetic paths}\label{sec:synthetic}
+The algebraic identities behind Lemma~\ref{lem:adj}, equation~\eqref{eq:csign} and
+Corollary~\ref{cor:bif} were checked symbolically (SymPy, 44 checks). The theorems were then tested
+on random paths whose indices are known independently from crossing-form counts on fine grids.
+\begin{itemize}
+\item Theorem~\ref{thm:interval} with Corollary~\ref{cor:global}: 60 random Hamiltonian paths in $\Sp(4)$
+and $\Sp(6)$ (147 crossings). On a deliberately coarse 60-point grid with bisection where the
+sampled checks fail, the formula reproduced all 60 indices; a naive crossing count on the same grid was
+wrong by $\pm2$ on 2 paths.
+\item Corollary~\ref{cor:pair}: two blocks crossing $1$ at times $t_1<t_2$ with gaps
+$t_2-t_1\in\{0.2,10^{-2},10^{-4}\}$; in every case with net contribution $\pm2$ and equal $\sgn d$ at
+both ends, $h_y$ changed sign between the crossings.
+\item Theorem~\ref{thm:jump}: 80 non-autonomous families $\Psi_s(t)=\exp(tJA(s))\exp(\beta(t)JB)$ in
+$\Sp(2)$ and $\Sp(4)$. All 223 sign changes of $\det(F(s)-I)$ at which (H1) and (H2) held gave the
+predicted jump (82 in $\Sp(2)$, 141 in $\Sp(4)$; both signs occur).
+\item Theorem~\ref{thm:degen}: at each degenerate member, six random perturbations; 1338 of 1338 indices
+agreed with the side rule, and $\muRS$ was a half-integer in every case.
+\item Corollary~\ref{cor:bif}: six $\Sp(2)$ families through a parabolic point,
+$s\in\{\pm1,\pm3,\pm5\}$; all six jumps equal $-\sgn s$.
+\end{itemize}
+
+\subsubsection{Use of large language models}\label{sec:llm}
+A large language model (Claude, Anthropic) was used to assist
+with drafting and editing the text, writing and cross-checking the analysis code (including the
+independent MATLAB/Octave implementation), and searching the literature. All derivations, numerical
+results and references were checked by the author, who takes full responsibility for the content.
+
+\subsection{Benchmark}\label{sec:bench}
+The benchmark consists of all orbits with an integer index in the supplementary tables
+of \citet{Moreno2024} for the Jupiter--Europa (JE) and Saturn--Enceladus (SE) systems, excluding rows
+marked as birth--death points and degenerate planar end points, together with the six halo--polar orbits and the two 7-fold cover rows
+of its appendix: 175 orbits and 187 published indices. The tabulated initial data were refined with
+the published $\Gamma$ imposed; an orbit counts as \emph{identified} if
+$|\Gamma-\Gamma_{\rm pub}|<10^{-7}$ and $|x_0-x_{0,\rm pub}|<10^{-4}$. The thresholds reflect the precision of the tables:
+$\Gamma$ is mostly tabulated to eight decimals, and $10^{-4}$ in $x_0$ exceeds every difference between
+refined and tabulated $x_0$ on identified orbits (median $6.5\times10^{-8}$, maximum $8.4\times10^{-5}$) while separating the two orbits of equal $\Gamma$ at the turning
+point of row 86 ($3.8\times10^{-4}$, Section~\ref{sec:near}). The other tabulated components of identified
+orbits agree with median differences below $10^{-6}$. On identified orbits the closure
+error is at most $1.0\times10^{-7}$. Every index was computed by the crossing-form count with three
+independent checks (doubled sampling and two fixed-end-point homotopies) and the parity rule, and
+recomputed with the sign-change formula of Section~\ref{sec:compute} (these checks share the transverse
+frame and the integrator; the MATLAB/Octave reimplementation of Appendix~\ref{app:repro}, with a different
+integrator, reproduces Figs.~\ref{fig:sp2}--\ref{fig:family}). To test the dependence on the integrator, all 187
+indices were recounted from the refined initial conditions with an implicit Radau method (relative
+tolerance $10^{-12}$) on a grid of 4000 points per period; all agree. The sign-change formula was run on a grid of 1500 points per period. The start check
+$\sgn d(\epsilon)=\sgn\det S(0)$ passed on all orbits. Of the 153 orbits run in the default mode, 118 had
+some short intervals flagged at the bisection limit (among these, median total flagged length
+$4.2\times10^{-4}T$, maximum $0.056T$; per-orbit values are given in the supplementary data). The other 22 orbits were run in an experimental mode in which the sampled checks are
+replaced by first-order numerical bounds on the variation of the computed path (not validated
+enclosures; integration and rounding errors are not bounded); these bounds accepted only part of the
+period (all of it for one orbit), and the remaining intervals were treated as flagged. The sign-change
+estimates, including the heuristic contributions on flagged intervals, agree with the reference
+crossing-form counts on all 187 indices; this agreement is not a rigorous certification of the
+benchmark.
+
+\begin{table*}[t]\centering\small\setlength{\tabcolsep}{4.5pt}
+\caption{Benchmark against the published indices of \citet{Moreno2024}. ``Identified'': refined orbit
+matches the tabulated $\Gamma$ and $x_0$. ``Indices reproduced'': number of published indices in the group reproduced on identified
+orbits, over all published indices in the group (the cover rows list seven indices each)}\label{tab:bench}
+\begin{tabular}{@{}llcccl@{}}
+\toprule
+System & Family (as tabulated) & orbits & identified & indices reproduced & Note\\
+\midrule
+JE & $g$-LPO1 & 10 & 10 & 10/10 & Note~\ref{tabrem:x0}\\
+JE & DPO & 10 & 9 & 8/10 & \\
+JE & LPO2 & 9 & 8 & 8/9 & \\
+JE & DRO & 9 & 9 & 9/9 & \\
+JE & LPO2$^3$ branch ($xz$) & 13 & 13 & 13/13 & \\
+JE & LPO2$^3$ to DRO$^5$ ($x$-axis) & 14 & 13 & 13/14 & \\
+JE & $g$-LPO1$^3$ branch ($x$-axis) & 12 & 12 & 12/12 & \\
+JE & $g$-LPO1$^3$ branch ($xz$) & 13 & 13 & 12/13 & \\
+SE & $g$-LPO1 & 8 & 8 & 8/8 & \\
+SE & DPO & 7 & 7 & 7/7 & \\
+SE & LPO2 & 7 & 7 & 7/7 & \\
+SE & DRO & 7 & 7 & 7/7 & \\
+SE & Purple 14/15 ($xz$) & 11 & 11 & 11/11 & \\
+SE & Red 15 ($x$-axis) & 13 & 13 & 13/13 & \\
+SE & Blue 15/14 ($x$-axis) & 11 & 11 & 11/11 & \\
+SE & Green 14/13 ($xz$) & 13 & 13 & 12/13 & \\
+SE & Halo--polar family & 6 & 6 & 6/6 & \\
+SE & Halo--polar covers $k=1,\dots,7$ & 2 & 2 & 13/14 & \\
+\midrule
+Total & & 175 & 172 & 180/187 & Note~\ref{tabrem:totals}\\
+\midrule
+\multicolumn{6}{@{}l}{Notes:}\\
+\multicolumn{6}{@{}l}{\refstepcounter{tabrem}\label{tabrem:x0}\thetabrem. One row identified with an emended $x_0$, not confirmed by the}\\
+\multicolumn{6}{@{}l}{\phantom{1. }original authors (see text).}\\
+\multicolumn{6}{@{}l}{\refstepcounter{tabrem}\label{tabrem:totals}\thetabrem. Published indices 187; on identified orbits 184; agreements 180;}\\
+\multicolumn{6}{@{}l}{\phantom{1. }disagreements 3; undecided 1; indices of unidentified orbits 3.}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:bench} summarizes the result: 172 of the 175 orbits are identified, and on these 180
+of 184 published indices are reproduced. These indices are the reference crossing-form counts; they do
+not involve the heuristic contributions of flagged intervals. Three orbits are not identified: two rows at the start of
+the JE DPO and LPO2 families are reached only with $|\Delta\Gamma|\approx8\times10^{-6}$ (their computed
+indices nevertheless equal the published ones), and one row lists an $x_0$ that is inconsistent with its
+neighbours and with its $\Gamma$; the orbit refined from it is a different orbit, and its index is not
+compared. Identification uses the published initial data, except for the first JE $g$-LPO1 row, which lists
+$x_0=1.022629$, inconsistent with its $\Gamma$. For this row we use the emended value $x_0=1.0022629$, a
+proposed correction of an apparent typographical error that has not been confirmed by the original
+authors; it is marked in Table~\ref{tab:bench} and in the supplementary data. With the tabulated
+$\dot y_0=0.10284894$, the tabulated $x_0$ gives $\Gamma=2.99307$ instead of $3.01142113$, and no periodic
+orbit with this $x_0$ is found near the tabulated period, whereas the emended value gives
+$\Gamma=3.0114212$ and, after correction with $x_0$ held fixed, reproduces the tabulated $\dot y_0$ to
+$10^{-7}$ and the tabulated period to its five decimals. We informed the authors of \citep{Moreno2024} of
+this entry on 18 November 2026 and had not received a response on this point at the time of writing.
+Excluding this row, 179 of 183 published indices are reproduced, and no conclusion of the paper depends
+on it. Of the four remaining published indices, three disagree with ours and one cannot be decided at
+the precision of the tables:
+\begin{itemize}
+\item two orbits that lie within $\Delta\Gamma\le5.7\times10^{-6}$ of a degenerate orbit (rows 18 and
+86), discussed in Section~\ref{sec:near};
+\item row 162, whose distance $5.4\times10^{-10}$ in $\Gamma$ from a degenerate orbit is below the rounding of
+the tabulated $\Gamma$; both neighbouring indices are legitimate there (Section~\ref{sec:near}), so this
+row is counted as undecided rather than as a disagreement;
+\item the 6-fold cover of the halo--polar orbit at $\Gamma=3.0000348143579023$, published $18$, computed
+$20$. The orbit is elliptic--elliptic with rotation fractions $a=0.342902$, $b=0.171397$. The iteration
+formula $\muCZ(k)=\sum_j\big(2\lfloor k\alpha_j\rfloor+1\big)$ with $\alpha=(1+a,b)$ \citep{Long2002}
+reproduces all other published covers of both cover rows and gives $\muCZ(6)=20$, because $6b=1.028>1$.
+Here $a,b\in(0,1)$ are the rotation numbers of the two elliptic pairs of the monodromy, each taken as
+$\theta/2\pi$ for the eigenvalue $e^{i\theta}$ of positive Krein signature (in the $\Omega$ convention of
+the computations). They determine the lifts $\alpha_1=m_1+a$, $\alpha_2=m_2+b$ only up to integers $m_j$, and
+$\muCZ(k)=2k(m_1+m_2)+2\lfloor ka\rfloor+2\lfloor kb\rfloor+2$ depends only on $m_1+m_2$. The directly
+counted index of the simple orbit, $\muCZ(1)=4$, fixes $m_1+m_2=1$, so the representative
+$\alpha=(1+a,b)$ may be used. The index of the 6-fold cover was also counted directly on the 6-fold path,
+so the formula serves as an independent check.
+The published value $18$ is what the formula gives if the jump of $\lfloor kb\rfloor$ at $k=6$ is omitted;
+the published 7-fold value, $22$, does include that jump. It also coincides with the 6-fold entry of the
+other cover row, $\Gamma=3.000034706955895$, where $18$ is consistent with the formula.
+\end{itemize}
+The number of crossings per orbit was between $0$ and $20$ (median $12$).
+
+\subsection{Comparison with $\rho$-winding}\label{sec:rho}
+The indices of \citet{Moreno2024} and \citet{Aydin2023arXiv} were computed by a different method. It rests on
+the polar formula of \citet[Proposition~10 and Corollary~11 of the arXiv version]{Gutt2014GCZ}: if the
+path is extended by a segment that stays in $\Sp^\ast(2n)=\{A:\det(A-I)\neq0\}$ and ends at a standard
+base matrix $W^{+}=-I$ or $W^{-}=\mathrm{diag}(2,-1,\dots,-1,\tfrac12,-1,\dots,-1)$, then $\muCZ$ is the
+winding number of $\rho_{\rm pol}^2$ along the extended path, where $\rho_{\rm pol}$ is the complex
+determinant of the orthogonal polar factor (Appendix~\ref{app:conv}). The implementation
+\citep{vanKoertCZcode} computes the polar factor from the singular value decomposition, constructs the
+extension by moving elliptic and negative hyperbolic eigenvalues to $-1$ and a remaining positive
+hyperbolic pair to the eigenvalues $2,\tfrac12$ while interpolating the eigenbasis towards a normal form,
+checks numerically that the added segment does not meet $\Sigma$, and returns the total change of
+$\arg\rho_{\rm pol}$ divided by $\pi$, rounded to the nearest integer; we call this $\rho$-winding. We
+read these steps from the source code at the cited commit. We applied the authors' public implementation \citep{vanKoertCZcode} (function
+\texttt{get\_index\_sympl\_path}, commit \texttt{287d781}, with the parameters of their CR3BP example)
+and our sign-change formula to the \emph{same} transverse paths of 55 benchmark orbits (every third
+identified single-cover orbit), at several sampling densities $N$ per period. Times include the
+evaluation of $W$ on the grid from the dense output of the integrator (Python, one core).
+
+\begin{table}[t]\centering\small
+\caption{$\rho$-winding \citep{vanKoertCZcode} and the sign-change formula (Algorithm of
+Section~\ref{sec:compute}) on the same transverse paths of 55 benchmark orbits. ``Correct'': agreement
+with the reference crossing-form index of Section~\ref{sec:bench}, cross-checked by doubled sampling, homotopies
+and the Radau recount. All errors of the sign-change formula are $-2$}\label{tab:rho}
+\begin{tabular}{@{}lrccc@{}}
+\toprule
+Method & $N$ & correct & median [s] & max [s]\\
+\midrule
+$\rho$-winding & 500 & 53/55 & 0.11 & 0.30\\
+ & 2000 & 55/55 & 0.26 & 0.39\\
+ & 10000 & 55/55 & 1.11 & 1.98\\
+ & 25000 & 55/55 & 2.68 & 3.23\\
+\midrule
+sign change & 100 & 48/55 & 0.04 & 0.35\\
+ & 400 & 51/55 & 0.12 & 1.39\\
+ & 1600 & 55/55 & 0.46 & 6.04\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:rho} shows that both methods agree at adequate sampling. The $\rho$-winding method is
+more robust at sparse sampling and has a smaller maximum time; the sign-change formula is faster at its
+coarsest setting but then misses equal-sign pairs inside subintervals. Every error observed in
+Table~\ref{tab:rho} is $-2$, consistent with one undetected pair per orbit (Corollary~\ref{cor:pair}). We therefore do not claim a computational
+advantage for the plain index computation. The advantages of the crossing-form approach lie
+elsewhere: every contribution is attached to a time interval and a sign (Fig.~\ref{fig:crossings}),
+which is what connects the index to the intra-period eigenvalue motion of Section~\ref{sec:frame}; its
+checks have a certified counterpart; and the same scalar $h_y$ applies unchanged to the end-point path
+of a family (Theorem~\ref{thm:jump}).
+
+\subsection{Orbits near degenerate members}\label{sec:near}
+For the benchmark orbits that are near-degenerate or did not match, the family was followed by
+pseudo-arclength continuation in the initial data (energy free), the zero of $\det(F-I)$ was located,
+(H1) and (H2) were checked on the end-point path with $y$ the kernel vector at the zero, and the
+indices on both sides were counted directly. Table~\ref{tab:near} lists the results.
+
+\begin{table*}[t]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Benchmark orbits near a degenerate member $s_\ast$. $\Gamma^\ast-\Gamma_{\rm pub}$: Jacobi
+constant at $s_\ast$; ``turn'': $\Gamma$ has a turning point at $s_\ast$; $\mu$ (pub.\ side) is
+counted on the side of $s_\ast$ where the published initial condition lies, $\mu$ (other side) on the
+opposite side; $\muRS(s_\ast)$ from Theorem~\ref{thm:jump}}\label{tab:near}
+\begin{tabular}{@{}rlllcccccc@{}}
+\toprule
+row & sys & family & $\Gamma^\ast-\Gamma_{\rm pub}$ & turn & $\kappa$ & $\mu$ pub.\ side & $\mu$ other & $\muRS(s_\ast)$ & publ.\\
+\midrule
+18 & JE & DPO (planar) & $-1.90\times10^{-6}$ & no & $+1$ & 5 & 6 & 5.5 & 6\\
+86 & JE & $g$-LPO1$^3$ ($xz$) & $-5.62\times10^{-6}$ & yes & $+1$ & 13 & 14 & 13.5 & 14\\
+162 & SE & Green 14/13 ($xz$) & $-5.4\times10^{-10}$ & yes & $+1$ & 13 & 14 & 13.5 & 14\\
+169 & SE & halo--polar ($xz$) & $-6.3\times10^{-11}$ & yes & $+1$ & 3 & 4 & 3.5 & 3\\
+\midrule
+65, \phantom{1}76 & JE & $g$-LPO1$^3$ ($x$-axis) & \multicolumn{7}{l}{(H2) fails: a second pair near $1$,
+$\sigma_{2n-1}(F-I)\approx5$--$7\times10^{-5}$}\\
+64, 142 & & & \multicolumn{7}{l}{unresolved: several sign changes of $\det(F-I)$ at the resolution limit}\\
+166 & SE & Green 14/13 ($xz$) & \multicolumn{7}{l}{unresolved: continuation at fixed $x_0$ left the family}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+In the four cases where the hypotheses hold, the counted jump equals the predicted one and the parity
+rule holds on both sides. Rows 18, 86 and 162 are exactly the three orbits of Table~\ref{tab:bench}
+that lie near a degenerate member, and in each the published index is our index on the other side of
+$s_\ast$. The side on which our refined representatives lie is not a numerical
+artefact. For rows 18, 86 and 162 the stability index $\nu=(\lambda+\lambda^{-1})/2$ of the multiplier
+pair closest to $1$ is $1-8.1\times10^{-3}$, $1-1.03\times10^{-2}$ and $1-2.0\times10^{-3}$,
+respectively, and changes by less than $10^{-8}$ when the integration tolerance is varied from
+$10^{-10}$ to $10^{-13}$; the $\rho$-winding implementation \citep{vanKoertCZcode} applied to the same
+paths returns $5$, $13$ and $13$. For row 86 the small value of $\Gamma^\ast-\Gamma_{\rm pub}$ reflects the
+quadratic dependence of $\Gamma$ on the family parameter near a turning point rather than proximity in
+phase space. For row 162 the distance $5.4\times10^{-10}$ is below the rounding of the tabulated $\Gamma$
+($5\times10^{-9}$): the tabulated $\Gamma$ alone cannot distinguish the orbit from the
+degenerate one, whose
+Robbin--Salamon index is $13.5$, and both $13$ and $14$ are legitimate for orbits in any neighbourhood of
+it. For rows 18 and 86 the published initial condition lies on our side by much more than the
+rounding. For row 86 the degenerate member is a turning point of $\Gamma$ (Fig.~\ref{fig:family}), and
+the orbit of the same family with the published $\Gamma$ on the far side of the turning point has the
+published index $14$; for row 18, $\Gamma$ is monotone and the degeneracy is a branch point. The tables
+alone do not tell whether the published value was computed at a member on the other side or assigned
+from the family. Row 169, whose $\Gamma$ is tabulated to 15 digits, lies $6\times10^{-11}$ from a
+turning point, on the side whose index is the published one; our index agrees with the published value,
+and this row is not among the disagreements.
+
+%======================================================================
+\section{Discussion}\label{sec:discussion}
+
+\subsection{What the 2006 indicator measures}\label{sec:disc2006}
+\citet{HsiaoScheeres2006} identified the departure of
+STM eigenvalues from the unit circle during a period as transient instability and derived conditions
+for it in terms of Krein-type collisions in time. Proposition~\ref{prop:growth} confirms that, in orthogonal or
+symplectic frames, every such departure implies error amplification in the frame in which it is
+observed, so that conclusion of the 2006 paper stands; what changes is its interpretation. The departures
+themselves depend on the frame (Proposition~\ref{prop:frame}, Fig.~\ref{fig:dro}), and when the
+transverse monodromy is semisimple and elliptic every one of them can be removed by a contractible
+periodic symplectic frame (Theorem~\ref{thm:remove}). This removal is a statement about invariance
+rather than a practical recipe: the removing frame is in general neither orthogonal nor realizable by
+rotating physical axes (Remark~\ref{rem:2006}), and when the monodromy has eigenvalues off the unit
+circle the excursions at $t=T$ cannot be removed, because the end-point spectrum is frame invariant. What
+no such frame changes is the signed number of
+passages through the eigenvalue $1$, the CZ index. Interior collisions at $-1$ and excursions into
+quadruples do not enter this count, although an end-point multiplier $-1$ is itself frame invariant.
+
+\subsection{Monitoring error growth}\label{sec:discerr}
+For navigation and station keeping the relevant quantity is the
+amplification of errors, which is measured by the singular values of the STM (equivalently by
+finite-time Lyapunov exponents), not by its eigenvalues. Singular values are the same in all orthogonal
+frames, so the worst-case Euclidean amplification factors in synodic and RIC axes agree, and they detect amplification that eigenvalues miss,
+such as along-track drift on a spectrally stable orbit ($\|M\|_2=45$ in Fig.~\ref{fig:dro}). We
+therefore recommend singular values, not intra-period eigenvalues, as the indicator of transient error
+growth.
+
+\subsection{The index as a family label}\label{sec:disclabel}
+The index is constant along a family between degenerate
+members and changes by $\pm1$ at corank-one passages, with a sign given by one scalar on the end-point
+path (Theorem~\ref{thm:jump}). This makes it a robust label for continuation software and for
+catalogues of periodic orbits, provided the orbit is specified by its initial condition and not only by
+its energy: near a turning point of $\Gamma$ two orbits of the same family with the same $\Gamma$ have
+different indices (Remark~\ref{rem:fold}).
+
+\subsection{Limitations}\label{sec:disclim}
+(i) The sign-change formula is not faster or more robust than $\rho$-winding for
+the plain index computation (Table~\ref{tab:rho}). (ii) The checks are floating-point checks at grid
+nodes, not a computer-assisted proof; a version with validated integration and interval bounds on
+$\sigma_{2n-1}$ and on the adjugate is in preparation. (iii) Degeneracies of corank two, such as two
+pairs reaching $1$ together, are outside (H1) and need the multi-dimensional crossing form; three
+benchmark rows remain unresolved for this reason or because of the resolution limit. (iv) Orbits that
+pass close to a primary require regularization and a transverse frame that extends across collision.
+
+%======================================================================
+\section{Conclusions}\label{sec:conclusions}
+
+The eigenvalues of the STM of a periodic orbit during a period depend on the frame in which the errors
+are expressed, including physically realizable orthogonal frames, whereas the singular values are
+unchanged by orthogonal frames for a fixed choice of error coordinates. In orthogonal or symplectic
+frames, eigenvalue excursions off the unit circle imply error amplification but are not necessary for it,
+and
+when the transverse monodromy is semisimple and elliptic they can be removed by a contractible
+symplectic change of frame. The part of the intra-period eigenvalue motion that survives every
+contractible symplectic change of frame, for fixed end points, is the Conley--Zehnder index, the signed
+count of passages through $1$. We gave an interval formula for this
+count that needs no location of crossings, an adjugate-based condition that rules out missed
+equal-sign crossing pairs when verified throughout an interval, and an extension to orbits arbitrarily close to degenerate ones by transfer along the
+family. On 175 published benchmark orbits of the CR3BP, the method reproduces 180 of 184 published
+indices on identified orbits; of the other four, three disagree with ours and one is undecided. For the
+refined representatives used here, two discrepancies occur near
+degenerate members, where the published values coincide with the indices obtained on the opposite side;
+one further orbit cannot be distinguished from a degenerate one at the precision of the table; for the
+remaining case, our value is the one given by the iteration formula.
+
+%======================================================================
+\begin{appendices}
+\section{Proofs}\label{app:proofs}
+
+We use the following properties of the Robbin--Salamon index $\muRS$, defined on continuous paths
+$\Psi:[a,b]\to\Sp(2n)$ with values in $\tfrac12\mathbb Z$ \citep{RobbinSalamon1993}:
+(R1) invariance under homotopies with fixed end points; (R2) additivity under catenation, $\muRS(\Psi_1\#\Psi_2)=\muRS(\Psi_1)+\muRS(\Psi_2)$, where
+$\Psi_1\#\Psi_2$ is the path $\Psi_1$ followed by $\Psi_2$ (the end point of $\Psi_1$ being the start
+point of $\Psi_2$);
+(R3) the crossing formula for $C^1$ paths with regular crossings, with half weights at the end points,
+which reduces to~\eqref{eq:rs} for $\Psi(0)=I$; (R4) $\muRS(G\Psi)=\muRS(\Psi)+2\mu(G)$ for a loop $G$
+at $I$; (R5) every $C^1$ path is homotopic with fixed end points to one with only regular crossings; (R6) a constant path has index $0$. From (R1), (R2), (R6) follows
+(R7) $\muRS(\bar\Psi)=-\muRS(\Psi)$ for the reversed path $\bar\Psi(t)=\Psi(a+b-t)$. For a non-degenerate
+path from $I$, $\muCZ=\muRS$.
+
+\begin{lemma}[Square]\label{lem:square}
+Let $H:[0,1]^2\to\Sp(2n)$ be continuous with edges $\beta(t)=H(0,t)$, $\tau(t)=H(1,t)$,
+$\lambda(r)=H(r,0)$, $\rho(r)=H(r,1)$. Then $\muRS(\tau)=\muRS(\beta)+\muRS(\rho)-\muRS(\lambda)$.
+\end{lemma}
+\begin{proof}
+$\bar\lambda\#\beta\#\rho$ and $\tau$ have the same end points and are homotopic with fixed end points
+through the square. Apply (R1), (R2), (R7).
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:remove}}
+
+\begin{lemma}[Normal form of a semisimple elliptic matrix]\label{lem:normal}
+Let $M\in\Sp(2n)$ be diagonalizable over $\mathbb C$ with $\sigma(M)\subset S^1$. Then there are
+$P\in\Sp(2n)$ and $\varphi_1,\dots,\varphi_n\in(-\pi,\pi]$ with
+$P^{-1}MP=R(\varphi_1)\diamond\cdots\diamond R(\varphi_n)$, where
+$R(\varphi)=\begin{pmatrix}\cos\varphi&\sin\varphi\\-\sin\varphi&\cos\varphi\end{pmatrix}=e^{\varphi J}$
+and $\diamond$ is the symplectic direct sum. For $\lambda=e^{i\theta}$, $\theta\in(0,\pi)$, the number of
+$\varphi_j=\theta$ (resp.\ $-\theta$) is the number of positive (resp.\ negative) eigenvalues of the
+Krein form $h_\lambda(v,w)=-i\,\bar v^\top Jw$ on the eigenspace $E_\lambda$.
+\end{lemma}
+\begin{proof}
+Extend $\omega(x,y)=x^\top Jy$ bilinearly to $\mathbb C^{2n}$. If $Mv=\lambda v$ and $Mw=\nu w$, then
+$\omega(v,w)=\lambda\nu\,\omega(v,w)$, so eigenspaces are $\omega$-orthogonal unless $\lambda\nu=1$, i.e.\ $\nu=\lambda^{-1}=\bar\lambda$ on the
+unit circle.
+The real subspaces $V_0$, $V_\pi$ and $V_\theta=(E_{e^{i\theta}}\oplus E_{e^{-i\theta}})\cap\mathbb R^{2n}$
+are therefore $M$-invariant, pairwise $\omega$-orthogonal and symplectic. On $V_0$, $V_\pi$, $M=\pm I$ and
+any symplectic basis works. For $\theta\in(0,\pi)$, $h_\lambda$ is Hermitian and non-degenerate on
+$E_\lambda$; choose a basis $v_k=x_k+iy_k$ with $h_\lambda(v_k,v_l)=2\sigma_k\delta_{kl}$,
+$\sigma_k=\pm1$. Then $\omega(x_k,x_l)=\omega(y_k,y_l)=0$, $\omega(x_k,y_l)=\sigma_k\delta_{kl}$, and
+$Mx_k=\cos\theta\,x_k-\sin\theta\,y_k$, $My_k=\sin\theta\,x_k+\cos\theta\,y_k$. With
+$(q_k,p_k)=(x_k,y_k)$ if $\sigma_k=1$ and $(y_k,x_k)$ if $\sigma_k=-1$, the matrix of $M$ on
+$\mathrm{span}(q_k,p_k)$ is $R(\sigma_k\theta)$. Collecting the pairs gives $P$ with $P^\top JP=J$.
+\end{proof}
+
+\begin{lemma}[Homotopy classes]\label{lem:classes}
+Paths $\Psi_1,\Psi_2$ from $I$ to the same $M$ are homotopic with fixed end points if and only if
+the loop $\Psi_2\Psi_1^{-1}$ has Maslov index $0$; every $k\in\mathbb Z$ is attained by some $\Psi_2$.
+\end{lemma}
+\begin{proof}
+A homotopy $H_r$ with fixed end points gives the homotopy of loops $H_r\Psi_1^{-1}$ from the constant
+loop; conversely, a null-homotopy $G_r$ of $G=\Psi_2\Psi_1^{-1}$ gives $G_r\Psi_1$. The Maslov index is
+an isomorphism $\pi_1(\Sp(2n))\to\mathbb Z$ \citep{SalamonZehnder1992,Long2002}, and
+$\Psi_2=L\Psi_1$ with $L(t)=R(2\pi kt/T)\diamond I$ attains $k$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:remove}]
+With $P,\varphi_j$ from Lemma~\ref{lem:normal} and $w\in\mathbb Z$, put
+$\Psi_w(t)=P\big(R(\tfrac tT(\varphi_1+2\pi w))\diamond R(\tfrac tT\varphi_2)\diamond\cdots\diamond
+R(\tfrac tT\varphi_n)\big)P^{-1}$. Each $\Psi_w(t)$ is conjugate to a direct sum of rotations, so its
+spectrum lies on $S^1$; $\Psi_w(0)=I$, $\Psi_w(T)=M$, and $\Psi_w\Psi_0^{-1}=PL_wP^{-1}$ with
+$L_w(t)=R(2\pi wt/T)\diamond I$. Since $\Sp(2n)$ is connected, $PL_wP^{-1}$ is homotopic as a loop to
+$L_w$, whose Maslov index is $w$. By Lemma~\ref{lem:classes} the $\Psi_w$ meet every homotopy class.
+The second statement was proved in the main text.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:interval}, general case}
+
+\emph{Irregular crossings.} Assume $d(a)d(b)\neq0$. Let $\mathcal U$ be the set of $C^1$ paths with the
+end points of $\Psi$ that satisfy (H1) and (H2) with the same $y$; it is open in the $C^0$ topology,
+because $\sigma_{2n-1}(\Psi(t)-I)$ and $h_y(t)$ are continuous on the compact interval. Paths in
+$\mathcal U$ meet $\Sigma$ only in $\Sigma_1$, which near each of its points is a smooth hypersurface:
+the derivative of $\det(\cdot-I)$ at $W\in\Sigma_1$ in the direction $W\mapsto W\exp(rJvv^\top)$ equals
+$\tr(\operatorname{adj}(W-I)WJvv^\top)=c\,|v|^4\neq0$ by Lemma~\ref{lem:adj}. A crossing of a path in
+$\mathcal U$ is regular if and only if $d'\neq0$ there, i.e.\ the path is transverse to $\Sigma_1$. By
+the parametric transversality theorem applied to $\Psi\exp\big(J\sum_k\varepsilon_k\beta(t)E_k\big)$, with
+$\{E_k\}$ a basis of the symmetric matrices and $\beta$ a cut-off equal to $1$ near the zeros of $d$ and
+vanishing near $a,b$, almost every small $\varepsilon$ gives a path in $\mathcal U$ with only regular
+crossings, homotopic to $\Psi$ with fixed end points inside $\mathcal U$. (R1) and the regular case give
+the claim.
+
+\emph{End points on $\Sigma_1$.} Suppose $d(b)=0$ with kernel $\mathbb Rv$, and let
+$E(r)=\Psi(b)\exp(rJvv^\top)$, $r\in[0,r_1]$. For small $r_1$, $E$ satisfies (H1), (H2) with the same $y$,
+$E(r)\notin\Sigma$ for $r>0$, and $\sgn d(E(r_1))=\sgn c=\kappa$. The generator of $E$ at $r=0$ is
+$S_E=-J\Psi(b)Jvv^\top\Psi(b)^{-1}$. Since $\Psi(b)\in\Sp(2n)$ implies $\Psi(b)J=J\Psi(b)^{-\top}$ and $J^2=-I$,
+\[
+S_E=\Psi(b)^{-\top}vv^\top\Psi(b)^{-1}=ww^\top,
+\]
+with $w=\Psi(b)^{-\top}v$, which is symmetric and positive semidefinite, and, because $\Psi(b)v=v$,
+$v^\top S_Ev=\big((\Psi(b)^{-1}v)^\top v\big)^2=|v|^4>0$; so $r=0$ is a
+regular end-point crossing and $\muRS(E)=\tfrac12$ by (R3). After reparametrizing so that the
+catenation $\Psi\#E$ is $C^1$, it satisfies (H1), (H2) with non-degenerate end points, and by the case
+already proved and (R2),
+$\muRS(\Psi)+\tfrac12=\kappa(\kappa-\sgn d(a))/2$, which is the claim with $\sgn d(b)=0$. The case
+$d(a)=0$ is symmetric, using (R7). If $d(a)=d(b)=0$, the construction is applied at both ends and the
+two half contributions are combined by catenation.\hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:degen}}
+
+Let $W_0=\Psi(T)$. By Lemma~\ref{lem:adj} and continuity, there is a neighbourhood $B$ of $W_0$ on which
+$\dim\ker(W-I)\le1$ and $h_v(W)\neq0$. Choose $\delta$ so small that $G(t)=\Psi(t)^{-1}\tilde\Psi(t)$ lies
+in a neighbourhood of $I$ on which the principal logarithm is a diffeomorphism onto a neighbourhood of
+$0$ in $\mathfrak{sp}(2n)$, and so that $\rho(r)=W_0\exp(rX(T))\in B$ for $r\in[0,1]$, where
+$X=\log G$. Then $H(r,t)=\Psi(t)\exp(rX(t))$ is a square from $\Psi$ $(r=0)$ to $\tilde\Psi$ $(r=1)$.
+Its edge at $t=0$ is constant (index $0$ by (R6)); its edge at $t=T$ is $\rho$, which lies in $B$, so
+since $\rho$ is smooth, Theorem~\ref{thm:interval} gives
+$\muRS(\rho)=\varepsilon\,\sgn\det(\tilde\Psi(T)-I)/2$. Lemma~\ref{lem:square} yields (b). Both signs of
+$\det(\tilde\Psi(T)-I)$ occur, e.g.\ for $\tilde\Psi(t)=\Psi(t)\exp(\pm\eta\phi(t)Jvv^\top)$ with
+$\phi(0)=0$, $\phi(T)=1$ and small $\eta>0$. Since $\muCZ(\tilde\Psi)\in\mathbb Z$, this gives (a) and
+(c).\hfill$\square$
+
+\section{Conventions}\label{app:conv}
+
+\citet{Moreno2024} and \citet{Aydin2023arXiv} write the symplectic form with $\Omega=-J$. The crossing
+formula, Lemma~\ref{lem:adj}, Theorems~\ref{thm:interval}, \ref{thm:degen}, \ref{thm:jump} and their
+proofs use only $J^\top=-J$, $J^2=-I$ and $W^\top JW=J$, so they hold verbatim with $\Omega$ in place of
+$J$, provided the generator $S$ is defined by $\dot\Psi=\Omega S\Psi$ with the same matrix. Two statements
+depend on the choice and are formulated for $J$: the parabolic sign $s$ in Eq.~\eqref{eq:csign} and
+Corollary~\ref{cor:bif}, and the map $\rho$ below. For $W=\begin{pmatrix}1&s\\0&1\end{pmatrix}$ one has
+$\operatorname{adj}(W-I)=s\,v(Jv)^\top=-s\,v(\Omega v)^\top$ with $v=e_1$, so in the $\Omega$ convention the
+same matrix has constant $c=-s$; Eq.~\eqref{eq:csign} and Corollary~\ref{cor:bif} then hold with
+$-s$ in place of $s$. With
+$\dot\Psi=\Omega S\Psi$, a positive definite quadratic Hamiltonian has positive index, the normalization of
+\citet{ConleyZehnder1984}, \citet{SalamonZehnder1992} and \citet{Moreno2024}, provided Hamilton's equations
+take the form $\dot z=\Omega\nabla H$, as the standard equations do when the state is ordered as $(p,q)$;
+then $S=\nabla^2H$. If instead the flow $\dot z=J\nabla H$ of Section~\ref{sec:background}, with the state
+ordered as $(q,p)$, is written as $\dot\Psi=\Omega S_\Omega\Psi$, then $S_\Omega=-\nabla^2H$, every crossing
+form changes sign, and the index computed with $\Omega$ is the negative of the index computed with $J$. In
+the $J$ convention of Section~\ref{sec:background}, $S=\nabla^2H$, and a positive definite quadratic
+Hamiltonian again has positive index.
+
+Two maps $\Sp(2n)\to S^1$ appear in the literature and should not be confused. The rotation function
+$\rho$ of \citet{SalamonZehnder1992} is defined from the eigenvalues and their Krein signatures. The
+polar map is $\rho_{\rm pol}(W)=\det_{\mathbb C}(X+iY)$, where $\begin{pmatrix}X&Y\\-Y&X\end{pmatrix}$ is the
+orthogonal factor in the polar decomposition of $W$. Both restrict to $\det_{\mathbb C}$ on
+$\Sp(2n)\cap O(2n)\cong U(n)$, onto which $\Sp(2n)$ deformation retracts, so they have the same degree
+along every loop; this degree is the Maslov index $\mu(G)$ used in Theorem~\ref{thm:loop} and
+Lemma~\ref{lem:classes}. For $R(\varphi)=e^{\varphi J}$ in $\Sp(2)$, $\rho_{\rm pol}(R(\varphi))=e^{i\varphi}$.
+With $\Omega$, the orthogonal factor of $e^{\varphi\Omega}$ has $Y=-\sin\varphi$, so the map must be taken as
+$\det_{\mathbb C}(X-iY)$ for rotations generated by $\Omega$ to have positive degree; the implementation
+\citep{vanKoertCZcode} does this by reading the lower-left block of the orthogonal factor. For paths
+that are not loops the two maps differ. For a non-degenerate path, an admissible extension whose added
+segment stays in $\Sp^\ast(2n)$ and ends at $W^{+}$ or $W^{-}$ makes $\rho_{\rm pol}^2$ a loop in $S^1$, and its
+degree equals $\muCZ$ \citep[Proposition~10 and Corollary~11 of the arXiv version]{Gutt2014GCZ}; this is
+the formula used by $\rho$-winding in Section~\ref{sec:rho}.
+
+For the eigenvalue $1$ with a single Jordan block of size two, the parabolic sign $s$ is the sign in
+the normal form $\begin{pmatrix}1&s\\0&1\end{pmatrix}$ of \citet{Gutt2014NF}, which uses the same $J$.
+Equivalently, on the generalized eigenspace $E$ of $1$, $(W-I)|_E=s\,vv^\top J|_E$, and the quadratic
+form $x\mapsto\omega(x,(W-I)x)$ on $E$ is semidefinite with sign $-\sgn s$. In the convention of
+\citet{Long2002}, which uses $-J$, the block $N_1(1,b)$ has $s=-b$ after the coordinate swap
+$(q,p)\mapsto(p,q)$. Equation~\eqref{eq:csign} follows from
+$\operatorname{adj}(W-I)=c\,v(Jv)^\top$ with $c=s\det\big((W-I)|_F\big)$, $F$ the sum of the other
+generalized eigenspaces, and the sign of $\det((W-I)|_F)$ is $(-1)^{h_+}$ (each positive hyperbolic
+pair contributes a negative factor, all other eigenvalues positive factors).
+
+\section{Reproducibility}\label{app:repro}
+
+All computations were done in Python 3 with NumPy, SciPy and SymPy. The code consists of: the CR3BP
+equations, symmetric differential correction and transverse frame; the crossing-form index with its
+checks; the sign-change formula; the family continuation and degenerate-member analysis; the
+comparison with \citet{vanKoertCZcode}; and the scripts that generate Figs.~\ref{fig:sp2}--\ref{fig:family}
+and Tables~\ref{tab:bench}--\ref{tab:near}. Physical parameters are those of \citet{Moreno2024} for JE
+and SE and $\mu=0.012150586$ for the Earth--Moon example. A MATLAB version of the
+scripts for Figs.~\ref{fig:sp2}--\ref{fig:family} is provided as well; run in GNU Octave~8.4 it
+reproduces the numbers quoted in the text and captions, with a different integrator. The supplementary
+file \texttt{benchmark\_orbits.csv} lists, for every benchmark row, the mass parameter, the tabulated
+and the starting $x_0$ (they differ only for the emended row, which is annotated), the refined initial
+condition (position and synodic velocity), the period, the closure error, the correction method, and the
+published and computed indices, and the sign-change diagnostics (index, mode, number and total length
+of flagged intervals, start check). The supplementary file \texttt{independent\_radau\_recount.csv} lists,
+for every benchmark row and cover, the published index, the index counted with DOP853 and the index
+recounted with the Radau integrator (Section~\ref{sec:bench}). Both files are provided with the
+manuscript. The code is available from the author on request during review and will be deposited in a
+public repository with a DOI upon acceptance.
+
+
+\end{appendices}
+
+\bibliography{refs}
+
+\section*{Statements and Declarations}
+
+\bmhead{Funding} This work was supported by the National Science and Technology Council (NSTC), Taiwan,
+under grant NSTC 115-2221-E-032-020.
+
+\bmhead{Competing interests} The author has no relevant financial or non-financial interests to disclose.
+
+\bmhead{Author contributions} F.-Y.~Hsiao is the sole author and carried out the conceptualization,
+analysis, computations and writing.
+
+\bmhead{Data availability} The benchmark initial conditions and published indices are taken from the
+supplementary tables of \citet{Moreno2024}. The files \texttt{benchmark\_orbits.csv} and
+\texttt{independent\_radau\_recount.csv} are provided with this manuscript as supplementary material. All
+other data are generated by the code described in Appendix~\ref{app:repro} and are available from the
+author on request.
+
+\bmhead{Code availability} The Python code used for all computations, and a MATLAB version of the
+figure scripts, are available from the author on request and will be deposited in a public repository
+upon acceptance.
+
+\bmhead{Ethics approval} Not applicable.
+
+\bmhead{Acknowledgements} The author thanks the authors of \citet{Moreno2024} and \citet{vanKoertCZcode}
+for making their tables and code publicly available.
+
+
+
+\end{document}

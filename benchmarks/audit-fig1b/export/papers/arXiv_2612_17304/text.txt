@@ -1,0 +1,1434 @@
+% ---- file main.tex
+\documentclass[twocolumn,
+              superscriptaddress,
+              prx,
+              aps,
+              showkeys,
+              showpacs,
+              nofootinbib,
+              notitlepage,
+              floatfix,
+              longbibliography,
+              ]{revtex4-2}
+\usepackage[colorlinks=true,citecolor=blue,filecolor=blue,linkcolor=blue,urlcolor=blue,pdftex]{hyperref}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{amssymb}
+\setlist[itemize]{nosep,left=1em}
+\usepackage{float}
+% \usepackage{tabularx}
+% \usepackage{booktabs}
+\usepackage{array} % for m{..} column and \arraybackslash
+\usepackage{graphicx}% Include figure files
+\usepackage{dcolumn}% Align table columns on the decimal point
+\usepackage{bm}% bold math
+\usepackage{booktabs}
+\usepackage{xspace}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{booktabs,graphicx,mathrsfs,verbatim,amsmath,soul}
+\usepackage{xspace} 
+\usepackage{upgreek}
+\usepackage{textcomp}
+\usepackage{gensymb}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{orcidlink} % For ORCID links in author list
+\usepackage{currfile} % To be able to list current file name in title
+% <- SNIP
+
+% \usepackage[mathlines]{lineno}% Enable numbering of text and display math
+% \linenumbers\relax % Commence numbering lines
+
+%\usepackage[showframe,%Uncomment any one of the following lines to test 
+%%scale=0.7, marginratio={1:1, 2:3}, ignoreall,% default settings
+%%text={7in,10in},centering,
+%%margin=1.5in,
+%%total={6.5in,8.75in}, top=1.2in, left=0.9in, includefoot,
+%%height=10in,a5paper,hmargin={3cm,0.8in},
+%]{geometry}
+
+\usepackage[separate-uncertainty=true]{siunitx}
+\DeclareSIUnit\gevm{\GeV\per\clight\squared}
+% \DeclareSIUnit\kevm{\keV\per\clight\squared}
+
+\DeclareSIUnit{\events}{events}
+\DeclareSIUnit{\ton}{t}
+\DeclareSIUnit{\tonwhole}{tonne}
+\DeclareSIUnit{\year}{y}
+\DeclareSIUnit{\yearwhole}{year}
+\DeclareSIUnit{\eventspertonyear}{\events\per\ton\per\year}
+\DeclareSIUnit{\eventspertonyearwhole}{\events\per\tonwhole\per\yearwhole}
+
+
+\sloppy
+\newcommand{\itsec}[1]{{\it#1}---}
+\newcommand{\cevns}{{\text{CE}\ensuremath{\nu}\text{NS}}\xspace}
+\newcommand{\beight}{\ensuremath{{}^8\mathrm{B} }\xspace}
+\newcommand{\gevcsq}{\ensuremath{\mathrm{GeV}/c^2}}
+\newcommand{\mevcsq}{\ensuremath{\mathrm{MeV}/c^2}}
+\newcommand{\tevcsq}{\ensuremath{\mathrm{TeV}/c^2}}
+\newcommand{\gevm}{\gevcsq}
+\newcommand\TODO[1]{\textcolor{red}{#1}}
+\newcommand\SSUGGEST[1]{\textcolor{teal}{#1}}
+\newcommand\YSUGGEST[1]{\textcolor{cyan}{#1}}
+\newcommand{\keV}{\ensuremath{\mathrm{keV}}\xspace}
+\newcommand\needcite{\textcolor{red}{[cite]}}
+\newcommand\addmore{\textcolor{blue}{[addmore]}}
+\newcommand{\keVnr}{\ensuremath{\mathrm{keV_\mathrm{nr}}}\xspace}
+\newcommand{\keVer}{\ensuremath{\mathrm{keV_\mathrm{ee}}}\xspace}
+\newcommand{\tdmax}{t_{\rm drift}^{\rm max}}
+
+\begin{document}
+
+
+\title{Data-driven Ionization-only Background Modeling and Mitigation in XENONnT}
+\input{authors}
+
+\date{\today}
+
+\begin{abstract}
+Searches for rare events near detector threshold are often limited by instrumental backgrounds that are difficult to model from first principles.
+This is the case for ionization-only (S2-only) searches for light dark matter in dual-phase liquid xenon time projection chambers, which reach sub-keV nuclear recoil energies and probe light dark matter candidates in the sub-\gevcsq~to a few \gevcsq~mass range.
+In XENONnT, the S2-only search is limited by instrumental backgrounds such as delayed electrons emitted after large ionization signals, accidental single electron pile-ups, and radioactivity on the detector electrodes and walls.
+We present a data-driven machine learning framework that models and mitigates these backgrounds using ionization signal waveform, photosensor light pattern, and spatiotemporal correlations with other detector activity.
+The framework combines conditional normalizing flows, neural networks, and gradient boosted decision trees to construct the first complete ionization-only background model used in the dark matter search in XENONnT [Phys. Rev. Lett. 137, 051003 (2026)].
+We further set 90\% confidence level upper limits for dark matter that scatters off electrons through a light mediator for masses from 0.04 to 10 \gevcsq, improving on those from an analysis without machine learning selections and background models by more than an order of magnitude.
+
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Astrophysical and cosmological observations provide compelling evidence for dark matter (DM), but its particle nature remains unknown \cite{Bertone:2016nfn, Freese:2008cz, Iocco:2015xga}.
+Viable candidates span a wide range of masses and interaction strengths, from particle-like weakly interacting massive particles (WIMPs) to wave-like axions, motivating direct detection experiments with complementary target materials and detection channels \cite{Bertone:2004pz, Feng:2010gw, ParticleDataGroup:2024cfk, Boveia:2022adi}.
+Candidates with masses below $\sim$\gevcsq~are usually referred to as ``light dark matter'' and arise in many models, such as low-mass WIMPs \cite{Roszkowski:2017nbc,Jungman:1995df}, asymmetric DM \cite{Petraki:2013wwa,Kaplan:2009ag}, and self-interacting DM \cite{Spergel:1999mh,Tulin:2017ara,Zurek:2008qg,Fornengo:2011sz}.
+However, the light DM parameter space remains comparatively weakly probed, because sub-\gevcsq\ DM particles deposit only sub-keV recoil energies in elastic scattering processes, making their recoil signals fall below the energy threshold of DM detectors.
+
+Low-threshold rare event searches are increasingly limited by instrumental backgrounds that are difficult to model from first principles~\cite{Baxter:2025odk,Fuss:2022fxe}.
+Cryogenic and charge-coupled device (CCD) detectors such
+as SuperCDMS, CRESST, and DAMIC observe an unexplained low-energy excess (LEE)
+below a few hundred
+eV~\cite{SuperCDMS:2022zmd,Angloher:2022pas,DAMIC:2021crr}.
+Many of these backgrounds are correlated with the detector history.
+The LEE rate decreases
+with time after cooldown in both DM and reactor neutrino detectors~\cite{Anthony-Petersen:2022ujw,TESSERACT:2025odn,Abele:2026sqm}.
+The
+single electron rate in skipper CCDs is correlated with high-energy
+tracks~\cite{SENSEI:2020dpa}, and in liquid argon, spurious electrons released
+from impurities with millisecond delays become a major background for light DM
+searches~\cite{DarkSide:2022knj,DarkSide-50:2025umf}.
+In liquid xenon,
+coincidences of spontaneous single electrons mimic reactor neutrino and DM signals \cite{XENON:2021qze,RED-100:2024izi}, and accidental coincidences of isolated signals
+limited the search for solar $^{8}$B neutrinos through coherent
+elastic neutrino-nucleus scattering~\cite{XENON:2024ijk,PandaX:2024muv,LZ:2025igz}.
+
+
+The XENONnT experiment operates a dual-phase liquid xenon time projection chamber (LXe TPC) with an active target mass of \SI{5.9}{tonne} in the Laboratori Nazionali del Gran Sasso underground laboratory~\cite{XENON:2024wpa}.
+Particle interactions in the liquid xenon produce prompt scintillation light (S1) and ionization electrons.
+In the data-taking period analyzed in this paper acquired in three science runs (SR0, SR1, SR2), the electrons are drifted upward by an electric field of about \SI{23}{V/cm} between the cathode and gate electrodes, extracted into the gas phase by a stronger extraction field, where they produce proportional scintillation (S2).
+The maximum drift time $\tdmax$ denotes the average time for the electrons to drift from the cathode electrode to the liquid-gas interface and is about 2.2 ms in XENONnT.
+Two arrays of photomultiplier tubes (PMTs) located above and below the TPC convert the photons into photoelectrons (PE) and record the S1 and S2 signals, which are used to reconstruct the deposited energy and the three-dimensional interaction position.
+The TPC is instrumented with polytetrafluoroethylene (PTFE) reflector panels to enhance light collection and is surrounded by active neutron and muon veto systems.
+Further details on the detector design, operation, and calibration are provided in~\cite{XENON:2024wpa}.
+
+
+\begin{table*}[!htbp]
+\caption{Summary of the dominant instrumental backgrounds in the S2-only search. For each background component, the table lists its physical origin, the primary discriminating observables and the developed machine learning model for mitigation. Acronyms used include convolutional neural network (CNN), conditional normalizing flow (CNF), gradient boosted decision tree (BDT).}
+\label{tab:background_summary}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\cell}[1]{\begin{tabular}[t]{@{}l@{}}#1\end{tabular}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llll@{}}
+\hline\hline
+Background & Background origin & Discriminating observables & Model \\
+\hline
+
+Delayed electrons
+& Induced by previous large S2s
+& Correlations with previous S2s
+& CNF, BDT \\
+
+Accidental electrons
+& Pile-up of single electrons
+& S2 top PMT pattern
+& CNN \\
+
+Wall events
+& Radioactivity on the PTFE wall
+& S2 waveform and radial position
+& BDT regression \\
+
+Cathode events
+& Radioactivity on the cathode electrode
+& S2 waveform
+& BDT classifier \\
+
+Top region events
+& Radioactivity on the top electrodes, gas, and PMTs
+& S2 waveform
+& S2 width selection \\
+
+\hline\hline
+\end{tabular*}
+\end{table*}
+
+
+Liquid noble gas TPCs such as XENONnT retain sensitivity to light dark matter through the ionization-only (S2-only) channel, which uses few-electron S2 signals without requiring a detectable S1 \cite{XENON:2019gfn, XENON:2021qze, XENON:2026qow, PandaX:2022xqx, DarkSide:2022knj}.
+This preserves sensitivity at sub-keV recoil energies, where S1 falls below threshold, because of quenching \cite{Lindhard1963} and the finite light detection efficiency.
+Compared to the S1--S2 searches \cite{XENON:2025vwd,XENON:2022ltv}, the ionization-only strategy lowers the nuclear recoil (NR) threshold from $3.8$ to $0.5~\keVnr$ and the electronic recoil (ER) threshold from $0.6$ to $0.04~\keVer$ in XENONnT~\cite{XENON:2026qow}.
+As in other low-threshold experiments, the lower threshold comes at the cost of reduced event information and rapidly increasing instrumental backgrounds.
+Without an S1, the drift time, and thus the interaction depth, cannot be measured directly, which limits the use of liquid xenon self-shielding \cite{XMASS:2009hdl} to reject surface events from external radiation.
+Moreover, the few-electron signal region contains accidental pile-ups of independent single-electron signals and delayed electrons released after earlier detector activities.
+Radioactivity near the PTFE wall, cathode, top electrodes, and PMTs can also enter the S2-only dataset when one of the two signal channels is suppressed or misreconstructed. 
+Previous S2-only searches of XENON experiments were performed without a complete and validated background model~\cite{XENON:2019gfn, XENON100:s2only}.
+Those searches could therefore only set conservative exclusion limits, and any observed excess could not be attributed to a genuine DM signal.
+
+
+In this work, we present the data-driven analysis methods developed for the ionization-only search reported in the Letter~\cite{XENON:2026qow}. 
+The framework combines detector physics with machine learning methods tailored to the observable features of each background.
+These methods exploit the spatial, temporal, waveform, and causal information embedded in the data.
+Section~\ref{de} presents a conditional normalizing flow (CNF) modeling the properties of delayed electrons (DE) from their spatiotemporal correlations with preceding large S2 signals, while a gradient boosted decision tree (BDT) provides additional rejection power using waveform information.
+Section~\ref{ae} introduces a neural network that learns the top PMT S2 light pattern and is used to identify accidental electron (AE) pile-up from spatially separated electrons.
+Section~\ref{cathode} treats backgrounds from the detector boundaries, including a BDT regressor for wall event depth reconstruction, a BDT classifier identifying cathode events from their waveforms, and empirical waveform selections removing top-region events.
+Their physical origins and corresponding mitigation strategies are summarized in Table~\ref{tab:background_summary}.
+Finally, Section~\ref{results} evaluates the impact of these methods on the dark matter search and presents the resulting improved constraints on DM--electron scattering via a light mediator.
+
+
+\section{Delayed electron modeling and mitigation with a conditional normalizing flow}
+\label{de}
+
+In liquid noble gas TPCs, an excess of few-electron signals (isolated S2s) is widely observed after large S2s induced by high-energy events, persisting for up to about one second \cite{XENON:2021qze,LUX-ZEPLIN:2025uaf,DarkSide-50:2025umf}.
+These isolated electrons, commonly referred to as delayed electrons (DE), are not due to genuine particle interactions but to photoionizations \cite{XENON100:2013wdu} and mechanisms not yet confirmed, such as drifting electrons trapped and later released by the impurities in liquid xenon \cite{Qi:2024naz,Sorensen:2017kpl}.
+In XENONnT DM search data, large S2s ($\geq 10^4~\mathrm{PE}$) occur at a rate of about $8~\mathrm{Hz}$, making DEs a persistent instrumental background.
+Although position-based fiducialization suppresses backgrounds from detector materials, such as $\gamma$-rays interacting near the TPC boundaries, DEs following large S2s are also reconstructed within the fiducial volume and therefore remain a major background for light dark matter searches.
+This background could grow in next-generation detectors with larger volumes and surfaces.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{fig/de_waveform_example.pdf}
+    \caption{
+    Example isolated S2s following a large S2 of $751~\mathrm{kPE}$ in science data, versus the time since the large S2 on a logarithmic
+scale. The maximum drift time is labeled $\tau_{\rm max}$ in the figure. The prompt population within two maximum drift times is associated with photoionization, while later isolated S2s form the long-lived DE component.
+    }
+    \label{fig:de_origin_waveform}
+\end{figure}
+
+An example of DEs produced by a high-energy event is shown in Fig.~\ref{fig:de_origin_waveform}.
+At $t=0$, ultraviolet photons from the large S2 at the liquid-gas interface photoionize impurities in the liquid xenon \cite{XENON100:2013wdu}, releasing photoionization electrons.
+The released electrons then drift upward and are extracted into the gas, producing isolated few-electron S2s.
+Electrons produced near the liquid surface appear promptly, while those produced deeper in the detector appear later.
+Since the photon flux is largest near the top of the detector and decreases with depth, the photoionization amplitude decreases with increasing delay time.
+The photoionization electrons produced by the large S2 are entirely extracted within $\tdmax$.
+Between $\tdmax$ and 2$\tdmax$,  a secondary photoionization electron population appears, produced by photoionization from the first generation of extracted electrons.
+At later times beyond $\sim2\tdmax$, the remaining isolated S2s form higher-order photoionizations and long-lived DE components that persist for up to $\mathcal{O}(1)$ s \cite{XENON:2021qze}.
+
+\begin{figure*}[!htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{fig/de_cnf_model_new.pdf}
+    \caption{
+    Workflow of the DE CNF model. For each large preceding S2, the model uses its size, location, and detector conditions as the condition $\mathbf{c}$, and predicts both the rate and the distribution of the following isolated S2s.
+    The DE rate is modeled with a Poisson term, while the feature distribution is modeled with a CNF.
+    The combined likelihood defines a CNF score, which is used for DE mitigation and for defining control samples used in the background model.
+    In the normalizing flow panel, MAF indicates masked autoregressive flow.
+    }
+    \label{fig:cnf_architecture}
+\end{figure*}
+
+
+\begin{figure*}[!htbp]
+    \centering
+    \includegraphics[width=0.4\textwidth]{fig/s2_only_de_time.pdf}
+    \includegraphics[width=0.4\textwidth]{fig/s2_only_de_area.pdf}
+
+    \vspace{0em}
+
+    \includegraphics[width=0.4\textwidth]{fig/s2_only_de_x.pdf}
+    \includegraphics[width=0.4\textwidth]{fig/s2_only_de_width_50p.pdf}
+
+    \caption{
+    Validation of the simulated delayed electron distributions in four observables.
+    Observed DE distributions (points) are compared with simulated DE distributions (histograms) in slices of the preceding large S2 area.
+    (a) Time difference between the large S2 and the delayed electron, (b) delayed electron S2 area, (c) horizontal position difference between the delayed electron and the large S2, and (d) DE S2 width $w_{50}$.
+    The shaded region illustrates the uncertainty band of the DE simulation.
+    The vertical dashed line in panel (a) indicates $\tdmax$.
+    }
+    \label{fig:simulation_validation}
+\end{figure*}
+
+In the S2-only analysis, DEs are a particularly important background because they populate the same $[100, 500]$ PE region as low-energy DM signals.
+Features of the S2 signal itself, such as its waveform shape, provide only limited discrimination against a DM signal.
+More importantly, DEs are causally correlated with preceding energetic S2s, so the event history provides the strongest dimension for mitigation.
+A DM- or neutrino-induced S2 should be uncorrelated with other detector activity in both time and position.
+In contrast, the DE S2 area, extraction timing, position, and width depend strongly on the size and location of the preceding large S2, as well as on run-dependent conditions such as the impurity level.
+Therefore, the DE background can be mitigated and modeled conditionally on the preceding large S2.
+
+Previous efforts to reject DEs include vetoing a time window after a large S2 \cite{LZ:2024zvo} and exploiting temporal and spatial correlations with preceding activity \cite{XENON:2025vwd}.
+These approaches use only a few correlation variables at a time, whereas the DE area, delay time, position, and width are jointly correlated and vary continuously with the primary S2 and run conditions.
+A quantitative, multidimensional description of the correlation between a large S2 and its subsequent DE population is still lacking, partly because of the complexity of the cross-correlation.
+
+Modeling DEs is a conditional density estimation problem, where the target distribution is non-Gaussian with detector-constrained boundaries and tail distribution.
+Binned templates and kernel density estimates scale poorly with dimension, given limited training samples.
+A normalizing flow avoids this by mapping the data to a base distribution through an invertible transformation, giving an exact likelihood for event-level mitigation and fast sampling for background simulation.
+We therefore model the multivariate distribution of DE background conditioned on the properties of the preceding large S2 with a hybrid conditional normalizing flow (CNF) combined with a neural network rate model, as shown in Fig.~\ref{fig:cnf_architecture}.
+
+\itsec{Model and training}For each large S2, we define the conditioning vector
+\begin{equation}
+    \mathbf{c}
+    =
+    \left(
+    A_{\rm p},\,
+    x_{\rm p},\,
+    y_{\rm p},\,
+    r_{\rm PI}
+    \right),
+\end{equation}
+where \(A_{\rm p}\) is the large S2 area, \((x_{\rm p},y_{\rm p})\) is the reconstructed large S2 position, and \(r_{\rm PI}\) is the time-dependent photoionization impurity level, which measures the relative concentration of impurities in the liquid xenon that release photoionization electrons after a large S1 or S2 signal \cite{XENON100:2013wdu}. 
+
+For each isolated S2 following this large S2, we define the feature vector
+\begin{equation} \label{cnf_features}
+    \mathbf{u}
+    =
+    \left(
+    \Delta t,\,
+    A_{\rm s},\,
+    x_{\rm s},\,
+    y_{\rm s},\,
+    w_{50},\,
+    w_{90},\,
+    t_{\rm rise},\,
+    \mathrm{cS2~AFT},\,
+    \chi^2_{\rm pat}/N_{\rm top}
+    \right),
+\end{equation}
+where \(\Delta t\) is the delay of the isolated S2 with respect to the large S2, \(A_{\rm s}\) is the DE S2 area, and $(x_{\rm s}, y_{\rm s})$ is the reconstructed position of DE.
+Letting $t_p$ denote the time at which $p\%$ of the total S2 area is integrated from the beginning of the waveform, we define the S2 waveform widths as $w_{50} = t_{75} - t_{25}$ and $w_{90} = t_{95} - t_{5}$, and the S2 waveform rise time as $t_{\mathrm{rise}} = t_{50} - t_{10}$.
+\(\mathrm{cS2~AFT}\) is the ratio of S2 area detected by the top PMT array after correction \cite{XENONCollaboration:2024bil}, and \(\chi^2_{\rm pat}/N_{\rm top}\) is the S2 pattern likelihood variable discussed in Section \ref{ae}.
+DEs up to 1 second after the large S2 are considered.
+
+The model factorizes the DE generation into conditional rate and shape models, as shown in Fig.~\ref{fig:cnf_architecture}.
+For a given large S2, the expected number of induced isolated S2s is predicted by a positive rate function \(\mu_\theta(\mathbf{c})\), and the observed number of DEs follows
+\begin{equation}
+    n_{\rm DE}
+    \sim
+    \mathrm{Poisson}\!\left[\mu_\theta(\mathbf{c})\right].
+\end{equation}
+
+The conditional distribution of the isolated S2 features is modeled by a normalizing flow,
+\begin{equation}
+    p_\theta(\mathbf{u}\mid\mathbf{c})
+    =
+    p_0(\mathbf{z})
+    \left|
+    \det
+    \frac{\partial \mathbf{z}}{\partial \mathbf{u}}
+    \right|,
+    \qquad
+    \mathbf{z}
+    =
+    f_\theta(\mathbf{u};\mathbf{c}),
+\end{equation}
+where \(p_0\) is a standard normal base distribution and \(f_\theta\) is an invertible transformation conditioned on \(\mathbf{c}\). 
+The flow is a stack of masked autoregressive transformations with residual blocks, implemented with \texttt{nflows} \cite{nflows}, while the rate model is a fully connected neural network with a positive output activation.
+Because the DE rate differs by orders of magnitude between the photoionization-dominated
+region at short delay times and the long-lived DE component at later times, we train
+separate models for the two regions and combine their predictions to construct the final
+DE template.
+The boundary is set at $\Delta t = \tdmax$ for SR0 and at $\Delta t = 2\tdmax$ for SR1 and
+SR2, due to different photoionization impurity levels in different SRs.
+
+The training sample is constructed from science data to isolate the causal relation between a large S2 and its subsequent DEs.
+Large S2s are selected from quiet environments and required to exceed \(10^4~\mathrm{PE}\) and to be isolated from other high-energy events in the following \(1~\mathrm{s}\) window.
+For each selected large S2, isolated S2s are collected in the following \(1~\mathrm{s}\) time window. 
+This selection produces a dataset in which each entry consists of one large S2 condition vector \(\mathbf{c}\), the number of following isolated S2s \(n_{\rm DE}\), and the set of isolated S2 feature vectors \(\{\mathbf{u}_j\}\).
+
+For a large S2, the training objective is to maximize the joint log-likelihood
+\begin{equation} \label{cnf_likelihood}
+\begin{split}
+    \log \mathcal{L}_{\rm CNF}
+    =
+    n_{\rm DE}\log \mu_\theta(\mathbf{c})
+    -
+    \mu_\theta(\mathbf{c})
+    +
+    \sum_{j=1}^{n_{\rm DE}}
+    \log p_\theta(\mathbf{u}_j\mid\mathbf{c}).
+\end{split}
+\end{equation}
+
+The first two terms train the Poisson rate model, and the last term trains the conditional density of the isolated S2 properties. 
+In practice, the rate network is first trained with the Poisson term and then optimized jointly with the flow.
+The delay time and S2 width variables are logarithmically transformed relative to their physical lower bounds before training, which improves numerical stability and prevents the flow from generating unphysical values.
+In the loss, the 1\% of entries with the lowest and highest log-likelihood were trimmed to limit the influence of mis-reconstructed and pile-up events.
+
+\itsec{Validation and performance}We use two-fold cross validation based on run number parity, where a run is a data-taking segment of about $\mathcal{O}(1)$ hour.
+Models trained on odd-numbered runs are used to simulate and evaluate DE in even-numbered runs, and vice versa, so that no event is evaluated by a model trained on it.
+
+Although the CNF model is trained on large S2s in quiet time windows, it can be used to simulate DEs in noisy environments by assuming that DEs add independently to other detector activity.
+This is a good approximation for signal overlap because a typical S2 width is $\mathcal{O}(15~\upmu\mathrm{s})$.
+For each S2 larger than \(10^4~\mathrm{PE}\), the model first samples the number of DEs from the Poisson rate model and then samples their properties $\mathbf{u}$ in Eq.~\ref{cnf_features} from \(p_\theta(\mathbf{u}\mid\mathbf{c})\).
+These simulated DEs, with absolute times assigned based on the sampled delay time relative to the large S2, are injected into the real data stream and processed through the \texttt{Straxen} pipeline~\cite{straxen}. 
+This technique, referred to as ``salting'', subjects the simulated events to the same event building, reconstruction, corrections, and selection criteria as science data, naturally incorporating reconstruction losses and ambient noise correlations into the DE sample. 
+For consistent evaluation of DE mitigation and signal acceptance, a matching sample of simulated DM signal S2s is generated and salted into the same data stream using uniform random times and positions.
+
+The CNF model is validated by comparing simulated and observed DE samples in conditional slices.
+The key validation observables are the delayed time distribution, the induced isolated S2 rate as a function of primary S2 area, the spatial distribution, the DE S2 area spectrum, and the S2 width distributions \(w_{50}\), as shown in Fig.~\ref{fig:simulation_validation}.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/de_bdt_sr0_odd_test_cut.pdf}
+    \caption{
+    Performance of the DE BDT selection on simulated signal and DE samples.
+    The top panel shows the BDT score distributions for signal and DEs, normalized to unit area.
+    The bottom panel shows the corresponding survival fractions as a function of the BDT score threshold.
+    The vertical dashed line marks the selection used in the analysis, and the dotted horizontal line indicates the target signal acceptance.
+    The chosen threshold retains about 90\% of the signal while rejecting about 95\% of the DE background.
+    }
+    \label{fig:de_bdt_scores}
+\end{figure}
+
+\itsec{Mitigation and modeling}For each candidate S2, the maximum CNF score is evaluated for all large S2s within the preceding one-second window.
+This score quantifies how likely it is that the candidate S2 was induced by a preceding large S2.
+The CNF score is defined as
+\begin{equation}
+    s_{\rm CNF}
+    =
+    \max_{p:\,0<t_{\rm cand}-t_p<1~\mathrm{s}}
+    \left[\mu_\theta(\mathbf{c}_p)\, p_\theta(\mathbf{u}\mid\mathbf{c}_p)\right],
+\end{equation}
+where the maximum is taken over all large S2 $\mathbf{c}_{\rm p}$ in the preceding \(1~\mathrm{s}\) window. 
+Both S2 waveform and the causal correlation with preceding large S2s can contribute to DE mitigation from DM signals, as shown in Appendix~\ref{de_appendix}.
+
+To include both waveform features and causal structures into DE mitigation, we train a BDT with the S2 waveform features ($A_{\rm s}$, $w_{50}$, $w_{90}$, $t_{\rm rise}$) and the S2 CNF score $s_{\rm CNF}$ using \texttt{HistGBM}~\cite{guryanov2019histogram,JMLR:v12:pedregosa11a}.
+Salted signal and simulated DE events are used for training.
+The DE BDT selection is a threshold on the BDT score, chosen to retain about 90\% of the signal in the S2-only ROI and reject 90--95\% of the DEs, as shown in Fig.~\ref{fig:de_bdt_scores}.
+
+We use the reconstructed CNF-salted events to determine the residual DE spectrum and normalize it to a DE-enriched sideband in the science data.
+The normalized template shape is taken from the simulated and reconstructed DE events from the CNF model salting,
+\begin{equation}
+    T_{\rm DE}(S2)
+    =
+    \frac{1}{N_{\rm CNF}^{\rm salt}}
+    \frac{dN_{\rm CNF}^{\rm salt}}{dS2}
+\end{equation}
+
+The absolute rate normalization is data-driven to better account for the time-dependent variation of the photoionization impurity level.
+The DE sideband is defined by $200<S2<500~\mathrm{PE}$, $23.5~\upmu\mathrm{s}<w_{50}<40~\upmu\mathrm{s}$, and failing the DE BDT selection.
+The normalization factor reads
+\begin{equation}
+    R_{\rm DE}
+    =
+    \frac{N_{\rm data}^{\rm SB}}
+         {f_{\rm DE}^{\rm SB}}, \quad 
+    f_{\rm DE}^{\rm SB}
+    =
+    \frac{N_{\rm CNF}^{\rm SB}}
+         {N_{\rm CNF}^{\rm all}},
+\end{equation}
+where \(N_{\rm data}^{\rm SB}\) is the observed number of events in the DE sideband and \(N_{\rm CNF}^{\rm SB}\) is the corresponding number in the CNF-salted sample after the same sideband selection.
+
+The residual DE prediction in the S2-only ROI is then
+\begin{equation}
+    \frac{dN_{\rm DE}}{dS2}
+    =
+    R_{\rm DE} T_{\rm DE}(S2),
+\end{equation}
+with a relative uncertainty $1/\sqrt{N_{\rm data}^{\rm SB}}$ from limited sideband statistics.
+The sideband constraint absorbs mismodeling of the absolute DE production rate, including its variation with the photoionization impurity level.
+The signal acceptance of the DE BDT is tested with
+$^{37}\mathrm{Ar}$ L-shell events; the data to simulation difference is included in the selection efficiency uncertainty.
+
+
+\section{Accidental electron modeling and mitigation with an S2 pattern model} \label{ae}
+
+Accidental electrons, the random pile-up of independent single electrons (SE), are a major background for S2s below 120 PE ($\sim$4 SE).
+If the electrons arrive close together in time, the summed pulse is indistinguishable from a DM signal, but the top PMT array can still show separate light clusters from electrons extracted at different positions, as shown in Fig.~\ref{fig:ae_waveform_pattern}.
+This geometrical discrimination power is determined by the spatial resolution of the SE signal, which makes the photosensor-based pile-up identification a key task in light dark matter searches.
+In this section, we introduce a data-driven S2 pattern map used to reject pile-up.
+
+
+\itsec{Model and training}A physics-informed model based on a convolutional neural network (CNN) learns the S2 optical map from high-statistics ($\mathcal{O}(10^6)$) single-site $^\mathrm{83m}$Kr calibration events \cite{Kastens:2009pa}.
+The map implements the transformation
+\[
+  (x, y) \rightarrow \{\lambda_i\}_{i=1}^{N_{\mathrm{top}}},
+\]
+where $\lambda_i$ denotes the expected S2 area in the $i$-th PMT.
+The model architecture is shown in Fig.~\ref{fig:s2_pattern_structure}.
+To capture geometric effects in the TPC, we incorporate detector geometry into the network.
+For each S2 position $(x, y)$, the position is repeated for each PMT into the shape $\mathbb{R}^{N_{\mathrm{PMT}}\times 2}$, and is subsequently broadcast to geometric features $\mathbb{R}^{N_{\mathrm{PMT}}\times 12}$.
+The feature vector for PMT \(i\) is
+\[
+\begin{split}
+\mathbf{u}_i = (&
+r_i,\,
+\sqrt{r_i}\,s(\phi_i),\,
+\sqrt{r_i}\,s(\phi_i+\pi/2),\,
+x',\,y',\,
+d_{\mathrm{anode}},\,
+r,\\
+& \,d_{\mathrm{wall}}, 
+x_i^{\mathrm{PMT}},\,
+y_i^{\mathrm{PMT}},\,
+d_{\mathrm{wire},1},\,
+d_{\mathrm{wire},2}
+),
+\end{split}
+\]
+where \(r_i\) and \(\phi_i\) are the normalized relative distance and azimuthal angle from the S2 position to PMT \(i\), and $s(\phi_i)$ denotes the symmetrized angular coordinate used to encode the geometrical symmetry of the top PMT array.
+\(x'\) and \(y'\) are the S2 coordinates after rotation into a coordinate system aligned with the anode wire direction.
+\(d_{\mathrm{anode}}\), \(d_{\mathrm{wall}}\), \(d_{\mathrm{wire},1}\), and \(d_{\mathrm{wire},2}\) denote the normalized distances from the S2 position to the nearest anode wire, the TPC wall, and the two perpendicular wires, respectively.
+\(x_i^{\mathrm{PMT}}\) and \(y_i^{\mathrm{PMT}}\) provide the PMT position.
+All distance quantities are normalized by the TPC radius.
+The engineered features are passed to a five-layer CNN, enabling the neural network to account for possible effects of detector components on photon propagation that the simulation does not capture.
+Given the differences in quantum efficiency and gain across PMTs, a trainable weight $w_i$ is assigned to each PMT.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.75\linewidth]{fig/ae_waveform_s2_pattern.pdf}
+    \caption{Example of a 3 SE accidental electron event in the science data. Top: summed waveform showing three single electron pulses. Bottom: corresponding S2 light pattern in the top PMT array, with the marker color indicating the S2 area observed by each PMT. Two clusters of SE can be seen.}
+    \label{fig:ae_waveform_pattern}
+\end{figure}
+
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{fig/s2_pattern_structure_new.pdf}
+    \caption{
+    S2 pattern model architecture. The observed S2 position is mapped to the predicted top PMT light pattern using geometrical PMT features, a convolutional neural network, per-PMT weights, and a simulated optical response. The prediction is compared with the observed pattern through a likelihood after masking inactive PMTs. The resulting statistic, $\chi^2_{\rm pat}/N_{\rm top}$, is used for accidental electron mitigation and for defining control samples used in the background model.
+    }
+    \label{fig:s2_pattern_structure}
+\end{figure}
+
+To speed up convergence, a simulation-based S2 top PMT pattern \(\mathbf{m}^{\rm sim}(\mathbf{x})\) derived from \texttt{Geant4} \cite{GEANT4:2002zbu} optical simulations is computed for each observed S2 position, and the CNN output is multiplied by the simulation map to learn the residual difference \(\mathbf{r}(\mathbf{x})\) relative to the real data.
+Inactive PMTs are masked before normalization.
+The predicted pattern is therefore
+\begin{equation}
+  \lambda_i(\mathbf{x})
+  =
+  A\,
+  \frac{
+    M_i\,w_i\,m^{\rm sim}_i(\mathbf{x})\,r_i(\mathbf{x})
+  }{
+    \sum_j M_j\,w_j\,m^{\rm sim}_j(\mathbf{x})\,r_j(\mathbf{x})
+  },
+\end{equation}
+where \(A\) is the top-array total S2 area, \(M_i\) is the PMT mask, \(w_i\) is the trainable per-PMT weight, and \(r_i(\mathbf{x})\) is the neural-network correction.
+The final predicted pattern \(\lambda_i(\mathbf{x})\) is compared with the observed S2 pattern \(k_i\) using the likelihood defined below, which also serves as the loss function.
+
+For the \(i\)-th PMT, let \(k_i\) be the observed number of PEs and
+\(\lambda_i\) be the number of PEs expected from the S2 pattern
+model.
+We use the Poisson log-likelihood, defined as
+\[
+  f(k_i;\lambda_i) = k_i \ln \lambda_i - \ln \Gamma(k_i+1) - \lambda_i,
+\]
+where the Gamma function extends the Poisson distribution to non-integer $k_i$.
+
+The contribution of PMT \(i\) to the log-likelihood ratio of a candidate S2 is then
+\begin{equation}
+\begin{split}
+-2 \log L_i(k_i,\lambda_i)
+={}&
+-2 \Biggl[
+\left[ f(k_i;\lambda_i) - f(\lambda_i;\lambda_i) \right]
+\frac{\lambda_i}{g(\lambda_i;\sigma_i,\gamma_i)}
+\\
+&\hspace{2.5em}
+-\frac{1}{2}
+\log\!\left(2\pi g(\lambda_i;\sigma_i,\gamma_i)\right)
+\Biggr],
+\end{split}
+\end{equation}
+where the term
+\[
+g(\lambda_i;\sigma_i,\gamma_i)
+=
+1.44\lambda_i
++
+\left(\sigma_i \lambda_i^{\gamma_i}\right)^2
++
+0.1
+\]
+models the empirical $\lambda_i$-dependent variance of the S2 optical pattern.
+The term \(1.44\lambda_i\) empirically accounts for double photoelectron emission effect, in which a single ultraviolet photon produces two photoelectrons at the PMT photocathode with a probability around 20\%.
+The term \(\left(\sigma_i \lambda_i^{\gamma_i}\right)^2\), with trainable $\sigma_i$ and $\gamma_i$, describes the additional fluctuations observed for large S2s, caused by PMT effects such as afterpulse and reconstruction bias.
+The constant term \(0.1\) prevents the likelihood curve from becoming overly narrow for small S2 signals.
+
+The loss function during training is the mean negative log-likelihood summing over the top-array PMTs, 
+\begin{equation}
+\label{eq:s2_pattern_training_loss}
+\mathcal{L}_{\mathrm{train}}
+=
+\frac{1}{N_{\mathrm{top}}}
+\sum_{i:\,M_i=1}
+-2 \log L_i(k_{ei},\lambda_{i}),
+\end{equation}
+where $k_{ei}$ and $\lambda_{i}$ are the observed and predicted
+areas in PMT $i$ for event $e$, and $N_{\mathrm{top}}$ is the
+number of active top-array PMTs.
+
+For event selection, we quantify the agreement between the observed top-array pattern and the predicted pattern map using
+\begin{equation}
+\label{s2_pattern_likelihood}
+\begin{aligned}
+\frac{\chi^2_{\mathrm{pat}}}{N_{\mathrm{top}}}
+&= -\frac{2}{N_{\mathrm{top}}}
+   \sum_{i:\,M_i=1}
+   \left[f(k_i;\lambda_i)-f(\lambda_i;\lambda_i)\right]\frac{\lambda_i}{g(\lambda_i;\sigma_i,\gamma_i)}.
+\end{aligned}
+\end{equation}
+For large signals, where each term approaches a Gaussian $(k_i-\lambda_i)^2/g_i$, this statistic behaves approximately as a $\chi^2$ variable.
+For few-electron S2s, where most PMTs observe $k_i\approx0$,
+the reduced quantity $\chi^2_{\mathrm{pat}}/N_{\mathrm{top}}$ lies below one.
+
+The model is trained jointly on high statistics single-site uniform \(^{83\mathrm{m}}\mathrm{Kr}\) calibration events so that the learned map reproduces the normalized light response function of each PMT, which can be generalized for S2s of all sizes.
+Model trained using $\beta$ and $\gamma$ events in $^{220}$Rn calibration data performs similarly, indicating the energy and S2 sizes of the training sample have limited impact when the model learns the relative optical distribution.
+
+\itsec{Validation and performance}The performance of the S2 pattern model is evaluated using two methods based on a test dataset from a random split of the calibration data. 
+The first method directly compares the predicted \(\lambda_i\) and observed \(k_i\) PMT readings for the test dataset.
+The second method compares the inferred light response function (LRF), which characterizes the fraction of S2 light collected by a PMT as a function of the S2 position relative to that PMT.
+
+For the \(\lambda\)-\(k\) comparison, we evaluate the predicted S2 response \(\lambda_i\) for each active PMT in each calibration event, using the reconstructed S2 position as input to the model.
+The observed PMT response \(k_i\) is then compared with the prediction, as shown in Fig.~\ref{fig:klambda}.
+A robust S2 pattern model should produce a diagonal distribution \(k_i=\lambda_i\), with the width of the distribution reflecting the statistical and detector fluctuations.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{fig/lambda_k.pdf}
+    \caption{
+    The predicted and observed S2 response in the \(\lambda\)-\(k\) plane for the data-driven S2 pattern map. 
+    For each active PMT in each calibration event, \(\lambda_i\) denotes the expected number of PEs predicted by the S2 pattern model, while \(k_i\) denotes the observed number of PEs.
+    The dashed red line denotes \(k=\lambda\).
+    The dotted red curves show an approximate 3$\sigma$ band of $k = \lambda \pm \left(3\sqrt{\lambda} + 0.1\lambda\right)$ with a 10\% data-driven broadening.
+    }
+    \label{fig:klambda}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{fig/s2_pattern_lrf.pdf}
+    \caption{
+    Light response function of selected top array PMTs at different locations. 
+    A one-dimensional radial slice is obtained by selecting events within \(3~\mathrm{cm}\) of the line connecting the PMT position to the TPC center. 
+    The S2 map more closely follows the calibration data than the simulation-based map, particularly for PMTs where boundary effects and non uniform photon propagation break radial symmetry.
+    }
+    \label{fig:lrf}
+\end{figure}
+
+For the LRF validation, we study the accuracy of the spatial distribution from the optical modeling.
+The LRF is defined as the fraction of the total S2 light collected by a given PMT.
+For the \(i\)-th PMT, it can be expressed as
+\begin{equation}
+    \mathrm{LRF}_i(\mathbf{x})
+    =
+    \frac{\mathrm{LCE}_i(\mathbf{x})\,w_i}
+    {\sum_j \mathrm{LCE}_j(\mathbf{x})\,w_j},
+    \label{eq:lrf_definition}
+\end{equation}
+where $\mathbf{x}$ is the position of the S2 relative to the \(i\)-th PMT, \(\mathrm{LCE}_i(\mathbf{x})\) is the light collection efficiency for an S2 produced at horizontal position \(\mathbf{x}\) by the \(i\)-th PMT.
+The LRF provides an intuitive validation of the  S2 pattern model.
+For a PMT far from the TPC boundary, the response is approximately radially symmetric and decreases with increasing distance between the S2 position and the PMT. Near the detector edge, however, the response is no longer expected to be radially symmetric because of boundary effects such as PTFE reflection, as shown in Fig.~\ref{fig:lrf}.
+
+\itsec{Mitigation and modeling}A genuine single-site S2, either from dark matter or neutrino interaction, has a top-array light pattern that is consistent with a predicted single scatter pattern, whereas an AE event is formed by the accidental pile-up of multiple single electrons that can originate from different positions or times. 
+In the analysis we use the dimensions $(\mathrm{S2~area},\,\chi^2_{\mathrm{pat}}/N_{\mathrm{top}})$ to define an S2 pattern likelihood selection, following $\chi^2_{\mathrm{pat}}$ defined in Eq.~\ref{s2_pattern_likelihood}, as shown in Fig.~\ref{fig:s2_pattern_cut}.
+The S2 pattern selection rejects about 75\% of AE events while keeping a signal acceptance of 97\%.
+A residual AE component remains irreducible, as there is a chance that multiple single electrons pile up in locations that are indistinguishable when the spatial separation is smaller than the resolving power of the top PMT array.
+This residual contribution is therefore modeled with a data-driven AE sideband.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/s2_pattern_ae_cut.pdf}
+    \includegraphics[width=1.0\linewidth]{fig/s2_width50_ae_cut.pdf}
+    \caption{
+    Data-driven mitigation of the AE background.\\
+    Top: S2 pattern likelihood selection in the \((\mathrm{S2~area},\,\chi^2_{\mathrm{pat}}/N_{\mathrm{top}})\) space. 
+    The color scale shows the observed science data without the S2 pattern selection, while the signal single-site S2 population is indicated by percentile contours. 
+    Events with poor S2 top pattern are rejected by the selection (blue curve).\\
+    Bottom: Comparison of AE events and signal-like S2s in the \((\mathrm{S2~area},\,w_{50})\) space, where \(w_{50}\) is the S2 width containing 50\% of the S2 area. 
+    The color scale shows the AE-enriched population, and the black curves show simulated signal-like S2 width as a function of S2 area. 
+    AE events populate a broader-width region than signal-like S2s, allowing a high-width sideband to constrain the residual AE rate.
+    }
+    \label{fig:s2_pattern_cut}
+\end{figure}
+
+The AE background model requires two ingredients: the shape of the S2 area spectrum and the expected event rate in the analysis region of interest (ROI).
+The XENONnT reconstruction software \texttt{Straxen} merges multiple single electrons arriving close in time into one reconstructed S2 signal, regardless of whether the individual electrons originate from the same position.
+Therefore, AE events that fail the S2 pattern requirement and AE events that leak into the signal-like region are expected to share the same waveform-level pile-up mechanism and the same S2 area spectrum.
+The rejected AE population with $\chi^2_{\mathrm{pat}}/N_{\mathrm{top}}$ in $[0.5, 0.8]$ is thus selected to be used as a data-driven template for the residual AE shape.
+We define the normalized AE shape template as
+\begin{equation}
+ T_{\mathrm{AE}}(S2) =(1/{N_{\mathrm{AE}}^{\mathrm{shape}}})    \frac{dN_{\mathrm{AE}}^{\mathrm{shape}}}{dS2} ,
+\end{equation}
+where \(N_{\mathrm{AE}}^{\mathrm{shape}}\) is the number of events in the AE-enriched shape sideband.
+
+The normalization of the AE component is constrained using the S2 width ($w_{50}$) sideband (SB).
+As shown in Fig.~\ref{fig:s2_pattern_cut}, signal-like single-site S2s occupy an S2 width region below $\sim20~\upmu$s, while AE events extend to much larger widths because the contributing single electrons can be more separated in time.
+We therefore use a high-width region, \(20~\upmu\mathrm{s}<w_{50}<45~\upmu\mathrm{s}\) and S2s $\lesssim$ 4 SE, as an AE-dominated control region.
+The expected contamination of DE background in the sideband $N_{\rm DE}^{\rm SB}$ is subtracted.
+The number of AE events in the signal ROI is obtained by applying a transfer factor measured from the AE-enriched sideband,
+$N_{\mathrm{AE}}^{\mathrm{ROI}}    =    (N_{\mathrm{data}}^{\mathrm{SB}}-N_{\rm DE}^{\rm SB})    \times            (N_{\mathrm{AE}}^{\mathrm{ROI,shape}} /           N_{\mathrm{AE}}^{\mathrm{SB,shape}})   $,
+where \(N_{\mathrm{data}}^{\mathrm{SB}}\) is the observed number of events in the high-width sideband after all other selections in the science data.
+The AE prediction in the S2-only ROI is therefore
+\begin{equation}
+\frac{dN_{\mathrm{AE}}}{dS2} = N_{\mathrm{AE}}^{\mathrm{ROI}}\,    T_{\mathrm{AE}}(S2).
+\end{equation}
+This data-driven method avoids relying on a first-principles calculation of the SE pile-up rate, an approach enabled by the efficient tagging of pile-up events using the data-driven S2 pattern model and the likelihood.
+
+
+
+\section{Modeling and mitigation of electrode and wall events with S2 waveforms} \label{cathode}
+
+The plate-out from radon emanated by detector components in contact with liquid xenon contributes a dominant background in the S2-only search \cite{XENON:2017ciq}. The leading contribution comes from long-lived $^{210}$Pb ($T_{1/2} = 22.3$~years) and its daughter $^{210}$Bi, which undergo $\beta$-decays producing a continuous spectrum of low-energy electrons~\cite{LZ:2026hpq}.
+Interactions occurring in the peripheral regions also suffer from charge loss and reduced scintillation light collection efficiency \cite{LZ:2026hpq, Linehan:2022hdb}.
+Consequently, high-energy background events with suppressed S1 or S2 signals can leak into the S2-only ROI.
+Furthermore, the absence of a detectable S1 signal and reconstructed $z$-coordinate removes a critical dimension for fiducial volume selections, making these boundary events difficult to distinguish from DM signals.
+In this section, we discuss three classes of boundary backgrounds arising from this mechanism: events near the top electrodes, the PTFE walls, and the cathode electrode.
+The mitigation and modeling workflow is summarized in Fig.~\ref{fig:surface_cathode_top_workflow}.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.05\linewidth]{fig/surface_cathode_top_new.pdf}
+    \caption{The workflow of mitigation strategies and background modeling for events from top electrodes (left), PTFE wall (center), and cathode electrode (right). Observed data (green) and physics-informed simulations (orange) provide the input S2 waveform features. The blue panels detail the machine-learning operations based on BDT. A BDT regression addresses the missing $z$-coordinate for wall events, while a BDT classifier is utilized to distinguish the cathode background from true signals. The red panels display the subsequent mitigation selections and the bottom gray panels outline the residual background modeling strategy.}
+    \label{fig:surface_cathode_top_workflow}
+\end{figure}
+
+
+
+\subsection{Top electrodes background mitigation}\label{subsec:top_bkg}
+
+At the top of the TPC, distinct event populations originate from the gate electrode~\cite{LZ:2026hpq}, top screening wires, and top PMT arrays~\cite{xenon1t_pmt_2015}.
+Due to their negligible drift distance to the electroluminescence gap, these events experience minimal longitudinal diffusion and produce narrow S2 pulses. 
+
+To mitigate this top-region background, we require the S2 width to exceed a lower bound of about $4~\upmu\text{s}$.
+Since S1--S2 and S2-only events from the top electrode have similar S2 width distributions, the lower bound is designed to fit to the boundary distribution of a control sample of S1-tagged top events.
+The threshold rejects over 99.9\% of the S1-tagged top-region background.
+Because the rate of S2-only top events is intrinsically higher, further suppression is needed. 
+To reduce the residual S2-only top background to a negligible level, the S2 width selection is supplemented by two complementary criteria.
+First, a temporal veto identifies top-region candidates by searching for preceding few-photon pulses within the gas drift time window of $\Delta t \in [0, 70]~\upmu\text{s}$.
+Second, because events occurring in the gas phase project a significantly higher $\mathrm{cS2~AFT}$, an upper bound selection is applied to eliminate remaining gas-event leakage.
+The event features and selections are described in Appendix~\ref{gas_appendix}.
+
+
+\begin{figure*}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/s2_only_z_reconstruction.pdf}
+    \caption{\label{fig:matching}
+    Performance of the $z$ reconstruction model for the S2-only events.
+    The blue (red) lines show the simulation truth (reconstructed $z$), and the solid, dashed, and dotted lines represent the median, $1\sigma$ and $2\sigma$ quantiles, respectively.
+    (a) Correlation between S2 width $w_{50}$ and $-\sqrt{-z}$, where $z$ is true depth in simulation.
+    In an ideal uniform drift electric field, the S2 width shows a linear correlation with $-\sqrt{-z}$.
+    It also shows the diffusion-driven broadening of S2 width with drift length.
+    (b) BDT model reconstructed depth versus simulation truth depth of S2-only events in validation dataset. 
+    (c) Difference between reconstructed $z$ and simulation truth $z$ as function of S2 area, showing the reconstruction bias and uncertainty.
+    The band spans about $+10$ to $-35$\,cm, and the median is biased by up to $-20$\,cm.}
+\end{figure*}
+
+\begin{figure}[!htbp]
+    \centering
+    % \includegraphics[width=1\linewidth]{fig/s2_only_fv.pdf}
+    \includegraphics[width=1\linewidth]{fig/s2_only_fv_xy.pdf}
+    \caption{
+    Horizontal $(x, y)$ distribution of wall events before (light) and after (dark) the S2-only field distortion correction.
+    The red and blue dashed lines indicate the radial fiducial volume boundary and the TPC wall, respectively.
+    }
+    \label{fig:wall_fdc}
+\end{figure}
+
+\subsection{Wall event mitigation with boosted decision tree}
+
+Wall backgrounds from $^{222}$Rn progeny plate-out on the PTFE walls are usually suppressed by fiducialization in the radial coordinate $r = \sqrt{x^{2} + y^{2}}$~\cite{XENON:2024xgd}. A key procedure in the radius fiducialization is the field distortion correction (FDC).
+Charge-up on the PTFE panels distorts the electric field and therefore the electron drift paths \cite{XENONCollaboration:2024bil}, which causes the reconstructed $r$ to depend on $z$ and requires a depth estimate in order to apply the FDC.
+For S1–S2 events, the depth $z$ is obtained from the drift time between S1 and S2.
+For S2-only events, this depth is not directly available, but $z$ can be inferred from the S2 width, allowing an equivalent FDC and fiducialization.
+
+For a sufficiently large number of electrons $n_{e}$, the S2 width $w$ can be approximated as $\sqrt{2 D_L t / \bar v_d^2 + {w_{0}^2}}$ \cite{Sorensen:2011qs},
+where $D_L$ is the longitudinal diffusion constant, $t$ is the drift time, $\bar v_d$ is the average drift velocity, and $w_{0}$ is an SE width.
+In the ideal limit of homogeneous fields and large S2 signals, this implies an approximately linear relation between $\sqrt{-z}$ and the S2 width.
+However, under real detector conditions, the simple relation breaks down due to field inhomogeneities and the dependence on S2 area \cite{XENONCollaboration:2024bil}.
+The left panel of Fig.~\ref{fig:matching} illustrates the correlation between S2 width and $z$ in simulations.
+To obtain a depth estimator that captures these non-linearities and the S2 area dependence, we employ a BDT regression model trained on S2 area and S2 waveform features.
+
+The training sample consists of S2 waveforms with specific features ($A_{\rm s}$, $w_{50}$, $w_{90}$, $t_{\rm rise}$), simulated using algorithms discussed in Appendix~\ref{wfsim} using \texttt{fuse} \cite{fuse,SchulzeEissing:2026pmn}.
+The BDT regression target is chosen as $\sqrt{-z}$, which follows the leading diffusion scaling and improves the stability of the fit.
+To avoid a boundary effect near the cathode, the simulated volume is extended beyond the physical TPC bottom; the prediction is then clipped to the physical drift region before applying the FDC.
+The performance of the depth estimator is validated with waveform simulations, as shown in Fig.~\ref{fig:matching}. 
+For the candidate S2-only events, an equivalent $z$ can be reconstructed, and the same FDC correction used in the S1–S2 analyses \cite{XENONCollaboration:2024bil} is applied to yield a corrected $(x,y)$ position.
+The field-distorted wall background events can be reconstructed back to the physical wall position, as shown in Fig.~\ref{fig:wall_fdc}.
+We adopt the same radial fiducial boundary as in the S1--S2 light dark matter search \cite{XENON:2024hup}.
+Events with corrected radius larger than \SI{60.15}{cm} (SR0) and \SI{59.60}{cm} (SR1 and SR2) are removed.
+After the fiducialization, the wall background is negligible for the S2-only analysis.
+
+
+\subsection{Cathode background mitigation with a boosted decision tree}Events originating from the cathode electrode constitute the dominant background in the S2-only searches~\cite{PandaX:2025rrz, XENON:2026qow, XENON:2019gfn}.
+Both the mitigation and the S2 area spectrum modeling of the cathode background can be solved using the S2 width dimensions.
+Because the cathode sits at the bottom of the TPC ($z \approx -148.5$~cm), extracted electrons from the cathode region experience the largest longitudinal diffusion, producing systematically broader \text{S2} waveforms.
+The cathode background waveform can be accurately simulated with waveform simulation validated using S1-tagged cathode events, as discussed in Appendix~\ref{wfsim}.
+Fig.~\ref{fig:cathode_distribution_width_vs_area} illustrates the discrimination power of the width of the S2 waveform between cathode backgrounds and the DM signal events from the bulk drift region of $z \in [-146.5, -4.5]$~cm.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{fig/cathode_signal_combined_sr0.pdf}
+    \caption{Distributions of S2 width parameters as a function of S2 area for signal (blue) and cathode background (red). The top and bottom panels display $w_{50}$ and $w_{90}$ S2 widths, respectively. Solid lines indicate the median, while the dark and light shaded bands represent the $1\sigma$ and $2\sigma$ intervals, respectively. In the low S2 area region, statistical fluctuations of the few-electron timing broaden the width distributions, leading to a bigger overlap between the two populations.}
+    \label{fig:cathode_distribution_width_vs_area}
+\end{figure}
+
+\itsec{Model and training}We train a BDT incorporating the S2 waveform features ($A_s, w_{50}, w_{90}, t_{\text{rise}}$) using \texttt{HistGBM}~\cite{guryanov2019histogram} to maximize the discrimination power.
+The model is trained on a spatially uniform simulated DM signal, and horizontally uniform cathode background with event origin set at the cathode electrode $z$ location, assuming a flat S2 area spectrum and comprising over $\mathcal{O}(10^5)$ events using random train-test splitting.
+The flat S2 area spectrum allows the same model to be applied to all DM models of different mass and a flatter selection acceptance.
+The data--simulation agreement in S2 waveform features is discussed in Appendix~\ref{wfsim}.
+Only the representative waveform features ($w_{50}, w_{90}, t_{\text{rise}}$) instead of a continuous S2 waveform array are used in the training, considering the strong correlations among width observables, validation complexity, and robustness of the model from simulation-data mismatching.
+Fig.~\ref{fig:cathode_bdt_performance} illustrates the performance of the trained cathode BDT model.
+The model assigns higher scores to signal-like events and lower scores to cathode-originated events.
+An evaluation of the permutation importance shows that $w_{90}$ dominates the mitigation power.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/cathode_bdt_sr0_distribution.pdf}
+    \caption{
+    Performance evaluation of the cathode background BDT classifier. The top panel displays the normalized probability density distributions of the BDT scores for the signal (blue) and the cathode background (red) samples. The bottom panel illustrates the respective survival fractions of both populations as a function of the applied BDT score threshold. The vertical dashed line indicates the optimized selection criteria used in the S2-only analysis.
+}
+    \label{fig:cathode_bdt_performance}
+\end{figure}
+
+
+\itsec{Mitigation and modeling}A cathode BDT selection placed at a BDT score of $\sim$0.36 keeps $\sim$85\% of the signals and rejects roughly 60\% of the remaining cathode background, as shown in the bottom panel in Fig.~\ref{fig:cathode_bdt_performance}.
+We use multiple signal-like datasets, such as $^{37}\mathrm{Ar}$ calibration data and surface events near the PTFE walls in the science data, to validate the DM signal acceptance.
+To validate the cathode rejection power, the observed cathode events in the $^{220}\mathrm{Rn}$ calibration data and the science runs are used.
+The acceptances of the simulated datasets and validating datasets exhibit good agreement, as shown in Fig.~\ref{fig:cathode_bdt_validation}.
+To quantify the advantage of the BDT approach that combines multiple width variables, we also compare the performance against simple width selections as a function of S2 area.
+By setting upper thresholds $w_{50}$ and $w_{90}$ to get a uniform acceptance of 84\%, the BDT selection yields a mitigation rate 4\% higher than the single-variable selections.
+
+Cathode backgrounds can also be mitigated using timing information.
+Since low-energy cathode events suffer from poor light collection, they frequently produce few-photon signals that fail the S1 reconstruction algorithm.
+Vetoing any event with scintillation light signals within the maximum drift time window (2.25–2.35 ms) prior to the S2, corresponding to the maximum drift time,  removes an additional 14\% of S2-only cathode backgrounds with a signal acceptance loss of $\sim$0.5\%.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/cathode_bdt_sr0_acceptance_rejection_validation_v1.pdf}
+    \caption{Validation of the cathode BDT selection acceptance. Solid lines indicate signal-like populations originating from the drift region, which maintain a high and stable acceptance. These include the signal simulation (black circles), $^{37}\mathrm{Ar}$ L-shell bulk calibration data (blue squares), and science run wall events (cyan triangles). Dashed lines denote cathode-originated populations, including the cathode simulation (black circles), $^{220}\mathrm{Rn}$ cathode calibration data (red squares), and localized science run cathode backgrounds (orange triangles).}
+    \label{fig:cathode_bdt_validation}
+\end{figure}
+
+Because of the complex charge-loss mechanism near the cathode electrode, the S2 area spectrum is not modeled with first-principle simulation.
+Cathode background modeling in previous S2-only searches \cite{XENON:2019gfn, PandaX:2025rrz} relies on extrapolating the S2 spectrum using an S1-tagged cathode control sample with increasingly small S1 area selection.
+This approach assumes that the underlying S2 spectrum is independent of the S1 area. However, we observe a non-negligible change of S2 area spectrum with different S1 area selection, as shown in Fig.~\ref{fig:cathode_s1_tagged_s2_spectrum}, indicating that such an extrapolation could introduce systematic bias by underestimating the cathode background.
+As a result, we adopt a hybrid data-driven approach on S2 area and $w_{50}$ dimensions, in which the S2 width dimension is modeled using Monte Carlo simulation, while the S2 area is renormalized using the events in the cathode BDT sideband.
+
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/cathode_s1_dependence_sr1.pdf}
+    \caption{S2 area spectrum of the S1-tagged cathode background, showing the difference using varying small S1 selections. Smaller S1 selection delivers steeper rising S2 area spectrum at low energies.}
+    \label{fig:cathode_s1_tagged_s2_spectrum}
+\end{figure}
+
+Following a procedure analogous to AE and DE estimation, we first define a high-width cathode-enriched control region (sideband) by inverting the cathode BDT selection with score $\lesssim 0.3$, without any other S2 width selection applied.
+In each S2 area bin $i$, the expected cathode events in the sideband, $N_{\text{cath, SB}}^{(i)}$, is obtained by subtracting the expected DE and AE leakage from the observed events, $N_{\text{cath, SB}}^{(i)} = N_{\text{obs, SB}}^{(i)} - N_{\text{DE, SB}}^{(i)} - N_{\text{AE, SB}}^{(i)}$.
+
+Using waveform simulation of the cathode events, the expected total number of cathode events in the ROI for the $i$-th S2 area bin $N_{\text{cath, ROI}}^{(i)}$ is evaluated by scaling the cathode sideband by the simulated transfer factor,
+\begin{equation}
+    N_{\text{cath, ROI}}^{(i)} = N_{\text{cath, SB}}^{(i)} \times \left( \frac{N_{\text{sim, ROI}}^{(i)}}{N_{\text{sim, SB}}^{(i)}} \right),
+    \label{eq:cath_roi_yield}
+\end{equation}
+where $N_{\text{sim, ROI}}^{(i)}$ and $N_{\text{sim, SB}}^{(i)}$ are the number of simulated cathode events in the ROI and the sideband for bin $i$, respectively.
+$N_{\text{cath, ROI}}^{(i)}$ subsequently determines the absolute S2 area spectrum of the cathode background.
+
+Because the cathode background constitutes the dominant background in the S2-only ROI after the S2 width selections, its shape uncertainties are included as nuisance parameters in the likelihood.
+The cathode background uncertainty includes the sideband statistics, the uncertainties of the subtracted DE and AE contributions, and the sideband-to-ROI transfer factor.
+These contributions are propagated using toy Monte Carlo simulations.
+The observed sideband statistics are Poisson fluctuated, and the DE and AE yields are Poisson fluctuated, with additional Gaussian variations from their systematic uncertainties.
+The systematic uncertainty of the sideband-to-ROI transfer factor is additionally constrained by the difference between waveform simulation and the observed S1-tagged cathode events in science data and calibration data.
+
+
+\section{Impact on the dark matter search and outlook} \label{results}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/ml_vs_nonml_sr1.pdf}
+    \caption{Comparison of S2-only selection performance with and without the S2 pattern, DE BDT, and cathode BDT selections in SR1 data.
+    Top: S2 area spectra of events passing the baseline selection (blue) and all selections including the ML cuts (red).
+    The red histogram is the final SR1 dataset used in the DM search, whose results are shown in Fig.~\ref{fig:dm_limits}.
+    The shaded histogram shows the expected spectrum after all selections for DM--electron scattering via a light mediator with $m_\chi=1~\gevcsq$ and $\bar\sigma_e=1 \times 10^{-35}~\mathrm{cm}^2$.
+    The top axis gives the approximate number of detected electrons, obtained by dividing the S2 area by the SE gain of 29.43 PE/e$^-$.
+    Middle: signal acceptance of the two selections.
+    Bottom: ratio of the figure of merit $F=\varepsilon/\sqrt{B}$ with and without the ML selection, where $\varepsilon$ is the signal acceptance and $B$ the number of background events in each bin.
+    Values above unity indicate improved sensitivity from the ML selection.
+    While the implementation of the S2 pattern, DE BDT, and cathode BDT selections lowers the absolute signal acceptance, it achieves a more aggressive suppression of background events in the S2-only ROI.}
+    
+    \label{fig:background_signal_acceptance}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{fig/s2_only_wimp_er_light_mediator_limits.pdf}
+    \caption{90\% confidence-level upper limits on DM--electron scattering via a light mediator, computed with QEDark (black) and ampsci (blue) ionization form factors.
+    Solid lines show the full analysis, with the machine learning selections and background model, after the $-1\sigma$ power constraint (PCL)~\cite{Cowan:2011an}; dashed lines show the same limits before PCL.
+    Dotted lines show the limits without the machine learning selections and background model using Yellin's optimum interval method~\cite{Yellin:2002xd,Yellin:2011xf} that previous experiments widely used.
+    The dark and light shaded bands show the $1\sigma$ and $2\sigma$ expected sensitivity of the full analysis for QEDark, ampsci bands are omitted for readability.
+    Results from DAMIC-M~\cite{DAMIC-M:2025luv} and PandaX-4T~\cite{PandaX:2025rrz} are shown for comparison.}
+    \label{fig:dm_limits}
+\end{figure}
+
+Rare event search experiments can be limited by dominant instrumental backgrounds near the detector threshold \cite{XENON:2019gfn, XENON:2021qze, SENSEI:2021hcn, PandaX:2025rrz, PandaX:2022xqx, DarkSide-50:2025umf}.
+In this work, we demonstrate a unified machine learning framework for modeling and mitigating the instrumental backgrounds that limit ionization-only searches in XENONnT.
+The methods use information retained in the S2 signal, its photosensor pattern, waveform, and correlation
+with other detector activity, to distinguish DM candidates from delayed electrons, accidental electrons, and events originating near detector boundaries. Residual background yields are constrained using science data sidebands, with calibration data and simulation providing most of the shape constraints.
+
+The ML selections reduce the background and improve the signal-to-background ratio, as shown in Fig.~\ref{fig:background_signal_acceptance}.
+Ultimately, this translates directly into the improvement of DM search sensitivity and exclusion limit, and enables the likelihood-based search for light dark matter reported in \cite{XENON:2026qow}.
+As an application, we consider DM--electron scattering through a light mediator \cite{Carew:2023qrj} with the DM form factor \(F_{\rm DM}(q)=(q_0/q)^2\), and compute the expected signal with two atomic ionization models, QEDark~\cite{Essig:2012yx} and ampsci~\cite{Caddell:2023zsw}.
+With no significant excess observed above the background model \cite{XENON:2026qow}, we obtain the
+90\% confidence-level upper limit shown in Fig.~\ref{fig:dm_limits}.
+To see how much the machine learning components impact the search, we repeat the analysis without the S2 pattern, DE BDT, cathode BDT selections, and without a background model that is enabled by the machine learning background tagging.
+In this scenario, the searches are usually performed by treating every remaining event as possible DM signal \cite{XENON:2021qze,CRESST:2022lqw,SuperCDMS:2020aus,TESSERACT:2025tfw}, and the limit is set with Yellin's optimum interval method \cite{Yellin:2002xd,Yellin:2011xf}.
+The analysis involving the machine learning techniques delivers limits over one order of magnitude stronger compared to the traditional approach, demonstrating the importance of instrumental background modeling and mitigation.
+
+
+Next-generation rare event searches
+\cite{XLZD:2024nsu,PANDA-X:2024dlo,DarkSide-20k:2024yfq} with larger detector volume make the control of instrumental backgrounds increasingly important.
+The reach of future ionization-only searches will depend on how accurately these backgrounds can be modeled and mitigated.
+In particular, the mechanisms of single electron production, delayed electron emission, and the loss of scintillation and ionization signals near the cathode are not yet fully understood.
+Future work will focus on extending the background model to single electron regime and studying the dependence of background rate on detector conditions.
+The present delayed electron model captures correlations with preceding large S2s over a limited time window and does not describe the complete causal correlations among the full history of detector activity.
+Sequence-aware architectures, such as transformer-based models, could be explored to describe these correlations and improve predictions of isolated-S2 backgrounds.
+
+
+\begin{acknowledgments}
+We gratefully acknowledge support from the National Science Foundation, Swiss National Science Foundation, German Ministry for Education and Research, Max Planck Gesellschaft, Deutsche Forschungsgemeinschaft, Helmholtz Association, Dutch Research Council (NWO), Fundacao para a Ciencia e Tecnologia, Weizmann Institute of Science, Binational Science Foundation, Région des Pays de la Loire, Knut and Alice Wallenberg Foundation, Kavli Foundation, JSPS Kakenhi, JST FOREST Program, and ERAN in Japan, Tsinghua University Initiative Scientific Research Program, National Natural Science Foundation of China, Ministry of Education of China, DIM-ACAV+ Région Ile-de-France, and Istituto Nazionale di Fisica Nucleare. This project has received funding/support from the European Union’s Horizon 2020 and Horizon Europe research and innovation programs under the Marie Skłodowska-Curie grant agreements No 860881-HIDDeN and No 101081465-AUFRANDE.
+
+We gratefully acknowledge support for providing computing and data-processing resources of the Open Science Pool and the European Grid Initiative, at the following computing centers: the CNRS/IN2P3 (Lyon - France), the Dutch national e-infrastructure with the support of SURF Cooperative, the Nikhef Data-Processing Facility (Amsterdam - Netherlands), the INFN-CNAF (Bologna - Italy), the San Diego Supercomputer Center (San Diego - USA) and the Enrico Fermi Institute (Chicago - USA). We acknowledge the support of the Research Computing Center (RCC) at The University of Chicago for providing computing resources for data analysis.
+
+We thank the INFN Laboratori Nazionali del Gran Sasso for hosting and supporting the XENON project.
+\end{acknowledgments}
+
+
+\section*{Data Availability}
+The XENONnT S2-only data release~\cite{data_release} includes the exclusion limits, observed data, tools for regenerating the signal predictions and recasting the limits for other dark matter models, and the machine learning code detailed in this paper.
+
+
+\appendix
+
+\begin{figure*}[!htbp]
+    \centering
+    \includegraphics[width=0.75\linewidth]{fig/de_bdt_sr0_acceptance_summary.pdf}
+    \caption{DE BDT selection acceptance distributions for simulated DM signal and DE events.
+    Left (right) panels show the signal event (DE background) acceptance.
+    Upper (lower) panels show the acceptance in the S2 area-- $w_{50}$ (S2 area--S2 CNF score) dimension.
+    Overlaid on the plots in lower panels is the simulated signal event distribution, with red solid, dashed and, dotted lines indicating the median, $\pm 1\sigma$, and $\pm 2\sigma$ uncertainty bands.}
+    \label{fig:de_bdt_feature}
+\end{figure*}
+
+
+\section{DE BDT selection} \label{de_appendix}
+
+A BDT classifier is trained to mitigate the delayed electron background by jointly evaluating its causal correlation with preceding large S2s using S2 CNF score and the S2 waveform features.
+The motivation arises from a strong dependence of the S2 CNF score on the S2 area.
+Fig.~\ref{fig:de_bdt_feature} illustrates the distribution of DE and DM signal events on the S2 width $w_{50}$ and the S2 CNF score dimensions, and shows the corresponding survival probability after applying a selection on the DE BDT score.
+
+
+\section{Top-region Background} \label{gas_appendix}
+
+Events originating near the top electrodes constitute the most prominent background for the S2-only analysis before any selection is applied.
+These top-region events are primarily driven by plate-out radioactivity, for example, from the $^{222}\text{Rn}$ decay chain on the electrode wires, as well as intrinsic radioactive contamination from the top PMTs.
+Based on their reconstructed $z$, these backgrounds can be categorized into three distinct populations: gate events, top screening events, and top PMT events illustrated in Fig.~\ref{fig:top_bkg_characterization}(a). 
+While the gate and top screening populations are distributed relatively uniformly across the transverse plane, the top PMT events exhibit distinct spatial clustering. As shown in Fig.~\ref{fig:top_bkg_characterization}(b), the $x-y$ distribution of these events maps directly onto the geometric layout of the top PMT array, confirming that localized radioactivity from specific PMTs drives this background component.
+
+Because the top events originate above the bulk liquid volume, the drift time of the initial electron cloud makes the drifting electrons experience minimal longitudinal diffusion compared to those drifting from the bulk liquid.
+As shown in Fig.~\ref{fig:top_bkg_characterization}(c), these S2s show narrow S2 pulses, generally with widths below $3~\upmu\text{s}$, clearly separating them from the bulk DM signal.
+
+The differences between these populations are further highlighted by their $\mathrm{cS2~AFT}$, shown in Fig.~\ref{fig:top_bkg_characterization}(d).
+Events originating in the gaseous region from the top screening wires and top PMTs inherently possess larger S2 AFT values due to their physical proximity to the top PMT array and smaller shadowing from the electrodes.
+
+
+\begin{figure*}[!htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig/gas_three_population_projection.pdf}
+    \caption{Characterization of top-region background events originating from the gate (green), top screening wires (red), and top PMT array (blue) using an S1-tagged control sample. (a) The reconstructed radial squared ($r^2$) versus depth ($z_{\text{naive}}$, reconstructed by multiplying electron drift velocity in liquid xenon by the time interval between S1 and S2 signals) distribution. (b) The transverse ($x-y$) spatial distribution of the top PMT events, overlaid on the top PMT array layout. The region near the perpendicular wires is excluded due to excess of electron emission. (c) S2 width versus S2 area. Top-region events exhibit narrow S2 pulses (solid and dashed lines represent the medians and 1$\sigma$ quantiles of the three populations, respectively) separating them from the bulk liquid background (gray histogram). (d) Corrected S2 Area Fraction Top (cS2 AFT) versus S2 area. Top screening and top PMT events show higher AFT values while gate events exhibit lower AFT values.}
+    \label{fig:top_bkg_characterization}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{fig/fuse_validation_cathode_sr1.pdf}
+    \caption{S2 waveform validation for the cathode events.
+    Panels a, b, c show the waveform validation $w_{50}$, $w_{90}$, and $t_{\text{rise}}$, respectively, as a function of S2 area.
+    The S2s of the S2-only and S1--S2 cathode events share the same S2 width distribution, so that the S1--S2 events can be selected for validation.}
+    \label{fig:fuse_validation_cathode}
+\end{figure*}
+
+
+The S2 width and $\mathrm{cS2~AFT}$ features also form the background mitigation strategy detailed in Sec.~\ref{cathode}.
+To isolate the DM signal, the lower boundary of the S2 width selection and the upper boundary of the AFT selection are optimized based on signal simulations and the observed top region backgrounds.
+The $\mathrm{cS2~AFT}$ selection boundary is defined at the 99\% percentile of the simulated liquid xenon DM signal distribution.
+The residual leakage of top-region background into the signal region is estimated to be $<\mathcal{O}(10)$ events per tonne$\cdot$year.
+
+
+\section{S2 Waveform Simulation} \label{wfsim}
+
+We discuss the waveform simulation validation in the context of the S2-only analysis in the sections below, including the production of ionization electrons and observed S2 area, the resulting S2 waveforms and reconstructed observables, and ambient features.
+The validation of the cathode S2s is shown in Fig.~\ref{fig:fuse_validation_cathode}.
+
+\itsec{Drift process}An interaction at time $t_{\mathrm{int}}$ and position $(x,y,z)$ produces $N_e$ ionization electrons following nuclear recoil \cite{XENON:2024kbh} and electronic recoil yield \cite{XENON:2024xgd}.
+A fraction of electrons is lost during drift in the bulk liquid xenon due to finite electron lifetime. The number of electrons that reach the interface is
+\begin{equation}
+    N_{e}^{\mathrm{drift}}(r,z) \sim \mathrm{Binomial}\!\left(N_{\mathrm{e}},\: \mathrm{e}^{z/(\bar v_d \tau_{\mathrm{e}} )}\right),
+\end{equation}
+with $\bar v_d$ the average drift velocity and $\tau_{\mathrm{e}}$ the electron lifetime.
+
+The drift time distribution for electrons from a given interaction is taken as Gaussian,
+with mean and variance determined by the longitudinal diffusion process from interaction site to the liquid-gas interface and extraction above the gate electrode,
+\begin{align}
+  \bar t_{\mathrm{d}}(r,z)
+  &= t_{\mathrm{d}}(r,z) + t_{\mathrm{gate}} = \lvert \frac{z}{v_{\mathrm{d}}(r, z)} \rvert +  t_{\mathrm{gate}},
+  \\
+  \sigma_{t}^{2}(r,z)
+  &= 2 D_{\mathrm{L}}(r,z)\,
+     \frac{t_{\mathrm{d}}(r,z)}{v_{\mathrm{d}}^{2}(r,z)}
+   + 2 D_{\mathrm{L}}(r,z)\,
+     \frac{t_{\mathrm{gate}}}{v_{\mathrm{d,gate}}^{2}},
+\end{align}
+with $D_{\mathrm{L}}(r,z)$ the spatial-dependent longitudinal diffusion constant, $v_{\mathrm{d}}(r, z)$ the drift velocity, and $t_{\mathrm{gate}}\sim 4.5~\upmu$s the extraction time at the gate electrode.
+The $D_{\mathrm{L}}(r,z)$ map is derived by matching $w_{50}$ to the $^\mathrm{83m}$Kr calibration data.
+
+
+\itsec{Extraction process}At the liquid–gas interface, each electron is extracted into the gas phase with a position–dependent
+probability $\varepsilon_{\mathrm{ext}}(\vec x_{\mathrm{int},i})$, which is constructed from the S2 correction map and the single–electron gain map in order to reproduce the measured mean charge gain $g_{2}$.  
+\begin{equation}
+    N_{e}^{\mathrm{extr}} \sim \mathrm{Binom}(N_{e}^{\mathrm{drift}}, \epsilon(x,y)),
+\end{equation}
+for each electron $i$ extracted from the liquid-gas interface, the arriving time is the sum of drift time and the temporary trapping time at the liquid-gas interface before entering the gas phase. The total time for each electron is
+\begin{equation}
+      t_{\mathrm{SE},i}
+  = t_{\mathrm{int}}
+  + t_{\mathrm{d},i}
+  + t_{\mathrm{trap},i},
+\end{equation}
+\begin{equation}
+  t_{\mathrm{d},i}
+  \sim \mathcal{N}\!\bigl(\bar t_{\mathrm{d}}(r,z),\,\sigma_{t}^{2}(r,z)\bigr),
+\end{equation}
+\begin{equation}
+  t_{\mathrm{trap},i}
+  \sim \mathrm{Exp}(\tau_{\mathrm{trap}}),
+\end{equation}
+where $\tau_{\mathrm{trap}}$ is the characteristic trapping time.
+
+\itsec{Secondary scintillation process}Each extracted electron produces secondary scintillation in the gas with a single electron gain 
+$G_{\mathrm{e}}(x, y)$, so that the number of S2 photons is
+
+\begin{equation}
+    S2_{\gamma} \sim \mathcal{N}\left( N_{e}^{\mathrm{extr}}G_{\mathrm{e}}(x, y), N_{e}^{\mathrm{extr}}G_{\mathrm{e}}(x, y)\right).
+\end{equation}
+
+The emission times of the individual S2 photons include contributions from gas–gap
+luminescence, singlet–triplet de–excitation, optical propagation, and the PMT transit–time
+spread. For the $k$–th photon from electron $i$ we write
+\begin{equation}
+  t_{\gamma,i,k}
+  = t_{\mathrm{SE},i}
+  + t_{\mathrm{lum},i,k}
+  + t_{\mathrm{s/t},i,k}
+  + t_{\mathrm{opt},i,k}
+  + t_{\mathrm{TTS},i,k},
+\end{equation}
+where the $t_{\mathrm{lum}}$ term is provided by the Garfield gas–gap simulation, $t_{\mathrm{s/t}}$ encodes the singlet and triplet lifetimes
+in gas xenon, $t_{\mathrm{opt}}$ is sampled from the optical–propagation simulation, and
+$t_{\mathrm{TTS}}$ is the PMT transit–time spread.
+
+
+\itsec{Correction and reconstruction process}The correction developed in the science data to regain a uniform S2 signal is applied in the simulation.
+The observed cS2 area in PE is corrected for spatial-dependent single electron gain and extraction efficiency \cite{XENONCollaboration:2024bil},
+\begin{equation}
+    \mathrm{cS2}_{\mathrm{PE}} = \mathrm{S2}_{\mathrm{PE}} \cdot \mathrm{Correction}(x,y),
+\end{equation}
+while the $z$ dimension correction for electron lifetime is not applied due to the unavailability of an accurate $z$.
+
+\itsec{Ambience simulation}Besides intrinsic properties of the S2 signal, such as its area and waveform, we also study the ``ambience" of the S2, defined as the environment where the S2 occurs,
+such as the population of prior energetic interactions and nearby charge signals from unrelated interactions.
+A DM signal is expected to be uncorrelated with its ambience, showing no preference for occurring in either ``quiet'' or ``busy'' charge environments.
+A realistic modeling of signal ambience is essential to exploit the full background rejection power of ambience-based selections.
+
+The ambience is modeled by salting simulated DM S2 signals into the continuous peak stream of real data, before event building. For each run of $\mathcal{O}(1)$ hour, we inject DM S2 signal with all relevant features matched to real data, including time, position, S2 area, S2 waveform, and PMT optical configuration. The combined peaks are then processed through the full reconstruction chain, so that all ambience observables used in the data selection, such as proximity to large S2s, local SE activities, veto proximities, and selections, are recomputed for the salted DM signals.
+
+
+\bibliography{main}
+
+
+\end{document}
+
+
+
+% ---- file authors.tex
+\author{E.~Aprile\,\orcidlink{0000-0001-6595-7098}}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{J.~Aalbers\,\orcidlink{0000-0003-0030-0030}}
+\affiliation{Nikhef and the University of Groningen, Van Swinderen Institute, 9747AG Groningen, Netherlands}
+\author{K.~Abe\,\orcidlink{0009-0000-9620-788X}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{M.~Abu~Rmilah\,\orcidlink{0009-0007-9750-6655}}
+\affiliation{Department of Particle Physics and Astrophysics, Weizmann Institute of Science, Rehovot 7610001, Israel}
+\author{M.~Adrover}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{S.~Ahmed~Maouloud\,\orcidlink{0000-0002-0844-4576}}
+\affiliation{LPNHE, Sorbonne Universit\'{e}, CNRS/IN2P3, 75005 Paris, France}
+\author{L.~Althueser\,\orcidlink{0000-0002-5468-4298}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{B.~Andrieu\,\orcidlink{0009-0002-6485-4163}}
+\affiliation{LPNHE, Sorbonne Universit\'{e}, CNRS/IN2P3, 75005 Paris, France}
+\author{E.~Angelino\,\orcidlink{0000-0002-6695-4355}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\affiliation{Department of Physics, Enrico Fermi Institute \& Kavli Institute for Cosmological Physics, University of Chicago, Chicago, IL 60637, USA}
+\author{D.~Ant\'on~Martin\,\orcidlink{0000-0001-7725-5552}}
+\affiliation{Department of Physics, Enrico Fermi Institute \& Kavli Institute for Cosmological Physics, University of Chicago, Chicago, IL 60637, USA}
+\author{S.~R.~Armbruster\,\orcidlink{0009-0009-6440-1210}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{F.~Arneodo\,\orcidlink{0000-0002-1061-0510}}
+\affiliation{New York University Abu Dhabi - Center for Astro, Particle and Planetary Physics, Abu Dhabi, United Arab Emirates}
+\author{L.~Baudis\,\orcidlink{0000-0003-4710-1768}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{M.~Bazyk\,\orcidlink{0009-0000-7986-153X}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{V.~Beligotti\,\orcidlink{0009-0000-9097-472X}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{L.~Bellagamba\,\orcidlink{0000-0001-7098-9393}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{R.~Biondi\,\orcidlink{0000-0002-6622-8740}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{K.~Boese\,\orcidlink{0009-0007-0662-0920}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{R.~M.~Braun\,\orcidlink{0009-0007-0706-3054}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{G.~Bruni\,\orcidlink{0000-0001-5667-7748}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{R.~Budnik\,\orcidlink{0000-0002-1963-9408}}
+\affiliation{Department of Particle Physics and Astrophysics, Weizmann Institute of Science, Rehovot 7610001, Israel}
+\author{C.~Cai\,\orcidlink{0009-0009-5457-2956}}
+\affiliation{Department of Physics \& Center for High Energy Physics, Tsinghua University, Beijing 100084, P.R. China}
+\author{C.~Capelli\,\orcidlink{0000-0003-3330-621X}}
+\affiliation{Department of Physics, Sapienza University of Rome and INFN-Roma, 00185 Rome, Italy}
+\author{J.~M.~R.~Cardoso\,\orcidlink{0000-0002-8832-8208}}
+\affiliation{LIBPhys, Department of Physics, University of Coimbra, 3004-516 Coimbra, Portugal}
+\author{A.~P.~Cimental~Ch\'avez\,\orcidlink{0009-0004-9605-5985}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{A.~P.~Colijn\,\orcidlink{0000-0002-3118-5197}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{J.~Conrad\,\orcidlink{0000-0001-9984-4411}}
+\affiliation{Oskar Klein Centre, Department of Physics, Stockholm University, AlbaNova, Stockholm SE-10691, Sweden}
+\author{J.~J.~Cuenca-Garc\'ia\,\orcidlink{0000-0002-3869-7398}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{H.~Dai\,\orcidlink{0009-0003-4503-962X}}
+\affiliation{School of Science and Engineering, The Chinese University of Hong Kong (Shenzhen), Shenzhen, Guangdong, 518172, P.R. China}
+\author{V.~D'Andrea\,\orcidlink{0000-0003-2037-4133}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{L.~C.~Daniel~Garcia\,\orcidlink{0009-0000-5813-9118}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{M.~D'Antonio\,\orcidlink{0009-0001-2146-6788}}
+\affiliation{Department of Physics and Chemistry, University of L'Aquila, 67100 L'Aquila, Italy}
+\author{M.~P.~Decowski\,\orcidlink{0000-0002-1577-6229}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{A.~Deisting\,\orcidlink{0000-0001-5372-9944}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{C.~Di~Donato\,\orcidlink{0009-0005-9268-6402}}
+\affiliation{Department of Physics and Chemistry, University of L'Aquila, 67100 L'Aquila, Italy}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{P.~Di~Gangi\,\orcidlink{0000-0003-4982-3748}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{S.~Diglio\,\orcidlink{0000-0002-9340-0534}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{K.~Eitel\,\orcidlink{0000-0001-5900-0599}}
+\affiliation{Institute for Astroparticle Physics \& Institute of Experimental Particle Physics, Karlsruhe Institute of Technology, 76021 Karlsruhe, Germany}
+\author{S.~el~Morabit\,\orcidlink{0009-0000-0193-8891}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{R.~Elleboro}
+\affiliation{Department of Physics and Chemistry, University of L'Aquila, 67100 L'Aquila, Italy}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{A.~Elykov\,\orcidlink{0000-0002-2693-232X}}
+\affiliation{Institute for Astroparticle Physics \& Institute of Experimental Particle Physics, Karlsruhe Institute of Technology, 76021 Karlsruhe, Germany}
+\author{A.~D.~Ferella\,\orcidlink{0000-0002-6006-9160}}
+\affiliation{Department of Physics and Chemistry, University of L'Aquila, 67100 L'Aquila, Italy}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{C.~Ferrari\,\orcidlink{0000-0002-0838-2328}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{H.~Fischer\,\orcidlink{0000-0002-9342-7665}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{T.~Flehmke\,\orcidlink{0009-0002-7944-2671}}
+\affiliation{Oskar Klein Centre, Department of Physics, Stockholm University, AlbaNova, Stockholm SE-10691, Sweden}
+\author{M.~Flierman\,\orcidlink{0000-0002-3785-7871}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{R.~Frankel\,\orcidlink{0009-0000-2864-7365}}
+\affiliation{Department of Particle Physics and Astrophysics, Weizmann Institute of Science, Rehovot 7610001, Israel}
+\author{D.~Fuchs\,\orcidlink{0009-0006-7841-9073}}
+\affiliation{Oskar Klein Centre, Department of Physics, Stockholm University, AlbaNova, Stockholm SE-10691, Sweden}
+\author{W.~Fulgione\,\orcidlink{0000-0002-2388-3809}}
+\affiliation{INAF-Astrophysical Observatory of Torino, Department of Physics, University  of  Torino and  INFN-Torino,  10125  Torino,  Italy}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{C.~Fuselli\,\orcidlink{0000-0002-7517-8618}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{F.~Gao\,\orcidlink{0000-0003-1376-677X}}
+\affiliation{Department of Physics \& Center for High Energy Physics, Tsinghua University, Beijing 100084, P.R. China}
+\author{R.~Giacomobono\,\orcidlink{0000-0001-6162-1319}}
+\affiliation{Department of Physics ``Ettore Pancini'', University of Napoli and INFN-Napoli, 80126 Napoli, Italy}
+\author{R.~Glade-Beucke\,\orcidlink{0009-0006-5455-2232}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{L.~Grandi\,\orcidlink{0000-0003-0771-7568}}
+\affiliation{Department of Physics, Enrico Fermi Institute \& Kavli Institute for Cosmological Physics, University of Chicago, Chicago, IL 60637, USA}
+\author{J.~Grigat\,\orcidlink{0009-0005-4775-0196}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{A.~Guerrero~Ramos\,\orcidlink{0009-0004-0754-3128}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{M.~Guida\,\orcidlink{0000-0001-5126-0337}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{P.~Gyorgy\,\orcidlink{0009-0005-7616-5762}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{R.~Hammann\,\orcidlink{0000-0001-6149-9413}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{C.~Hils\,\orcidlink{0009-0002-9309-8184}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{L.~Hoetzsch\,\orcidlink{0000-0003-2572-477X}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{N.~F.~Hood\,\orcidlink{0000-0003-2507-7656}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{H.~Hu\,\orcidlink{0009-0001-7973-3885}}
+\affiliation{LPNHE, Sorbonne Universit\'{e}, CNRS/IN2P3, 75005 Paris, France}
+\author{J.~Huang\,\orcidlink{0000-0003-1800-6761}}
+\affiliation{Department of Physics, School of Science, Institute of Science Tokyo, Meguro, Tokyo, 152-8551, Japan}
+\author{A.~Hurhina\,\orcidlink{0009-0008-1168-5291}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{M.~Iacovacci\,\orcidlink{0000-0002-3102-4721}}
+\affiliation{Department of Physics ``Ettore Pancini'', University of Napoli and INFN-Napoli, 80126 Napoli, Italy}
+\author{Y.~Itow\,\orcidlink{0000-0002-8198-1968}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{J.~Jakob\,\orcidlink{0009-0000-2220-1418}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{F.~Joerg\,\orcidlink{0000-0003-1719-3294}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{Y.~Kaminaga\,\orcidlink{0009-0006-5424-2867}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{S.~Kazama\,\orcidlink{0000-0002-6976-3693}}
+\affiliation{Department of Physics, School of Science, Institute of Science Tokyo, Meguro, Tokyo, 152-8551, Japan}
+\author{P.~Kharbanda\,\orcidlink{0000-0002-8100-151X}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{M.~Kobayashi\,\orcidlink{0009-0006-7861-1284}}
+\affiliation{Kobayashi-Maskawa Institute for the Origin of Particles and the Universe, and Institute for Space-Earth Environmental Research, Nagoya University, Furo-cho, Chikusa-ku, Nagoya, Aichi 464-8602, Japan}
+\author{D.~Koke\,\orcidlink{0000-0002-8887-5527}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{A.~Kopec\,\orcidlink{0000-0001-6548-0963}}
+\affiliation{Department of Physics \& Astronomy, Bucknell University, Lewisburg, PA, USA}
+\author{E.~Kozlova\,\orcidlink{0000-0002-1976-3425}}
+\affiliation{Department of Physics, School of Science, Westlake University, Hangzhou 310030, P.R. China}
+\author{H.~Landsman\,\orcidlink{0000-0002-7570-5238}}
+\affiliation{Department of Particle Physics and Astrophysics, Weizmann Institute of Science, Rehovot 7610001, Israel}
+\author{L.~Levinson\,\orcidlink{0000-0003-4679-0485}}
+\affiliation{Department of Particle Physics and Astrophysics, Weizmann Institute of Science, Rehovot 7610001, Israel}
+\author{A.~Li\,\orcidlink{0000-0002-4844-9339}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{H.~Li\,\orcidlink{0009-0005-9000-9862}}
+\affiliation{School of Science and Engineering, The Chinese University of Hong Kong (Shenzhen), Shenzhen, Guangdong, 518172, P.R. China}
+\author{I.~Li\,\orcidlink{0000-0001-6655-3685}}
+\affiliation{Department of Physics and Astronomy, Rice University, Houston, TX 77005, USA}
+\author{J.~Li\,\orcidlink{0009-0005-3962-1300}}
+\affiliation{School of Science and Engineering, The Chinese University of Hong Kong (Shenzhen), Shenzhen, Guangdong, 518172, P.R. China}
+\author{K.~Li\,\orcidlink{0009-0007-2829-9293}}
+\affiliation{Department of Physics \& Center for High Energy Physics, Tsinghua University, Beijing 100084, P.R. China}
+\author{S.~Li\,\orcidlink{0000-0003-0379-1111}}
+\affiliation{Department of Physics, School of Science, Westlake University, Hangzhou 310030, P.R. China}
+\author{S.Y.~Li\,\orcidlink{0009-0008-9071-7481}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{Z.~Liang\,\orcidlink{0009-0007-3992-6299}}
+\affiliation{Department of Physics, School of Science, Westlake University, Hangzhou 310030, P.R. China}
+\author{Y.-T.~Lin\,\orcidlink{0000-0003-3631-1655}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{S.~Lindemann\,\orcidlink{0000-0002-4501-7231}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{M.~Lindner\,\orcidlink{0000-0002-3704-6016}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{K.~Liu\,\orcidlink{0009-0004-1437-5716}}
+\affiliation{Department of Physics \& Center for High Energy Physics, Tsinghua University, Beijing 100084, P.R. China}
+\author{M.~Liu\,\orcidlink{0009-0006-0236-1805}}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{F.~Lombardi\,\orcidlink{0000-0003-0229-4391}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{J.~A.~M.~Lopes\,\orcidlink{0000-0002-6366-2963}}\altaffiliation[Also at ]{Polytechnic University of Coimbra - ISEC, 3030-199 Coimbra, Portugal}
+\affiliation{LIBPhys, Department of Physics, University of Coimbra, 3004-516 Coimbra, Portugal}
+\author{G.~M.~Lucchetti\,\orcidlink{0000-0003-4622-036X}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{T.~Luce\,\orcidlink{0009-0000-0423-1525}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{Y.~Luo\,\orcidlink{0009-0001-9598-0683}}
+\affiliation{Department of Physics, School of Science, Westlake University, Hangzhou 310030, P.R. China}
+\author{Y.~Ma\,\orcidlink{0000-0002-5227-675X}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{C.~Macolino\,\orcidlink{0000-0003-2517-6574}}
+\affiliation{Department of Physics and Chemistry, University of L'Aquila, 67100 L'Aquila, Italy}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{G.~C.~Madduri\,\orcidlink{0009-0005-5233-2255}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{J.~Mahlstedt\,\orcidlink{0000-0002-8514-2037}}
+\affiliation{Oskar Klein Centre, Department of Physics, Stockholm University, AlbaNova, Stockholm SE-10691, Sweden}
+\author{F.~Marignetti\,\orcidlink{0000-0001-8776-4561}}
+\affiliation{Department of Physics ``Ettore Pancini'', University of Napoli and INFN-Napoli, 80126 Napoli, Italy}
+\author{T.~Marrod\'an~Undagoitia\,\orcidlink{0000-0001-9332-6074}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{K.~Martens\,\orcidlink{0000-0002-5049-3339}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{J.~Masbou\,\orcidlink{0000-0001-8089-8639}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{S.~Mastroianni\,\orcidlink{0000-0002-9467-0851}}
+\affiliation{Department of Physics ``Ettore Pancini'', University of Napoli and INFN-Napoli, 80126 Napoli, Italy}
+\author{V.~Mazza\,\orcidlink{0009-0004-7756-0652}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{J.~Merz\,\orcidlink{0009-0003-1474-3585}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{M.~Messina\,\orcidlink{0000-0002-6475-7649}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{A.~Michel\,\orcidlink{0009-0006-8650-5457}}
+\affiliation{Institute for Astroparticle Physics \& Institute of Experimental Particle Physics, Karlsruhe Institute of Technology, 76021 Karlsruhe, Germany}
+\author{K.~Miuchi\,\orcidlink{0000-0002-1546-7370}}
+\affiliation{Department of Physics, Kobe University, Kobe, Hyogo 657-8501, Japan}
+\author{R.~Miyata\,\orcidlink{0009-0009-8154-6024}}
+\affiliation{Kobayashi-Maskawa Institute for the Origin of Particles and the Universe, and Institute for Space-Earth Environmental Research, Nagoya University, Furo-cho, Chikusa-ku, Nagoya, Aichi 464-8602, Japan}
+\author{A.~Molinario\,\orcidlink{0000-0002-5379-7290}}
+\affiliation{INAF-Astrophysical Observatory of Torino, Department of Physics, University  of  Torino and  INFN-Torino,  10125  Torino,  Italy}
+\author{S.~Moriyama\,\orcidlink{0000-0001-7630-2839}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{M.~Murra\,\orcidlink{0009-0008-2608-4472}}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{J.~M\"uller\,\orcidlink{0009-0007-4572-6146}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{K.~Ni\,\orcidlink{0000-0003-2566-0091}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{M.~Noia\,\orcidlink{0009-0008-5529-8613}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{C.~T.~Oba~Ishikawa\,\orcidlink{0009-0009-3412-7337}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{U.~Oberlack\,\orcidlink{0000-0001-8160-5498}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{K.~Otsuzuki\,\orcidlink{0009-0004-3146-354X}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{S.~Ouahada\,\orcidlink{0009-0007-4161-1907}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{B.~Paetsch\,\orcidlink{0000-0002-5025-3976}}
+\affiliation{Department of Particle Physics and Astrophysics, Weizmann Institute of Science, Rehovot 7610001, Israel}
+\author{Y.~Pan\,\orcidlink{0000-0002-0812-9007}}\email[]{yongyu.pan@lpnhe.in2p3.fr}
+\affiliation{LPNHE, Sorbonne Universit\'{e}, CNRS/IN2P3, 75005 Paris, France}
+\author{J.~Pienaar\,\orcidlink{0000-0001-5830-5454}}
+\affiliation{Department of Particle Physics and Astrophysics, Weizmann Institute of Science, Rehovot 7610001, Israel}
+\author{M.~Pierre\,\orcidlink{0000-0002-9714-4929}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{G.~Plante\,\orcidlink{0000-0003-4381-674X}}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{T.~R.~Pollmann\,\orcidlink{0000-0002-1249-6213}}
+\affiliation{Nikhef and the University of Amsterdam, Science Park, 1098XG Amsterdam, Netherlands}
+\author{F.~Pompa\,\orcidlink{0000-0002-9591-8361}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{A.~Prajapati\,\orcidlink{0000-0002-4620-440X}}
+\affiliation{Department of Physics and Chemistry, University of L'Aquila, 67100 L'Aquila, Italy}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{L.~Principe\,\orcidlink{0000-0002-8752-7694}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{J.~Qin\,\orcidlink{0000-0001-8228-8949}}
+\affiliation{Natural Sciences and Science Education, National Institute of Education, Nanyang Technological University, Singapore 637616, Singapore}
+\author{A.~Ravindran\,\orcidlink{0009-0004-6891-3663}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{A.~Razeto\,\orcidlink{0000-0002-0578-097X}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{L.~Sanchez\,\orcidlink{0009-0000-4564-4705}}
+\affiliation{Department of Physics and Astronomy, Rice University, Houston, TX 77005, USA}
+\author{J.~M.~F.~dos~Santos\,\orcidlink{0000-0002-8841-6523}}
+\affiliation{LIBPhys, Department of Physics, University of Coimbra, 3004-516 Coimbra, Portugal}
+\author{I.~Sarnoff\,\orcidlink{0000-0002-4914-4991}}
+\affiliation{New York University Abu Dhabi - Center for Astro, Particle and Planetary Physics, Abu Dhabi, United Arab Emirates}
+\author{G.~Sartorelli\,\orcidlink{0000-0003-1910-5948}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{M.~T.~Schiller\,\orcidlink{0000-0001-8750-863X}}
+\affiliation{Kirchhoff-Institute for Physics, Heidelberg University, 69120 Heidelberg, Germany}
+\author{P.~Schulte\,\orcidlink{0009-0008-9029-3092}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{H.~Schulze~Ei{\ss}ing\,\orcidlink{0009-0005-9760-4234}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{M.~Schumann\,\orcidlink{0000-0002-5036-1256}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{L.~Scotto~Lavina\,\orcidlink{0000-0002-3483-8800}}
+\affiliation{LPNHE, Sorbonne Universit\'{e}, CNRS/IN2P3, 75005 Paris, France}
+\author{M.~Selvi\,\orcidlink{0000-0003-0243-0840}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{F.~Semeria\,\orcidlink{0000-0002-4328-6454}}
+\affiliation{Department of Physics and Astronomy, University of Bologna and INFN-Bologna, 40126 Bologna, Italy}
+\author{F.~N.~Semler\,\orcidlink{0009-0001-1310-5229}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{P.~Shagin\,\orcidlink{0009-0003-2423-4311}}
+\affiliation{INFN-Laboratori Nazionali del Gran Sasso and Gran Sasso Science Institute, 67100 L'Aquila, Italy}
+\author{X.~Shen\,\orcidlink{0009-0006-5115-7595}}
+\affiliation{Department of Physics, School of Science, Westlake University, Hangzhou 310030, P.R. China}
+\author{S.~Shi\,\orcidlink{0000-0002-2445-6681}}\email[]{shenyang.shi@columbia.edu}\altaffiliation[Now at ]{Wright Laboratory, Department of Physics, Yale University, New Haven, CT, USA}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{H.~Simgen\,\orcidlink{0000-0003-3074-0395}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{Z.~Song\,\orcidlink{0009-0003-7881-6093}}
+\affiliation{School of Science and Engineering, The Chinese University of Hong Kong (Shenzhen), Shenzhen, Guangdong, 518172, P.R. China}
+\author{A.~Stevens\,\orcidlink{0009-0002-2329-0509}}
+\affiliation{Physikalisches Institut, Universit\"at Freiburg, 79104 Freiburg, Germany}
+\author{C.~Szyszka\,\orcidlink{0009-0007-4562-2662}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{A.~Takeda\,\orcidlink{0009-0003-6003-072X}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{Y.~Takeuchi\,\orcidlink{0000-0002-4665-2210}}
+\affiliation{Department of Physics, Kobe University, Kobe, Hyogo 657-8501, Japan}
+\author{P.-L.~Tan\,\orcidlink{0000-0002-5743-2520}}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{D.~Thers\,\orcidlink{0000-0002-9052-9703}}
+\affiliation{SUBATECH, IMT Atlantique, CNRS/IN2P3, Nantes Universit\'e, Nantes 44307, France}
+\author{G.~Trinchero\,\orcidlink{0000-0003-0866-6379}}
+\affiliation{INAF-Astrophysical Observatory of Torino, Department of Physics, University  of  Torino and  INFN-Torino,  10125  Torino,  Italy}
+\author{C.~D.~Tunnell\,\orcidlink{0000-0001-8158-7795}}
+\affiliation{Department of Physics and Astronomy, Rice University, Houston, TX 77005, USA}
+\author{K.~Valerius\,\orcidlink{0000-0001-7964-974X}}
+\affiliation{Institute for Astroparticle Physics \& Institute of Experimental Particle Physics, Karlsruhe Institute of Technology, 76021 Karlsruhe, Germany}
+\author{S.~Vecchi\,\orcidlink{0000-0002-4311-3166}}
+\affiliation{INFN-Ferrara and Dip. di Fisica e Scienze della Terra, Universit\`a di Ferrara, 44122 Ferrara, Italy}
+\author{S.~Vetter\,\orcidlink{0009-0001-2961-5274}}
+\affiliation{Institute for Astroparticle Physics \& Institute of Experimental Particle Physics, Karlsruhe Institute of Technology, 76021 Karlsruhe, Germany}
+\author{F.~I.~Villazon~Solar\,\orcidlink{0000-0001-5484-5576}}
+\affiliation{Institut f\"ur Physik \& Exzellenzcluster PRISMA$^{+}$, Johannes Gutenberg-Universit\"at Mainz, 55099 Mainz, Germany}
+\author{G.~Volta\,\orcidlink{0000-0001-7351-1459}}
+\affiliation{Max-Planck-Institut f\"ur Kernphysik, 69117 Heidelberg, Germany}
+\author{B.~von Krosigk\,\orcidlink{0000-0001-5223-3023}}
+\affiliation{Kirchhoff-Institute for Physics, Heidelberg University, 69120 Heidelberg, Germany}
+\author{C.~Weinheimer\,\orcidlink{0000-0002-4083-9068}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{D.~Wenz\,\orcidlink{0009-0004-5242-3571}}
+\affiliation{Institut f\"ur Kernphysik, University of M\"unster, 48149 M\"unster, Germany}
+\author{C.~Wittweg\,\orcidlink{0000-0001-8494-740X}}
+\affiliation{Physik-Institut, University of Z\"urich, 8057  Z\"urich, Switzerland}
+\author{V.~H.~S.~Wu\,\orcidlink{0000-0002-8111-1532}}
+\affiliation{Institute for Astroparticle Physics \& Institute of Experimental Particle Physics, Karlsruhe Institute of Technology, 76021 Karlsruhe, Germany}
+\author{Y.~Xing\,\orcidlink{0000-0002-1866-5188}}
+\affiliation{LPNHE, Sorbonne Universit\'{e}, CNRS/IN2P3, 75005 Paris, France}
+\author{D.~Xu\,\orcidlink{0000-0001-7361-9195}}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{Z.~Xu\,\orcidlink{0000-0002-6720-3094}}
+\affiliation{Physics Department, Columbia University, New York, NY 10027, USA}
+\author{M.~Yamashita\,\orcidlink{0000-0001-9811-1929}}
+\affiliation{Kobayashi-Maskawa Institute for the Origin of Particles and the Universe, and Institute for Space-Earth Environmental Research, Nagoya University, Furo-cho, Chikusa-ku, Nagoya, Aichi 464-8602, Japan}
+\author{J.~Yang\,\orcidlink{0009-0001-9015-2512}}
+\affiliation{Department of Physics, School of Science, Westlake University, Hangzhou 310030, P.R. China}
+\author{L.~Yang\,\orcidlink{0000-0001-5272-050X}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{J.~Ye\,\orcidlink{0000-0002-6127-2582}}
+\affiliation{School of Science and Engineering, The Chinese University of Hong Kong (Shenzhen), Shenzhen, Guangdong, 518172, P.R. China}
+\author{M.~Yoshida\,\orcidlink{0009-0005-4579-8460}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\author{G.~Zavattini\,\orcidlink{0000-0002-6089-7185}}
+\affiliation{INFN-Ferrara and Dip. di Fisica e Scienze della Terra, Universit\`a di Ferrara, 44122 Ferrara, Italy}
+\author{Y.~Zhao\,\orcidlink{0000-0001-5758-9045}}
+\affiliation{Department of Physics \& Center for High Energy Physics, Tsinghua University, Beijing 100084, P.R. China}
+\author{M.~Zhong\,\orcidlink{0009-0004-2968-6357}}
+\affiliation{Department of Physics, University of California San Diego, La Jolla, CA 92093, USA}
+\author{T.~Zhu\,\orcidlink{0000-0002-8217-2070}}
+\affiliation{Kamioka Observatory, Institute for Cosmic Ray Research, and Kavli Institute for the Physics and Mathematics of the Universe (WPI), University of Tokyo, Higashi-Mozumi, Kamioka, Hida, Gifu 506-1205, Japan}
+\collaboration{XENON Collaboration}\email[]{xenon@lngs.infn.it}\noaffiliation
+

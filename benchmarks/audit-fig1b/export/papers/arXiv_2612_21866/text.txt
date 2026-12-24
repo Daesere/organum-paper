@@ -1,0 +1,1340 @@
+% ---- file AFM_paper.tex
+\documentclass[10pt,onecolumn,superscriptaddress,nofootinbib,
+floatfix,longbibliography,showkeys]{revtex4-2}
+
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{orcidlink}
+\hypersetup{hidelinks}
+\graphicspath{{figures/}}
+
+\newcommand{\bk}{\bm{k}}
+\newcommand{\bL}{\bm{L}}
+
+\begin{document}
+
+\title{N\'eel-Controlled Interfacial Spin Chemistry in Altermagnetic Hematite}
+
+\author{Sahar Izadi Vishkayi\orcidlink{0000-0002-0314-1007}}
+%\email{izadi.123@gmail.com}
+\affiliation{International Research Centre MagTop, Institute of Physics, Polish Academy of Sciences, Aleja Lotnik\'ow 32/46, PL-02668 Warsaw, Poland}
+
+\author{Carmine Autieri\orcidlink{0000-0002-5008-8165}}
+\email{autieri@magtop.ifpan.edu.pl}
+\affiliation{International Research Centre MagTop, Institute of Physics, Polish Academy of Sciences, Aleja Lotnik\'ow 32/46, PL-02668 Warsaw, Poland}
+
+
+
+\author{Meysam Bagheri Tagani\orcidlink{0000-0001-7065-3195}}
+\email{mtagani@magtop.ifpan.edu.pl}
+\affiliation{Department of Physics, University of Guilan, P. O. Box 41335-1914, Rasht, Iran}
+\affiliation{International Research Centre MagTop, Institute of Physics, Polish Academy of Sciences, Aleja Lotnik\'ow 32/46, PL-02668 Warsaw, Poland}
+
+\date{\today}
+
+
+\begin{abstract}
+Altermagnets offer a platform for spin functionality without 
+macroscopic magnetization, yet translating their momentum-dependent 
+spin textures into chemically accessible degrees of freedom remains 
+challenging. Here, first-principles calculations and symmetry 
+analysis establish facet-selective interfacial spin chemistry in 
+altermagnetic hematite ($\alpha$-Fe$_2$O$_3$). A chemistry-weighted 
+projection descriptor identifies the R-cut as the most favorable 
+of four investigated orientations for preserving chemically 
+relevant altermagnetic spin sectors. The resulting surface hosts 
+opposite local spin polarizations of approximately $\pm55.5\%$ 
+despite nearly vanishing net spectral polarization. At an identical adsorption geometry, N\'eel reversal switches
+the oxygen adsorbate moment from approximately $-0.32$ to
+$+0.32~\mu_{\rm B}$ while maintaining negligible total
+magnetization. Opposite local spin 
+polarization persists across OH$^*$, O$^*$, and OOH$^*$ 
+intermediates at chemically matched partner sites, despite their 
+similar reaction free-energy landscapes. A symmetry-constrained 
+chemisorption model rationalizes the distinction between 
+domain-odd adsorbate spin polarization and domain-even equilibrium 
+energetics. These findings connect bulk altermagnetic electronic 
+structure to local chemical functionality, introduce a 
+facet-selection strategy for compensated magnetic interfaces, 
+and identify reactive adsorbates as potential chemical probes 
+of N\'eel order.
+\end{abstract}
+
+
+\keywords{Altermagnetism, N\'eel Order, Spin Chemistry, Hematite,
+Surface Engineering, Magnetic Compensation, Oxygen Evolution Reaction}
+\maketitle
+
+
+
+\section{Introduction}
+
+Altermagnets have emerged as a class of functional magnetic
+materials that combine compensated magnetic order with
+momentum-dependent spin splitting in the absence of
+spin--orbit coupling
+\cite{GonzalezHernandez2021,Smejkal2022,Fender2025,
+Song2025,Jungwirth2026}.
+The interplay between crystal symmetry and collinear
+magnetic order enables spin-dependent electronic phenomena
+without requiring a macroscopic magnetization.
+Experimental advances in spin-resolved spectroscopy and
+magnetic-domain imaging have established characteristic
+signatures of altermagnetism and opened new possibilities
+for exploiting the N\'eel order as a functional degree of
+freedom \cite{Krempasky2024,Amin2024}.
+While the implications of altermagnetism for electronic,
+optical, and spin-transport phenomena are increasingly
+recognized, its consequences for interfacial chemistry
+remain comparatively unexplored. In particular, it is
+unclear how a momentum-dependent bulk spin texture can
+guide the realization of chemically accessible spin
+polarization at a material surface.
+
+Spin provides an additional degree of freedom in surface
+chemistry through its influence on electronic hybridization,
+chemical bonding, and reaction pathways
+\cite{Cao2023,Liu2026}.
+Recent spin-resolved experiments have directly demonstrated
+the dependence of hydrogen adsorption and abstraction on
+the relative spin orientation of the incident atom and
+the magnetic surface \cite{ueta2026controlling}.
+Spin polarization has also been explored as a means of
+regulating electrocatalytic reactions through ferromagnetic
+catalysts, external magnetic fields, and spin-engineered
+heterostructures \cite{Ren2021,Yu2025,Jang2026}.
+However, magnetic fields and net magnetization can introduce
+additional contributions associated with mass transport,
+domain configurations, and interfacial processes, complicating
+the identification of microscopic spin-dependent mechanisms
+\cite{Yu2025}.
+Compensated magnetic materials offer a complementary
+platform in which local spin-dependent interactions can
+be investigated without relying on a substantial
+macroscopic magnetization.
+
+The extension of altermagnetism from bulk crystals to
+surfaces introduces an important materials-design question.
+Recent symmetry analyses have established that surface
+termination can preserve bulk altermagnetic characteristics
+or generate altermagnetism through the reduction of
+crystal symmetry \cite{Hu2026,Lange2026}.
+For chemical applications, however, symmetry-allowed spin
+splitting alone is insufficient: the relevant electronic
+states must also possess suitable orbital character and
+spatial weight at the adsorption site.
+The crystallographic orientation can therefore influence
+how the momentum-dependent bulk spin texture is projected
+onto the surface and made accessible to local chemical
+interactions.
+Recent experiments on RuO$_2$ heterostructures have
+suggested a connection between magnetic-domain ordering
+and oxygen evolution activity \cite{Meng2026}, although
+the intrinsic magnetic ground state of stoichiometric
+RuO$_2$ remains debated
+\cite{Kessler2024,LiuRuO22024}.
+These developments motivate the investigation of
+interfacial spin chemistry in materials with independently
+established altermagnetic order.
+
+Hematite ($\alpha$-Fe$_2$O$_3$) provides a particularly
+suitable platform for addressing this problem because
+it combines altermagnetic electronic structure with
+well-characterized surface chemistry and technological
+relevance to water oxidation.
+Its nonrelativistic $g$-wave spin splitting originates
+from the interplay between its magnetic order and
+crystal symmetry \cite{Verbeek2024}.
+Experimental studies have identified altermagnetic
+signatures in hematite through X-ray magnetic circular
+dichroism, anomalous Hall transport, chiral magnon splitting,
+and the magneto-optical Kerr effect
+\cite{GalindezRuales2025,Sun2025,Pan2026}.
+Its low-index surfaces and oxygen evolution reaction
+(OER) intermediates have also been extensively investigated
+\cite{Kraushofer2018,Stirner2018,Mesa2020,Xu2024,
+Awulachew2025,Zhang2016}.
+In particular, oxygen-containing intermediates provide
+chemically distinct local environments through which
+the coupling between magnetic order and chemical bonding
+can be examined.
+Furthermore, the Morin transition separates a compensated
+easy-axis phase from a canted easy-plane phase with weak
+ferromagnetism \cite{Ozdemir2008,Lebrun2018}, making
+hematite an attractive system for distinguishing
+altermagnetic effects from contributions associated
+with a net magnetic moment.
+
+Previous studies have demonstrated that magnetic
+configurations can influence molecular oxygen adsorption
+on hematite and have examined the role of spin order
+at hydrated hematite interfaces
+\cite{Elsayed2025,SongInterface2026}.
+Nevertheless, a microscopic framework connecting the
+chemically relevant bulk altermagnetic texture,
+crystallographic facet selection, and the spin character
+of individual reaction intermediates is still lacking.
+In particular, two questions arise: can a surface
+retain strong local spin polarization while its signed
+spectral polarization nearly cancels, and can this
+local spin information survive chemical bond formation?
+A related fundamental question is whether reversing
+the magnetic order necessarily changes the equilibrium
+chemical energetics, or whether the adsorbate spin
+can be reversed independently of the corresponding
+energy landscape.
+Addressing these questions requires distinguishing the
+consequences of bulk altermagnetic electronic structure
+from those of local magnetic exchange, as well as
+separating same-site magnetic reversal from comparisons
+between spatially distinct adsorption sites.
+
+Here, combining first-principles calculations with
+symmetry analysis, we establish a facet-selective route
+to N\'eel-controlled interfacial spin chemistry in
+altermagnetic hematite.
+A chemistry-weighted projection descriptor identifies
+the $(01\bar{1}2)$ R-cut as the leading candidate among
+four investigated orientations for preserving chemically
+relevant bulk altermagnetic spin sectors.
+The selected surface exhibits strong, compensating
+local spin polarizations that are transferred to
+chemically bound oxygen species.
+At a fixed adsorption site and identical atomic geometry,
+reversal of the N\'eel domain reverses the spin
+polarization of the O$^*$ intermediate while the
+slab--adsorbate system remains nearly magnetically
+compensated.
+Opposite adsorbate spin polarizations are further
+identified for OH$^*$, O$^*$, and OOH$^*$ at chemically
+matched partner sites, despite their similar OER
+free-energy landscapes.
+A symmetry-constrained chemisorption model clarifies
+the distinction between domain-odd adsorbate spin
+polarization and domain-even equilibrium energetics.
+Together, these results connect bulk altermagnetic
+electronic structure to local interfacial spin chemistry,
+provide a facet-screening strategy for compensated
+magnetic materials, and identify reactive adsorbates
+as potential chemical probes of N\'eel order.
+
+\section{Results}
+
+\subsection{Facet Selection from Bulk Altermagnetic Spin Textures}
+\label{sec:bulk_texture}
+
+The first step toward chemically accessible spin polarization is to identify crystal orientations that retain the relevant bulk altermagnetic spin sectors upon projection onto a surface. Hematite provides a useful starting point because its collinear compensated order produces a substantial nonrelativistic valence-band spin splitting. We consider the two time-reversed N\'eel domains A and B, with Fe spin sequences $(+--+)$ and $(-++-)$, respectively, and a higher-energy magnetic reference C with sequence $(+-+-)$ [Figure~\ref{fig:fig1_bulk}(a,b)]. At the sampled momentum $S^*$, the signed valence-edge splitting, $\Delta_v(\bk)=E_v^{\uparrow}(\bk)-E_v^{\downarrow}(\bk)$, changes from $+334.6$ to $-330.6$~meV upon domain reversal; at $S$, it changes from $-308.7$ to $+306.7$~meV. The splitting vanishes at $\Gamma$ and at all three sampled momenta in reference C. The two N\'eel domains are energetically degenerate to the reported precision, whereas reference C lies 567~meV per computational cell higher in energy. We therefore use C as a magnetic symmetry control rather than a competing equilibrium phase. The characteristic splitting of approximately 0.3~eV is essentially unchanged by spin--orbit coupling, N\'eel-vector reorientation, and the weak-ferromagnetic canting included in the bulk controls (Supplementary Figures~S2 and S3), consistent with its predominantly nonrelativistic origin \cite{Verbeek2024,Xie2026}.
+
+The orbital and sublattice character of these states provides a connection to local chemistry. At $S^*$ and $S$, O-$2p$ orbitals account for approximately 72--73\% of the combined O-$2p$ and Fe-$3d$ projected weight, while the Fe-$3d$ contribution is strongly sublattice polarized [Figure~\ref{fig:fig1_bulk}(c)]. For fixed geometrical Fe sublattices $\mathcal A$ and $\mathcal B$, define
+\begin{equation}
+P_{\rm sub}(n,\bk)=
+\frac{W_{\mathcal A}^{d}(n,\bk)-W_{\mathcal B}^{d}(n,\bk)}
+{W_{\mathcal A}^{d}(n,\bk)+W_{\mathcal B}^{d}(n,\bk)},
+\end{equation}
+where $W_{\mathcal A,\mathcal B}^{d}$ are the Fe-$3d$ projected weights of the selected state. At $S^*$, the upper valence state is predominantly associated with sublattice $\mathcal A$ ($P_{\rm sub}\simeq+0.80$), whereas at $S$ it is predominantly associated with sublattice $\mathcal B$ ($P_{\rm sub}\simeq-0.74$). N\'eel reversal exchanges the spin labels while leaving the orbital and geometrical sublattice character nearly unchanged. Thus, the spin texture is encoded in states with substantial oxygen character and a momentum-dependent Fe-sublattice contribution, providing an electronic basis for examining oxygen-containing adsorbates.
+
+This correspondence is not restricted to the representative momenta. On the $17\times17\times17$ bulk mesh, the largest sampled $|\Delta_v|$ is 359~meV, and its magnitude at the global valence-band maximum (VBM) is 327~meV. Defining the distance from the global VBM as $\delta_v(\bk)=E_{\rm VBM}-\max[E_v^{\uparrow}(\bk),E_v^{\downarrow}(\bk)]$, the windows $\delta_v\leq0.10$ and $0.25$~eV contain 30.9\% and 89.2\% of the sampled momenta, respectively, with corresponding mean absolute splittings of 140 and 93~meV [Figure~\ref{fig:fig1_bulk}(d)]. Within these windows, 7.1\% and 9.0\% of all sampled momenta satisfy the active-state criteria of $|\Delta_v|\geq0.20$~eV, $|P_{\rm sub}|\geq0.6$, and $f_{\mathrm{O}-p}\geq0.6$, where $f_{\mathrm{O}-p}$ denotes the oxygen orbital fraction. The active sectors therefore occupy a finite portion of the sampled Brillouin zone rather than being confined to isolated momentum points (Supplementary Figure~S4).
+
+To screen crystallographic facets, we group bulk states within a selected near-VBM window that share the same projected surface momentum $\bk_{\parallel}$ and quantify the cancellation of their signed spin splittings along the surface-normal direction $k_\perp$. We introduce the chemistry-weighted projection coherence
+\begin{equation}
+C_{\rm chem}=\frac{\displaystyle\sum_{\bk_{\parallel}}
+\left|\displaystyle\sum_{k_\perp}w(\bk)\Delta_v(\bk)\right|}
+{\displaystyle\sum_{\bk}w(\bk)|\Delta_v(\bk)|},
+\qquad
+w(\bk)=f_{\mathrm{O}-p}(\bk)|P_{\rm sub}(\bk)|.
+\label{eq:chem_coherence}
+\end{equation}
+The normalization bounds $C_{\rm chem}$ between zero and one for a nonzero denominator. A high coherence indicates weak cancellation of opposite weighted spin splittings upon projection, whereas a low coherence indicates substantial overlap and cancellation of opposite-sign sectors. The related quantity $C_{\rm active}$ is obtained by restricting the coherence evaluation to the active-state subset (see the bulk-projection protocol in Section~II of the Supporting Information). The descriptors prioritize bulk states with both oxygen orbital weight and Fe-sublattice character; they do not represent the spectral polarization of an explicitly terminated surface.
+
+Among the four low-index orientations considered, the $(01\bar{1}2)$ R-cut exhibits the largest values of both descriptors in both energy windows [Figure~\ref{fig:fig1_bulk}(e)]. For the 0.10-eV window, $C_{\rm chem}=0.692$ and $C_{\rm active}=0.877$; for the 0.25-eV window, the respective values are 0.548 and 0.820. The ranking of the R-cut is therefore robust with respect to the two near-edge windows considered. This criterion complements, rather than replaces, structural stability and surface-symmetry analysis \cite{Hu2026,Lange2026}. In particular, a high bulk-projection coherence does not guarantee a large net surface spin polarization or an enhanced catalytic activity. It motivates the explicit comparison of the R-cut and Fe-terminated $(0001)$ surfaces in the following section, where we examine whether the bulk spin texture can be accessed through compensating local surface channels.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Fig1_AFM.pdf}
+    \caption{\textbf{Bulk altermagnetic spin texture and chemistry-weighted facet screening in hematite.}
+    \textbf{a,} Corundum structure of $\alpha$-Fe$_2$O$_3$ showing the Fe spin arrangement in N\'eel domain A and the spin sequences of the two time-reversed domains. Green and purple Fe atoms denote the two fixed geometrical sublattices; red atoms denote oxygen.
+    \textbf{b,} Signed valence-edge spin splitting $\Delta_v$ at the sampled momenta $S^*$, $\Gamma$, and $S$ for domains A and B and magnetic reference C. The coincident markers at $\Gamma$ denote zero splitting for all three configurations. The symbols represent discrete calculations, not a continuous band dispersion.
+    \textbf{c,} Spin labels, relative O-$2p$/Fe-$3d$ orbital weights, and signed Fe-$3d$ sublattice polarization $P_{\rm sub}$ of representative upper-valence states. Domain reversal exchanges spin labels while preserving the dominant orbital and sublattice character.
+    \textbf{d,} Fractions of the sampled bulk Brillouin zone within 0.10 and 0.25~eV of the global VBM (light bars), and the corresponding chemically active subsets (dark bars). Both fractions use the full $17\times17\times17$ mesh as the denominator; mean absolute splittings refer to all momenta in the respective energy windows. The splitting at the global VBM and the maximum sampled splitting are indicated separately.
+    \textbf{e,} Chemistry-weighted ($C_{\rm chem}$) and active-state ($C_{\rm active}$) projection coherences of four candidate facets in the two near-VBM windows. The highlighted R-cut ranks first according to both criteria in each window.}
+    \label{fig:fig1_bulk}
+\end{figure*}
+
+
+\subsection{Compensated Local Spin Channels at Hematite Surfaces}
+\label{sec:surface_transduction}
+
+The bulk projection in Figure~\ref{fig:fig1_bulk}(e) identifies the
+$(01\bar{1}2)$ R-cut as a candidate for preserving chemically relevant
+altermagnetic spin sectors. To determine how this bulk property is
+manifested at an actual interface, we compare relaxed, stoichiometric
+50-atom slabs of the R-cut and the Fe-terminated $(0001)$ surface
+[Figure~\ref{fig:fig2_surface}(a)], two established hematite
+orientations \cite{Wang1998,Kraushofer2018,Stirner2018}.
+Although both surfaces inherit the same bulk magnetic order, their
+termination-dependent spectral responses need not be equivalent.
+We characterize the unsigned spin contrast and signed spin
+polarization of a surface region or atomic site $i$ by
+\begin{equation}
+ C_{{\rm spin},i}=
+ \frac{\sum_{\mathbf{k}_{\parallel}} w_{\mathbf{k}}
+ \int_{\mathcal W}|A_i^{\uparrow}-A_i^{\downarrow}|\,dE}
+ {\sum_{\mathbf{k}_{\parallel}} w_{\mathbf{k}}
+ \int_{\mathcal W}(A_i^{\uparrow}+A_i^{\downarrow})\,dE},
+ \label{eq:surface_unsigned_main}
+\end{equation}
+\begin{equation}
+ \overline P_i=
+ \frac{\sum_{\mathbf{k}_{\parallel}} w_{\mathbf{k}}
+ \int_{\mathcal W}(A_i^{\uparrow}-A_i^{\downarrow})\,dE}
+ {\sum_{\mathbf{k}_{\parallel}} w_{\mathbf{k}}
+ \int_{\mathcal W}(A_i^{\uparrow}+A_i^{\downarrow})\,dE},
+ \label{eq:surface_signed_main}
+\end{equation}
+where $A_i^{\sigma}=A_i^{\sigma}(\mathbf{k}_{\parallel},E)$
+is the spin-resolved spectral weight, $w_{\mathbf{k}}$ denotes the
+surface-momentum integration weight, and $\mathcal W$ is the
+upper-valence energy window. The corresponding Fe-sublattice
+contrast $C_{\rm sub}$ is defined analogously using the
+Fe-sublattice-resolved spectral weights (Supporting Information,
+Section III). For nonzero spectral weight, the triangle inequality
+ensures $|\overline P_i|\leq C_{{\rm spin},i}\leq1$.
+The distinction between the two spin metrics is essential:
+$C_{{\rm spin},i}$ retains spin contrast irrespective of its sign,
+whereas $\overline P_i$ includes cancellation across the sampled
+surface-momentum and energy window.
+
+The two terminations exhibit markedly different spectral compensation
+[Figure~\ref{fig:fig2_surface}(b)]. The Fe-terminated $(0001)$ surface
+has a large unsigned contrast of $0.985$ and a signed polarization
+of $0.811$, indicating a pronounced same-face spectral spin bias.
+In contrast, the R-cut retains a substantial unsigned contrast of
+$0.403$ while its signed polarization is only $2.69\times10^{-4}$.
+The residual signed polarization is therefore less than $0.07\%$
+of the unsigned contrast for this surface and energy window.
+The Fe-sublattice contrasts of the R-cut and $(0001)$ surfaces are
+$0.208$ and $0.694$, respectively. These results clarify why bulk
+projection coherence and the spin polarization of a terminated
+surface should be distinguished: the former quantifies cancellation
+of bulk spin-splitting sectors upon projection, whereas the latter
+also depends on surface symmetry, termination, and the distribution
+of spectral weight. The R-cut is not selected because it has the
+largest net surface polarization, but because its bulk projection
+motivates a search for local spin channels with compensating signs.
+
+The site-resolved spectral analysis reveals the microscopic content
+of this compensation [Figure~\ref{fig:fig2_surface}(c)]. Opposite
+signed polarizations occur among the seven identified Fe and O
+partner pairs. Of particular chemical interest are Fe18
+($\mathcal B$) and Fe20 ($\mathcal A$), which lie at the same
+reported depth of $0.42$~\AA{} below the outermost surface and have
+nearly identical unsigned spin contrasts of $0.6840$ and $0.6841$.
+Their signed polarizations, however, are $-0.5547$ and $+0.5549$,
+respectively. The compensation extends beyond this Fe pair to the
+other sampled Fe and O partner sites, as also evident from the
+site-resolved depth profiles (Supporting Information, Section III).
+A nearly vanishing signed surface polarization thus coexists with
+strong local spectral spin selectivity:
+\begin{equation}
+ \overline P_{\rm surf}\simeq0
+ \quad\not\Rightarrow\quad
+ \overline P_i\simeq0.
+ \label{eq:local_compensation_main}
+\end{equation}
+An adsorbate interacting with a particular local coordination
+environment can consequently access spin-polarized electronic
+states even when the surface-integrated spectral response nearly
+cancels. This statement concerns the selected electronic energy
+window and does not, by itself, establish a vanishing integrated
+magnetic moment of the surface or slab.
+
+The connection of these local channels to the N\'eel order is
+verified by comparing the two reversed magnetic domains at fixed
+atomic geometry. Figure~\ref{fig:fig2_surface}(d) shows the
+normalized Fe-$3d$ spin contrast at Fe18 and Fe20. After exchanging
+the spin labels of domain B, its spectra  coincide with
+those of domain A at both sites. 
+The accompanying momentum-resolved surface spectra confirm spin
+reversal with nearly unchanged dispersion (Supporting Information,
+Section III). This establishes that the signs of the local
+spectral channels track the underlying magnetic domain without
+requiring structural modification. The existence of such local
+channels is not exclusive to altermagnets; the distinctive role of
+the bulk altermagnetic texture here is to motivate crystallographic
+facet selection. The two opposite-spin Fe sites on the R-cut
+provide a controlled setting for the next question: whether these
+local spin polarizations survive chemical bond formation and
+become imprinted on an adsorbed oxygen intermediate.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Fig2_AFM.pdf}
+    \caption{\textbf{Facet-dependent spectral compensation and
+    local spin channels at hematite surfaces.}
+    \textbf{a,} Relaxed stoichiometric R-cut $(01\bar{1}2)$ and
+    Fe-terminated $(0001)$ slab structures in N\'eel domain A.
+    Green and purple Fe atoms distinguish the fixed geometrical
+    sublattices $\mathcal A$ and $\mathcal B$, red spheres denote
+    oxygen, and arrows indicate Fe spin directions.
+    The R-cut adsorption sites Fe18 and Fe20 are identified.
+    \textbf{b,} Weighted surface spectral metrics: unsigned spin
+    contrast $C_{\rm spin}$, magnitude of the signed polarization
+    $|\overline P_{\rm surf}|$, and Fe-sublattice contrast
+    $C_{\rm sub}$. The R-cut exhibits nearly complete signed
+    spectral compensation despite its finite unsigned contrast.
+    \textbf{c,} Signed local spectral polarization
+    $\overline P_i$ of the seven R-cut Fe and O partner pairs.
+    Circles and diamonds denote Fe and O, respectively, and marker
+    area is proportional to the unsigned local spin contrast
+    $C_{{\rm spin},i}$. Connecting lines associate partner sites;
+    they do not represent a continuous spatial trajectory.
+    The Fe18--Fe20 pair is highlighted.
+    \textbf{d,} Energy-resolved normalized Fe-$3d$ spin contrast
+    at the Fe18 and Fe20 sites, evaluated as the difference between
+    the supplied normalized spin-up and spin-down spectral weights.
+    Solid curves denote domain A; dashed curves denote domain B
+    after exchanging spin labels. Energies are referenced to the
+    respective valence-band maxima. The curves nearly overlap for
+    each fixed site, demonstrating the domain-odd character of the
+    local spectral spin contrast.}
+    \label{fig:fig2_surface}
+\end{figure*}
+
+
+\subsection{N\'eel-Controlled Spin Transduction across Chemical Bonds}
+\label{sec:adsorbate_transduction}
+
+The compensating local spectral channels identified on the R-cut
+raise the question of whether their spin character survives chemical
+bond formation. We examine atomic oxygen (O$^*$), a relevant
+intermediate in hematite water oxidation \cite{Mesa2020,Xu2024}.
+Adsorption at Fe18($\mathcal B$) and Fe20($\mathcal A$) produces
+closely matched short Fe--O$^*$ bonds of $1.622$ and $1.611$~\AA,
+respectively [Figure~\ref{fig:fig3_Ostar}(a)]. The opposite signs of the clean-site spectral polarizations
+are retained in the adsorbate PAW-sphere moments of approximately
+$-0.32$ and $+0.24~\mu_{\rm B}$, respectively. The unequal magnitudes are
+allowed because these are spatially distinct sites, not a
+same-site magnetic-reversal pair.
+In particular, adsorption at Fe20 yields a finite integrated cell
+moment of approximately $-2~\mu_{\rm B}$, whereas the Fe18
+branch is nearly magnetically compensated. Reversing the initial
+O$^*$ spin seed leaves the final spin sign unchanged at each site
+(Supporting Information, Section IV). A complementary fixed-geometry comparison at Fe18, in which
+the two nearest Fe neighbours are reversed while the
+adsorption-site Fe spin is preserved, leaves the O$^*$
+moment nearly unchanged at $-0.31~\mu_{\rm B}$.
+These results indicate that the local Fe exchange environment
+predominantly selects the adsorbate spin sign in the
+configurations examined.
+
+To isolate the magnetic response from differences in local chemistry,
+we compare two reversed N\'eel domains at identical Fe18--O$^*$
+geometry [Figure~\ref{fig:fig3_Ostar}(b)]. The local Fe moment reverses
+from approximately $-3.28$ to $+3.28~\mu_{\rm B}$, accompanied by
+a reversal of the oxygen moment from approximately $-0.32$ to
+$+0.32~\mu_{\rm B}$. The integrated cell magnetization remains
+negligible in both configurations. The fixed-geometry comparison
+thus demonstrates the transfer of magnetic-domain information
+to a chemically bound oxygen state without requiring a substantial
+net magnetic moment. The numerical conditions of the magnetic
+reversal are documented in the Supporting Information.
+
+The real-space magnetization density provides a microscopic
+picture of this response [Figure~\ref{fig:fig3_Ostar}(c)].
+The spin density surrounding the Fe--O$^*$ bond and neighbouring
+Fe sites reverses while the atomic structure remains unchanged.
+The atom-resolved magnetic moments follow the corresponding
+reversal relation, $m_i^{B}\simeq-m_i^{A}$ 
+[Figure~\ref{fig:fig3_Ostar}(d)].
+The adsorbate spin therefore transforms together with the
+magnetic configuration of the substrate, reflecting its
+incorporation into the local spin-polarized electronic environment.
+
+The orbital-resolved spectra further identify the electronic
+character of the response. The O$^*$-$2p$ and Fe18-$3d$
+spin-resolved spectral weights of the two domains nearly coincide
+after exchanging the spin labels of domain B
+[Figure~\ref{fig:fig3_Ostar}(e)]. Their dominant upper-valence
+spin-polarized features therefore transform together under
+magnetic reversal. This is consistent with the adsorbate becoming
+part of a spin-polarized Fe--O electronic state. An independent
+fixed-geometry reversal at Fe20 reproduces the oxygen-spin sign
+change, from $+0.240$ to $-0.236~\mu_{\rm B}$, although that
+branch retains a finite integrated cell moment of approximately
+$\pm2~\mu_{\rm B}$ (Supporting Information, Section IV).
+
+Previous calculations have shown that magnetic configurations
+can affect molecular oxygen adsorption on hematite
+\cite{Elsayed2025}. Here the comparison addresses a distinct
+question: the spin character of a chemically bound oxygen state
+under same-site reversal of the substrate order. Global spin
+reversal and local exchange are not unique to altermagnets.
+The significance of our result is their realization on a facet
+selected from the bulk altermagnetic spin texture, where strong
+local spectral polarization coexists with nearly vanishing
+signed surface polarization. The oxygen intermediate thus
+provides a potential local probe of the magnetic configuration
+without requiring a substantial net magnetic moment in the
+Fe18 slab--adsorbate state. This motivates examining whether
+the opposite local spin characters persist for other oxygen
+evolution intermediates and how they relate to their reaction
+thermodynamics.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Fig3_AFM.pdf}
+    \caption{\textbf{N\'eel-controlled spin transduction across
+    Fe--O chemical bonds on R-cut hematite.}
+    \textbf{a,} Schematic local Fe--O$^*$ configurations at the
+    partner sites, showing clean-site spectral polarizations,
+    adsorbate PAW-sphere moments, and Fe--O bond lengths.
+    Arrows indicate the sign of the oxygen moment.
+    \textbf{b,} Same-site magnetic reversal of the Fe18--O$^*$
+    configuration at identical atomic geometry.
+    \textbf{c,} Real-space magnetization-density sections for the
+    two magnetic domains, normalized by the common 99th percentile
+    of the absolute magnetization density in the two slices, with
+    colors saturated beyond $\pm1$.
+    \textbf{d,} Atom-resolved PAW-sphere moments for all 51 atoms.
+    The dashed line represents the exact reversal relation,
+    $m_i^B=-m_i^A$.
+    \textbf{e,} VBM-aligned O$^*$-2$p$ and Fe18-3$d$
+    spin-resolved spectral weights. Domain B is shown after
+    exchanging spin labels. Spin-down weights are plotted with a
+    negative sign; each orbital panel is normalized by its maximum
+    spectral weight across both domains and spin channels.
+    The numerical conditions are given in the Supporting
+    Information, Section IV.}
+    \label{fig:fig3_Ostar}
+\end{figure*}
+
+
+\subsection{Opposite Adsorbate Spin and Similar Oxygen Evolution Thermodynamics}
+\label{sec:OER}
+
+The local spin polarization of the R-cut partner sites is retained
+across chemically distinct intermediates of the associative oxygen
+evolution reaction (OER) [Figure~\ref{fig:fig4}(a)]. For OH$^*$,
+the oxygen moments at Fe18 and Fe20 are approximately $-0.25$ and
+$+0.24~\mu_{\rm B}$, respectively, with essentially identical Fe--O
+bond lengths of 1.83~\AA. Atomic oxygen retains opposite moments of
+$-0.31$ and $+0.24~\mu_{\rm B}$ at Fe--O distances of 1.622 and
+1.611~\AA, respectively. Remarkably, both oxygen atoms of OOH$^*$
+carry the same spin sign within each adsorption branch, with a larger
+moment on the proximal oxygen ($\simeq\pm0.43~\mu_{\rm B}$) than on
+the distal oxygen ($\simeq\pm0.18~\mu_{\rm B}$). The O--O distances
+are approximately 1.39~\AA{} at both sites. The opposite spin character
+therefore persists across hydroxyl, atomic oxygen, and hydroperoxyl
+adsorption states, despite their different bonding environments.
+
+The electronic energetics exhibit a contrasting response. Defining
+the partner-site offset as $\delta E_X=E_{20}(X^*)-E_{18}(X^*)$,
+we find that OH$^*$ and OOH$^*$ differ by less than 1 and approximately
+5~meV in magnitude, respectively, whereas O$^*$ exhibits a larger
+offset of 58~meV [Figure~\ref{fig:fig4}(b)]. These offsets compare
+spatially distinct sites and are not an energy splitting under
+same-site N\'eel reversal. The Fe20--O$^*$ state also carries a finite
+cell moment of approximately $-2~\mu_{\rm B}$, in contrast to the
+nearly compensated Fe18--O$^*$ state. Thus the opposite local spin
+character does not imply equivalence of the complete magnetic or
+chemical states.
+
+The thermodynamic implications are examined using the computational
+hydrogen electrode (CHE) at 298.15~K
+\cite{Norskov2004CHE,Rossmeisl2007OER}.
+Figure~\ref{fig:fig4}(c) shows the free-energy profiles at zero applied
+potential, including adsorbate zero-point corrections. Both profiles
+identify OH$^*\rightarrow$O$^*$ as the potential-determining step,
+with free-energy increments of 2.17 and 2.23~eV for Fe18 and Fe20,
+respectively. The corresponding nominal thermodynamic overpotentials
+are 0.94 and 1.00~V. The energetic cost of forming O$^*$ is consistent
+with previous mechanistic studies of hematite
+\cite{Zhang2016,Xu2024,Awulachew2025}.
+Within the ideal-surface CHE approximation, the two adsorption branches
+exhibit similar thermodynamic landscapes despite their opposite local
+spin polarizations. The small site-dependent energy offsets should
+not be interpreted as a quantitative activity ranking; the limitations
+of the structural and vibrational treatment are described in the
+Supporting Information.
+
+These results distinguish local spin functionality from catalytic
+thermodynamics. The magnetic configuration is reflected in the spin
+character of the adsorbed oxygen species, without a correspondingly
+large separation of the two calculated free-energy profiles. The
+CHE analysis does not determine reaction barriers, rates, or the spin
+state of evolved molecular oxygen. The distinction between opposite
+spin at different sites and exact symmetry relations for same-site
+magnetic reversal motivates the framework developed below.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Fig4_AFM.pdf}
+    \caption{\textbf{Opposite oxygen spin and similar oxygen evolution
+    thermodynamics at R-cut partner sites.}
+    \textbf{a,} Oxygen PAW-sphere magnetic moments for OH$^*$, O$^*$,
+    and OOH$^*$ at Fe18($\mathcal B$) and Fe20($\mathcal A$).
+    The proximal and distal oxygen atoms of OOH$^*$ are shown
+    separately. \textbf{b,} Signed electronic-energy offsets
+    $\delta E_X=E_{20}(X^*)-E_{18}(X^*)$.
+    \textbf{c,} CHE free-energy profiles at 298.15~K, pH~0 and
+    $U=0$~V versus RHE, including adsorbate zero-point corrections.
+    OH$^*\rightarrow$O$^*$ is the potential-determining step for
+    both branches. Connecting segments are guides to the eye,
+    not reaction barriers.}
+    \label{fig:fig4}
+\end{figure*}
+
+
+\subsection{Symmetry of Interfacial Spin and Chemical Readout of N\'eel Order}
+\label{sec:model_readout}
+
+The preceding results reveal a distinction between the spin character of a chemical bond and its equilibrium energetics. To describe this distinction, we consider a minimal local free-energy functional for intermediate $X$ at a fixed adsorption site,
+\begin{equation}
+\mathcal F_X(q,m;P_i)=V_X(q)+\frac{a_X(q)}{2}m^2
++\frac{b_X(q)}{4}m^4-\lambda_X(q)P_i m,
+\label{eq:model_main}
+\end{equation}
+where $q$ is a time-reversal-even chemical coordinate, $m$ is a signed spin coordinate of the adsorbate--surface hybrid state, and $P_i\equiv\overline P_i$ is the signed local spectral polarization of the substrate. The coupling $-\lambda_XP_i m$ represents local exchange and hybridization in a phenomenological form. In the absence of an external time-reversal-odd perturbation, reversal of the complete magnetic state at fixed structure gives $(P_i,m)\rightarrow(-P_i,-m)$, and consequently
+\begin{equation}
+\mathcal F_X(q,m;P_i)=\mathcal F_X(q,-m;-P_i).
+\end{equation}
+For a unique equilibrium minimum, or for a pair of symmetry-related minima, the preferred spin and minimized energy satisfy
+\begin{align}
+m_X^*(-P_i)&=-m_X^*(P_i),\\
+\mathcal F_{X,\min}(-P_i)&=\mathcal F_{X,\min}(P_i).
+\end{align}
+Figure~\ref{fig:fig5}(a) illustrates this relation. The same-site O$^*$ reversal in Figure~\ref{fig:fig3_Ostar} exemplifies the odd spin response on the R-cut.
+
+The physical origin of the spin--energy distinction is evident from the stationarity condition $a_Xm_X^*+b_X(m_X^*)^3=\lambda_XP_i$. For a stable unpolarized reference of the spin coordinate ($a_X>0$, $b_X\geq0$), the weak-response limit gives
+\begin{equation}
+m_X^*\simeq\frac{\lambda_X}{a_X}P_i,\qquad
+\Delta\mathcal F_X\simeq-\frac{\lambda_X^2}{2a_X}P_i^2,
+\end{equation}
+where $\Delta\mathcal F_X$ is measured relative to the minimum at $P_i=0$ at the same $q$. The leading spin response is linear and odd in $P_i$, whereas the magnetic energy stabilization is quadratic and even [Figure~\ref{fig:fig5}(b)]. The parity relations do not depend on the weak-response approximation. The model curves illustrate these symmetry properties rather than quantify the coupling constants of hematite.
+
+The symmetry of same-site reversal does not impose energy equality on arbitrary distinct adsorption sites. At Fe18 and Fe20, the local chemical-energy background and the response coefficients may differ, allowing opposite adsorbate spin with unequal equilibrium energies [Figure~\ref{fig:fig5}(c)]. This accounts qualitatively for the coexistence of opposite spin and similar, but not identical, thermodynamic profiles in Figure~\ref{fig:fig4}. The site-dependent energy offsets cannot be assigned uniquely to magnetic exchange. The symmetry principle is shared by magnetic interfaces more generally; its significance here lies in the realization of the local spin response on a facet selected from the bulk altermagnetic texture.
+
+A direct experimental implication is the reversal of a spin-sensitive, adsorbate-resolved signal upon switching the magnetic domain. For an ensemble of the same adsorption-site family, with equal coverage and response weights in the two opposite domains, their spin contributions yield $\langle m\rangle/m_0=2f-1$, where $m_0$ is the positive moment magnitude and $f$ is the fraction of the $+m_0$ domain [Figure~\ref{fig:fig5}(d)]. Equal domain populations cancel the mean signal even though the local moments remain finite. Opposite local channels within a single domain can also cancel a spatially averaged signal, motivating site- or domain-resolved detection. The Morin transition provides a complementary experimental comparison: below $T_{\rm M}$ the easy-axis phase lacks weak ferromagnetism, while above $T_{\rm M}$ the easy-plane phase is canted \cite{Ozdemir2008,Lebrun2018}. The large bulk altermagnetic splitting persists across the reorientation \cite{Verbeek2024,Xie2026}, making the compensated phase particularly useful for separating the local response from a weak-ferromagnetic contribution. Combining established probes of magnetic order in hematite \cite{GalindezRuales2025,Pan2026} with oxygen-sensitive spin spectroscopy could test this prediction. The central functional opportunity is thus a chemical readout of compensated magnetic order, rather than a necessary change in equilibrium catalytic energetics.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Fig5_AFM.pdf}
+    \caption{\textbf{Symmetry of adsorbate spin, equilibrium energy and chemical readout.}
+    \textbf{a,} Same-site magnetic reversal exchanges the preferred adsorbate spin coordinates while preserving the minimized energy.
+    \textbf{b,} Equilibrium spin $m^*$ and magnetic stabilization $\Delta F=\mathcal F_{X,\min}(P_i)-\mathcal F_{X,\min}(0)$ as functions of local spectral polarization. The spin is odd and the energy is even under reversal of $P_i$.
+    \textbf{c,} Distinct adsorption sites may have unequal minima despite opposite preferred spin. An illustrative site-dependent offset $\delta V$ is added to the second landscape; the reference energy in each of (a) and (c) is the lower minimum.
+    \textbf{d,} Predicted mean adsorbate spin for a single adsorption-site family with equal response weights in opposite magnetic domains. The fraction $f$ refers to the domain with positive adsorbate spin $+m_0$. Equal fractions cancel the mean signal.
+    Panels (a)--(c) are dimensionless model illustrations at fixed $q$ with $a_X=b_X=\lambda_X=1$, $P_0=0.65$, and $\delta V=0.23$ in (c); they are not fitted to the DFT data. Panel (d) is an idealized ensemble average.}
+    \label{fig:fig5}
+\end{figure*}
+
+\section{Discussion}
+
+The connection between bulk altermagnetism and interfacial spin
+chemistry involves two distinct mechanisms. The momentum-dependent
+spin splitting and orbital character of the bulk states provide a
+basis for selecting crystallographic orientations, whereas the spin
+character of a chemical bond is governed by the local exchange and
+hybridization at the adsorption site. The chemistry-weighted
+projection descriptor complements symmetry-based classifications
+of magnetic surfaces \cite{Hu2026,Lange2026} by incorporating the
+orbital and sublattice character of the electronic states relevant
+to adsorption. Its application to hematite identifies the R-cut as
+a promising orientation for accessing opposite local spin channels
+within a spectrally compensated surface. The descriptor is a
+bulk-based screening criterion rather than a quantitative predictor
+of adsorption-induced spin polarization. This distinction suggests a
+materials-design strategy in which crystallographic orientation and
+local coordination play complementary roles in interfacial spin
+engineering.
+
+The ability to encode magnetic order in a chemical bond provides a
+perspective complementary to spin-dependent catalysis and emerging
+chemo-spintronics \cite{Cao2023,Ren2021,Yu2025,Jang2026}.
+Previous studies of hematite have elucidated the roles of surface
+coverage, multihole chemistry, and interfacial water in oxygen
+evolution, as well as the influence of magnetic configurations on
+oxygen adsorption \cite{Mesa2020,Xu2024,Awulachew2025,Elsayed2025,
+SongInterface2026}. Here, the emphasis is on the magnetic information
+carried by individual reaction intermediates. Reversal of the
+adsorbate spin at an unchanged adsorption geometry illustrates how
+this information can be encoded in a chemical state without a
+substantial net magnetic moment, as demonstrated for the Fe18--O$^*$
+configuration. Although local exchange and the symmetry of magnetic
+reversal are not exclusive to altermagnets, their combination with
+orientation-dependent bulk spin textures offers a route to designing
+chemically accessible spin channels in these materials.
+
+A particularly important consequence is that the spin character of
+an intermediate and its equilibrium energetics need not respond in
+the same way to magnetic reversal. The domain-odd adsorbate spin is
+sensitive to the sign of the magnetic order, whereas the equilibrium
+energy of time-reversed states at the same site is invariant in the
+absence of an external time-reversal-odd perturbation. Consequently,
+a spin-sensitive chemical observable can contain magnetic information
+that is absent from the corresponding equilibrium adsorption energy.
+The coexistence of opposite local spin channels also means that
+spatial or site averaging can obscure this information. A direct
+experimental test would correlate an independently identified
+N\'eel domain with an adsorbate-sensitive spin signal, rather than
+rely on changes in catalytic activity alone.
+
+The present calculations address ideal stoichiometric surfaces and
+selected adsorption configurations. Establishing the persistence of
+the predicted spin response under electrochemical operating
+conditions requires accounting for hydration, surface reconstruction,
+coverage, and electrode potential. The CHE profiles provide a
+thermodynamic comparison of the selected states, not a determination
+of reaction kinetics or a quantitative ranking of catalytic activity.
+The structural and vibrational approximations are described in the
+Supporting Information. Extending the facet-screening strategy to
+other altermagnetic compounds and chemically active interfaces would
+establish its broader applicability.
+
+\section{Conclusion}
+
+First-principles calculations and symmetry analysis identify a
+facet-selective route to N\'eel-controlled interfacial spin chemistry
+in hematite. A chemistry-weighted projection of the bulk
+altermagnetic spin texture selects the R-cut among the investigated
+orientations, where opposite local spectral polarizations coexist
+with nearly complete signed spectral compensation. At the Fe18
+adsorption site, N\'eel reversal reverses the bound oxygen spin at
+fixed geometry while preserving near-zero total magnetization.
+Opposite oxygen spin character persists across OH$^*$, O$^*$, and
+OOH$^*$ at partner sites with similar calculated OER thermodynamics.
+The distinction between domain-odd adsorbate spin and domain-even
+equilibrium energy identifies reactive adsorbates as potential local
+probes of magnetic order and suggests a strategy for engineering
+spin-active interfaces in altermagnetic materials.
+
+
+\section{Computational Methods}
+
+\subsection{Electronic-Structure Calculations}
+Spin-polarized density functional theory (DFT) calculations were
+performed using the Vienna Ab initio Simulation Package (VASP 6.3)
+with the projector-augmented-wave method, the Perdew--Burke--Ernzerhof
+exchange--correlation functional, and the Dudarev DFT+$U$ approach
+\cite{Kresse1996,KresseJoubert1999,PBE1996,Dudarev1998}.
+A plane-wave cutoff of 550~eV and an effective Hubbard interaction
+$U_{\rm eff}=4$~eV on Fe-$3d$ orbitals were used. The bulk
+altermagnetic texture was sampled on a $17\times17\times17$ mesh.
+The principal surface and adsorption calculations employed collinear
+magnetic configurations without spin--orbit coupling (SOC). SOC was
+included separately to examine the bulk electronic structure for
+N\'eel-vector orientations relevant to the Morin transition.
+
+\subsection{Surfaces and Interfacial Spin Analysis}
+The stoichiometric $(01\bar{1}2)$ R-cut and Fe-terminated $(0001)$
+surfaces were modeled using 50-atom slabs. The central slab region was
+constrained, while the exposed layers and adsorbates were allowed to
+relax. Surface spectral quantities were evaluated on a
+$21\times21\times1$ $\Gamma$-centered mesh. The adsorption-energy
+calculations employed $K_{\rm spacing}=0.18$~\AA$^{-1}$ and
+$\Gamma$-centered sampling. The target electronic energy tolerance
+was $10^{-6}$~eV for production statics, with a nominal relaxation
+force threshold of 0.02~eV~\AA$^{-1}$.
+The bulk-projection descriptors and surface spectral metrics were
+constructed from orbital- and site-projected electronic states as
+defined in the Results and Supporting Information. For the same-site
+magnetic reversal, the atomic geometry was held fixed and symmetry
+operations that could relabel the magnetic state were disabled.
+Local moments refer to PAW-sphere projections, while the whole-cell
+moment is the integrated spin magnetization.
+
+\subsection{Oxygen Evolution Thermodynamics}
+Reaction free energies were estimated at 298.15~K within the
+computational hydrogen electrode (CHE) framework
+\cite{Norskov2004CHE,Rossmeisl2007OER}. Adsorbate zero-point
+energies were evaluated using finite-displacement partial Hessians
+with the substrate held fixed. Molecular H$_2$ and H$_2$O were treated
+in isolated supercells, with their chemical potentials evaluated as
+described in the Supporting Information. At pH~0 and electrode
+potential $U$, the proton--electron chemical potential is
+$G(\mathrm H^++e^-)=\tfrac12G(\mathrm H_2)-eU$.
+The overall four-electron water-oxidation free energy was fixed at
+4.92~eV, avoiding direct use of the DFT energy of gas-phase O$_2$.
+The thermodynamic limiting potential was obtained from the largest
+zero-potential step free energy divided by $e$. These estimates
+refer to selected ideal-surface adsorption states; the structural,
+vibrational, and spectral-analysis details are provided in the
+Supporting Information.
+
+
+%\section*{Data availability}
+%The custom analysis and plotting scripts used to construct the bulk-to-surface projection descriptors, evaluate the spin-resolved surface metrics, process the adsorption data and generate the OER free-energy analyses are available in the Zenodo repository at [https://doi.org/10.5281/zenodo.24277665] under the Creative Commons Attribution 4.0 International  license. Electronic-structure calculations were performed using the Vienna Ab initio Simulation Package (VASP); the software version and computational parameters required to reproduce the reported calculations are documented in the Methods, Supplementary Information.
+
+\section*{Data and Code Availability}
+
+The data supporting the findings of this study and the custom 
+Python scripts used to construct the bulk-to-surface altermagnetic 
+projection descriptors, evaluate the spin-resolved surface metrics, 
+process the adsorption and magnetic-moment data, and generate the 
+OER free-energy analyses are available from the corresponding 
+authors upon reasonable request. First-principles calculations 
+were performed using the Vienna Ab initio Simulation Package 
+(VASP), version 6.3, which is proprietary software and is not 
+redistributed with this work. The computational parameters 
+required to reproduce the reported calculations are provided 
+in the Methods and Supporting Information.
+
+\bibliography{references}
+
+\section*{Acknowledgements}
+The authors thank Nicola Seriani for helpful discussions that improved this work. Authors  acknowledge computational resources provided by the Interdisciplinary Centre for Mathematical and Computational Modelling, University of Warsaw, under grants g91-1418, g91-1419, g96-1808, g96-1809, and g103-2540, and by the Poznań Supercomputing and Networking Center under grants pl0267-01, pl0365-01, pl0807, and pl0471-01.
+
+\section*{Funding}
+M.B.T. acknowledges support from the Polish National Agency for Academic Exchange (NAWA) under the ULAM Programme, project BPN/ULM/2025/1/00156/U/00001. This work was supported by the Foundation for Polish Science through the MagTop project, FENG.02.01-IP.05-0028/23, co-financed by the European Union under the European Funds for a Smart Economy Programme 2021–2027.
+
+\section*{Author contributions}
+M.B.T. conceived the study, designed and supervised the research, developed the computational and analysis strategy, performed the Python-based data analysis, and coordinated the project. S.I.V. performed part of the density-functional-theory calculations and contributed to data visualization and figure preparation. C.A.  contributed to the interpretation and discussion of the results and to the development of the manuscript. M.B.T. and S.I.V  contributed to writing the original draft. All authors discussed the results, critically revised the manuscript, and approved the final version.
+
+\section*{Competing interests}
+The authors declare no competing interests.
+
+\end{document}
+
+
+% ---- file Supplemental_files_AFM.tex
+\documentclass[10pt,onecolumn,superscriptaddress,nofootinbib,floatfix,longbibliography]{revtex4-2}
+
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{orcidlink}
+\hypersetup{hidelinks}
+\graphicspath{{figures/}}
+
+\newcommand{\bk}{\bm{k}}
+\newcommand{\bL}{\bm{L}}
+
+
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\begin{document}
+
+\title{Supporting Information for\\[3pt]
+N\'eel-Controlled Interfacial Spin Chemistry in Altermagnetic Hematite}
+
+\author{Sahar Izadi Vishkayi\orcidlink{0000-0002-0314-1007}}
+%\email{izadi.123@gmail.com}
+\affiliation{International Research Centre MagTop, Institute of Physics, Polish Academy of Sciences, Aleja Lotnik\'ow 32/46, PL-02668 Warsaw, Poland}
+
+\author{Carmine Autieri\orcidlink{0000-0002-5008-8165}}
+\email{autieri@magtop.ifpan.edu.pl}
+\affiliation{International Research Centre MagTop, Institute of Physics, Polish Academy of Sciences, Aleja Lotnik\'ow 32/46, PL-02668 Warsaw, Poland}
+
+
+
+\author{Meysam Bagheri Tagani\orcidlink{0000-0001-7065-3195}}
+\email{mtagani@magtop.ifpan.edu.pl}
+\affiliation{Department of Physics, University of Guilan, P. O. Box 41335-1914, Rasht, Iran}
+\affiliation{International Research Centre MagTop, Institute of Physics, Polish Academy of Sciences, Aleja Lotnik\'ow 32/46, PL-02668 Warsaw, Poland}
+
+\date{\today}
+
+\maketitle
+\section{Computational details}
+\label{sec:SI_methods}
+\subsection{Electronic structure and magnetic configurations}
+The electronic structure was calculated with VASP 6.3 using the PAW
+method, PBE functional, and Dudarev DFT+$U$ treatment
+\cite{Kresse1996,KresseJoubert1999,PBE1996,Dudarev1998}.
+The plane-wave cutoff was 550~eV and $U_{\rm eff}=4$~eV was applied to
+Fe-$3d$ states. The bulk texture was sampled on a
+$17\times17\times17$ mesh; the surface spectral summaries were
+obtained on a $21\times21\times1$ $\Gamma$-centered mesh.
+The principal slab and adsorption calculations were collinear and
+nonrelativistic. SOC was included for the bulk magnetic configurations
+discussed in Section~II. The 50-atom slabs contain 20 Fe and 30 O
+atoms before adsorption. The central region was constrained and
+relaxation was allowed in the exposed region and adsorbates.
+The production adsorption static input settings use Gaussian smearing
+(\texttt{ISMEAR=0}, \texttt{SIGMA=0.05}~eV),
+$K_{\rm spacing}=0.18$~\AA$^{-1}$, and $\Gamma$-centered sampling.
+For same-site reversals, the geometry is kept identical and symmetry
+operations that could relabel the magnetic order are disabled.
+The nominal electronic and ionic tolerances are $10^{-6}$~eV and
+0.02~eV~\AA$^{-1}$, respectively, for the production energy
+calculations and the structural relaxations. The particular
+fixed-geometry reversal and O$^*$ configurations are specified
+in Sections~IV and V.
+
+\subsection{Vibrational and molecular references}
+Partial Hessians were evaluated by finite differences
+(\texttt{IBRION=5}, \texttt{NFREE=2}, displacement 0.015~\AA),
+displacing only the adsorbate atoms. H$_2$ and H$_2$O were modeled
+in 20~\AA{} cubic supercells with $\Gamma$-point sampling; only the
+internal molecular modes contribute to their zero-point energies.
+The molecular chemical potentials and adsorbate corrections used
+in the CHE model are specified in Section~V.
+
+\section{Bulk altermagnetic reference and facet screening}
+\label{sec:SI_bulk}
+\subsection{Bulk structure and electronic reference}
+Figure~\ref{fig:SI_Uscan} summarizes the structural and electronic
+reference for $U_{\rm eff}=3$--5~eV. At $U_{\rm eff}=4$~eV the
+relaxed hexagonal lattice parameters are $a=5.068$~\AA{} and
+$c=13.873$~\AA, with a local Fe moment of approximately
+$4.16~\mu_{\rm B}$ and short and long Fe--O distances of
+1.964 and 2.121~\AA. The calculated band gap of approximately
+2.12~eV is consistent with the established hematite scale
+\cite{Jha2024}.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.79\linewidth]{FigS1_bulk_U_validation.jpg}
+\caption{\textbf{Bulk structure and electronic reference.}
+Relaxed lattice parameters, local Fe moments, Fe--O distances,
+and electronic gaps as functions of $U_{\rm eff}$. The calculations
+reported in the main text use $U_{\rm eff}=4$~eV.}
+\label{fig:SI_Uscan}
+\end{figure}
+
+\subsection{Magnetic configurations and orbital character}
+Domains A=$(+--+)$ and B=$(-++-)$ are related by magnetic reversal.
+Configuration C=$(+-+-)$ is a higher-energy magnetic reference,
+with vanishing splitting at the representative sampled momenta.
+The splitting is predominantly a valence-band property, with
+much smaller conduction-edge splittings
+[Figure~\ref{fig:SI_domains}]. The fixed geometrical Fe sublattices
+are $\mathcal A=\{\mathrm{Fe1},\mathrm{Fe4}\}$ and
+$\mathcal B=\{\mathrm{Fe2},\mathrm{Fe3}\}$. The Fe-$3d$ sublattice
+polarization and O-$2p$ fraction are evaluated from the projected
+weights of the selected upper-valence state,
+\begin{align}
+P_{\rm sub}(n,\bk)&=\frac{W_{\mathcal A}^{d}-W_{\mathcal B}^{d}}
+{W_{\mathcal A}^{d}+W_{\mathcal B}^{d}},\\
+f_{\mathrm O-p}(n,\bk)&=\frac{W_{\mathrm O}^{p}}
+{W_{\mathrm O}^{p}+W_{\mathcal A}^{d}+W_{\mathcal B}^{d}}.
+\end{align}
+The representative momenta in the bulk calculation are
+$S^*=(-0.241,0.337,-0.096)$ and $S=(-1/12,1/3,-1/4)$.
+The signs of the spin labels exchange under reversal while the
+geometrical sublattice labels remain fixed.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{FigS2_magnetic_reference.jpg}
+\caption{\textbf{Bulk magnetic reference.} \textbf{a,} Relative
+energies of the two N\'eel domains and configuration C.
+\textbf{b,c,} Maximum absolute valence- and conduction-edge
+splittings among the sampled $S^*$, $\Gamma$, and $S$ points.}
+\label{fig:SI_domains}
+\end{figure}
+
+\subsection{Relativistic magnetic configurations}
+The Morin transition separates a compensated easy-axis state from
+an easy-plane phase with weak ferromagnetic canting
+\cite{Ozdemir2008,Lebrun2018}. The bulk configurations are D0
+(non-SOC), D1 (SOC, easy axis), D2A and D2B (opposite compensated
+easy-plane configurations), and D3 (canted easy-plane state).
+The calculated D3 moment and canting angle are approximately
+$0.002~\mu_{\rm B}$/Fe and $0.03^\circ$. The characteristic
+valence splitting remains of order 0.3~eV across the considered
+configurations [Figure~\ref{fig:SI_SOC}], consistent with its
+predominantly nonrelativistic origin \cite{Verbeek2024,Xie2026}.
+These are bulk electronic-structure comparisons, not calculations
+of OER energetics across the Morin transition.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{FigS3_relativistic_reference.jpg}
+\caption{\textbf{Bulk electronic structure across magnetic configurations.}
+\textbf{a,} Absolute valence splittings at $S^*$ and $S$.
+\textbf{b,} Corresponding gaps along the sampled path.}
+\label{fig:SI_SOC}
+\end{figure}
+
+\subsection{Full-Brillouin-zone statistics}
+The valence splitting and energy distance from the global valence
+maximum are defined as
+\begin{align}
+\Delta_v(\bk)&=E_v^\uparrow(\bk)-E_v^\downarrow(\bk),\\
+\delta_v(\bk)&=E_{\rm VBM}-\max[E_v^\uparrow(\bk),E_v^\downarrow(\bk)].
+\end{align}
+The full mesh contains 4913 sampled momenta. Table~\ref{tab:SI_bz}
+reports the phase-space populations for three near-edge windows.
+The active-state selection uses $|\Delta_v|\geq0.20$~eV,
+$|P_{\rm sub}|\geq0.6$, and $f_{\mathrm O-p}\geq0.6$.
+The mean splittings and correlations are shown in
+Figure~\ref{fig:SI_fullBZ}. The reported signs of $\Delta_v$ and
+$P_{\rm sub}$ agree for the states satisfying the 20-meV splitting
+threshold in the two narrower windows.
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Near-valence-edge momentum populations.}
+Fractions are relative to the complete 4913-point mesh.}
+\label{tab:SI_bz}
+\begin{tabular}{rrrrr}
+\toprule
+Window (eV) & $N$ & Edge fraction (\%) & $N_{\rm active}$ & Active fraction (\%)\\
+\midrule
+0.10 &1518&30.9&348&7.1\\
+0.25 &4382&89.2&444&9.0\\
+0.50 &4913&100.0&444&9.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{FigS4_fullBZ_complement.jpg}
+\caption{\textbf{Complementary bulk spin statistics.}
+\textbf{a,} Mean and maximum absolute valence splitting in three
+energy windows below the global VBM. \textbf{b,} Correlation
+between the signed splitting and Fe-$3d$ sublattice polarization
+in the two narrower windows.}
+\label{fig:SI_fullBZ}
+\end{figure}
+
+\subsection{Bulk-projection facet descriptor}
+\label{sec:SI_projection}
+Bulk momenta with a common projected surface momentum
+$\bk_{\parallel}$ are grouped along the surface-normal direction.
+For a chosen near-edge window, the unweighted and chemistry-weighted
+coherences are
+\begin{align}
+C_{\rm AM}&=\frac{\sum_{\bk_\parallel}|\sum_{k_\perp}\Delta_v(\bk)|}
+{\sum_{\bk}|\Delta_v(\bk)|},\\
+C_{\rm chem}&=\frac{\sum_{\bk_\parallel}|\sum_{k_\perp}w(\bk)\Delta_v(\bk)|}
+{\sum_{\bk}w(\bk)|\Delta_v(\bk)|},\qquad
+w(\bk)=f_{\mathrm O-p}(\bk)|P_{\rm sub}(\bk)|.
+\end{align}
+$C_{\rm active}$ is obtained using the latter expression on the
+active-state subset. The triangle inequality bounds each defined
+coherence between zero and one for a nonzero denominator. The
+limiting cases are illustrated in Figure~\ref{fig:scheme}.
+The results for both energy windows are provided in
+Table~\ref{tab:SI_facet}; the R-cut ranks first for all three
+quantities. These are bulk-based screening descriptors, not
+spectral weights of a terminated surface.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{FigS5_projection_principle.pdf}
+\caption{\textbf{Projection coherence.} Schematic examples of
+\textbf{a,} separated and \textbf{b,} overlapping signs of the
+weighted bulk splitting at common projected momenta. The symbols
+represent illustrative contributions of equal magnitude, not
+calculated momentum points.}
+\label{fig:scheme}
+\end{figure}
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Bulk-projection coherences.} Values for the four
+candidate facets in two near-VBM windows.}
+\label{tab:SI_facet}
+\begin{tabular}{lrrrrrr}
+\toprule
+&\multicolumn{3}{c}{0.10 eV}&\multicolumn{3}{c}{0.25 eV}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Facet&$C_{\rm AM}$&$C_{\rm chem}$&$C_{\rm active}$&$C_{\rm AM}$&$C_{\rm chem}$&$C_{\rm active}$\\
+\midrule
+$(01\bar{1}2)$&0.679&0.692&0.877&0.529&0.548&0.820\\
+$(0001)$&0.272&0.288&0.373&0.262&0.277&0.501\\
+$(10\bar{1}0)$&0.202&0.217&0.586&0.048&0.067&0.529\\
+$(11\bar{2}0)$&0.043&0.049&0.072&0.025&0.031&0.058\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Clean-surface spin-resolved analysis}
+\label{sec:SI_surface}
+The R-cut and Fe-terminated $(0001)$ surfaces correspond to
+established hematite terminations \cite{Kraushofer2018,Wang1998,Stirner2018}.
+The thickness dependence of their surface energies is summarized
+in Table~\ref{tab:SI_surface_energy}. The 50-atom slabs are used
+for the main-text surface comparison.
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Surface energies} (J~m$^{-2}$) of stoichiometric
+slabs of different thicknesses.}
+\label{tab:SI_surface_energy}
+\begin{tabular}{rrr}\toprule
+Atoms & R-cut & $(0001)$\\\midrule
+30&1.066&1.123\\40&1.048&1.121\\50&1.046&1.120\\\bottomrule
+\end{tabular}
+\end{table}
+For region or site $i$, the projected spectral weight
+$A_i^\sigma(\bk_\parallel,E)$ gives the unsigned spin contrast
+and signed polarization within the selected upper-valence window
+$\mathcal W$:
+\begin{align}
+C_{\rm spin,i}&=\frac{\sum_{\bk_\parallel}w_{\bk}\int_{\mathcal W}
+|A_i^\uparrow-A_i^\downarrow|\,dE}
+{\sum_{\bk_\parallel}w_{\bk}\int_{\mathcal W}(A_i^\uparrow+A_i^\downarrow)\,dE},\\
+\overline P_i&=\frac{\sum_{\bk_\parallel}w_{\bk}\int_{\mathcal W}
+(A_i^\uparrow-A_i^\downarrow)\,dE}
+{\sum_{\bk_\parallel}w_{\bk}\int_{\mathcal W}(A_i^\uparrow+A_i^\downarrow)\,dE}.
+\end{align}
+The Fe-sublattice contrast is defined analogously using the spectral
+weights projected onto the two geometrical Fe sublattices. The
+weighted surface summaries contain 221 irreducible momenta for
+each facet. Figure~\ref{fig:SI_surface_depth} shows how the local
+signed polarization varies with depth. For the R-cut, opposing
+signs coexist, while the Fe-terminated $(0001)$ surface exhibits a
+predominantly same-sign response. These quantities describe a
+restricted energy-window spectral distribution, not the integrated
+magnetic moment.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{FigS6_surface_depth.jpg}
+\caption{\textbf{Depth-resolved local surface spin.}
+Signed spectral polarization of Fe and O sites on \textbf{a,} the
+R-cut and \textbf{b,} Fe-terminated $(0001)$. Marker area scales
+with the local unsigned contrast plus a common area offset.}
+\label{fig:SI_surface_depth}
+\end{figure}
+The momentum-resolved surface spectral maps in
+Figure~\ref{fig:SI_surface_spectra} provide complementary evidence
+for the reversal of spectral spin under reversal of the magnetic
+configuration. The R-cut and $(0001)$ maps use different color
+ranges to resolve their respective spin contrasts. The path data
+are separate from the weighted two-dimensional mesh summaries.
+The stored path spectra use a 4.5~\AA{} surface-depth parameter.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{FigS7_surface_spectral_maps.pdf}
+\caption{\textbf{Momentum-resolved surface spectral polarization.}
+R-cut (\textbf{a,b}) and Fe-terminated $(0001)$ (\textbf{c,d}) in
+the two magnetic domains. Within each facet the two panels share
+a color scale. The opposite domains exhibit reversed spin
+polarization with nearly unchanged dispersion.}
+\label{fig:SI_surface_spectra}
+\end{figure}
+
+\section{Local exchange and adsorbate spin}
+\label{sec:SI_Ostar}
+Opposite initial oxygen spin seeds give the same final sign at
+each adsorption site (Table~\ref{tab:SI_seeds}). To distinguish the
+local Fe contribution from the surrounding magnetic arrangement,
+the moments of Fe17 and Fe19, the nearest Fe neighbors of Fe18,
+were reversed at fixed Fe18--O$^*$ geometry while preserving the
+Fe18 spin direction. The O$^*$ moment remains close to
+$-0.31~\mu_{\rm B}$. The adsorption-energy double difference is
+\begin{equation}
+\Delta\Delta E_{\rm ads}=[E_B(O^*)-E_B(*)]-[E_A(O^*)-E_A(*)]
+\simeq -0.021~\mathrm{eV},
+\end{equation}
+where A and B here denote the two neighbor-spin configurations.
+The common oxygen reference cancels. The local Fe spin thus
+predominantly determines the adsorbate sign in this comparison;
+the surrounding magnetic order gives a modest energetic correction.
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Oxygen spin selection.} Final PAW-sphere O$^*$
+moments ($\mu_{\rm B}$) for two initial oxygen spin seeds.}
+\label{tab:SI_seeds}
+\begin{tabular}{lrr}\toprule
+Site & Initial $-1~\mu_{\rm B}$ & Initial $+1~\mu_{\rm B}$\\\midrule
+Fe18($\mathcal B$)&$-0.32$&$-0.31$\\
+Fe20($\mathcal A$)&$+0.24$&$+0.24$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Same-site magnetic reversal}
+The Fe18--O$^*$ reversal in main Figure~3 compares identical
+atomic coordinates. Its domain-A calculation used
+$K_{\rm spacing}=0.30$~\AA$^{-1}$ and a target electronic tolerance
+of $10^{-5}$~eV, which was not reached; the domain-B calculation
+reached its reported tolerance. A separate domain-A calculation at
+$K_{\rm spacing}=0.18$~\AA$^{-1}$ and $10^{-6}$~eV yields an O$^*$
+moment of $-0.314~\mu_{\rm B}$ and an integrated moment of
+$-7.5\times10^{-4}~\mu_{\rm B}$. The available fixed-geometry
+pair supports the qualitative spin reversal; its energy
+difference is not used as a precision test of energy equality.
+A matched dense domain-B static is not included in the available
+dataset. The equilibrium energy relation in main Figure~5 follows
+from magnetic-reversal symmetry.
+
+An independent fixed-geometry reversal at Fe20 changes the local
+Fe moment from approximately $+2.60$ to $-2.61~\mu_{\rm B}$ and the
+O$^*$ moment from $+0.24$ to $-0.24~\mu_{\rm B}$. The whole-cell
+moment is approximately $\mp2~\mu_{\rm B}$ in the respective
+magnetic states. Figure~\ref{fig:SI_Fe20_reverse} illustrates the
+real-space and orbital-resolved spin reversal. Unlike the Fe18
+branch, the Fe20 adsorption branch has finite integrated
+magnetization.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.84\linewidth]{FigS8_Fe20_reversal.jpg}
+\caption{\textbf{Same-site spin reversal at Fe20.}
+\textbf{a,b,} Magnetization-density sections for the two magnetic
+states at identical Fe20--O$^*$ geometry, normalized by the common
+99th percentile of the absolute values in both sections.
+\textbf{c,d,} O$^*$-$2p$ and Fe20-$3d$ projected spectra,
+aligned to the VBM and normalized jointly for each orbital panel.
+The spin labels of domain B are exchanged in the spectral plots.}
+\label{fig:SI_Fe20_reverse}
+\end{figure}
+
+\section{Oxygen evolution intermediates and thermodynamics}
+\label{sec:SI_CHE}
+\subsection{Adsorption configurations}
+The H-out OH$^*$ configuration is lower in electronic energy than
+the H-bound configuration by approximately 0.105~eV at both
+sites. Table~\ref{tab:SI_geom} summarizes the selected adsorption
+geometries and oxygen moments. The two oxygen atoms of OOH$^*$
+have the same sign of spin polarization within each branch. The
+Fe20--O$^*$ fixed-geometry static has a maximum residual force of
+0.031~eV~\AA$^{-1}$ on movable atoms, compared with the nominal
+relaxation target of 0.02~eV~\AA$^{-1}$. The integrated cell moments for the selected O$^*$ states are
+nearly zero at Fe18 and approximately $-2~\mu_{\rm B}$ at Fe20.
+The selected Fe20 and Fe18 O$^*$ geometries are both short bonded, but the small electronic
+energy difference is not used as a precision measure of adsorption
+selectivity.
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Geometry and local oxygen moments.} Distances
+in \AA; PAW-sphere moments in $\mu_{\rm B}$.}
+\label{tab:SI_geom}
+\begin{tabular}{llrrrr}\toprule
+State&Site&$d_{\rm Fe-O}$&$d_{\rm O-O}$&$m_{\rm O,prox}$&$m_{\rm O,dist}$\\\midrule
+OH$^*$&Fe18&1.827&--&$-0.245$&--\\
+&Fe20&1.826&--&$+0.244$&--\\
+O$^*$&Fe18&1.622&--&$-0.314$&--\\
+&Fe20&1.611&--&$+0.239$&--\\
+OOH$^*$&Fe18&2.065&1.389&$-0.431$&$-0.177$\\
+&Fe20&2.057&1.392&$+0.430$&$+0.174$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Molecular and vibrational contributions}
+The molecular reference uses calculated internal-mode ZPEs and gas-phase
+entropies from the NIST Chemistry WebBook \cite{NISTWebBook}.
+Liquid water is represented through the gas-phase chemical potential
+at its saturation vapor pressure at 298.15~K
+($p_{\rm sat}\simeq0.0313$~bar) \cite{Rossmeisl2007OER,NISTWebBook}.
+The molecular corrections are
+\begin{align}
+G(\mathrm H_2)&=E(\mathrm H_2)+\mathrm{ZPE}_{\mathrm H_2}-TS_{\mathrm H_2},\\
+G(\mathrm H_2O)&=E(\mathrm H_2O)+\mathrm{ZPE}_{\mathrm H_2O}-TS_{\mathrm H_2O}
++k_BT\ln(p_{\rm sat}/p^\circ),
+\end{align}
+where $p^\circ=1$~bar. The adopted numerical values are listed
+in Table~\ref{tab:thermo}. A common adsorbate correction is used
+for each intermediate at both sites; independent site-specific
+vibrational free-energy differences are not evaluated. Two
+imaginary OOH$^*$ partial-Hessian modes (94 and 186~cm$^{-1}$ in
+magnitude) are excluded from the ZPE. Consequently, the local-minimum
+character of this configuration is not established by the available
+Hessian. The thermodynamic profiles are estimates for selected
+configurations rather than a fully relaxed finite-temperature pathway.
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Thermochemical reference values} at 298.15~K (eV).
+The adsorbate entries give common ZPE corrections.}
+\label{tab:thermo}
+\begin{tabular}{lrrrr}\toprule
+Species & $E_{\rm DFT}$ & ZPE & $TS$ & $G$\\\midrule
+H$_2$&$-6.77324$&0.26887&0.40382&$-6.90818$\\
+H$_2$O&$-14.23301$&0.56756&0.58353&$-14.33799$\\
+OH$^*$&--&0.34602&--&--\\
+O$^*$&--&0.07164&--&--\\
+OOH$^*$&--&0.43564&--&--\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Computational hydrogen electrode}
+At pH~0 and $U=0$~V the associative sequence is
+\begin{align}
+*+\mathrm{H_2O}&\rightarrow\mathrm{OH}^*+\mathrm H^++e^-,\\
+\mathrm{OH}^*&\rightarrow\mathrm O^*+\mathrm H^++e^-,\\
+\mathrm O^*+\mathrm{H_2O}&\rightarrow\mathrm{OOH}^*+\mathrm H^++e^-,\\
+\mathrm{OOH}^*&\rightarrow *+\mathrm O_2+\mathrm H^++e^-.
+\end{align}
+Using the CHE chemical potential \cite{Norskov2004CHE,Rossmeisl2007OER},
+\begin{align}
+\Delta G_1(0)&=G(\mathrm{OH}^*)-G(*)-G(\mathrm{H_2O})+\tfrac12G(\mathrm H_2),\\
+\Delta G_2(0)&=G(\mathrm O^*)-G(\mathrm{OH}^*)+\tfrac12G(\mathrm H_2),\\
+\Delta G_3(0)&=G(\mathrm{OOH}^*)-G(\mathrm O^*)-G(\mathrm{H_2O})+\tfrac12G(\mathrm H_2),\\
+\Delta G_4(0)&=4.92~\mathrm{eV}-\Delta G_1(0)-\Delta G_2(0)-\Delta G_3(0).
+\end{align}
+The potential dependence at pH~0 is $\Delta G_j(U)=\Delta G_j(0)-eU$
+for each one-electron step. The limiting potential and nominal
+overpotential are $U_{\rm L}=\max_j\Delta G_j(0)/e$ and
+$\eta=U_{\rm L}-1.23~\mathrm V$. The selected electronic energies
+and resulting step free energies are listed in
+Tables~\ref{tab:SI_electronic} and \ref{tab:SI_steps}.
+The potential-determining step is OH$^*\rightarrow$O$^*$ for both
+sites. Using real-mode harmonic free-energy corrections instead of
+ZPE alone gives the same step, with nominal overpotentials of
+0.96 and 1.02~V. No explicit solvent, coverage evolution,
+constant-potential relaxation, or kinetic barriers are included.
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Electronic energies used in the CHE profiles} (eV).}
+\label{tab:SI_electronic}
+\begin{tabular}{lrr}\toprule
+State&Fe18($\mathcal B$)&Fe20($\mathcal A$)\\\midrule
+Clean slab&$-339.53870$&$-339.53870$\\
+OH$^*$&$-349.04445$&$-349.04434$\\
+O$^*$&$-343.14715$&$-343.08924$\\
+OOH$^*$&$-353.37627$&$-353.38129$\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Reaction free energies at zero potential and
+thermodynamic limiting potentials.} Energies in eV; potentials in V.}
+\label{tab:SI_steps}
+\begin{tabular}{lrr}\toprule
+Quantity&Fe18($\mathcal B$)&Fe20($\mathcal A$)\\\midrule
+$\Delta G_1$&1.724&1.724\\
+$\Delta G_2$&2.169&2.227\\
+$\Delta G_3$&1.019&0.956\\
+$\Delta G_4$&0.008&0.013\\
+$U_{\rm L}$&2.169&2.227\\
+$\eta$&0.939&0.997\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Supplementary Note 1: Symmetry-constrained local chemisorption model}
+\label{sec:SI_model}
+
+At fixed chemical coordinate $q$ and adsorption site $i$, the phenomenological functional for intermediate $X$ is
+\begin{equation}
+\mathcal F_X(q,m;P_i)=V_X(q)+\frac{a_X(q)}{2}m^2+\frac{b_X(q)}{4}m^4-\lambda_X(q)P_i m.
+\label{eq:model_SI}
+\end{equation}
+The signed spin coordinate $m$ and the local spectral polarization $P_i$ are odd under time reversal, whereas $q$ is even. In the absence of a fixed time-reversal-odd perturbation, reversal of the complete magnetic configuration implies
+\begin{equation}
+\mathcal F_X(q,m;P_i)=\mathcal F_X(q,-m;-P_i).
+\end{equation}
+For a unique minimum this immediately yields $m_X^*(-P_i)=-m_X^*(P_i)$ and $\mathcal F_{X,\min}(-P_i)=\mathcal F_{X,\min}(P_i)$. For multiple minima, time reversal maps the set of minima onto its spin-reversed counterpart; the equality of the global minimum energies still holds. These statements also hold after minimizing over the same allowed time-reversal-even chemical coordinates in both domains.
+
+For $a_X>0$ and $b_X\geq0$, the model has a unique minimum at fixed $q$. Suppressing the $q$ and $X$ indices, its stationarity equation is
+\begin{equation}
+a m^*+b(m^*)^3=\lambda P_i.
+\end{equation}
+Expanding the solution about $P_i=0$ gives
+\begin{equation}
+m^*=\frac{\lambda}{a}P_i-\frac{b\lambda^3}{a^4}P_i^3+\mathcal O(P_i^5).
+\end{equation}
+Using the stationarity condition to eliminate $\lambda P_i$ in the functional gives
+\begin{equation}
+\mathcal F_{\min}-V=-\frac{a}{2}(m^*)^2-\frac{3b}{4}(m^*)^4
+=-\frac{\lambda^2}{2a}P_i^2+\frac{b\lambda^4}{4a^4}P_i^4+\mathcal O(P_i^6).
+\end{equation}
+Thus odd spin and even energy responses persist beyond the linear-response limit. The weak-response series assumes a stable zero-spin reference and is not required for the exact reversal symmetry. The main Figure 5 model curves are obtained by solving the cubic stationarity equation with dimensionless $a=b=\lambda=1$; the curves are illustrative rather than a fit to first-principles data.
+
+For distinct sites, the allowed functional takes the form
+\begin{equation}
+\mathcal F_{X,i}(q,m;P_i)=V_{X,i}(q)+\frac{a_{X,i}(q)}{2}m^2+\frac{b_{X,i}(q)}{4}m^4-\lambda_{X,i}(q)P_i m.
+\end{equation}
+Opposite $P_i$ values at distinct sites do not, by themselves, imply equal minimized energies. Differences in the chemical background or in the spin-response coefficients can contribute to the site-dependent energy offset. In main Figure 5(c), only $V_{X,i}$ is shifted to illustrate this possibility; the observed DFT offsets are not decomposed into model parameters.
+
+For an ideal ensemble sampling a single adsorption-site family with moments $\pm m_0$ in opposite domains, equal coverage and probe sensitivity give
+\begin{equation}
+\langle m\rangle=f m_0-(1-f)m_0=(2f-1)m_0.
+\end{equation}
+The domain-averaged spin vanishes at $f=1/2$. This expression assumes a linear, additive spin-sensitive observable with equal weighting of the two domains. For several inequivalent site families, the measured mean also depends on the relative site populations and their response weights; compensating local channels may then cancel even within one domain.
+
+\bibliography{references}
+\end{document}

@@ -1,0 +1,339 @@
+% ---- file main_revised.tex
+%% Based on the user-supplied AIP REVTeX 4.1 template.
+\documentclass[aip,jap,reprint,superscriptaddress,floatfix]{revtex4-1}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{url}
+\ifdefined\pdfminorversion\pdfminorversion=7\fi
+\begin{document}
+\title{Interface and bulk models for band alignment in disordered rocksalt MgZnO}
+\author{Yuichi Ota}
+\email{ota.yuichi@pu-toyama.ac.jp}
+\affiliation{Intelligent Robotics Engineering, Faculty of Information Engineering, Toyama Prefectural University, 5180 Kurokawa, Imizu, Toyama 939-0398, Japan}
+\author{Takeyoshi Onuma}
+\affiliation{Department of Applied Physics, School of Advanced Engineering and Department of Electrical Engineering and Electronics, Graduate School of Engineering, Kogakuin University, 2665-1 Nakano, Hachioji, Tokyo 192-0015, Japan}
+\date{\today}
+\begin{abstract}
+We develop semilocal models for relative band alignment in disordered rocksalt $\mathrm{Mg}_{x}\mathrm{Zn}_{1-x}\mathrm{O}$ using special quasirandom structures, band-gap centers (BGCs), and independently specified gaps. Matched-site O 1s shifts align the centers across coherent MgO/alloy interfaces. Relative to MgO, the RS-ZnO center shifts by $-1.005$ eV at the explicit interface and by $-0.053$ eV in the coherent bulk core-reference model. The difference identifies an effective interface lineup of $-0.952$ eV. With empirical rocksalt gaps, the interface gives valence- and conduction-band offsets of +1.45 and $-3.46$ eV. Independently relaxed bulk models using O 1s and branch-point references give center shifts of $-0.156$ and $-0.178$ eV at RS-ZnO. Paired bulk calculations give strain-induced gap changes of up to 0.058 eV in magnitude, and an HSE06 endpoint test shifts the interface center difference by approximately 0.16 eV. Separating center alignment from gap reconstruction allows revised gaps to be incorporated directly into the relative band offsets.
+\end{abstract}
+\maketitle
+
+\section{Introduction}
+
+Rocksalt $\mathrm{Mg}_{x}\mathrm{Zn}_{1-x}\mathrm{O}$ offers composition-tunable wide band gaps while retaining the MgO crystal framework, making it attractive for ultraviolet optoelectronics\cite{lu2013rock,kaneko2016growth,wen2017epitaxial,kaneko2018deep,ishii2019pure,ono2019excitation,ogawa2024realization}. Its band-edge evolution is particularly relevant to the high conduction-band position of MgO, whose surfaces can exhibit negative electron affinity (NEA)\cite{rohlfing2003image,choi201028,logsdail2014bulk,hinuma2018effects,goyal2020dopability,helmreich2022negative}. Although p-type conduction has been reported in Li-doped MgO, electron conduction near room temperature remains challenging\cite{balint2001specific,tardio2002p}. Incorporating Zn offers a route to lower the MgO-derived conduction-band minimum (CBM), but band positions alone do not establish dopability. Nor can the contrasting doping tendencies of MgO and wurtzite ZnO be interpolated directly to a rocksalt alloy\cite{takeuchi2003monolithic}. Moreover, experimental gap scatter and configuration-dependent calculated gaps mean that composition alone does not specify a unique band-edge diagram\cite{onuma2018impact,vuong2019structural,gorczyca2020rocksalt,midgley2021bandgap,onuma2023steady}. A framework that separates the alignment reference from the adopted gap is therefore useful for assessing alloy trends and incorporating revised gap information.
+
+Determining a composition-dependent alignment for a disordered alloy presents additional challenges. Vacuum-referenced band edges are often obtained by combining bulk electronic structures with a slab--vacuum electrostatic-potential lineup\cite{van1987theoretical}. For an alloy, this requires selecting not only a surface orientation and termination but also a local surface configuration and composition, and the resulting surface dipole can obscure the bulk-alloy trend\cite{logsdail2015structural}. Bulk-based branch-point energy (BPE) approaches instead provide a relative reference that approximates the charge-neutrality level\cite{schleife2009branch}, but their band-averaging implementations require choices of the bands to include, which become less clear when localized cation $d$ states hybridize with the valence manifold\cite{woods2018assessing,shapera2018database}. The interstitial hydrogen $(+/-)$ transition level has been proposed as a vacuum-referenced alignment marker\cite{van2003universal}, and the average dangling-bond transition level has been proposed as a charge-neutrality-level reference\cite{varley2024dangling}. For structurally disordered alloys, how to define representative defect-derived levels across inequivalent local environments remains unclear. The semiempirical atomic solid-state energy (SSE) scale offers a convenient route to alloy band alignments, but it does not resolve the atomic structure, relaxation, or dipole of a particular surface or interface\cite{ota2020band,milne2026first}. These considerations motivate a relative-alignment framework that accounts for local alloy environments and the strain and relaxation of a specific interface without requiring a vacuum reference or a composition-dependent hybrid-functional calibration. A separate vacuum reference can subsequently be added when absolute band-edge positions are needed.
+
+Here, we combine the band-gap-center (BGC) approach\cite{ref8} with special quasirandom structures (SQS)\cite{ref7} to obtain simple relative-alignment models using semilocal calculations and independently specified gaps. Atom-resolved O 1s shifts across periodic MgO/alloy interfaces retain the local relaxation and strain of a specific heterojunction. A complementary bulk-only model references independently relaxed SQS centers to the mean O 1s energy and is compared with branch-point alignment. This bulk model serves as a conditional baseline for identifying the cross-material lineup supplied by the explicit interface. Neither construction requires a surface vacuum level or a composition-dependent hybrid mixing fraction. We evaluate configuration, reference, and gap sensitivity within the same alloy dataset. This permits the sampled composition trends to be assessed with a common computational protocol, and revised gap information to be incorporated without repeating the lineup. The interface and bulk constructions retain their distinct physical assumptions; a vacuum reference is introduced only for the additional absolute-energy analysis.
+
+\section{Computational framework}
+
+First-principles calculations based on density functional theory were performed using VASP 6.6.1 \cite{kresse1996efficiency,ref12} with the projector augmented-wave method \cite{ref13} and the PBEsol functional \cite{ref14}. The plane-wave cutoff was 600 eV, the electronic convergence threshold was $10^{-6}$ eV, and Gaussian smearing was 0.05 eV. \ensuremath{\Gamma}-centered 4 \ensuremath{\times} 4 \ensuremath{\times} 3 and 4 \ensuremath{\times} 4 \ensuremath{\times} 2 $k$-point meshes were used for the 96-atom bulk SQS and the 160-atom interface cells, respectively. Bulk structures were relaxed with the in-plane lattice vectors fixed, allowing the out-of-plane lattice parameter and ionic positions to relax. Interface lattice vectors were kept fixed during ionic relaxation. Forces were converged to below 0.01 eV/\AA{}. Initial-state O 1s eigenvalues were evaluated in final static calculations (ICORELEVEL = 1).
+
+For the coherent-interface construction, all compositions shared the PBEsol MgO in-plane lattice parameter, $a_{\mathrm{MgO}}$ = 4.208 \AA{}, corresponding to 8.416 \AA{} in the 2 \ensuremath{\times} 2 conventional cell. Throughout, $x$ denotes the Mg fraction. For $x$ = 0.125--0.875, 96-atom 2 \ensuremath{\times} 2 \ensuremath{\times} 3 SQS were generated with integrated cluster expansion toolkit (icet)\cite{ref15}, optimizing pair and triplet correlations up to cutoffs of 6.0 and 4.3 \AA{}, respectively. The maximum and summed deviations from random-alloy correlations were \ensuremath{\leq}0.03 and \ensuremath{\leq}0.10, respectively. To limit composition imbalance along the interface normal, every cation layer satisfied $|N_{\mathrm{Zn}}-8(1-x)|\leq2$. One SQS was used at $x$ = 0.125, 0.25, 0.375, and 0.875, and three independent SQS at $x$ = 0.5, 0.625, and 0.75. The $x$ = 0 end member was ordered RS-ZnO.
+
+Each periodic MgO/alloy interface contained 64 MgO atoms and 96 alloy atoms, corresponding to four and six cation layers, respectively, without a vacuum region (Fig.~\ref{fig:1}). For the additional SQS, the alloy block was cut so that the Zn contents of the two contacting planes were closest to the layer average. Each bulk O atom was paired with its image in the interface cell, with the correspondence verified by a displacement criterion. Comparing corresponding sites retains the local chemical environment when extracting bulk-to-interface core-level shifts \cite{ref9}.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\columnwidth]{figures/figure_1.pdf}
+\caption{Relaxed 160-atom MgO/$\mathrm{Mg}_{0.5}\mathrm{Zn}_{0.5}\mathrm{O}$ periodic interface viewed along $\langle100\rangle$. Dashed lines mark the two interfaces. The alloy block is constructed from an SQS, and the in-plane lattice parameter is fixed to that of MgO. The structure was visualized using VESTA\cite{momma2011vesta}.\label{fig:1}}
+\end{figure}
+
+For each strained bulk structure M, the BGC is defined as
+
+\begin{equation}
+E_{\mathrm{BGC}}^M=\frac{E_{\mathrm{VBM}}^M+E_{\mathrm{CBM}}^M}{2}.
+\label{eq:1}
+\end{equation}
+
+To place these centers on the interface energy scale, we evaluate the shift between corresponding O 1s eigenvalues in the bulk and interface calculations,
+
+\begin{equation}
+\begin{aligned}\delta_{M,j}&=E_{1s,j}^{M,\mathrm{bulk}}-E_{1s,j}^{M,\mathrm{int}},\\\delta_M&=\langle\delta_{M,j}\rangle_{\mathrm{inner}}.\end{aligned}
+\label{eq:2}
+\end{equation}
+
+The interior average includes the two central layers of each block, comprising 16 O atoms per material. With X = MgO and Y = alloy, the aligned BGC difference is
+
+\begin{equation}
+\Delta E_{\mathrm{BGC}}(x)=\bigl(E_{\mathrm{BGC}}^Y-\delta_Y\bigr)-\bigl(E_{\mathrm{BGC}}^X-\delta_X\bigr).
+\label{eq:3}
+\end{equation}
+
+A negative value places the alloy BGC below that of MgO. Defining $\Delta E_g(x)$ = $E_g(x)$ \ensuremath{-} $E_g(1)$, the band offsets follow directly as
+
+\begin{equation}
+\begin{aligned}\Delta E_{\mathrm{V}}(x)&=\Delta E_{\mathrm{BGC}}(x)-\frac{\Delta E_g(x)}{2},\\\Delta E_{\mathrm{C}}(x)&=\Delta E_{\mathrm{BGC}}(x)+\frac{\Delta E_g(x)}{2}.\end{aligned}
+\label{eq:4}
+\end{equation}
+
+Both offsets are defined as the alloy band edge minus the MgO band edge. Equations~(\ref{eq:3}) and (\ref{eq:4}) complete the relative-alignment construction without introducing a vacuum level: the calculations use periodic bulk and interface cells, and the gap input need not come from a hybrid functional. An additive vacuum reference would shift both materials equally and therefore cancel from their offsets. Equation~(\ref{eq:4}) separates two inputs. The interface calculations determine $\Delta E_{\mathrm{BGC}}$ within the chosen functional and structural conditions. The adopted gap specifies the separation of the reconstructed edges. This center-based reconstruction has an established precedent. Toroker \textit{et al.}\cite{ref8} found the BGC to be substantially less sensitive than individual band edges to the exchange--correlation treatment and Hubbard parameter in the transition-metal oxides studied, and reconstructed the edges by adding and subtracting half a $G_0W_0$ quasiparticle gap. In the atomic-electronegativity model for semiconductor--electrolyte interfaces, the conduction-band edge is estimated by adding half the band gap to an electronegativity-derived midgap energy on the electron-energy scale~\cite{butler1978flatband,ota2018band}. A related half-gap reconstruction about an independently specified material reference was used in the SSE approach, with useful agreement with measured band offsets\cite{ota2020band}. Although the SSE reference differs from a calculated BGC, these results support separating the alignment reference from the gap input as a practical band-edge estimation strategy. Our contribution is to apply this strategy to disordered SQS alloys with explicit interface and bulk reference models and to evaluate configuration, reference, and gap sensitivity.
+
+At fixed aligned BGC, a change $\delta[\Delta E_g]$ changes the VBM and CBM offsets by $-\delta[\Delta E_g]/2$ and $+\delta[\Delta E_g]/2$, respectively. A change in $\Delta E_{\mathrm{BGC}}$ shifts both offsets equally. The following analysis distinguishes the directly calculated PBEsol center shifts from the band edges reconstructed with specified gap inputs.
+
+Reported MgZnO gaps scatter appreciably, and calculated gaps depend on cation arrangement\cite{onuma2018impact,vuong2019structural,gorczyca2020rocksalt,midgley2021bandgap,onuma2023steady}. Phase, strain, and the distinction between optical and electronic gaps further complicate the choice of a representative gap. Hybrid-functional gap calibration introduces an additional choice: a mixing fraction fitted to MgO need not reproduce the RS-ZnO gap, and separate end-member fits do not uniquely prescribe a mixing fraction for intermediate compositions or inequivalent cation configurations\cite{goyal2020dopability,lyons2025alkali}. Matching one gap also does not independently determine both absolute band-edge positions. We therefore retain empirical gap expressions as explicit, revisable inputs rather than imposing an unvalidated interpolation of the hybrid mixing fraction. The weak sensitivity of BGCs reported for transition-metal oxides motivates this separation\cite{ref8}, while any residual functional dependence of the present center alignment remains distinct from uncertainty in the adopted gap description.
+
+To distinguish the calculated BGC alignment from the choice of band gap, we reconstruct the band edges using three gap expressions reported by Di Quarto et al.~\cite{ref16}. Our central estimate uses the quadratic fit reported by Di Quarto et al. for the experimental rocksalt-phase band gaps,
+\begin{equation}
+	E_g^{\mathrm{RS}}(x)
+	=1.193x^2+3.7247x+2.8823,
+\label{eq:gap-rs}
+\end{equation}
+which is obtained by converting their Zn-fraction expression to the Mg-fraction convention. This expression gives gaps of 2.8823 eV for RS-ZnO and 7.80 eV for MgO. These empirical expressions are adopted without a separate correction to the MgO-coherent strain state. Optical gaps can also differ from quasiparticle gaps through excitonic effects. Both choices introduce systematic uncertainty into the reconstructed edges. At fixed center, a correction to the alloy gap raises the CBM and lowers the VBM by half that correction. For offsets, the relevant quantity is the difference between the alloy and MgO gap corrections, as expressed by Eq.~(\ref{eq:4}). The calculated PBEsol BGC shifts already include the imposed structural constraint, whereas the empirical gap input does not explicitly include that constraint. 
+For comparison, we also use their phase-unresolved experimental and semiempirical quadratic gap expressions:
+\begin{align}
+	E_g^{\mathrm{exp}}(x)
+	&=2.35x^2+2.3077x+3.2067,\label{eq:gap-exp}\\
+	E_g^{\mathrm{SE}}(x)
+	&=1.2712x^2+3.267x+3.254.\label{eq:gap-se}
+\end{align}
+The first fits experimental data without distinguishing between the wurtzite and rocksalt phases. The second fits values generated by their electronegativity-based semiempirical model; these are not first-principles band gaps\cite{ref16}. We retain the same interface-aligned BGC for all three expressions and vary only the gap used to reconstruct the VBM and CBM. The resulting band-edge range quantifies sensitivity to the adopted gap expression.
+
+\section{Results and discussion}
+
+Figure~\ref{fig:2} shows how the atom-resolved alignment operates for an SQS at $x$ = 0.5 and for ordered RS-ZnO. Despite the distribution of O-site shifts in the alloy, their layer averages exhibit approximately flat interior regions. Interface-adjacent layers deviate from these values. Averaging the selected interior layers thus connects the bulk SQS center to the common interface reference. Changing the averaging window alters $\Delta E_{\mathrm{BGC}}$ by at most 5 meV within the present cells. At $x$ = 0.5, separately doubling the MgO and alloy block thicknesses changes $\Delta E_{\mathrm{BGC}}$ by less than 0.01 eV.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\columnwidth]{figures/figure_2.pdf}
+\caption{Layer-resolved O 1s shifts, \ensuremath{\delta} = $E_{1s}^{\mathrm{bulk}}-E_{1s}^{\mathrm{int}}$, for (a) an SQS at $x$ = 0.5 and (b) ordered RS-ZnO at $x$ = 0. Error bars are within-layer O-site standard deviations. Dashed lines mark interfaces; shaded layers and horizontal lines identify the interior averaging windows and mean shifts used to align the BGCs.\label{fig:2}}
+\end{figure}
+
+The SQS--BGC calculation yields a monotonic downward shift of the aligned center with increasing Zn content (Table~\ref{tab:bands} and Fig.~\ref{fig:3}(a)). The shift reaches \ensuremath{-}1.005 eV for RS-ZnO relative to MgO. To describe its composition dependence, we fit the calculated centers with fixed end points,
+
+\begin{equation}
+\Delta E_{\mathrm{BGC}}(x)=(1-x)\Delta E_{\mathrm{BGC}}(0)-B_{\mathrm{BGC}}x(1-x),
+\label{eq:5}
+\end{equation}
+
+where $\Delta E_{\mathrm{BGC}}(1)$ = 0. The fitted $B_{\mathrm{BGC}}$ = \ensuremath{-}0.27 eV places the alloy centers above the linear interpolation between the end members; with this sign convention, a negative $B_{\mathrm{BGC}}$ corresponds to upward bowing. The root-mean-square and maximum fit residuals are 0.013 and 0.027 eV, and the leave-one-composition-out range is \ensuremath{-}0.29 to \ensuremath{-}0.26 eV. These results provide a compact composition-dependent BGC from which both offsets can be reconstructed through Eq.~(\ref{eq:4}).
+
+Independent SQS quantify configuration sensitivity. At $x$ = 0.5, 0.625, and 0.75, the standard deviations of $\Delta E_{\mathrm{BGC}}$ across three SQS are 0.02, 0.07, and 0.004 eV, respectively, with a largest pairwise difference of 0.13 eV at $x$ = 0.625. Fits using the original and two additional SQS sets give $B_{\mathrm{BGC}}$ = \ensuremath{-}0.32, \ensuremath{-}0.24, and \ensuremath{-}0.27 eV; we adopt $B_{\mathrm{BGC}}$ = \ensuremath{-}0.27 \ensuremath{\pm} 0.04 eV, where the uncertainty reflects this configuration sensitivity. The deviation from linearity is about 0.07 eV at $x$ = 0.5, comparable to the SQS-to-SQS spread at $x$ = 0.625. The upward sign is common to all three sets, but the magnitude is of the order of the configuration sensitivity, whereas the end-member center shift is approximately 1 eV. The compositions with a single SQS were not sampled for configuration dependence, which is therefore not quantified there. The within-cell O-site statistics and the difference between the two interfaces are each $\leq3$ meV, excluding configuration and systematic uncertainties.
+
+Combining the aligned centers with the RS gap gives $\Delta E_{\mathrm{V}}$ = +1.45 eV and $\Delta E_{\mathrm{C}}$ = \ensuremath{-}3.46 eV for RS-ZnO relative to MgO. The resulting type-I (straddling) alignment at the MgO/alloy interface means that Zn incorporation lowers the CBM and raises the VBM relative to MgO. The BGC explains the unequal shifts: a fixed center would divide the 4.92 eV gap reduction equally between the two edges, whereas the calculated 1.005 eV downward center shift increases the CBM lowering to 3.46 eV and reduces the VBM rise to 1.45 eV. Approximately 70\% of the gap reduction therefore occurs in the conduction band.
+
+The composition-resolved values in Table~\ref{tab:bands} show that the reconstructed gaps remain wide at intermediate compositions. For $\mathrm{Mg}_{0.625}\mathrm{Zn}_{0.375}\mathrm{O}$, the gap is 5.68 eV, the CBM lies 1.39 eV below that of MgO, and the VBM lies 0.74 eV above it. At $x=0.5$, the corresponding values are 5.04 eV, 1.81 eV, and 0.94 eV.
+
+The relative alignments and offsets above require no vacuum reference. As an additional application, we introduce an MgO(001) vacuum reference to examine the high conduction-band position of MgO and the reconstructed CBM crossing. This step changes the absolute energy origin without changing the band offsets. An eight-atom MgO bulk cell sampled on a \ensuremath{\Gamma}-centered 12 \ensuremath{\times} 12 \ensuremath{\times} 12 mesh gives $E_{\mathrm{VBM}}$ = 3.088 eV and $E_{\mathrm{CBM}}$ = 7.752 eV relative to the cell-averaged potential, yielding $E_{\mathrm{BGC}}$ = 5.420 eV. A symmetric ten-layer MgO(001) slab (20 Mg and 20 O atoms) has a 1 \ensuremath{\times} 1 in-plane cell, a thickness of 19.0 \AA{}, and approximately 22 \AA{} of vacuum. The planar-averaged potential gives $V_{\mathrm{vac}}$ \ensuremath{-} $V_{\mathrm{int}}$ = 8.336 eV, with $V_{\mathrm{int}}$ averaged over one interior lattice period; using two periods changes the step by 0.04 eV. The vacuum-referenced center is
+
+\begin{equation}
+\begin{aligned}E_{\mathrm{BGC}}^{\mathrm{vac}}(1)&=\bigl(E_{\mathrm{BGC}}^{\mathrm{MgO}}-\bar V_{\mathrm{bulk}}\bigr)\\&\quad-\bigl(V_{\mathrm{vac}}-\bar V_{\mathrm{int}}\bigr)\\&=-2.916\ \mathrm{eV}.\end{aligned}
+\label{eq:6}
+\end{equation}
+
+Adding $\Delta E_{\mathrm{BGC}}(x)$ and $\pm E_g(x)/2$ gives the band edges in Fig.~\ref{fig:3}(b). Table~\ref{tab:bands} lists the results at each composition. The reconstructed MgO CBM is +0.984 eV relative to its own surface vacuum, consistent in sign with NEA. Increasing the Zn fraction lowers the alloy CBM through this MgO(001) vacuum reference near $x$ = 0.73, or approximately 27\% Zn. The three gap models give crossings at 0.743, 0.720, and 0.731; their band-edge spread is at most 0.2 eV. This crossing quantifies the alloy conduction-band lowering on the chosen reference scale. It is a substrate-referenced energetic marker, rather than an n-type doping threshold or a determination of the electron affinity of a separately exposed alloy surface, whose dipole can differ\cite{logsdail2015structural}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/figure_3.pdf}
+\caption{Band-gap-center shifts and reconstructed band edges of rocksalt $\mathrm{Mg}_{x}\mathrm{Zn}_{1-x}\mathrm{O}$ coherently strained to MgO. (a) Interface-aligned BGC shifts relative to MgO [Eq.~(\ref{eq:3})] and the fixed-end-point bowing fit [Eq.~(\ref{eq:5})]. The dashed line is the linear interpolation obtained by setting $B_{\mathrm{BGC}}=0$ in Eq.~(\ref{eq:5}). (b) VBM, BGC, and CBM on the MgO(001) vacuum-referenced scale defined by Eq.~(\ref{eq:6}). The BGC is the MgO reference BGC plus $\Delta E_{\mathrm{BGC}}(x)$; the VBM and CBM are reconstructed using Eq.~(\ref{eq:4}), with the solid band-edge curves using the RS gap in Eq.~(\ref{eq:gap-rs}). The shaded regions span the band-edge energies obtained using the three gap expressions in Eqs.~(\ref{eq:gap-rs})--(\ref{eq:gap-se}).\label{fig:3}}
+\end{figure*}
+
+\begin{table*}[tb]
+\caption{BGC differences and reconstructed band edges of RS-$\mathrm{Mg}_{x}\mathrm{Zn}_{1-x}\mathrm{O}$ coherently strained to MgO. All energies are in eV. $\Delta E_{\mathrm{BGC}}$ is referenced to MgO; $E_{\mathrm{BGC}}^{\mathrm{vac}}$, VBM, and CBM are referenced to the MgO(001) vacuum level. $E_g$ is the RS empirical gap. The last two columns give minimum/maximum band edges across the three specified gap expressions, indicating gap-selection sensitivity rather than statistical uncertainty. At $x$ = 0.5, 0.625, and 0.75, the BGC differences are means over three SQS; the single-SQS compositions have no spread estimate.\label{tab:bands}}
+\centering
+\begin{ruledtabular}
+\begin{tabular}{cccccccc}
+$x$ & $\Delta E_{\mathrm{BGC}}$ & $E_{\mathrm{BGC}}^{\mathrm{vac}}$ & $E_g$ & VBM & CBM & VBM range & CBM range \\
+\hline
+$0$ & $-1.005$ & $-3.921$ & $2.88$ & $-5.362$ & $-2.480$ & $-5.548/-5.362$ & $-2.480/-2.294$ \\
+$0.125$ & $-0.850$ & $-3.766$ & $3.37$ & $-5.449$ & $-2.083$ & $-5.607/-5.449$ & $-2.083/-1.925$ \\
+$0.25$ & $-0.713$ & $-3.629$ & $3.89$ & $-5.573$ & $-1.685$ & $-5.704/-5.573$ & $-1.685/-1.553$ \\
+$0.375$ & $-0.565$ & $-3.481$ & $4.45$ & $-5.704$ & $-1.257$ & $-5.810/-5.682$ & $-1.279/-1.152$ \\
+$0.5$ & $-0.436$ & $-3.352$ & $5.04$ & $-5.873$ & $-0.830$ & $-5.955/-5.826$ & $-0.878/-0.750$ \\
+$0.625$ & $-0.325$ & $-3.241$ & $5.68$ & $-6.079$ & $-0.403$ & $-6.137/-6.025$ & $-0.458/-0.345$ \\
+$0.75$ & $-0.186$ & $-3.103$ & $6.35$ & $-6.276$ & $0.071$ & $-6.312/-6.232$ & $0.027/0.106$ \\
+$0.875$ & $-0.069$ & $-2.985$ & $7.05$ & $-6.512$ & $0.543$ & $-6.528/-6.497$ & $0.528/0.558$ \\
+$1$ & $0.000$ & $-2.916$ & $7.80$ & $-6.816$ & $0.984$ & $-6.848/-6.812$ & $0.980/1.016$ \\
+\end{tabular}
+\end{ruledtabular}
+\end{table*}
+
+Table~\ref{tab:comparison} compares the RS-ZnO/MgO end-member values using the same sign convention. The branch-point-aligned quasiparticle results of Schleife et al.~\cite{ref17} imply $\Delta E_{\mathrm{V}}=+2.10$ eV and $\Delta E_{\mathrm{C}}=-2.51$ eV. The vacuum-referenced calculated edges listed in Table S7 of the Supporting Information of Goyal et al.~\cite{goyal2020dopability} give differences of approximately +0.39 and $-4.27$ eV, respectively. These latter numbers are differences between independently referenced material band edges, rather than a direct calculation of the coherent interface. The surface-slab diagram of Lyons~\cite{lyons2025alkali} gives approximate CBM energies of +1.1 eV for MgO and $-2.7$ eV for RS-ZnO, and an RS-ZnO VBM about 0.2 eV above that of MgO. These diagram estimates imply offsets of approximately $-3.8$ and +0.2 eV for the conduction and valence edges. All constructions indicate straddling end-member band edges on their respective reference scales, although the partition of gap narrowing differs substantially.
+
+\begin{table*}[tb]
+\caption{Comparison of RS-ZnO band-edge differences relative to MgO. All energies are in eV. Center and gap differences are derived from the listed edges as $\Delta E_{\mathrm{BGC}}=(\Delta E_{\mathrm{V}}+\Delta E_{\mathrm{C}})/2$ and $\Delta E_g=\Delta E_{\mathrm{C}}-\Delta E_{\mathrm{V}}$. Present values use the same empirical RS gap for both constructions; the bulk-reference estimate is defined below. Goyal values are derived from the calculated vacuum-referenced edges in Table S7 of the Supporting Information of Goyal et al.~\cite{goyal2020dopability}; the gap difference derived from those edges need not equal the difference of the separately tabulated gaps. Lyons values are approximate readings from the published diagram. The structural, functional, and alignment conditions differ between studies.\label{tab:comparison}}
+\centering
+\begin{ruledtabular}
+\begin{tabular}{lrrrr}
+Construction & $\Delta E_{\mathrm{V}}$ & $\Delta E_{\mathrm{C}}$ & $\Delta E_{\mathrm{BGC}}$ & $\Delta E_g$ \\
+\hline
+Present, MgO-coherent interface & +1.45 & $-3.46$ & $-1.005$ & $-4.92$ \\
+Present, relaxed bulk O 1s reference & +2.30 & $-2.61$ & $-0.156$ & $-4.92$ \\
+Schleife et al., branch-point alignment\cite{ref17} & +2.10 & $-2.51$ & $-0.205$ & $-4.61$ \\
+Goyal et al., compiled vacuum edges\cite{goyal2020dopability} & $\approx+0.39$ & $\approx-4.27$ & $\approx-1.94$ & $\approx-4.66$ \\
+Lyons, relaxed-material slab alignment\cite{lyons2025alkali} & $\approx+0.2$ & $\approx-3.8$ & $\approx-1.8$ & $\approx-4.0$ \\
+\end{tabular}
+\end{ruledtabular}
+\end{table*}
+
+The VBM discrepancy with Lyons can be separated algebraically into contributions from the gap difference and the aligned center difference using Eq.~(\ref{eq:4}). Relative to that diagram, the present VBM offset is about 1.25 eV larger. Approximately 0.80 eV arises from the difference between the implied center shifts, $-1.005-(-1.8)$ eV, and approximately 0.46 eV from half the difference in gap narrowing, $-[(-4.92)-(-4.0)]/2$ eV. Their sum reproduces the VBM discrepancy within the precision of the diagram readings. The same contributions partly cancel on the conduction-band side, leaving an offset difference of about 0.34 eV. Consequently, similar CBM positions alone provide limited validation of the reconstructed VBM. Replacing the gap alone cannot account for the entire valence-band discrepancy.
+
+This decomposition identifies numerical contributions, not their unique physical origins. The present centers refer to an explicit interface coherent to MgO, whereas Lyons uses surface potential lineups for separately relaxed materials. The exchange-mixing convention is also relevant. Lyons uses 34.5\% exact exchange for all compounds, obtaining gaps of 7.55 eV for MgO and 3.57 eV for RS-ZnO, and discusses the latter value relative to an experimental report of 2.75 eV\cite{lyons2025alkali}. By comparison, the HSE entries compiled by Goyal et al. use mixing fractions of 0.40 for MgO and 0.30 for RS-ZnO\cite{goyal2020dopability}. These choices illustrate the material and calibration dependence of gap matching; they do not establish a unique mixing fraction transferable across the alloy. Strain, the electronic-structure treatment, and surface or interface dipoles can all contribute to the differences in Table~\ref{tab:comparison}, and the present data do not isolate their individual effects.
+
+An existing end-member test directly probes the transfer of the calculated center between functionals. At identical geometries and $4\times4\times1$ interface meshes, standard HSE06\cite{heyd2003hybrid,HSE06a} (25\% exact exchange and a screening parameter of 0.2~\AA$^{-1}$) changes the RS-ZnO/MgO BGC difference from $-1.003$ eV with PBEsol to $-1.164$ eV, a change of approximately $-0.16$ eV. The PBEsol value at this test mesh differs by about 0.002 eV from the reported $-1.005$ eV. With the empirical gaps unchanged, the HSE06 center gives VBM/CBM offsets of approximately +1.29/$-3.62$ eV, retaining the signs and dominant conduction-band lowering. Using each functional's own gaps instead gives VBM/CBM offsets of +0.939/$-2.944$ eV for PBEsol and +0.759/$-3.088$ eV for HSE06. The VBM and CBM offsets change by $-0.180$ and $-0.144$ eV, respectively. The center shift of approximately $-0.162$ eV lies between these changes. The 0.018 eV difference in sensitivity between the VBM and BGC is small compared with either change.
+
+The Lyons calculations provide independent qualitative support for Zn-induced gap narrowing and CBM lowering within the rocksalt family\cite{lyons2025alkali}. Their composition-resolved band structures and surface alignments primarily concern ordered alloys, with an additional disordered equimolar cell having a gap about 0.16 eV larger than the ordered cell. This comparison establishes configuration sensitivity for that tested pair; it does not bound the distribution of gaps across an experimentally realized disordered alloy. In (In,Ga)N, Chan et al.~\cite{chan2010microstructure} showed that features of the alloy microstructure, including In-rich precipitates, affect band-edge energies and carrier localization. Other studies likewise report configuration-dependent MgZnO gaps\cite{gorczyca2020rocksalt,midgley2021bandgap}. A unique quantitative band-edge curve therefore cannot be transferred to experiment from nominal composition alone: strain, cation ordering or short-range order, phase, and the relevant surface or interface must also be specified. The qualitative agreement supports the alloying trend, while its quantitative experimental transfer remains to be assessed under matched conditions. The same qualification applies to our SQS--BGC reconstruction. Our independent SQS sample the center-alignment sensitivity at three compositions, but do not constitute a complete structural ensemble or a configuration-resolved prediction of the experimental gap.
+
+The approach separates the calculated center alignment from gap-dependent edge reconstruction. The three gap expressions illustrate input sensitivity, not a complete uncertainty bound: two are phase-unresolved, and the central reconstructions do not include an empirical-gap strain correction. Its magnitude is estimated below from paired coherent and relaxed PBEsol bulk gaps. For doping, disorder adds a further difficulty: each defect sees a different local cation environment, so formation energies and transition levels form distributions that must be sampled over inequivalent sites and configurations\cite{lyons2025alkali}, and defect levels should be referenced to band edges of the same configuration. The aligned band edges provide the composition-dependent host reference for such calculations, but carrier activation and compensation require separate defect calculations on SQS. Likewise, crossing the MgO vacuum reference does not establish removal of NEA at an alloy surface. Positive electron affinities have also been reported for MgO\cite{tsou1974electron,thomas1980low}, underscoring the need to specify the surface conditions and electronic-structure treatment when comparing vacuum-referenced band edges. For disordered alloys, the additional choices of surface composition, termination, and local atomic arrangement make representative surface calculations particularly demanding. The present construction therefore provides a practical way to assess composition-dependent band-edge shifts on a common MgO reference scale while avoiding a separate surface model for each alloy composition. The relative offsets remain distinct from the surface-dependent vacuum reference.
+
+\subsection{Independent alloy-surface checks}
+
+To assess the role of the vacuum reference, we performed additional PBEsol slab calculations at $x=0.5$. Removing the MgO block from the relaxed periodic interface leaves a stoichiometric 96-atom alloy slab with six mixed cation--oxygen planes. The in-plane vectors remain fixed to MgO. Fixed-coordinate slabs with 24 and 32 \AA{} vacuum gaps test vacuum separation. A 192-atom, twelve-plane slab repeats the alloy block along the strained bulk period and provides a fixed-coordinate thickness comparison. Three further six-plane slabs are obtained by translating the same relaxed bulk SQS before cutting it, thereby varying the exposed atomic layers at unchanged overall composition. The bottom/top surface planes contain 3/3, 4/3, and 5/6 Zn atoms among eight cation sites per plane. These three cuts use bulk-relaxed coordinates, whereas the slab obtained by removing MgO retains interface-relaxed coordinates.
+
+All slab calculations use a $4\times4\times1$ mesh, the same PAW datasets and 600 eV cutoff, and a dipole correction normal to the surface. For the six- and twelve-plane relaxation tests, atoms within approximately 1.5 \AA{} of the slab center are fixed and the remaining atoms are relaxed to 0.01 eV/\AA{}, followed by static calculations at the final geometries. Both vacuum plateaus are evaluated separately because the exposed surfaces can differ. The plateaus are averaged in windows at least 3 \AA{} from the outermost atoms and the cell boundary. The windows exhibit potential variations of approximately 4--5 meV in the relaxed slabs.
+
+The bulk-to-slab reference is determined from corresponding O atoms, using the sixteen interior O sites closest to the slab center. With
+\begin{equation}
+\delta^{\mathrm{slab}}(x)=\left\langle E_{1s,j}^{\mathrm{bulk}}(x)-E_{1s,j}^{\mathrm{slab}}(x)\right\rangle_{\mathrm{inner}},
+\end{equation}
+the BGC relative to either surface vacuum is
+\begin{equation}
+E_{\mathrm{BGC}}^{\mathrm{vac},s}(x)=E_{\mathrm{BGC}}^{\mathrm{bulk}}(x)-\delta^{\mathrm{slab}}(x)-V_{\mathrm{vac}}^{s}(x),
+\label{eq:slab-bgc}
+\end{equation}
+where $s$ denotes the bottom or top vacuum plateau. This procedure aligns the bulk band edges through interior sites while keeping the surface contribution explicit.
+
+For the fixed-coordinate interface-derived slab, increasing the vacuum gap from 24 to 32 \AA{} changes the BGC placement by less than 0.5 meV on either side. Doubling the thickness changes it by approximately 44 meV on the bottom side and 2 meV on the top side. Removing the dipole correction from the six-plane slab changes the two placements by approximately 34 meV each and increases vacuum-potential variations to approximately 29--40 meV. Surface relaxation has a larger effect, lowering the vacuum-referenced BGC by approximately 0.27--0.31 eV. A subsequent relaxed twelve-plane calculation changes the BGC placement by +23 and $-15$ meV relative to the relaxed six-plane slab when the two central O layers define the reference. Expanding the twelve-plane averaging window from two to four central layers changes the placement by $-16$ meV; using four layers in both slabs gives thickness changes of +40 and +2 meV. These tests indicate sensitivity on the scale of tens of meV for this cut and constraint, rather than sub-10-meV convergence for all surfaces.
+
+Table~\ref{tab:slab-check} summarizes the relaxed results. The two central layers have mean matched-site O 1s shifts differing by approximately 0.5--3.2 meV. Nevertheless, the BGC placements span approximately 0.29 eV across the three cuts and their exposed surfaces. The range of the two-surface means is approximately 0.23 eV. This demonstrates that a stable interior alignment can coexist with appreciable surface-dependent vacuum placement. All values are below the MgO(001) vacuum-referenced interface BGC of $-3.352$ eV at this composition, by approximately 0.28--0.57 eV. The slab results characterize the selected alloy surfaces, while the interface construction refers the alloy to the specified MgO heterojunction and its vacuum reference. Their difference includes both surface and interface contributions.
+
+\begin{table}[tb]
+\caption{Vacuum-referenced BGCs from relaxed six-plane $x=0.5$ slabs, in eV. Bottom and top denote the two exposed surfaces. The Zn counts refer to each surface plane's eight cation sites. The interface-derived slab and bulk-derived cuts have distinct initial geometries as described in the text.\label{tab:slab-check}}
+\centering
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+Slab & Bottom & Top \\
+\hline
+Interface-derived & $-3.735$ & $-3.642$ \\
+Bulk cut 0 (3/3 Zn) & $-3.644$ & $-3.641$ \\
+Bulk cut 2 (4/3 Zn) & $-3.738$ & $-3.636$ \\
+Bulk cut 4 (5/6 Zn) & $-3.824$ & $-3.926$ \\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\subsection{Sensitivity to the gap-correction convention}
+
+Directly aligning the bulk PBEsol VBM through the same slab correction gives
+\begin{equation}
+E_{\mathrm{VBM}}^{\mathrm{vac},s}=E_{\mathrm{VBM}}^{\mathrm{bulk}}-\delta^{\mathrm{slab}}-V_{\mathrm{vac}}^s.
+\end{equation}
+This agrees with Eq.~(\ref{eq:slab-bgc}) minus half the PBEsol gap to numerical precision. For a different gap input, retaining the BGC follows the literature-based reconstruction described above\cite{ref8}, whereas retaining the VBM provides an alternative correction convention for comparison. At $x=0.5$, the PBEsol gap is 2.0217 eV and the empirical RS gap is 5.0429 eV. Holding the PBEsol VBM fixed assigns their 3.0212 eV difference entirely to the CBM. Holding the BGC fixed instead lowers the VBM and raises the CBM by 1.5106 eV each.
+
+For the bottom surface of relaxed bulk cut 0, the directly aligned PBEsol VBM and CBM are $-4.655$ and $-2.633$ eV. Using the empirical gap with a fixed VBM gives a CBM of +0.388 eV. With the fixed BGC, the reconstructed VBM and CBM are $-6.166$ and $-1.123$ eV. Across the three relaxed cuts and both surfaces, the empirical-gap CBM ranges from +0.106 to +0.396 eV for the VBM anchor, and from $-1.405$ to $-1.115$ eV for the BGC anchor. Thus, the assumed correction convention can change the sign of the reconstructed electron affinity for the same surface. Its effect exceeds the surface-cut spread in this test.
+
+The relative-alignment procedure separates the computational reference from the gap input. Its practical advantage is that semilocal calculations can be reused as gap information changes, without a hybrid mixing calibration or a surface vacuum calculation. The PBEsol configuration, surface, reference-window, and numerical sampling tests characterize the stability of the reconstructed trends under the tested conditions.
+
+
+\subsection{Bulk-reference baselines and strain sensitivity}
+
+To assess an interface-free estimate of natural alignment, we performed paired bulk calculations for all nine compositions and six additional SQS, giving fifteen structures. All cells contained 96 atoms in the same $2\times2\times3$ conventional-cell representation, including a matching MgO reference. Each original MgO-coherent structure was first evaluated statically. The cell vectors and ionic positions were then fully relaxed with PBEsol at zero external pressure (ISIF = 3), without changing the cation occupations. A second relaxation from the resulting cell refreshed the plane-wave basis, followed by a final static calculation. Relaxations used the original $4\times4\times3$ mesh. The reported paired bulk references and band edges were then evaluated at the same geometries on a common $6\times6\times4$ mesh, with a $10^{-7}$ eV electronic threshold and sufficient empty bands for the reference-window tests; the cutoff was retained at 600 eV. The final maximum force was 0.005 eV/\AA{} and the largest residual stress component was 0.31 kbar. All structures retained six O neighbors per cation within a 3.0 \AA{} cutoff. Their volumes increased by up to 1.22\% relative to the coherent inputs. Here, ``natural'' denotes a bulk-reference estimate for independently relaxed structures, rather than an offset of a particular relaxed interface or a unique surface-dependent vacuum alignment.
+
+For a bulk reference $R$, we define
+\begin{equation}
+\begin{aligned}
+\Delta E_{\mathrm{BGC}}^{\mathrm{bulk},R}(x)
+={}&[E_{\mathrm{BGC}}^{\mathrm{bulk}}(x)-R(x)]\\
+&-[E_{\mathrm{BGC}}^{\mathrm{MgO}}-R(1)].
+\end{aligned}
+\label{eq:bulk-reference}
+\end{equation}
+Each bracket is invariant to an additive energy zero in its own calculation. Our core-reference baseline uses $R=\langle E_{\mathrm{O\,1s}}\rangle$, averaged over all 48 O sites. Aligning these mean core levels across compositions is an explicit chemical-reference assumption; composition-dependent core-level chemical shifts are not independently eliminated by this procedure. It differs from Eq.~(\ref{eq:3}), where an explicit interface supplies the cross-material lineup. No interface or vacuum calculation is needed for Eq.~(\ref{eq:bulk-reference}), and Eq.~(\ref{eq:4}) reconstructs the edges once a gap is specified.
+
+As a second reference, we calculate the Brillouin-zone-averaged BPE\cite{schleife2009branch,ref17}:
+\begin{equation}
+E_{\mathrm{BP}}=\frac{1}{2}\sum_{\mathbf{k}}w_{\mathbf{k}}
+\left[\frac{1}{N_{\mathrm{VB}}}\sum_{i=1}^{N_{\mathrm{VB}}}\epsilon_{v_i\mathbf{k}}
++\frac{1}{N_{\mathrm{CB}}}\sum_{j=1}^{N_{\mathrm{CB}}}\epsilon_{c_j\mathbf{k}}\right],
+\label{eq:bpe-average}
+\end{equation}
+where the normalized $k$-point weights sum to unity. The standard choice includes two upper valence bands and one lower conduction band per MgO/ZnO formula unit, giving $N_{\mathrm{VB}}=96$ and $N_{\mathrm{CB}}=48$ for these cells. The band counts are scaled with cell size, rather than keeping the same few supercell bands. The BPEs and BGCs used in this comparison are calculated from the same uncorrected PBEsol eigenvalues; no empirical-gap or scissor correction is applied to either quantity before forming $E_{\mathrm{BGC}}-E_{\mathrm{BP}}$. They are therefore not quasiparticle BPEs. For fixed band windows, a rigid upward shift $\delta$ of all conduction bands, with the valence bands unchanged, raises both $E_{\mathrm{BP}}$ and $E_{\mathrm{BGC}}$ by $\delta/2$, because the valence and conduction averages carry equal weights in Eq.~(\ref{eq:bpe-average}). This shift cancels in their difference at each composition, even if $\delta$ depends on composition. The same difference is unchanged by a symmetric rigid gap opening about a fixed BGC. This cancellation does not hold in general for band- or $k$-dependent corrections or changes in orbital hybridization. The independently adopted empirical gaps enter only the subsequent edge reconstruction through Eq.~(\ref{eq:4}). The separate vacuum calibration discussed by Varley et al.~\cite{varley2024dangling} is not needed for the relative alignment in Eq.~(\ref{eq:bulk-reference}).
+
+The distinction between a useful reference and an exact absolute energy is important. Varley et al.~\cite{varley2024dangling} report a mean vacuum-referenced BPE of $-4.44\pm0.27$ eV for one adopted band-offset dataset, and $-5.19\pm0.13$ eV for another. The spreads characterize the materials considered under each reference construction; they are not universal error bars for RS-MgZnO. In particular, a spread of roughly 0.3 eV does not make the mean BPE an exact vacuum reference. A common additive calibration shift cancels from relative offsets, whereas material-dependent reference deviations need not cancel. We therefore evaluate the relative bulk centers directly and keep vacuum calibration separate, rather than adding a blanket $\pm0.3$ eV uncertainty to every predicted edge.
+
+
+Table~\ref{tab:natural} and Fig.~\ref{fig:natural} summarize the relaxed bulk estimates. The RS-ZnO/MgO center difference is $-0.156$ eV with the mean O 1s reference and $-0.178$ eV with the standard BPE reference. Across all fifteen structures, the two referenced centers differ by at most 0.031 eV (root-mean-square difference 0.023 eV). This quantifies the consistency of the two references within the sampled PBEsol electronic structures. The band-window dependence remains important: using one VB/one CB, three VBs/one CB, or two VBs/two CBs per formula unit changes the relaxed BPE end-member center difference to $-0.289$, $-0.243$, or $-0.454$ eV, respectively.
+
+\begin{table}[tb]
+\caption{Relaxed bulk estimates from Eq.~(\ref{eq:bulk-reference}), in eV. Center differences are referenced to the independently relaxed 96-atom MgO cell; all entries use the common $6\times6\times4$ static mesh. Values are means over $n$ configurations; the PBEsol gap column gives the sampled minimum--maximum where $n=3$. The last column gives the mean paired PBEsol gap shift $\delta E_g^{\mathrm{strain}}=E_g^{\mathrm{coh}}-E_g^{\mathrm{rel}}$, without changing the cation configurations. These shifts are reported as a sensitivity estimate and are not applied to the central empirical-gap reconstruction. The O 1s site distribution is distinct from the variation across SQS.\label{tab:natural}}
+\centering
+\begin{ruledtabular}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ccrrlr}
+$x$ & $n$ & $\Delta E_{\mathrm{BGC}}^{\mathrm{O\,1s}}$ & $\Delta E_{\mathrm{BGC}}^{\mathrm{BP}}$ & $E_g^{\mathrm{PBEsol}}$ & $\delta E_g^{\mathrm{strain}}$ \\
+\hline
+0 & 1 & $-0.156$ & $-0.178$ & 0.817 & $-0.036$ \\
+0.125 & 1 & $-0.112$ & $-0.109$ & 1.060 & $-0.038$ \\
+0.25 & 1 & $-0.076$ & $-0.054$ & 1.330 & $-0.015$ \\
+0.375 & 1 & $-0.039$ & $-0.008$ & 1.623 & $-0.030$ \\
+0.5 & 3 & +0.001 & +0.032 & 1.925--1.933 & +0.012 \\
+0.625 & 3 & +0.002 & +0.027 & 2.231--2.481 & +0.014 \\
+0.75 & 3 & +0.031 & +0.050 & 2.832--2.872 & +0.013 \\
+0.875 & 1 & +0.045 & +0.057 & 3.529 & +0.014 \\
+1 & 1 & 0 & 0 & 4.664 & 0 \\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\begin{figure*}[tb]
+\centering
+\includegraphics[width=0.326\textwidth]{figures/figure_4a.pdf}\hfill%
+\includegraphics[width=0.326\textwidth]{figures/figure_4b.pdf}\hfill%
+\includegraphics[width=0.326\textwidth]{figures/figure_4c.pdf}
+\caption{Comparison of interface and bulk-reference constructions. (a) BGC differences from MgO for the reported coherent-interface fit [Eq.~(\ref{eq:5})], coherent bulk O 1s reference, independently relaxed bulk O 1s reference, and relaxed bulk BPE reference [Eq.~(\ref{eq:bulk-reference})]. (b) VBM and CBM differences reconstructed with the same empirical RS gap [Eqs.~(\ref{eq:4}) and (\ref{eq:gap-rs})] for the interface fit and relaxed O 1s model. (c) Reconstructions with the same coherent-interface fit and empirical gaps. At each composition, the BGC anchor preserves the aligned PBEsol BGC during gap replacement, and the VBM anchor preserves the aligned PBEsol VBM. Circles and squares denote the VBM and CBM, respectively. Bulk symbols are composition means and connecting lines guide the eye. Error bars show sample standard deviations at compositions with three SQS.\label{fig:natural}}
+\end{figure*}
+
+The relaxed O 1s means admit a descriptive fit of the form of Eq.~(\ref{eq:5}), with an end-member difference of $-0.156$ eV and $B_{\mathrm{BGC}}^{\mathrm{bulk}}=-0.293$ eV (composition-mean fit residual 0.014 eV). The configuration standard deviations of the center differences are 0.002, 0.063, and 0.006 eV at $x=0.5$, 0.625, and 0.75. At $x=0.625$, the calculated gaps span 2.231--2.481 eV, whereas the three $x=0.5$ gaps span 1.925--1.933 eV on the common final mesh. Thus, the configuration sensitivity itself varies with composition; fitting a gap at one configuration does not determine an ensemble-wide hybrid calibration. The natural-model center bowing describes this finite sample and is not a universal composition-only parameter.
+
+With the same empirical RS gaps used for the interface model, the relaxed O 1s construction yields end-member VBM and CBM differences of +2.303 and $-2.615$ eV. The standard BPE construction gives +2.281 and $-2.637$ eV. Approximately 53\% of the gap reduction is assigned to the CBM in the O 1s bulk model, compared with 70\% in the coherent-interface construction. For comparison, the quasiparticle BPE data of Schleife et al.~\cite{ref17} imply a center difference of $-0.205$ eV; retaining that center difference but adopting the same empirical gaps gives +2.254 and $-2.664$ eV. This common-gap comparison isolates a difference of approximately 0.049 eV from our relaxed O 1s center reference. The original literature offsets remain those in Table~\ref{tab:comparison}.
+
+The coherent bulk baseline makes the missing interface contribution explicit. At the RS-ZnO end member, the mean-O-1s bulk construction gives $-0.0528$ eV, whereas the explicit MgO-coherent interface gives $-1.005$ eV. Their difference is an effective lineup contribution of approximately $-0.952$ eV. In a matched core-level decomposition, the interface alignment equals the difference between the bulk core-referenced centers plus the difference between the interior core levels on the common interface scale. Setting the latter term to zero is the assumption implicit in cross-material bulk O 1s alignment. The observed discrepancy therefore shows that this assumption cannot reproduce the specified coherent heterojunction. Because the bulk baseline averages all O sites while the interface construction uses selected matched interior sites, $-0.952$ eV is an effective difference between the reported constructions, rather than an independently isolated pure chemical shift or electrostatic dipole. Independent relaxation changes the bulk center difference by only $-0.103$ eV, from $-0.053$ to $-0.156$ eV. Strain relaxation alone therefore does not reconcile the two lineups. For the specified MgO heterojunction, the explicit-interface construction supplies the relevant offset; the bulk-only curves are conditional chemical-reference baselines, not a validated substitute for that interface calculation. Their agreement with a selected BPE reference does not recover the omitted interface term.
+
+The paired calculations also quantify the gap response to the imposed structural constraint without further electronic-structure calculations. We define $\delta E_g^{\mathrm{strain}}(x)=E_g^{\mathrm{PBEsol,coh}}(x)-E_g^{\mathrm{PBEsol,rel}}(x)$ for each unchanged cation configuration; Table~\ref{tab:natural} lists the composition means. Individual shifts range from $-0.0381$ to +0.0581 eV. At the RS-ZnO end member the shift is $-0.0361$ eV; MgO is unchanged. If this semilocal gap response is added to an empirical relaxed-alloy gap, Eq.~(\ref{eq:4}) changes the VBM/CBM offsets by approximately +0.018/$-0.018$ eV at RS-ZnO, and by at most 0.029 eV in magnitude over the sampled configurations at fixed aligned center. The strain sensitivity of the gap is distinct from the structural response of the aligned BGC. The central figures use the original empirical gaps.
+
+Core-level lineups have been used to calculate natural band offsets in II--VI and III--V semiconductors~\cite{wei1998natural}. The three-step superlattice method~\cite{lang2015threestep} obtains natural valence-band offsets by combining bulk core-to-VBM separations with core-level lineups across a sequence of superlattices containing intermediate strained structures. The derivation illustrates the construction for mutually orthogonal lattice vectors. Applying this procedure across a disordered alloy would require constructing the intermediate superlattices for the sampled compositions and configurations and defining a consistent core-level reference across inequivalent O sites. In Eq.~(9) of Ref.~\onlinecite{lang2015threestep}, the conduction-band offset follows from $\Delta E_{\mathrm{C}}=\Delta E_{\mathrm{V}}+\Delta E_g$ using the measured gap difference. This step keeps the calculated valence offset as the reference and is algebraically equivalent to the gap reconstruction with the VBM anchor in Fig.~\ref{fig:natural}(c). The BGC anchor preserves the aligned center and distributes the gap correction symmetrically between the two edges.
+
+Figure~\ref{fig:natural}(c) compares two gap reconstructions with the same coherent-interface center fit, the same empirical rocksalt gaps, and the same MgO reference. The reconstruction with the VBM anchor sets the valence offset to the fitted center difference minus half the PBEsol gap difference between the alloy and MgO. The conduction offset then follows from the empirical gap difference. We use the composition means of the coherent bulk PBEsol gaps on the common $6\times6\times4$ mesh. Relative to the reconstruction with the BGC anchor, both edges in the reconstruction with the VBM anchor move by $[\Delta E_g^{\mathrm{RS}}-\Delta E_g^{\mathrm{PBEsol}}]/2$. Thus, a composition-dependent gap correction shifts the offset diagram when the VBM is held fixed. Holding the BGC fixed instead keeps the gap correction symmetric about the calculated lineup. The offsets obtained with the VBM anchor are lower by 0.517 eV at RS-ZnO and by 0.017 eV at $x=0.5$. The endpoint HSE06 comparison gives similar functional sensitivities for the BGC and VBM references (0.162 and 0.180 eV). We adopt the BGC to preserve the calculated lineup when substituting the gap and to distribute the correction symmetrically across the two edges. Figure~\ref{fig:natural}(c) quantifies the consequences of that choice.
+
+\subsection{Numerical sampling checks}
+
+For the earlier coherent 96-atom endpoint controls, increasing the mesh from $4\times4\times3$ to $6\times6\times4$ changes the standard BPE center reference by less than 0.1 meV for MgO. The relative MgO/RS-ZnO BPE center difference changes by approximately 1.5 meV, and the calculated RS-ZnO gap changes by about 3 meV. The final bulk-model dataset uses $6\times6\times4$ for all fifteen coherent and independently relaxed structures. Relative to the corresponding relaxed MgO reference, changing from the original mesh alters the relaxed O 1s and standard-BPE center differences by at most 0.0202 and 0.0205 eV, respectively. The largest gap change is $-0.0411$ eV for the original $x=0.5$ SQS. An additional $8\times8\times6$ static test for that relaxed structure leaves the gap unchanged to the reported precision and changes the O 1s and standard-BPE internal center references by less than 0.1 meV. This supports the selected final mesh for the tested structure, without establishing an all-composition asymptotic error bound. Uniform sampling is important when assessing configuration spread: the $x=0.5$ gap range decreases from approximately 0.049 eV on the original mesh to 0.008 eV on the final mesh. Numerical sampling, configuration spread, gap-input sensitivity, and reference assumptions must therefore be distinguished.
+
+
+\subsection{Scope of the simplified alignment models}
+
+The bulk O 1s reference provides a conditional estimate for independently relaxed alloys. Quantitative offsets for a specified heterojunction require its cross-material lineup. The effective lineup reported here includes differences in core-site averaging, so separating chemical shifts from the electrostatic dipole would require a matched decomposition. The 0.031 eV agreement quantifies consistency between two PBEsol bulk references within the sampled configurations and the selected BPE window. Quasiparticle accuracy and transfer across functionals require independent checks. The HSE06 result samples the two end members, leaving the functional sensitivity at intermediate compositions open.
+
+The SQS sample standard deviations, BPE band-window variation, and gap-expression ranges measure different sources of sensitivity. Applying the paired PBEsol gap response to an empirical gap assumes transfer of the strain response and a suitable relaxed gap reference. Optical and quasiparticle gaps may also differ through excitonic effects. Equation~(\ref{eq:4}) accommodates updated gap inputs at fixed lineup. Absolute energies and the electron affinity of an exposed alloy surface require a surface-specific calibration. An MgO-referenced CBM crossing provides an energetic marker. Carrier activation and compensation require separate defect calculations and growth information.
+
+\section{Conclusions}
+
+The BGC reconstruction separates the relative lineup from the gap input for disordered rocksalt MgZnO. At the coherent RS-ZnO/MgO interface, the center shift of $-1.005$ eV gives valence- and conduction-band offsets of +1.45 and $-3.46$ eV. The coherent bulk O 1s baseline reveals an effective interface contribution of $-0.952$ eV, while independently relaxed bulk calculations give a center shift of $-0.156$ eV and edge differences of +2.30 and $-2.61$ eV. The paired strain response changes reconstructed edges by up to 0.029 eV at fixed center, and the HSE06 endpoint test shifts the interface center by about 0.16 eV. These results quantify the roles of structure, reference, and gap choice in alloy offsets. The resulting band-edge trends provide host-band references for oxide heterostructures and for interpreting empirical doping tendencies\cite{robertson2011limits,hosono2013exploring,robertson2021doping,ota2024bandgap}.
+
+\section*{Acknowledgments}
+
+This work was supported by the Canon Foundation. Computational resources were provided through the General Projects program of the Research Institute for Information Technology, Kyushu University.
+
+
+
+\section*{Author Declarations}
+\subsection*{Conflict of Interest}
+% TODO: confirm
+The authors have no conflicts to disclose.
+
+\section*{Data Availability}
+The data that support the findings of this study are available from the corresponding author upon reasonable request.
+
+
+\bibliographystyle{aipnum4-1}
+\bibliography{references}
+
+
+
+\end{document}
+
