@@ -133,4 +133,8 @@ whether any outcome had been seen.
   number of tasks and raised the cap from $30 to $55. The author, its instructions, the tries and the effort are as they were in that check.
 
 ## Deviations
-None yet.
+1. 24 December, about an hour into the run, before anyone had seen an outcome: the run was stopped and started again with more tasks at once (`run-wide.sh`:
+   8 instead of 3), because it was slow. The tasks, their order, the models, the instructions, the tries, the time and memory limits of a check and the cap
+   are unchanged, and there is still one Lean check at a time. Finished replies are kept; replies that were being written at the stop were lost and asked for
+   again, so what OpenRouter billed can be about a dollar more than the run counts. With more tasks in flight the cap can be passed by the replies already
+   being written, about $2, and up to 8 instead of 3 tasks may be left unfinished if it is reached.
