@@ -40,3 +40,4 @@ More on the page can make the author's check more thorough than the first versio
   Answers saved in or exported from either earlier file load in it.
 - Claude (Opus 5.6) read the Fig. 1 verdicts on 2026-12-23, to sort the failures (`../fig1-failures`). That is why nothing an item
   shows was edited here.
+- In the Fig. 1b set only, a record's word is not marked inside a longer word. The Fig. 1 marks stay as they were given out.

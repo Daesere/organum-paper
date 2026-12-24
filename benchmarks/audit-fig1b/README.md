@@ -25,16 +25,16 @@ python3 ../audit-fig1/offline.py set --run ~/organum-data/reader/fig1b --papers 
 python3 ../audit-fig1/offline.py set-second --run ~/organum-data/reader/fig1b --papers ~/organum-data/reader/fig1b -o fig1b-audit-second.html
 ```
 
-The author's page holds this set beside the Fig. 1 audit's, built from the export (`set/` with `sources.json`, `papers/`, `pdf/`), so that one
-offline file has every claim to check. From `../audit-fig1`:
+The author's page holds this set beside the Fig. 1 audit's, so that one offline file has every claim to
+check. EXPORT is the folder `export.py` wrote (`papers/`, `pdf/`; not committed here). `set/` is its set folder, with `about.txt` (what the set
+is for, shown in the guide) and the plain readings in `parts.json`: Claude (Opus 5.6) wrote 74 from the set folder alone, before
+seeing any verdict of this run. From `../audit-fig1`:
 
 ```
-python3 offline.py set --run ../runs/fig1 --papers DIR --with ../audit-fig1b/export/set ../audit-fig1b/export ../audit-fig1b/export \
+python3 offline.py set --run ../runs/fig1 --papers DIR --with ../audit-fig1b/set EXPORT EXPORT \
   --title "Organum audits" -o fig1-audit.html
 python3 split.py organum-audits-answers-....json      # -> fig1.json and fig1b-audit-20261227.json, each for its own score.py
 ```
-
-`about.txt` (what the set is for, shown in the guide) goes into the set folder before the build.
 
 `build.py` writes `set/` (33 items) and `set-second/` (the 15 for a second auditor, under their own set id so the
 answers never mix). `offline.py` stops on a theorem part with no reading, so `parts_todo.py` lists them first; the
