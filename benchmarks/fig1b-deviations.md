@@ -21,3 +21,14 @@
 - **Fixed for later locks.** `lock.py` now refuses while any package pinned in `requirements.txt` that a sub-route
   run imports is missing or at another version (`test_lock.py`).
 - **New lock:** commit 7ca7b01 on `fig1b-real` (`setup.pypdf` 6.17.0), after the withdrawal commit b5897c3; draw and frozen claims in 6570242.
+
+## 2. The second judge's spend cap raised from $80 to $90 (Dec 24, 2026)
+
+- **What happened.** The read stopped by itself (exit 2) on its OpenRouter spend cap, `--headline-max-usd 80`, with
+  96 of 100 papers finished and $80.38 spent: the cap is checked before each paper's headline judge, so the last
+  paper's calls before the check took it just past $80.
+- **What was done.** Thomas set `FIG1B_CAP=90` in `~/.organum-env` and started the supervisor again. The run resumed
+  from its saved files and finished the last 4 papers (exit 0, 16:05 Toronto).
+- **Effect on the result.** None. The cap is not part of the locked setup (`frozen-1b.json` does not hold it, and
+  `read.py --real` checked the rest of the setup on the restart); no saved reply or verdict was asked again or changed.
+  The planned OpenRouter spend was $54 to $70; the run cost more than planned.
