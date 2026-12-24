@@ -11,7 +11,8 @@ After build.py and pdfs.py. Writes (the format the audit page's builder reads):
   export/papers/<id>/    source.json and text.txt (the text the reader and the judges had) of each audited paper only
   export/pdf/<id>.pdf    the v1 PDF from pdfs.py (left out, and named in export.json, if over 95 MB)
 No judge file, result.json, manifest, report, Lean file, accepted/ or library file is copied: every file is checked
-against that list and nothing is written if one is not on it. Prints only counts.
+against that list and nothing is written if one is not on it. Prints only counts, and for a paper whose
+hashes fail, its id and which check failed (never any content).
 """
 import argparse
 import datetime
@@ -59,15 +60,30 @@ def main():
                 shutil.copy(f, tmp / name / f.name)
     one, two = items(sets), items(second)
     pids = sorted({i["key"].split(":")[0] for i in one + two})
-    sources, missing, big = {}, [], []
+    sources, missing, big, newlines = {}, [], [], []
     for pid in pids:
         d = run / "papers" / pid
         src = json.loads((d / "source.json").read_text())
         lean = (d / f"{pid}.lean").read_text()
         text_h = re.search(r'source := "sha256:([0-9a-f]{64})"', lean)[1]
-        text = (run / "lake" / text_h).read_bytes()
-        raw = (run / "lake" / src["raw_sha256"]).read_bytes()
-        ok = sha(text) == text_h and sha(raw) == src["raw_sha256"] and (d / "text.txt").read_bytes() == text
+        failed = []
+        lake_text, lake_raw = run / "lake" / text_h, run / "lake" / src["raw_sha256"]
+        text = lake_text.read_bytes() if lake_text.exists() else b""
+        if not lake_text.exists() or sha(text) != text_h:
+            failed.append("lake text does not match the hash in the Lean intake")
+        if not lake_raw.exists() or sha(lake_raw.read_bytes()) != src["raw_sha256"]:
+            failed.append("lake raw e-print does not match raw_sha256 in source.json")
+        tf = d / "text.txt"
+        if tf.read_bytes() != text:
+            # read.py hands the reader and the judges tf.read_text(), which turns \r\n and \r into \n, and
+            # stores and hashes that text; the bytes on disk can still hold the \r. Same text the reader saw:
+            if tf.read_text().encode() == text:
+                newlines.append(pid)
+            else:
+                failed.append("text.txt differs from the lake text beyond line endings")
+        for why in failed:
+            print(f"{pid}: {why}")
+        ok = not failed
         sources[pid] = {"text_sha256": text_h, "raw_sha256": src["raw_sha256"], "url": src.get("url"),
                         "tier": src.get("tier"), "hash_ok": ok}
         (tmp / "papers" / pid).mkdir(parents=True)
@@ -89,7 +105,8 @@ def main():
         "protocol_sha256": sha((HERE / "protocol.md").read_bytes()),
         "made": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "items": len(one), "second_items": len(two), "papers": len(pids),
-        "pdf_missing": missing, "pdf_too_big": big}, indent=1) + "\n")
+        "pdf_missing": missing, "pdf_too_big": big,
+        "text_txt_line_endings_only": newlines}, indent=1) + "\n")
     files = sorted(f for f in tmp.rglob("*") if f.is_file())
     bad = [f for f in files if not ALLOWED.match(f.relative_to(tmp).as_posix())]
     if bad:
@@ -99,7 +116,7 @@ def main():
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"{len(one)} items, {len(two)} for the second auditor, {len(pids)} papers, {len(files)} files, "
           f"{size / 1e6:.1f} MB -> {out}; hashes ok for {sum(s['hash_ok'] for s in sources.values())} of {len(pids)}; "
-          f"PDFs missing {len(missing)}, too big {len(big)}")
+          f"PDFs missing {len(missing)}, too big {len(big)}; text.txt differs only in line endings for {len(newlines)}")
     if not all(s["hash_ok"] for s in sources.values()):
         sys.exit(1)
 
