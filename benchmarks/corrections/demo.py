@@ -172,7 +172,8 @@ def correct(ws, stem, *ids):
     for i in ids or F:
         old = N["records"][i]
         name, text = record(F[i]["record"], N["sources"][i.split("|")[0]], " Adverse events read again from the randomised arm's group.")
-        L += [text, f"/-- a wrong participant group was read. -/\ndef Retract_{old} : Retraction :=\n  {{ record := \"{old}\", reason := {json.dumps(f'replaced by {name}: {F[i]['reason']}', ensure_ascii=False)} }}"]
+        reason = json.dumps(f"replaced by {name}: {F[i]['reason']}", ensure_ascii=False)
+        L += [text, f"/-- a wrong participant group was read. -/\ndef Retract_{old} : Retraction :=\n  {{ record := \"{old}\", reason := {reason} }}"]
         new[old] = name
     module(ws, stem, "\n\n".join(L), N["trials"])
     r = lake(ws, "build")
