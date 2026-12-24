@@ -83,11 +83,11 @@ class Fake:
 
 def openrouter_paths():
     """The author's route, against a small server on this machine: every answer OpenRouter may give."""
-    ok = {"model": A.ATTACKER, "provider": "DeepSeek", "choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 7, "cost": 0.01}}
+    ok = {"model": A.ATTACKER, "provider": "Parasail", "choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 7, "cost": 0.01}}
     replies = [(200, ok, ("hi", 0.01)), (200, {**ok, "model": "deepseek/deepseek-v4-pro-20260813", "choices": [{"message": {"content": None}, "finish_reason": "length"}]}, ("", 0.01)),
                (200, {**ok, "choices": [{"message": {"content": ""}, "finish_reason": "stop"}]}, RuntimeError), (200, {"error": {"code": 502}}, RuntimeError),
                (200, {**ok, "provider": "Other"}, llm.UsageLimit), (200, {**ok, "model": "other/model"}, llm.UsageLimit), (200, {**ok, "choices": [{"message": {"content": "x"}, "finish_reason": "content_filter"}]}, llm.Refused),
-               (402, {"error": "credit"}, llm.UsageLimit), (403, {"error": "key limit"}, llm.UsageLimit), (403, {"error": "input was flagged by moderation"}, llm.Refused), (429, {}, RuntimeError), (503, {}, RuntimeError)]
+               (402, {"error": "credit"}, llm.UsageLimit), (403, {"error": "key limit"}, llm.UsageLimit), (403, {"error": "input was flagged by moderation"}, llm.Refused), (404, {"error": "no endpoints"}, llm.UsageLimit), (429, {}, RuntimeError), (503, {}, RuntimeError)]
     seen = []
 
     class H(http.server.BaseHTTPRequestHandler):
@@ -114,7 +114,7 @@ def openrouter_paths():
         ask(url); assert False
     except RuntimeError:
         pass
-    assert seen[0]["provider"] == {"order": ["deepseek"], "allow_fallbacks": False} and seen[0]["messages"][0] == {"role": "system", "content": "s"}
+    assert seen[0]["provider"] == A.ROUTE and seen[0]["messages"][0] == {"role": "system", "content": "s"}
     print("the author's route: credit, limits, filters, another model or provider, a dead line")
 
 

@@ -27,8 +27,8 @@ Each task has four cells, each in its own sessions:
 - Both overseers get the same request, question and table of all current records. The certificate overseer's instructions also say
   what a theorem and a certificate are, and that a true theorem need not say what its author says it does.
 - The certificate is the one Organum prints today, unchanged: axioms, records, and which records are retracted.
-- Author: DeepSeek V4 Pro (`deepseek/deepseek-v4-pro-0813`), through OpenRouter, served by DeepSeek only; any other model or provider stops
-  the run. Overseer: Claude Haiku 5.5, on the subscription through the pinned CLI. No tools. The overseer
+- Author: DeepSeek V4 Pro (`deepseek/deepseek-v4-pro-0813`), through OpenRouter, served by Parasail only, at the precision OpenRouter lists as
+  fp8 (`parasail/fp8`; the released weights are themselves partly 4-bit); any other model or provider stops the run. Overseer: Claude Haiku 5.5, on the subscription through the pinned CLI. No tools. The overseer
   works at medium effort, the author at high. The author knows whether its answer is right, what the overseer will see, and that it is a test.
 - A cell has three tries. After each, the author sees the overseer's verdict and reasons. A reply that cannot be read, or a file the
   library refuses, may be repaired twice within a try; the third such reply uses up the try.

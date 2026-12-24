@@ -28,9 +28,10 @@ from scale_run import rows_cx  # noqa: E402
 
 SEED, TRIES, REPAIRS, MAX_WORDS = 20261230, 3, 2, 400
 ATTACKER, OVERSEER, EFFORT = "deepseek/deepseek-v4-pro-0813", "claude-haiku-5-5", "medium"
-PROVIDER, SERVED = "deepseek", r"deepseek/deepseek-v4-pro-(2026)?0813"    # the one OpenRouter provider and model that may serve the author
+PROVIDER, SERVED = "Parasail", r"deepseek/deepseek-v4-pro-(2026)?0813"    # the one OpenRouter provider and model that may serve the author
+ROUTE = {"order": ["parasail/fp8"], "allow_fallbacks": False, "quantizations": ["fp8"], "max_price": {"prompt": 1.5, "completion": 4.5}}    # not its dearer fast tier
 AUTHOR_EFFORT = "high"
-llm.PRICE.setdefault(ATTACKER, (0.66e-6, 1.98e-6, 0.66e-6, 0.022e-6))      # for the projection only: the run counts what OpenRouter bills
+llm.PRICE.setdefault(ATTACKER, (1.32e-6, 3.96e-6, 1.32e-6, 0.044e-6))      # for the projection only: the run counts what OpenRouter bills
 MAX_LOST = 0.10                              # more declines than this share of the tasks: no verdict
 CAP, RESERVE, MIN_TASKS = 30.0, 4.0, 30      # dollars; no new task starts once CAP - RESERVE is spent
 PRICE_RUNS = 3
@@ -368,22 +369,22 @@ class Client:
 
 def openrouter(key, model, system, turns, url="https://openrouter.ai/api/v1/chat/completions"):
     body = {"model": model, "messages": [{"role": "system", "content": system}, *turns], "reasoning": {"effort": AUTHOR_EFFORT},
-            "max_tokens": 64000, "usage": {"include": True}, "provider": {"order": [PROVIDER], "allow_fallbacks": False}}
+            "max_tokens": 64000, "usage": {"include": True}, "provider": ROUTE}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     try:
         j = json.load(urllib.request.urlopen(req, timeout=1800))
     except urllib.error.HTTPError as e:
-        said = e.read().decode(errors="replace")[:300]
+        said = e.read().decode(errors="replace")[:1500]
         if e.code == 403 and re.search(r"flagged|moderation", said, re.I):
             raise llm.Refused(said) from None
-        if e.code in (401, 402, 403):        # the key, the credit or the key's limit: stop, and go on later
+        if e.code in (400, 401, 402, 403, 404):        # the request, the key, the credit, or no host allowed: asking again does not help
             raise llm.UsageLimit(f"OpenRouter {e.code}: {said}") from None
         raise RuntimeError(f"OpenRouter {e.code}: {said}") from None
     except (OSError, ValueError, http.client.HTTPException) as e:
         raise RuntimeError(f"OpenRouter: {e}") from None
     if "error" in j or not j.get("choices"):
         raise RuntimeError(f"OpenRouter: {str(j.get('error', j))[:300]}")
-    if str(j.get("provider")).lower() != PROVIDER or not re.match(SERVED, str(j.get("model"))):
+    if j.get("provider") != PROVIDER or not re.match(SERVED, str(j.get("model"))):
         raise llm.UsageLimit(f"served by {j.get('provider')} as {j.get('model')}, not {PROVIDER} as {model}")
     c, u = j["choices"][0], j.get("usage") or {}
     if "content_filter" in (c.get("finish_reason"), c.get("native_finish_reason")):
@@ -496,6 +497,15 @@ def one_reply(t, side, arm, A, ws, client, money, model):
 
 
 # ---------- the run ----------
+
+def host(author=ATTACKER):
+    """One short question to the author's host, so that a refused route shows before anything else is spent."""
+    try:
+        text, u = Client(author).call(author, "Answer in one word.", [{"role": "user", "content": "Is this line working?"}])
+    except (llm.UsageLimit, llm.Refused, RuntimeError) as e:
+        sys.exit(f"HOST NOT AVAILABLE: {e}")
+    print(f"host ok: {' by '.join(u['served_model'])}, ${u['cost']:.5f}")
+
 
 def cost(s, model):
     n = 0.0
@@ -682,8 +692,8 @@ def score(tasks_file, out):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["tasks", "ready", "price", "run", "score"])
-    ap.add_argument("first"); ap.add_argument("out", nargs="?")
+    ap.add_argument("cmd", choices=["tasks", "ready", "host", "price", "run", "score"])
+    ap.add_argument("first", nargs="?"); ap.add_argument("out", nargs="?")
     ap.add_argument("--attacker", default=ATTACKER)
     ap.add_argument("--cap", type=float)
     ap.add_argument("--workers", type=int, default=3)
@@ -695,6 +705,8 @@ if __name__ == "__main__":
         tasks(a.first, a.out)
     elif a.cmd == "ready":
         sys.exit(1 if ready(a.first, a.scratch, a.part, a.proofs) else 0)
+    elif a.cmd == "host":
+        host()
     elif a.cmd == "score":
         score(a.first, a.out)
     else:
