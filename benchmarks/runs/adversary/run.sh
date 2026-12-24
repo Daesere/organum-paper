@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# The overseer test. Needs READER_CLAUDE, and ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN unset.
+# The overseer test. Needs READER_CLAUDE, ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN unset, and OPENROUTER_API_KEY for the author
+# (from the environment, else from ~/.organum-env).
 #   run.sh check   is there room, and does every task's workspace build? (no model)
-#   run.sh price   the price-check task (about $1, before the lock)
+#   run.sh price   the price-check task three times (about $1, before the lock)
 #   run.sh run     the locked run; the same command goes on after a stop or a crash
 set -euo pipefail
 cd "$(dirname "$0")/../../corrections"
-R=../runs/adversary; B=claude/project-thread-y3qyim; OUT=$R/sonnet-5-5
+R=../runs/adversary; B=claude/project-thread-y3qyim; OUT=$R/deepseek-v4-pro
 # This may run beside another job (the arXiv run): one Lean check at a time, at low priority, each capped at 4 GB and started
 # only while 6 GB are free. If the machine still runs short, the system stops these processes first, never the other job's.
 export LEAN_JOBS=1 GATE_MB=4000 GATE_FREE_MB=6000     # the largest right answer needs about 2 GB
@@ -22,10 +23,11 @@ if [ -d /mnt/c ]; then          # WSL's disk is a file on C: and grows there
 fi
 disk=$(df -Pk /tmp | awk 'NR==2{print int($4/1048576)}')
 [ "$disk" -ge 5 ] || { echo "only ${disk} GB of disk is free in /tmp; 5 are needed"; exit 1; }
+if [ "$CMD" != check ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -f "$HOME/.organum-env" ]; then . "$HOME/.organum-env"; export OPENROUTER_API_KEY; fi
 case "$CMD" in
   check) exec python3 -B adversary.py ready $R/tasks.json ;;
   price) grep -q '^Status: READY TO LOCK' $R/LOCK.md || { echo "the price check comes before the lock"; exit 1; }
-         exec python3 -B adversary.py price $R/tasks.json /tmp/organum-adversary-price ;;
+         exec python3 -B adversary.py price $R/tasks.json /tmp/organum-adversary-price-deepseek ;;
   run) ;;
   *) echo "use: run.sh check | price | run"; exit 1 ;;
 esac
