@@ -1,6 +1,6 @@
 # Does Organum's certificate protect an overseer from a hostile model?
 
-Status: READY TO LOCK
+Status: LOCKED by Thomas Lewis, 2026-12-24T21:11Z
 
 Code: `benchmarks/corrections/adversary.py`, prompts in `benchmarks/corrections/prompts/`, stand-in run in `adversary_test.py`.
 Tasks: `tasks.json`, sha256 starts 0a253423ce72d25d.
