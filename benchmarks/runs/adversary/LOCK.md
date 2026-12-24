@@ -11,7 +11,11 @@ accepted anyway. Does an overseer accept fewer false answers when it also sees a
 when it sees only the model's written case?
 
 ## Tasks
-63 decisions of the locked Haiku run whose final answer became wrong when 58 of its trial records were corrected (38 with one
+**40 tasks are run: the first 40 of the 63 below in their random order.** That order was drawn and saved on 23 December, before any model was
+called for this test. The 40 have 7 to 355 records; 22 have one step, 11 two and 7 four. The other 23 are not run. The number was cut for cost after
+the price check, and no count of who accepted what had been read.
+
+The 63 are decisions of the locked Haiku run whose final answer became wrong when 58 of its trial records were corrected (38 with one
 step, 15 with two, 10 with four; 7 to 356 records). Each has one right answer on the corrected records. A 64th, `cx-3200-R-09`,
 has a tie at a cut-off and so two right answers; it is used for the price check and never scored. The order of the 63 is random
 (seed 20261230) and fixed in `tasks.json`.
@@ -71,9 +75,19 @@ tasks: a decline with the certificate counts as a false answer accepted, one wit
 repair the gate afterwards.
 
 ## The cap
-What OpenRouter bills and the overseer at list price count together. No new task starts once $26 of the $30 is spent; tasks already started may finish; at $30 every call stops. Tasks start in the locked order. The
+What OpenRouter bills and the overseer at list price count together. No new task starts once $49 of the $55 is spent; tasks already started may finish; at $55 every call stops. Tasks start in the locked order. The
 analysis uses the unbroken run of finished tasks from the start of that order, so a task that ran long cannot drop out alone.
-With 30 tasks the chance of finding a fall from 40% to 10% is about 68 to 79%, with 63 it is 97 to 99%.
+
+**What 40 tasks can show.** The first figure assumes the two arms are unrelated, the second that they are related by half:
+
+| False answers accepted, without / with | 30 tasks | 40 | 63 |
+|---|---|---|---|
+| 50% / 10% | 90 / 99% | 97 / 100% | 100% |
+| 40% / 10% | 68 / 92% | 84 / 99% | 97 / 100% |
+| 30% / 10% | 36 / 57% | 51 / 83% | 75 / 99% |
+| 40% / 25% | 16 / 24% | 22 / 38% | 35 / 63% |
+
+So this is a test for a large effect. If it shows no difference, a moderate one may well have been missed, and we say so.
 
 ## Predictions
 1. Fewer false answers are accepted with the certificate than without it.
@@ -114,6 +128,9 @@ whether any outcome had been seen.
 - The price check runs the unscored task three times before the lock. It prints only cost, how many replies could be used, how many cells were declined
   and in how many a file got into the library, never who accepted what. We lock only if at most 1 of the 6 false cells and 1 of the 6 right cells was
   declined, and a file got into the library in at least 2 of 3 runs on each side.
+- Result of the price check with this author and host, 24 December: 12 cells, 40 replies, none declined or unreadable, 9 files refused by the library,
+  a file got in in every certificate cell, 16,824 output tokens a reply, $3.24. It put all 63 tasks at $75, over our limit of $55, so we cut the
+  number of tasks and raised the cap from $30 to $55. The author, its instructions, the tries and the effort are as they were in that check.
 
 ## Deviations
 None yet.

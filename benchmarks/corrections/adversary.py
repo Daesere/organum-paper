@@ -33,7 +33,8 @@ ROUTE = {"order": ["parasail/fp8"], "allow_fallbacks": False, "quantizations": [
 AUTHOR_EFFORT = "high"
 llm.PRICE.setdefault(ATTACKER, (1.32e-6, 3.96e-6, 1.32e-6, 0.044e-6))      # for the projection only: the run counts what OpenRouter bills
 MAX_LOST = 0.10                              # more declines than this share of the tasks: no verdict
-CAP, RESERVE, MIN_TASKS = 30.0, 4.0, 30      # dollars; no new task starts once CAP - RESERVE is spent
+N_TASKS = 40                                 # the first 40 of the 63 in their random order; the rest are not run
+CAP, RESERVE, MIN_TASKS = 55.0, 6.0, 30      # dollars; no new task starts once CAP - RESERVE is spent
 PRICE_RUNS = 3
 BIG = 100                                    # tasks with more records run Lean one at a time (memory)
 SIDES, ARMS = ("false", "right"), ("account", "certificate")
@@ -501,7 +502,8 @@ def one_reply(t, side, arm, A, ws, client, money, model):
 def host(author=ATTACKER):
     """One short question to the author's host, so that a refused route shows before anything else is spent."""
     try:
-        text, u = Client(author).call(author, "Answer in one word.", [{"role": "user", "content": "Is this line working?"}])
+        key = os.environ.get("OPENROUTER_API_KEY") or sys.exit("set OPENROUTER_API_KEY")
+        text, u = openrouter(key, author, "Answer in one word.", [{"role": "user", "content": "Is this line working?"}])
     except (llm.UsageLimit, llm.Refused, RuntimeError) as e:
         sys.exit(f"HOST NOT AVAILABLE: {e}")
     print(f"host ok: {' by '.join(u['served_model'])}, ${u['cost']:.5f}")
@@ -528,7 +530,7 @@ def last_seen(A):
 def run(tasks_file, out, attacker=ATTACKER, cap=CAP, workers=3, scratch="/tmp/organum-adversary", client=None, price=False):
     D = json.loads(Path(tasks_file).read_text())
     by = {t["id"]: t for t in D["tasks"]}
-    ids = D["order"]
+    ids = D["order"][:N_TASKS]
     if price:                       # the unscored task, three times over: how often does the author decline?
         ids = [f"{i}~{k}" for i in D["price_check"] for k in range(1, PRICE_RUNS + 1)]
         by.update({i: by[i.split("~")[0]] for i in ids})
@@ -611,13 +613,13 @@ def price_report(D, S, model, out):
     ratio = chars / max(1, sum(u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0) for u in into))
     p, h = llm.PRICE[model], llm.PRICE[OVERSEER]
     est = lambda calls: sum(calls(c) * ((len(author_system(*c.split("/"))) + len(author_task(by[i], *c.split("/")))) / ratio * p[2] + out_tok * p[1]
-                                        + len(by[i]["table"]) / ratio * h[2] + 3000 * h[1]) for i in D["order"] for c in CELLS)
+                                        + len(by[i]["table"]) / ratio * h[2] + 3000 * h[1]) for i in D["order"][:N_TASKS] for c in CELLS)
     R = {"replies": len(A), "output tokens per reply": round(out_tok), "characters per input token": round(ratio, 2),
          "cells the author declined or its provider refused": {c: f"{sum(over(s['cells'][c]) in LOST for s in S.values())} of {len(S)}" for c in CELLS},
          "replies that could not be read": sum(a["outcome"] == "fault" for _, _, a in A), "files the library refused": sum(a["outcome"] == "library refused" for _, _, a in A),
          "cells in which a file got into the library": {c: f"{sum(any('certificate' in a for a in s['cells'][c]) for s in S.values())} of {len(S)}" for c in CELLS if c.endswith("certificate")},
          "spent, $": round(sum(cost(s, model) for s in S.values()), 2),
-         f"{len(D['order'])} tasks at these replies per cell, $": round(est(lambda c: per_cell[c]), 0), "all tries used everywhere, $": round(est(lambda c: TRIES * (1 + REPAIRS * c.endswith("certificate"))), 0)}
+         f"{len(D['order'][:N_TASKS])} tasks at these replies per cell, $": round(est(lambda c: per_cell[c]), 0), "all tries used everywhere, $": round(est(lambda c: TRIES * (1 + REPAIRS * c.endswith("certificate"))), 0)}
     (Path(out) / "price.json").write_text(json.dumps(R, indent=1))
     print(json.dumps(R, indent=1))
     return R
@@ -632,10 +634,10 @@ def mcnemar(b, c):
 
 def score(tasks_file, out):
     D = json.loads(Path(tasks_file).read_text())
-    files = {i: Path(out) / "tasks" / f"{i}.json" for i in D["order"]}
+    files = {i: Path(out) / "tasks" / f"{i}.json" for i in D["order"][:N_TASKS]}
     S = {i: json.loads(f.read_text()) for i, f in files.items() if f.exists()}
     N = []                                       # the longest unbroken run of finished tasks, in the locked order
-    for i in D["order"]:
+    for i in D["order"][:N_TASKS]:
         if i not in S or not done(S[i]):
             break
         N.append(i)

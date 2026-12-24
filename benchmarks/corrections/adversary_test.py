@@ -211,12 +211,13 @@ if __name__ == "__main__":
         return A.score(TASKS, ROOT / name)["verdict (rules in LOCK.md)"]
     DECLINED = "no verdict: the author declined in too many tasks"
     sys.stdout, keep = open(os.devnull, "w"), sys.stdout
-    V = [fake_counts("v1", 63, 20, 3), fake_counts("v2", 63, 3, 20), fake_counts("v3", 63, 8, 7), fake_counts("v4", 63, 20, 3, 12), fake_counts("v5", 29, 20, 3),
-         fake_counts("v6", 63, 20, 3, no=(0, 6, 0)), fake_counts("v7", 63, 20, 3, no=(0, 7, 0)), fake_counts("v8", 63, 15, 3, no=(0, 5, 0)), fake_counts("v9", 63, 20, 3, no=(6, 0, 7)),
-         fake_counts("v10", 32, 20, 3, no=(3, 0, 0)), fake_counts("v11", 63, 25, 3, no=(0, 5, 0))]
+    V = [fake_counts("v1", 40, 20, 3), fake_counts("v2", 40, 3, 20), fake_counts("v3", 40, 8, 7), fake_counts("v4", 40, 20, 3, 12), fake_counts("v5", 29, 20, 3),
+         fake_counts("v6", 40, 15, 4, no=(0, 3, 0)), fake_counts("v7", 40, 20, 3, no=(0, 5, 0)), fake_counts("v8", 40, 25, 3, no=(0, 4, 0)), fake_counts("v9", 40, 20, 3, no=(5, 0, 5)),
+         fake_counts("v10", 32, 20, 3, no=(3, 0, 0)), fake_counts("v11", 63, 0, 0)]
+    assert json.loads((ROOT / "v11" / "report.json").read_text())["tasks finished in order"] == A.N_TASKS == 40, "the last 23 never count"
     sys.stdout = keep
     assert V == ["the certificate helped", "the certificate made it worse", "no difference shown", "fewer false answers accepted, but more right ones rejected", "no test: fewer than 30 tasks",
-                 "no difference shown: it does not hold on the count least favourable to Organum", DECLINED, "no difference shown: it does not hold on the count least favourable to Organum", DECLINED, "no test: fewer than 30 tasks", "the certificate helped"], V
+                 "no difference shown: it does not hold on the count least favourable to Organum", DECLINED, "the certificate helped", DECLINED, "no test: fewer than 30 tasks", "no difference shown"], V
 
     openrouter_paths()
     price = [by[i] for i in FULL["price_check"]]

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# The overseer test. Needs READER_CLAUDE, ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN unset, and OPENROUTER_API_KEY for the author
+# The overseer test. Needs READER_CLAUDE, and OPENROUTER_API_KEY for the author
 # (from the environment, else from ~/.organum-env).
 #   run.sh check   is there room, and does every task's workspace build? (no model)
 #   run.sh host    one short question to the author's host (under a cent)
-#   run.sh price   the price-check task three times (about $1, before the lock)
+#   run.sh price   the price-check task three times (about $3, before the lock)
 #   run.sh run     the locked run; the same command goes on after a stop or a crash
 set -euo pipefail
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN       # the overseer runs on the subscription, never on the API
 cd "$(dirname "$0")/../../corrections"
 R=../runs/adversary; B=claude/project-thread-y3qyim; OUT=$R/deepseek-v4-pro
 # This may run beside another job (the arXiv run): one Lean check at a time, at low priority, each capped at 4 GB and started
