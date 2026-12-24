@@ -63,7 +63,10 @@ def check(html, items, run, set_id=None):
     mine_text = norm(json.dumps({k: v for k, v in s.items() if k != "examples"}, ensure_ascii=False))
     if any(w in mine_text.lower() for w in WORDS):
         failed.append("a word of the pipeline's decisions appears outside the papers' texts")
-    if any(r in norm(json.dumps(d, ensure_ascii=False)) for r in reasons(run)):
+    why = reasons(run)
+    if not why:
+        failed.append("no judge's reason found in the run folder (wrong --run?), so that check could not be made")
+    elif any(r in norm(json.dumps(d, ensure_ascii=False)) for r in why):
         failed.append("a judge's reason appears outside the papers' texts")
     if any(set(ARXIV.findall(json.dumps(i))) - {i["paper"]} for i in s["items"]):
         failed.append("an item names another arXiv paper")
