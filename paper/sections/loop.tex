@@ -1,0 +1,23 @@
+\section{The loop}\label{sec:loop}
+We reduce the main claim to the loop in Figure~\ref{fig:loop}. A person certifies a challenge. Someone reasons about it, using the records and entries that already exist. If data is missing, they ask for it, and it comes in through the same record input as everything else. Lean checks the proof. A refused answer goes back; an accepted one is released with a \emph{certificate}, which lists every record the proof uses by name. What then happens in the world comes back as a new record, and may show that an earlier one was wrong. Every accepted answer is also an entry that later work can use.
+
+The check does not depend on who reasons. A person, a program, an AI or a whole organisation gets the same guarantee, because only the proof is checked. A reasoner may itself be a loop of this kind.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\linewidth]{figures/organum-loop.pdf}
+\caption{The loop. The main claim covers everything from the specification on. ``Question'', ``the world'' and ``acts on'' are where our three assumptions sit (Section~\ref{sec:logic}).}\label{fig:loop}
+\end{figure}
+
+\textbf{One real error, followed around the loop.} This happened in our own data. We put the example together afterwards from a saved answer, and we wrote the request ourselves, so it illustrates the loop and does not test it.
+\begin{enumerate}
+\item \emph{Record.} ClinicalTrials.gov posts a breast cancer trial, NCT01419197. Our program recorded the drug arm as 19 serious adverse events in 94 patients.
+\item \emph{Challenge.} A fixed Lean statement holds 22 trial records and asks which drug, among those meeting some conditions, has the lowest share of serious adverse events.
+\item \emph{Reasoning.} A small model (Claude Haiku 5.5) picks a lung cancer drug with 149 of 291, or 51\%. It gives only the answer; our code writes the Lean.
+\item \emph{Check.} The kernel proves that this answer meets the request on the 22 records, and it is accepted.
+\item \emph{Error.} Comparing the record with its source shows that our program had read the wrong group: 94 patients who switched to the drug later. Lean could not have seen this.
+\item \emph{Correction.} A new record holds the right figures, 102 of 403, or 25\%. The old record is retracted and stays visible.
+\item \emph{Consequence.} The certificates show that 45 accepted decisions rest on the old record. With the new one, 44 are proved again and this one is refuted: the breast cancer drug now meets the request.
+\end{enumerate}
+The example goes through five of the seven parts. Nothing was sent to the shared library, and no outsider set the challenge.
+
+\textbf{What the reduction leaves out.} The loop says nothing about how a question becomes a challenge, about many people contributing at once, or about a library that grows for years. The tests narrow it further, to one field (clinical trials) and one kind of reasoner (AI).

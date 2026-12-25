@@ -1,11 +1,12 @@
 # organum-paper
 
-Lean, LaTeX and benchmarks of the paper "Organum: checkable claims over
-evidence, and a structure for building alignment on them" (Lewis, 2026), built on
+Lean, LaTeX and benchmarks of the paper "Organum: a loop for building checked
+claims on recorded evidence" (Lewis, 2026), built on
 [Organum](https://github.com/organum-lean/Organum).
 
 ```
 Lewis2026.lean      the paper's words, records and claims
+PaperClaims.lean    the main claim and the claim behind each test, with organum.toml
 paper/              LaTeX source (main.tex, sections/, references.bib)
 scripts/            Decls.lean lists declarations; marks.py checks the paper's marks
 benchmarks/         experiments and their pre-registration

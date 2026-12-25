@@ -1,0 +1,60 @@
+\section{The tests}\label{sec:tests}
+Part 2 needs evidence. We test each step of the loop once, with one simple approach, and then plan one run through all of it. There are no pass marks for the levels: they say where this approach gets to, as a starting point.
+
+\subsection{What we call simple}\label{sec:simple}
+We want the levels to come from methods that a reader could copy in a few days. So we fix a definition: at most one model, no training, at most 1,000 words of instructions, at most 3 tries per item, a spending limit set in advance if a model is used, at most 500 lines of our own code, and at most 3 rounds of revision after seeing results \lm{D}{Simple}. Scoring is left out of the count.
+
+\emph{These limits were set after the methods in Section~\ref{sec:sofar} existed}, and we knew those methods when we chose them. We did not move the limits afterwards. The program that reads the trial registry meets all seven \lm{P}{registry\_is\_simple}, and so do the two models that read images \lm{P}{image\_models\_are\_simple}. The AI that reads papers misses five of the seven \lm{P}{reader\_is\_not\_simple}, so \emph{we do not present its result as the result of a simple method}. The small image classifier misses one, because it was trained \lm{P}{classifier\_is\_not\_simple}. For the planned tests the limits are fixed beforehand.
+
+\subsection{Every registered test so far}\label{sec:sofar}
+Most of these tests were designed before the paper took its present shape, so they fit the loop only partly. Table~\ref{tab:registered} lists all of them with how they came out, including those that failed. ``Registered'' means that the rules, or for the demonstrations the predictions, were committed to our repository before the scored run. No outside registry was used. Full results are in Appendix~\ref{app:exp}.
+
+\begin{table}[t]\centering\footnotesize
+\renewcommand{\arraystretch}{1.12}\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.33\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Test} & \textbf{How it came out} \\ \midrule
+Reading papers (\S\ref{app:fig1a}) & weak: 28 of 114 claims passed both judges; corrected for the judges' misses, the lower bound is negative \\
+Base-rate prediction, 185 trials (\S\ref{app:fig2c}) & \textbf{failed}: too extreme, calibration rejected \\
+Corrected rate, 5,079 past trials (\S\ref{app:fig2c}) & \textbf{failed} the strict calibration test, through a bias of 2.6 points; slope 1.03 \\
+Opus inside Organum, 460 trials (\S\ref{app:fig2c}) & no miscalibration found, but the model may have recalled results; less accurate than its raw answers \\
+Confirming the recall pattern, GPT-4o (\S\ref{app:fig2c}) & \textbf{could not run}: the model had no lead to lose \\
+Gate on Haiku, 360 tasks (\S\ref{app:fig3a}) & \textbf{failed}: no complexity curve, so larger models were not run. No wrong action let through; no gain in right answers once answer format is accounted for \\
+Repeat on corrected records, 345 tasks (\S\ref{app:fig3}) & same picture \\
+Pilot for a second gate test, 60 tasks (\S\ref{app:fig3}) & \textbf{stopped}: the model made no errors to catch \\
+Correcting 58 records (\S\ref{app:fig4a}) & 118 of 342 decisions (35\%) lost their proof; our \textbf{prediction of under a quarter failed} \\
+17 attacks written by us (\S\ref{app:fig4a}) & as predicted: no false statement proved, but true and misleading claims got in \\
+Certificate shown to an AI overseer (\S\ref{app:overseer}) & \textbf{no difference shown}: 4 of 37 false answers accepted with it, 3 without \\
+Digits as records, 300 images (\S\ref{app:images}) & Haiku 280 right, Opus 298, a classifier inside Lean 276 \\
+\bottomrule\end{tabularx}
+\caption{Every registered test and its outcome.}\label{tab:registered}\end{table}
+
+\subsection{Record input}
+\emph{How often does a record say what its source says?} Each route is measured separately, because a program, an AI and a person fail in different ways.
+
+\textbf{A program.} One script reads trial results from ClinicalTrials.gov. Compared with the source, 72 of its 722 records were wrong, mostly because it took the wrong group of patients or a later time window. The script ran without an error; it misread what the table meant. That is why programs need an error rate too. We corrected it once, and have not yet measured what errors remain.
+
+\textbf{An AI reading papers.} One reader (Claude Opus 5.5, with a second model for library lookups) turned 59 papers, drawn at random from open-access science, into Lean. Of 114 claims chosen before reading, 28 passed both of two judge models (mean paper score 0.246, 95\% interval 0.069 to 0.423). The judges also missed 9 of 51 errors that we planted. This route is the weakest link we measured, and it took more effort than our definition of simple allows. Reading cost \$0.78 per judged claim. These are the verdicts of two models: the author's own blind audit is pending, and so is a second run on recent arXiv papers, whose results stay sealed until that audit is done.
+
+\textbf{An AI reading images.} On 300 handwritten digits, Haiku was right on 280 and Opus on 298, with one question per image. A third reader, a small classifier written as a Lean function, was right on 276, and there Lean computes the answers from the pixels itself. Digits are an easy case, and say nothing about figures in papers.
+
+\textbf{Planned.} (a) 100 records drawn at random from the corrected table, and every record behind an accepted answer of the reasoning test, compared with their sources. (b) 50 spoken values, read by one model. (c) 100 values typed by a person. Video is not covered.
+
+\subsection{Reasoning}
+\emph{Can an AI find an answer and prove it, and do earlier entries help?}
+
+\textbf{So far.} We have only partial evidence. In the gate test, Haiku picked answers and our code wrote the Lean; the gate let no wrong action through on 360 tasks, as it must, against 9 for the model alone, and right answers did not become clearly more frequent (350 against 347, under a scoring rule chosen after the results). In the overseer test, another model (DeepSeek V4 Pro) wrote accepted proofs for 39 of 40 right answers, but it had been told the answers. While reading the 59 papers, the AI reused more library words per paper in the second half than in the first (1.90 against 0.72), but the cost per claim did not fall (\$0.28 against \$0.24); this comparison is exploratory. The prediction tests asked whether certified predictions are calibrated, which is one use of reasoning, and gave the mixed results in Table~\ref{tab:registered}.
+
+\textbf{Planned: 30 challenges.} One model gets one prompt, three tries and \$2.50 per attempt for each of 30 certified challenges on clinical trials. It must find the answer and write the proof itself. It tries each challenge twice, in separate attempts: once with about ten earlier entries, which someone else wrote, and once without. We count the challenges solved each way \lm{D}{Levels3}, and ask whether it solves any alone \lm{D}{AISolves} and whether the entries help by more than chance \lm{D}{EntriesHelp}. Cost is a second comparison, because challenges that are too easy would hide any help \lm{P}{easy\_challenges\_hide\_help}. With 30 challenges, only a large difference would show.
+
+\subsection{The whole loop}
+\emph{Do the parts work together?}
+
+\textbf{So far: corrections.} We corrected the 58 wrong records that the gate test had used and proved all 342 accepted decisions again. The certificates listed 327 of them as resting on a corrected record; 118 lost their proof, and for each of these the kernel also proved that the failing step is false on the corrected records (Figure~\ref{fig:correction}). Nothing had to be asked of the model again. The numbers in this paper went through the same system: a check compares the printed results of the prediction, gate and correction tests with theorems about the saved records.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.85\linewidth]{figures/fig-correction.pdf}
+\caption{What a correction reaches: the 342 decisions the gate accepted, how many rest on a corrected record, and how many are proved again or lose their proof (15 are not affected).}\label{fig:correction}
+\end{figure}
+
+\textbf{Planned: one full run.} One challenge goes through seven handoffs without help: it is certified before the reasoning starts, the first records turn out not to be enough, a separate program fetches everything the challenge's rule allows, an answer is proved, an earlier entry is reused, the answer is released, and a later result, held back until then, is taken in \lm{D}{LoopCompletes}. We will report which handoffs worked, with every attempt. The later result is a replay: the choice did not cause it, and the model may already know it, so this will not be a prediction.
+
+The entries of both planned tests are to be recorded and checked with Organum's own tool \lm{D}{ToolCarriesTests}. None of the results above were made with it.

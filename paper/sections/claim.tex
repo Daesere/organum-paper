@@ -1,0 +1,29 @@
+\section{The main claim}\label{sec:claim}
+A \emph{challenge} is a requirement written in Lean, a language in which a small trusted program, the kernel, accepts a theorem only if every step of its proof is right. A challenge is \emph{certified} when the person who asked for it has read the Lean and says that it states what they want. Our main claim starts there:
+
+\begin{quote}
+Starting from a certified challenge, people and AI can reach answers about the world by building on recorded data and on each other's entries, and can correct them when the world disagrees.
+\end{quote}
+
+It has two parts, which need different support.
+
+\textbf{Part 1, by construction.} Whatever passes the check meets its certified challenge on the recorded data. This is proved (Section~\ref{sec:logic}).
+
+\textbf{Part 2, in practice.} This can be done with simple methods, using Organum and its tool, as far as our tests support. Section~\ref{sec:tests} says what we mean by simple, what we have measured, and which tests are still planned. Until those have run, Part 2 is open.
+
+How a question becomes a certified challenge is a side claim (Section~\ref{sec:question}). Both parts, and the claim behind each test, are written as Lean statements in \texttt{PaperClaims.lean} \lm{D}{MainClaim}. Each statement that a test could contradict comes with a made-up result under which it holds and one under which it fails.
+
+\begin{table}[t]\centering\footnotesize
+\begin{tabularx}{\linewidth}{lXX}\toprule
+\textbf{Part} & \textbf{What goes wrong without it} & \textbf{State today} \\ \midrule
+Recorded data & proofs say nothing about the world & built; a server that would fetch and keep the sources is only designed \\
+Proofs & the data does not show what follows from it & built, on Lean \\
+Corrections & errors pile up & built: a retraction shows on every claim that uses the record by name; no claim is withdrawn automatically \\
+Checks & nobody can rely on what strangers or AI add & built, first version; we found and fixed a hole in this paper's own gate \\
+AI & the library grows slowly & tried for reading papers, answering requests and predicting \\
+Shared library & everyone starts from zero & public, but it holds only the core file; sending entries to it is switched off \\
+Challenges & AI has no clear goal to work towards & drafted; every trial entry was written by us \\
+\bottomrule\end{tabularx}
+\caption{The seven parts of Organum. They have not yet run together.}\label{tab:parts}\end{table}
+
+\textbf{Why together.} Table~\ref{tab:parts} is an argument and not a proof: each part covers a gap that the others leave. What we can prove is where a failure lands. In a toy decision, breaking one link at a time puts the fault in a different, named place (Appendix~\ref{app:faults}). No test of ours, run or planned, removes the parts one by one, except for the shared library.

@@ -1,7 +1,7 @@
 import Lewis2026
 
 /-!
-# The paper's claims, written as Lean challenges (draft, version 3, 2026-12-25)
+# The paper's claims, written as Lean challenges (version 3, 2026-12-25)
 
 The order is Thomas's (Dec 25):
 
@@ -44,7 +44,7 @@ theorem chance_examples : MoreThanChance 8 1 ∧ ¬ MoreThanChance 7 1 ∧ ¬ Mo
 
 /-! ## 1. Part 1: true by construction, over the loop
 
-In words (a proposal; the paper's sentence is Thomas's to write): starting from a certified challenge, people
+In words, as the paper states it: starting from a certified challenge, people
 and AI can reach answers that hold in the world, by building on recorded data and on each other's entries, and
 can correct them when the world disagrees. -/
 
@@ -167,8 +167,8 @@ end Loop
 
 /-! ## 2. Part 2: what a simple method is
 
-The limits are a proposal by Claude, for Thomas to set, and they were written knowing the facts of the methods
-already used. They are round numbers for a method one person could read in an hour and build in a few days, and
+The limits were proposed by Claude and agreed by Thomas on 2026-12-25, both knowing the methods already used.
+They are round numbers for a method one person could read in an hour and build in a few days, and
 they were not moved after the check below. Fix them before the new tests run. -/
 
 /-- the facts of one method, as it ran. -/

@@ -1,7 +1,7 @@
 """Checks the paper's Lean marks against the build.
 
-Every \\lm{S}{name} in paper/ must name a declaration of Lewis2026.lean or
-Organum.Core; marks P (proved) and A (arithmetic on cited values) must name
+Every \\lm{S}{name} in paper/ must name a declaration of Lewis2026.lean,
+PaperClaims.lean or Organum.Core; marks P (proved) and A (arithmetic on cited values) must name
 theorems, and D (definition) must name definitions. Every theorem must use no
 axiom beyond Lean's three.
 
