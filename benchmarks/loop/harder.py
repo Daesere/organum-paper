@@ -41,11 +41,11 @@ def rehearse():
     cs = reason.challenges("rehearsal") + reason.challenges("rehearsal2")
     who = loop.client()
     loop.run([j for c in cs for j in (alone(who, c), reason.one(who, c, "Haiku", HAIKU, reason.system(3), 3))], "Haiku on the harder challenges")
-    alone = collections.Counter(read(RESULTS / f"haiku/{c['id']}Alone.json")["outcome"] for c in cs)
+    ended = collections.Counter(read(RESULTS / f"haiku/{c['id']}Alone.json")["outcome"] for c in cs)
     solved = sum(read(RESULTS / f"reason/{c['id']}Haiku.json")["accepted"] for c in cs)
-    compare, entries = alone["wrong"] >= 4 and solved >= 3, len(cs) - solved >= 4 and solved >= 3
-    save(RESULTS / "harder.json", {"alone": alone, "solved": solved, "of": len(cs), "compare": compare, "entries": entries})
-    print(f"Haiku alone: {alone['right']} right, {alone['wrong']} wrong, {alone['none']} no answer. Through Organum: {solved} proved, of {len(cs)}.")
+    compare, entries = ended["wrong"] >= 4 and solved >= 3, len(cs) - solved >= 4 and solved >= 3
+    save(RESULTS / "harder.json", {"alone": ended, "solved": solved, "of": len(cs), "compare": compare, "entries": entries})
+    print(f"Haiku alone: {ended['right']} right, {ended['wrong']} wrong, {ended['none']} no answer. Through Organum: {solved} proved, of {len(cs)}.")
     print(f"By the rule, with and without Organum is {'tested' if compare else 'not run'}, and entries with Haiku are {'tested' if entries else 'not run'}.")
 
 
