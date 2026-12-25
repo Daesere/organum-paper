@@ -188,7 +188,7 @@ def lean(module, text):
     for _ in range(3):
         with one_lean:
             try:
-                r = subprocess.run(["lake", "env", "lean", "-M", str(MEMORY), "-o", str(olean), str(path)],
+                r = subprocess.run(["lake", "env", "lean", "-DmaxErrors=100000", "-M", str(MEMORY), "-o", str(olean), str(path)],
                                    cwd=PROJECT, capture_output=True, text=True, timeout=WALL, preexec_fn=limits)
             except subprocess.TimeoutExpired:
                 why = "it took too long on the clock"

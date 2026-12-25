@@ -122,12 +122,13 @@ def theorems(c):
 
 
 def settles(c, tests):
-    """{theorem: test challenges it settles by itself}. Lean prints HIT and a number for each pair that works."""
+    """{theorem: test challenges it settles by itself}. Lean prints HIT and a number for each pair that works. A pair
+    that Lean gives up on within the limit counts as not settled."""
     pairs = [(n, t, a) for n in theorems(c) for t in tests for a in t["right"] or [None]]
     ok, out = loop.lean("LoopTests.Scratch", f"import LoopTests.Answers.{c['id']}Earlier\nnamespace {NS}\nset_option maxHeartbeats 20000\n" + "".join(
         f"example : True := by\n  first\n  | have : Solves {t['id']}.Q {own(a)} := by first | exact {n} | simpa using {n} | exact ⟨{n}, by decide +kernel⟩\n"
         f"    trace \"HIT {i}.\"\n    trivial\n  | trivial\n" for i, (n, t, a) in enumerate(pairs)) + f"end {NS}\n")
-    if not ok:
+    if not ok and any("maximum number of heartbeats" not in x and "maximum recursion depth" not in x for x in re.findall(r"(?m)^line \d+:\d+: error.*", out)):
         sys.exit("the check of the entries did not run: " + out[:500])
     hits = {}
     for i in re.findall(r"HIT (\d+)\.", out):
