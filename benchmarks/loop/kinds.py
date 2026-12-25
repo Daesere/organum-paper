@@ -22,6 +22,7 @@ import re
 import secrets
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -53,9 +54,18 @@ def get(path, files):
     f = DATA / path
     if not f.exists():
         f.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(RAW + urllib.parse.quote(path), timeout=120) as r:
-            save(f, "")
-            f.write_bytes(r.read())
+        for wait in (15, 30, 60, 120, 240, None):               # GitHub limits how fast files can be fetched
+            try:
+                with urllib.request.urlopen(RAW + urllib.parse.quote(path), timeout=120) as r:
+                    data = r.read()
+                break
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
+                if wait is None or getattr(e, "code", 429) not in (429, 500, 502, 503, 504):
+                    raise loop.Stop(f"could not fetch {path}: {e}. The same command goes on from here")
+                time.sleep(wait)
+        part = f.with_name(f.name + ".part")
+        part.write_bytes(data)
+        part.replace(f)
     if files.setdefault(path, loop.sha(f)) != loop.sha(f):
         raise loop.Stop(f"{path} is not the file that was drawn")
     return f
@@ -88,7 +98,10 @@ def draw():
     name, out = sys.argv[2], HERE / f"drawn/kinds-{sys.argv[2]}.json"
     if out.exists():
         sys.exit("already drawn")
-    seed, files, n = secrets.randbits(64), {}, SIZE[name]
+    first = HERE / f"drawn/kinds-{name}-seed.json"              # saved first, so that a stop can't lead to another draw
+    if not first.exists():
+        save(first, {"seed": secrets.randbits(64)})
+    seed, files, n = read(first)["seed"], {}, SIZE[name]
     rng, before = random.Random(seed), read(HERE / "drawn/kinds-practice.json") if name == "test" else {}
     used = SHOWN | {x for k in ("findings", "tables", "pictures", "clips") for r in before.get(k, []) for x in (r["id"], r.get("paper", "")[3:])}
     d = {"seed": seed}

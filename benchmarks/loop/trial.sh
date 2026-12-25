@@ -7,7 +7,7 @@ copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
 cp -r . "$copy/repo"
 cd "$copy/repo/benchmarks/loop"
-rm -rf results project/LoopTests/{Answers,Results} drawn/{test,earlier,run,kinds-test,haiku-test}.json lock.json
+rm -rf results project/LoopTests/{Answers,Results} drawn/{test,earlier,run,kinds-test,kinds-test-seed,haiku-test}.json lock.json
 export LOOP_FAKE=test_loop PYTHONPATH=. TRIAL="$1"
 start=../../loop-tests/start.sh
 mkdir results
