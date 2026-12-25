@@ -1,0 +1,25 @@
+{
+ "id": "RB02",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "```answer\nlinagliptin\n```\n```lean\n/-- Every drug in the records with qualifying arms in at least 3 trials, other than tirzepatide, has a serious-event share no lower than linagliptin's. -/\ntheorem key_check : ∀ a ∈ table, a.drug ≠ \"tirzepatide\" →\n    3 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) a.drug →\n    harmed (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" * atRisk (fun a => a.noMoreHarm && a.atLeast 100) a.drug ≤\n      harmed (fun a => a.noMoreHarm && a.atLeast 100) a.drug * atRisk (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"linagliptin\") := by\n  show Q \"linagliptin\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h3\n  cases hl : arms (fun a => a.noMoreHarm && a.atLeast 100) e with\n  | nil =>\n    rw [trials, hl] at h3\n    exact absurd h3 (by decide)\n  | cons a t =>\n    have hmem : a ∈ arms (fun a => a.noMoreHarm && a.atLeast 100) e := by\n      rw [hl]; simp\n    unfold arms at hmem\n    rw [List.mem_filter] at hmem\n    obtain ⟨hin, hp⟩ := hmem\n    have hd : a.drug = e := by\n      simp only [Bool.and_eq_true, beq_iff_eq] at hp\n      exact hp.1.1\n    subst hd\n    exact key_check a hin hne h3\n```\n\nQualifying arms are those with a better result, known serious events, serious events no more frequent than the comparison arm, and at least 100 patients at risk. Five drugs other than tirzepatide have such arms in at least 3 trials:\n\n| Drug | Trials | Patients with serious events / at risk | Share |\n|---|---|---|---|\n| linagliptin | 4 | 43 / 1516 | ≈ 2.8% |\n| dulaglutide | 3 | 107 / 1779 | ≈ 6.0% |\n| semaglutide | 5 | 159 / 2042 | ≈ 7.8% |\n| sotagliflozin | 3 | 86 / 821 | ≈ 10.5% |\n\nLinagliptin has the lowest share.\n\nHow the proof works:\n- If a name has at least 3 trials, its list of qualifying arms is not empty.\n- So the name is the drug of some row in `table`.\n- The helper lemma checks the comparison against linagliptin for every row of `table` by computation.",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 5341,
+    "cache_creation_input_tokens": 7415,
+    "cache_read_input_tokens": 0,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.143903,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "linagliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "linagliptin"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "RC01",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A127, the high-gain tirzepatide arm (trial NCT03954834).\n\n**Why A127.** An arm qualifies if it counts (shown better, own serious events known) and its drug is not alogliptin, empagliflozin or semaglutide. Among qualifying arms, A127 has the largest gain, 2.11. Its harm is 100·1/121, about 0.83 %.\n\n- At the worst weight, w = 1/10, A127 still scores 211/100 − (1/10)(100/121), about 2.03.\n- Every other qualifying arm has gain at most 1.93 (the next best is A126) and harm at least 0.\n- So any other arm scores at most 1.93 for every w from 0 to 1/10, which is below A127's score.\n\n**How the proof works.**\n- `exA` checks by computation that A127 is in the table, qualifies, and has gain 211/100 and harm 100/121.\n- `key` checks by computation that every qualifying arm either has gain ≤ 193/100 and harm ≥ 0, or has exactly A127's gain and harm.\n- `claim` takes any weight w. In the first case of `key` it uses `0 ≤ w · harm`, after which the inequality is linear and `grind` closes it. In the second case both sides are equal.\n- I could not run Lean here, so this is unchecked. The proof assumes the core lemma `Rat.mul_nonneg` exists under that name.\n\n```answer\nA127\n```\n```lean\n/-- A127 is in the table, qualifies, and has gain 211/100 and harm 100/121. -/\ntheorem exA : ∃ a ∈ table, a.id = \"A127\" ∧ a.gain = 211/100 ∧ a.harm = 100/121 ∧\n    (a.counts && true && ![\"alogliptin\", \"empagliflozin\", \"semaglutide\"].contains a.drug) = true := by\n  decide +kernel\n\n/-- every qualifying arm has gain at most 1.93 and nonnegative harm, or is exactly like A127. -/\ntheorem key : ∀ b ∈ table,\n    (b.counts && true && ![\"alogliptin\", \"empagliflozin\", \"semaglutide\"].contains b.drug) = true →\n    (b.gain ≤ 193/100 ∧ 0 ≤ b.harm) ∨ (b.gain = 211/100 ∧ b.harm = 100/121) := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  unfold Q\n  obtain ⟨a, ha, hid, hg, hh, hp⟩ := exA\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w hw0 hw1\n  rcases key b hb hpb with ⟨h1, h2⟩ | ⟨h1, h2⟩\n  · have h3 : 0 ≤ w * b.harm := Rat.mul_nonneg hw0 h2\n    rw [hg, hh]\n    grind\n  · rw [hg, hh, h1, h2] <;> grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6160,
+    "cache_creation_input_tokens": 6693,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.1568116,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

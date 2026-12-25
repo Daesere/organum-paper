@@ -1,0 +1,25 @@
+{
+ "id": "RC02",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "**Answer: A127** (tirzepatide, gain 2.11, 1 serious event in 121 patients).\n\nA127 meets every condition:\n- The comparison arm got a placebo.\n- The posted interval shows it did better.\n- Its own counts are known.\n- Its serious-event rate is no higher than the comparison arm's: 1·115 ≤ 3·121.\n- Its drug is not alogliptin, dulaglutide or empagliflozin.\n\nIts gain of 2.11 is the highest of any arm that qualifies. Every other qualifying arm has a gain of at most 1.93, so A127 leads by at least 0.18. A127's harm is 100/121 percent, which is at most 1. So for w between 0 and 1/10, the penalty `w · harm` costs A127 at most 0.1, which is less than its lead.\n\nThe proof cannot test every weight directly. It checks finitely many facts about `table` with `decide +kernel`, and a helper lemma `key` turns those facts into the statement for every w. The proof has not been run through Lean. The uncertain part is whether `Rat.mul_nonneg` exists under that name in core, so each such step has fallbacks.\n\n```answer\nA127\n```\n```lean\n/-- If the gain lead is at least 1/10 and the leader's harm is between 0 and 1, the leader wins for every weight in [0, 1/10]. -/\ntheorem key (g h g' h' w : Rat) (hw0 : 0 ≤ w) (hw1 : w ≤ 1/10) (hh' : 0 ≤ h')\n    (hh0 : 0 ≤ h) (hh1 : h ≤ 1) (hg : g' + 1/10 ≤ g) : g' - w * h' ≤ g - w * h := by\n  have p1 : 0 ≤ w * h' := by\n    first\n    | exact Rat.mul_nonneg hw0 hh'\n    | exact Lean.Grind.OrderedRing.mul_nonneg hw0 hh'\n    | grind\n  have q : 0 ≤ 1 - h := by grind\n  have p2 : 0 ≤ w * (1 - h) := by\n    first\n    | exact Rat.mul_nonneg hw0 q\n    | exact Lean.Grind.OrderedRing.mul_nonneg hw0 q\n    | grind\n  grind\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  have h : ∃ a ∈ table, a.id = \"A127\" ∧\n      (fun a : Arm => a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) a ∧\n      0 ≤ a.harm ∧ a.harm ≤ 1 ∧\n      ∀ b ∈ table, (fun a : Arm => a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) b →\n        (b.gain + 1/10 ≤ a.gain ∨ (b.gain = a.gain ∧ b.harm = a.harm)) ∧ 0 ≤ b.harm := by\n    decide +kernel\n  obtain ⟨a, ha, hid, hc, h0, h1, hall⟩ := h\n  refine ⟨a, ha, hid, hc, ?_⟩\n  intro b hb hcb w hw0 hw1\n  obtain ⟨hor, hbh⟩ := hall b hb hcb\n  rcases hor with hg | ⟨hg, hh⟩\n  · exact key a.gain a.harm b.gain b.harm w hw0 hw1 hbh h0 h1 hg\n  · rw [hg, hh] <;> first | exact Rat.le_refl | exact Rat.le_refl _ | simp | grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8456,
+    "cache_creation_input_tokens": 6751,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.20302160000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}
