@@ -7,6 +7,8 @@
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
 \usepackage[hyphens]{url}
 \usepackage[hidelinks]{hyperref}
 \Urlmuskip=0mu plus 1mu\relax
@@ -18,12 +20,19 @@
 \newcommand{\lm}[2]{{\small\let\_\lmus\texttt{[#1: #2]}}}
 \emergencystretch=2.5em
 \renewcommand{\cite}[1]{\citep{#1}}
+% One color and number per challenge, the same in the chart, the headings, the cards and the tables
+\definecolor{ch1}{HTML}{1F7A68}\definecolor{ch2}{HTML}{2B66B1}\definecolor{ch3}{HTML}{B85C00}\definecolor{ch4}{HTML}{6A4FBF}
+\newcommand{\chip}[1]{{\setlength{\fboxsep}{2pt}\colorbox{ch#1}{\textcolor{white}{\sffamily\bfseries\footnotesize #1}}}}
+\newcommand{\chsub}[2]{\subsection[Challenge #1: #2]{\texorpdfstring{\chip{#1}\enspace\textcolor{ch#1}{#2}}{Challenge #1: #2}}}
+% The card that opens each challenge: number, what it asks, our entries, score today, stated before the result
+\newcommand{\card}[5]{\begin{tcolorbox}[colback=ch#1!7,colframe=ch#1,boxrule=0.8pt,arc=2pt,left=5pt,right=5pt,top=3pt,bottom=3pt]\footnotesize
+\textbf{It asks:} #2\par\smallskip\textbf{Our entry:} #3\par\smallskip\textbf{Score today:} #4\par\smallskip\textbf{Stated before its result?} #5\end{tcolorbox}}
 % A paragraph that waits for the author's own words. To hide the notes: \renewcommand{\draftnote}[1]{}
 \newcommand{\draftnote}[1]{\par\noindent{\small\itshape [Draft note: #1]}\par}
 % earlier title: Organum: checkable claims over evidence, and a structure for building alignment on them
 \title{Organum: a loop for building checked claims\\ on recorded evidence}
 \author{Thomas Lewis}
-\date{December 2026 \\ \small Draft v2. Planned tests are marked \emph{planned} and have no results; the arXiv reading run and the author audits are pending.}
+\date{December 2026 \\ \small Draft v3. Planned tests are marked \emph{planned} and have no results; the arXiv reading run and the author audits are pending.}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -33,15 +42,15 @@
 
 \input{sections/opening}
 \input{sections/claim}
-\input{sections/loop}
 \input{sections/logic}
-\input{sections/tests}
+\input{sections/loop}
+\input{sections/challenges}
+\input{sections/full-run}
 \input{sections/back-up}
-\input{sections/question}
 \input{sections/follows}
+\input{sections/future}
 \input{sections/related}
 \input{sections/limits}
-\input{sections/future}
 \bibliography{references}
 \appendix
 \input{sections/appendix-results}
