@@ -24,7 +24,7 @@ from loop import HERE, PROJECT, RESULTS, read, save
 SOURCES, DIR = HERE / "sources", RESULTS / "records"
 FIELDS = ["drug", "placebo", "better", "gain", "events", "patients", "compEvents", "compPatients"]
 CANT, NOT_POSTED = "can't tell", "not posted"
-ARM = [("drug", "Which medicine does this group test? Its generic name", "text"), ("change", "Change in HbA1c", "number"),
+ARM = [("drug", "Which medicine does this group test? Its name or code, as the page gives it", "text"), ("change", "Change in HbA1c", "number"),
        ("events", "Patients with a serious adverse event", "number"), ("patients", "Patients at risk for those", "number")]
 COMP = [("placebo", "Is it a placebo?", "yes/no")] + ARM[1:]
 PAIR = [("better", "Does the posted 95% interval for the difference show that the group did better than the comparison group?", "yes/no")]
@@ -151,7 +151,7 @@ def said(r, f, a):
     v = get(role, name)
     if v in (CANT, NOT_POSTED):
         return CANT if v == CANT else None
-    return v == "yes" if f in ("placebo", "better") else " ".join(v.lower().split()) if f == "drug" else number(v)
+    return v == "yes" if f in ("placebo", "better") else table.ALIAS.get(n := " ".join(v.lower().split()), n) if f == "drug" else number(v)
 
 
 def same(r, f, v):
