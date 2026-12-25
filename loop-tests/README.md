@@ -4,7 +4,7 @@ Lean decides every claim. The scripts only draw, ask, save replies and write dow
 
 ## Before you start
 
-- The rehearsal must be over (`REHEARSAL.md`), and its results in `benchmarks/loop/results`.
+- Both rehearsals are over, and their results are in `benchmarks/loop/results`. Opus solved 12 of 12 challenges in one try, so the reasoning test gives one try. Haiku alone was never wrong (30 table questions, 12 harder ones), so by the rules fixed beforehand no Haiku test is run, and the script skips it.
 - `lake` works, Python is 3.10 or newer, and the Organum tool is installed:
   `uv tool install --python 3.11 "git+https://github.com/organum-lean/organum-tool@d12b471"`
 - The pinned `claude` 2.1.353 is at `/home/thoma/organum-data/claude-2.1.353/claude`, or `READER_CLAUDE` says where. The subscription is used, never an API key.
@@ -16,7 +16,7 @@ Lean decides every claim. The scripts only draw, ask, save replies and write dow
 |---|---|---|
 | `loop-tests/start.sh draw` | draws every question, writes `loop-tests/CERTIFY.md` | no model |
 | `loop-tests/start.sh certify` | locks every file | after you have read `CERTIFY.md` |
-| `loop-tests/start.sh run` | reasoning, full run, the readers for the kinds of data, Haiku | unattended |
+| `loop-tests/start.sh run` | reasoning, full run, the readers for the kinds of data | unattended |
 | `loop-tests/start.sh person` | the record check and the differences, on local pages, no internet | you |
 | `loop-tests/start.sh finish` | shows the last 16 questions to certify, asks them, then every result through Lean | you, 15 minutes, then unattended |
 
