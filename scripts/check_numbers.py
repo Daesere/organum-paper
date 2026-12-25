@@ -6,8 +6,12 @@
 scripts/numbers.txt holds the paper's sentences with each proved number replaced by its theorem. This fills
 the numbers in and looks for the sentence in paper/. It also fails on any axiom beyond Lean's three, and lists
 the number theorems that no sentence uses.
+
+A line "@ file path {theorem}" is for a chart: the value at that path in a data file under paper/ must round to
+the theorem's number. "x100" before the theorem compares it in percent.
 """
-import glob, re, sys
+import glob, json, re, sys
+from decimal import Decimal
 from pathlib import Path
 
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
@@ -49,6 +53,15 @@ for line in Path(__file__).with_name("numbers.txt").read_text(encoding="utf-8").
         bad.append(f"numbers.txt: {e if isinstance(e, ValueError) else f'no number for {e}'} in: {line[:90]}")
         continue
     places += len(re.findall(r"\{\|?[A-Za-z]", line))
+    if line.startswith("@ "):
+        _, name, path, *percent, want = text.split(" ")
+        value = json.loads(Path("paper", name).read_text(encoding="utf-8"))
+        for key in path.split("."):
+            value = value[int(key) if isinstance(value, list) else key]
+        value = Decimal(repr(value)) * (100 if percent == ["x100"] else 1)
+        if abs(value - Decimal(want)) > Decimal(1).scaleb(Decimal(want).as_tuple().exponent) / 2:
+            bad.append(f"{name} has {value} at {path}, the theorem gives {want}")
+        continue
     if known and text in paper:
         bad.append(f"no longer a difference, take the \"! \" off: {text}")
     elif known:
