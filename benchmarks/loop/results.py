@@ -142,11 +142,11 @@ def scored(c, kind, rows, marks, entry_ids):
     return a, (lemma, f"⟨{attempt_lit(a)},\n    Solves {c['id']}.Q {said}, Solves Checked.{c['id']}.Q {said}, fun _ => {back}⟩")
 
 
-def decide(name, about, claim):
+def decide(name, about, claim, module="LoopTests.Results.Reasoning", space=f"{NS}.Results"):
     """The claim or its negation, whichever Lean accepts."""
     how = "by " + (f"unfold {claim.split()[0]}; " if claim.split()[0] in ("Level1a", "Levels3", "Fits3", "LevelItems") else "") + "decide +kernel"
     for no in ("", "¬ "):
-        ok, out = loop.lean("LoopTests.Scratch", f"import LoopTests.Results.Reasoning\nnamespace {NS}.Results\nopen PaperClaims\ntheorem x : {no}{claim} := {how}\nend {NS}.Results\n")
+        ok, out = loop.lean("LoopTests.Scratch", f"import {module}\nnamespace {space}\nopen PaperClaims\ntheorem x : {no}{claim} := {how}\nend {space}\n")
         if ok:
             return not no, f"/-- {about}{'' if not no else ' IT FAILED.'} -/\ntheorem {name}{'' if not no else '_fails'} : {no}{claim} := {how}\n"
     sys.exit(f"Lean decided neither {name} nor its negation: {out[:600]}")

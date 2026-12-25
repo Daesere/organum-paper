@@ -1,11 +1,13 @@
 """What every loop test shares: the lock file, saved steps, one Lean check at a time, and attempts at a challenge.
 Rules: SPEC.md, section 1. The screen shows progress and cost, never a verdict."""
 import concurrent.futures as cf
+import csv
 import fcntl
 import hashlib
 import importlib
 import json
 import os
+import random
 import re
 import resource
 import subprocess
@@ -24,7 +26,7 @@ CAP, CALLS, TRIES = 2.50, 4, 3
 CPU, WALL, MEMORY = 300, 600, 4096                             # one Lean check: seconds, seconds, MB
 AXIOMS = {"propext", "Quot.sound", "Classical.choice"}
 FORBIDDEN = re.compile(r"\b(sorry|admit|native_decide|axiom|unsafe|partial|import|macro|macro_rules|syntax|notation|infix[lr]?|prefix|"
-                       r"postfix|elab|elab_rules|by_elab|term_elab|run_cmd|run_tac|run_meta|d?simproc(?:_decl)?|declare_\w+|register_\w+|"
+                       r"postfix|elab|elab_rules|by_elab|term_elab|run_cmd|run_tac|run_meta|\w*simproc\w*|\w*propagator|binder_predicate|declare_\w+|register_\w+|"
                        r"initialize|builtin_\w+|set_option|attribute|extern|implemented_by|opaque|instance|deriving|unseal|export|end|"
                        r"namespace|mutual|meta|include_str|_root_|Lean|IO)\b|@\[|#[a-z]\w*|\b\w+!\s*\"|\br#*\"|«|\+native")
 # $ per token at list price: input, output, cache write, cache read (as in reader/llm.py)
@@ -253,10 +255,12 @@ def plain(code):
 def answer(reply, names):
     """(name or None for NONE, lean code, complaint, whether the complaint is only an unknown name)"""
     a, code = blocks(reply, "answer"), blocks(reply, "lean")
+    if names is None and code:                                  # a lemma: only a proof is asked for
+        a = ["none"]
     if not a or not code:
-        return None, None, "Your reply must have one ```answer block and one ```lean block.", False
+        return None, None, "Your reply must have one ```lean block." if names is None else "Your reply must have one ```answer block and one ```lean block.", False
     said = " ".join(a[-1].split()).strip('"`')
-    known = {n.lower(): n for n in names}
+    known = {n.lower(): n for n in names or ()}
     name = None if said.lower() == "none" else known.get(said.lower())
     if name is None and said.lower() != "none":
         return None, None, f"The name {json.dumps(said)} is not in the records.", True
@@ -269,7 +273,7 @@ def answer(reply, names):
     return name, code[-1], None, False
 
 
-def certify(c, name, code, module, imports, statement="Solves {q} {a}"):
+def certify(c, name, code, module, imports, statement="Solves {q} {a}", spaces=None):
     """(accepted, message). Our own line states the claim, so the reply cannot change it; a last theorem outside the
     reply's namespace states it once more with full names."""
     a = "none" if name is None else f"(some {json.dumps(name, ensure_ascii=False)})"
@@ -280,15 +284,18 @@ def certify(c, name, code, module, imports, statement="Solves {q} {a}"):
     fixed, n = re.subn(r"\btheorem\s+claim\b.*?:=", lambda _: "theorem claim : " + statement.format(q="Q", a=a, n=raw) + " :=", code, count=1, flags=re.S)
     if not n:
         return False, "There is no `theorem claim : ... := ...` in your Lean block."
+    last, scope = f"{home}.{mine}.certified", ""
+    if spaces:                                                  # a lemma stated with short names, away from the reply's own
+        last, scope = f"{NS}.Stated.{mine}", f"open {spaces} in\n"
     text = ("".join(f"import {i}\n" for i in imports) + f"/-! An answer to challenge {c['id']}. -/\n"
-                   f"namespace {home}.{mine}\n{fixed}\nend {home}.{mine}\n\n/-- the answer to {c['id']}, as the challenge states it. -/\n"
-                   f"theorem {home}.{mine}.certified : " + statement.format(q=f"_root_.{home}.Q", a=full, n=raw).replace("Solves", f"_root_.{NS}.Solves")
-                   + f" :=\n  _root_.{home}.{mine}.claim\n\n#print axioms {home}.{mine}.certified\n")
+                   f"namespace {home}.{mine}\n{fixed}\nend {home}.{mine}\n\n{scope}/-- the answer to {c['id']}, as the challenge states it. -/\n"
+                   f"theorem {last} : " + statement.format(q=f"_root_.{home}.Q", a=full, n=raw).replace("Solves", f"_root_.{NS}.Solves")
+                   + f" :=\n  _root_.{home}.{mine}.claim\n\n#print axioms {last}\n")
     ok, out = lean(module, text)
     if not ok:
         return False, out[:4000]
     got = re.search(r"depends on axioms: \[(.*?)\]", out, re.S)
-    if "certified" not in out or got and not {x.strip() for x in got.group(1).split(",")} <= AXIOMS:
+    if last not in out or got and not {x.strip() for x in got.group(1).split(",")} <= AXIOMS:
         return False, "Your proof uses an axiom that is not allowed."
     save(PROJECT / (module.replace(".", "/") + ".lean"), text.split("\n#print axioms")[0])
     return True, ""

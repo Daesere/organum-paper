@@ -9,6 +9,7 @@ import draw
 import haiku
 import loop
 import reason
+import run
 
 LEMMAS = re.sub(r"(?m)^(import|namespace|end|/-!).*\n", "", (loop.PROJECT / "LoopTests/Lemmas.lean").read_text(encoding="utf-8"))
 HARD = int(os.environ.get("FAKE_HARD", "3"))                   # one challenge in HARD is never solved without entries
@@ -26,6 +27,11 @@ class Client:
         usage = {"input_tokens": 12000, "output_tokens": 3000}
         if model == haiku.HAIKU:
             return self.haiku(text, usage)
+        if "one lemma about" in system:
+            says = re.search(r"theorem claim : (.*)\n", text).group(1)
+            return f"```lean\ntheorem claim : {says} := by {'decide +kernel' if 'records1' in says else 'simp [ev, pa, good]'}\n```", usage
+        if "in a system that checks every step" in system:
+            return self.run(text, usage)
         c = next(c for s in reason.drawn() for c in reason.challenges(s) if f"Prop :=\n  {c['lean']}\n```" in text)
         n, turn, helped = int(c["id"][-2:]), text.count("message to you]") or 1, "## Earlier entries" in text
         right = (c["right"] or [None])[0]
@@ -58,3 +64,15 @@ class Client:
             name = c["right"][0] if turn > n % 3 else other
             return f"```answer\n{name}\n```\n```lean\ntheorem claim : Q {json.dumps(name)} := by decide +kernel\n```", usage
         return f"```answer\n{'UNKNOWN' if n == 1 else other if n <= c['size'] / 80 else c['right'][0]}\n```", usage
+
+    def run(self, text, usage):
+        """The full run: asks for records, answers with a wrong name once, then rightly."""
+        n = max(int(x) for x in re.findall(r"def records(\d)", text))
+        held = [r for i in range(1, n + 1) for r in run.phase(i)]
+        options, turn = loop.read(run.CASE)["options"], text.count("message to you]") or 1
+        right = run.answer(held, options)
+        if right is None:
+            return "```needs\n" + "\n".join(f"{d}: too few trials" for d in options if run.totals(held, d)[0] < 2) + "\n```", usage
+        name = right if turn > 1 or os.environ.get("FAKE_EASY") else next(d for d in options if d != right)
+        have = "have _ := @ev_append\n  " if turn != 2 else ""
+        return f"```answer\n{name}\n```\n```lean\ntheorem claim : Q {json.dumps(name)} := by\n  {have}unfold Q; decide +kernel\n```", usage
