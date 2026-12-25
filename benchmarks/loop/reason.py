@@ -121,26 +121,30 @@ def theorems(c):
     return [f"{c['id']}.Earlier.{n}" for n in re.findall(r"\b(?:theorem|lemma)\s+([^\s:({\[]+)", text) if not n.endswith("certified")]
 
 
-def settles(name, tests, module):
-    """The test challenges that this one theorem settles by itself."""
-    hit = []
-    for c in tests:
-        for a in c["right"] or [None]:
-            ok, _ = loop.lean("LoopTests.Scratch", f"import {module}\nnamespace {NS}\nexample : Solves {c['id']}.Q {own(a)} := by\n"
-                              f"  first | exact {name} | simpa using {name} | exact ⟨{name}, by decide +kernel⟩\nend {NS}\n")
-            hit += [c["id"]] if ok else []
-    return hit
+def settles(c, tests):
+    """{theorem: test challenges it settles by itself}. Lean prints HIT and a number for each pair that works."""
+    pairs = [(n, t, a) for n in theorems(c) for t in tests for a in t["right"] or [None]]
+    ok, out = loop.lean("LoopTests.Scratch", f"import LoopTests.Answers.{c['id']}Earlier\nnamespace {NS}\nset_option maxHeartbeats 20000\n" + "".join(
+        f"example : True := by\n  first\n  | have : Solves {t['id']}.Q {own(a)} := by first | exact {n} | simpa using {n} | exact ⟨{n}, by decide +kernel⟩\n"
+        f"    trace \"HIT {i}.\"\n    trivial\n  | trivial\n" for i, (n, t, a) in enumerate(pairs)) + f"end {NS}\n")
+    if not ok:
+        sys.exit("the check of the entries did not run: " + out[:500])
+    hits = {}
+    for i in re.findall(r"HIT (\d+)\.", out):
+        n, t, _ = pairs[int(i)]
+        hits.setdefault(n, []).append(t["id"])
+    return hits
 
 
 def entries():
+    loop.build(*WORDS, "LoopTests.Questions", "LoopTests.Lemmas")
     who, cs = loop.client(), challenges("earlier")
     loop.run([one(who, c, "Earlier", SONNET, system(loop.TRIES, "writer-note.md"), loop.TRIES) for c in cs], "earlier entries")
     kept, log = [], []
     for c in cs:
         if len(kept) == KEEP or not read(RESULTS / f"reason/{c['id']}Earlier.json")["accepted"]:
             continue
-        module = f"LoopTests.Answers.{c['id']}Earlier"
-        hits = {t: h for t in theorems(c) if (h := settles(t, challenges("test"), module))}
+        hits = settles(c, challenges("test"))
         log.append({"id": c["id"], "kept": not hits, "settles": hits})
         kept += [] if hits else [c]
     if len(kept) < ENOUGH:
@@ -157,6 +161,7 @@ def entries():
 
 
 def run():
+    loop.build(*WORDS, "LoopTests.Questions")
     who, e, tries = loop.client(), read(RESULTS / "entries.json"), read(RESULTS / "tries.json")["tries"]
     shown = f"## Earlier entries\n```lean\n{e['shown'].strip()}\n```\n\n"
     coin, jobs = random.Random(read(DRAWN / "test.json")["seed"] + 1), []

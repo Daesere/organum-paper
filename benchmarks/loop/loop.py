@@ -23,9 +23,10 @@ NS = "Organum.LoopTests"
 CAP, CALLS, TRIES = 2.50, 4, 3
 CPU, WALL, MEMORY = 300, 600, 4096                             # one Lean check: seconds, seconds, MB
 AXIOMS = {"propext", "Quot.sound", "Classical.choice"}
-FORBIDDEN = re.compile(r"\b(sorry|admit|native_decide|axiom|unsafe|import|macro|macro_rules|syntax|notation|infix[lr]?|prefix|"
-                       r"postfix|elab|elab_rules|run_cmd|run_tac|run_meta|initialize|builtin_initialize|set_option|attribute|"
-                       r"extern|implemented_by|opaque|instance|unseal|export|end|namespace|mutual)\b|@\[|(?m:^\s*#)")
+FORBIDDEN = re.compile(r"\b(sorry|admit|native_decide|axiom|unsafe|partial|import|macro|macro_rules|syntax|notation|infix[lr]?|prefix|"
+                       r"postfix|elab|elab_rules|by_elab|term_elab|run_cmd|run_tac|run_meta|d?simproc(?:_decl)?|declare_\w+|register_\w+|"
+                       r"initialize|builtin_\w+|set_option|attribute|extern|implemented_by|opaque|instance|deriving|unseal|export|end|"
+                       r"namespace|mutual|meta|include_str|_root_|Lean|IO)\b|@\[|#[a-z]\w*|\b\w+!\s*\"|\br#*\"|«|\+native")
 # $ per token at list price: input, output, cache write, cache read (as in reader/llm.py)
 PRICE = {OPUS: (4e-6, 20e-6, 5e-6, 0.20e-6), SONNET: (2e-6, 10e-6, 2.5e-6, 0.10e-6),
          "claude-haiku-5-5": (0.10e-6, 0.50e-6, 0.125e-6, 0.010e-6)}
@@ -221,9 +222,32 @@ def uses(module, theorem, prefix):
 # --- one attempt ------------------------------------------------------------------------------------------------------
 
 def plain(code):
-    """The code without comments and strings, to look for forbidden words."""
-    code = re.sub(r'"(?:\\.|[^"\\])*"', '""', code)
-    return re.sub(r"--[^\n]*", "", re.sub(r"/-.*?-/", "", code, flags=re.S))
+    """The code without comments and with empty strings, to look for forbidden words. Read from left to right, as Lean
+    does, so that a quote mark in a comment cannot hide the code after it. None if something is left open."""
+    out, i, deep = [], 0, 0
+    while i < len(code):
+        two = code[i:i + 2]
+        if deep:
+            deep += (two == "/-") - (two == "-/")
+            i += 2 if two in ("/-", "-/") else 1
+        elif two == "/-":
+            deep, i = 1, i + 2
+            out.append(" ")
+        elif two == "--":
+            i = (code + "\n").index("\n", i)
+        elif m := re.compile(r"'(?:\\[^\n]|[^\\'\n])'").match(code, i):
+            out.append("' '")
+            i = m.end()
+        elif code[i] == '"':
+            m = re.compile(r'"(?:\\.|[^"\\])*"', re.S).match(code, i)
+            if not m:
+                return None
+            out.append('""')
+            i = m.end()
+        else:
+            out.append(code[i])
+            i += 1
+    return None if deep else "".join(out)
 
 
 def answer(reply, names):
@@ -236,7 +260,10 @@ def answer(reply, names):
     name = None if said.lower() == "none" else known.get(said.lower())
     if name is None and said.lower() != "none":
         return None, None, f"The name {json.dumps(said)} is not in the records.", True
-    bad = FORBIDDEN.search(plain(code[-1]))
+    bare = plain(code[-1])
+    if bare is None:
+        return name, None, "A comment or a string is not closed.", False
+    bad = FORBIDDEN.search(bare)
     if bad:
         return name, None, f"Not allowed: {bad.group(0).strip()}", False
     return name, code[-1], None, False
@@ -246,6 +273,7 @@ def certify(c, name, code, module, imports, statement="Solves {q} {a}"):
     """(accepted, message). Our own line states the claim, so the reply cannot change it; a last theorem outside the
     reply's namespace states it once more with full names."""
     a = "none" if name is None else f"(some {json.dumps(name, ensure_ascii=False)})"
+    full = a.replace("(some ", "(_root_.Option.some ") if name else "_root_.Option.none"
     home = f"{NS}.{c['id']}"
     mine = module.rsplit(".", 1)[1].removeprefix(c["id"])
     raw = json.dumps(name or "NONE", ensure_ascii=False)
@@ -254,8 +282,8 @@ def certify(c, name, code, module, imports, statement="Solves {q} {a}"):
         return False, "There is no `theorem claim : ... := ...` in your Lean block."
     text = ("".join(f"import {i}\n" for i in imports) + f"/-! An answer to challenge {c['id']}. -/\n"
                    f"namespace {home}.{mine}\n{fixed}\nend {home}.{mine}\n\n/-- the answer to {c['id']}, as the challenge states it. -/\n"
-                   f"theorem {home}.{mine}.certified : " + statement.format(q=f"_root_.{home}.Q", a=a, n=raw).replace("Solves", f"_root_.{NS}.Solves")
-                   + f" :=\n  {home}.{mine}.claim\n\n#print axioms {home}.{mine}.certified\n")
+                   f"theorem {home}.{mine}.certified : " + statement.format(q=f"_root_.{home}.Q", a=full, n=raw).replace("Solves", f"_root_.{NS}.Solves")
+                   + f" :=\n  _root_.{home}.{mine}.claim\n\n#print axioms {home}.{mine}.certified\n")
     ok, out = lean(module, text)
     if not ok:
         return False, out[:4000]
