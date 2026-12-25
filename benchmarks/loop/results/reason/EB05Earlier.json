@@ -1,0 +1,25 @@
+{
+ "id": "EB05",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "The answer is alogliptin. I couldn't run Lean here, so the proof below has not been checked.\n\nOnly arms with `better = yes`, known serious-event counts for both arms, and no more serious events than the comparison arm are counted. Teneligliptin is left out. Among drugs with such arms in at least two trials, I computed the pooled share by hand:\n\n| Drug | Trials | Serious events / patients | Share |\n|---|---|---|---|\n| alogliptin (A002, A010) | 2 | 3/224 | 0.0134 |\n| orforglipron | 3 | 23/678 | 0.0339 |\n| linagliptin | 6 | 68/1639 | 0.0415 |\n| tirzepatide | 5 | 86/1656 | 0.0519 |\n| dulaglutide | 4 | 110/1855 | 0.0593 |\n| semaglutide | 6 | 159/2042 | 0.0779 |\n| canagliflozin | 2 | 21/244 | 0.0861 |\n| sotagliflozin | 3 | 86/821 | 0.1048 |\n| insulin icodec | 2 | 109/1034 | 0.1054 |\n\nEmpagliflozin has no qualifying arm, and sitagliptin has qualifying arms in only one trial, so neither is in the comparison.\n\nThe proof splits the \"for every name e\" part in two. If e is not a drug in the table, its arm list is empty and its trial count is 0, which contradicts the requirement of at least 2 trials. If e is a drug in the table, the claim is a finite check settled by `decide +kernel`.\n\n```answer\nalogliptin\n```\n```lean\n/-- Filtering any list of arms by a predicate that requires drug = d gives [] when d is not a drug of the list. -/\ntheorem filter_nil_of (P : Arm → Bool) (d : String) :\n    ∀ L : List Arm, d ∉ L.map (·.drug) →\n      L.filter (fun a => a.drug == d && a.counts && P a) = []\n  | [], _ => rfl\n  | a :: L, h => by\n    have h1 : a.drug ≠ d := by\n      intro e\n      apply h\n      rw [List.map_cons]\n      exact List.mem_cons.2 (Or.inl e.symm)\n    have h2 : d ∉ L.map (·.drug) := by\n      intro e\n      apply h\n      rw [List.map_cons]\n      exact List.mem_cons.2 (Or.inr e)\n    have ih := filter_nil_of P d L h2\n    simp [List.filter_cons, h1, ih]\n\n/-- A name that is not the drug of any row has no arms. -/\ntheorem arms_nil (P : Arm → Bool) (d : String) (h : d ∉ table.map (·.drug)) :\n    arms P d = [] := by\n  unfold arms\n  exact filter_nil_of P d table h\n\n/-- A name that is not the drug of any row has no trials. -/\ntheorem trials_zero (P : Arm → Bool) (d : String) (h : d ∉ table.map (·.drug)) :\n    trials P d = 0 := by\n  unfold trials\n  rw [arms_nil P d h]\n  rfl\n\ntheorem claim : Solves Q (some \"alogliptin\") := by\n  show Q \"alogliptin\"\n  have key : ∀ e ∈ table.map (·.drug), e ≠ \"teneligliptin\" →\n      2 ≤ trials (fun a => a.noMoreHarm) e →\n      harmed (fun a => a.noMoreHarm) \"alogliptin\" * atRisk (fun a => a.noMoreHarm) e\n        ≤ harmed (fun a => a.noMoreHarm) e * atRisk (fun a => a.noMoreHarm) \"alogliptin\" := by\n    decide +kernel\n  refine ⟨by decide, by decide +kernel, ?_⟩\n  intro e he1 he2\n  by_cases h : e ∈ table.map (·.drug)\n  · exact key e h he1 he2\n  · exfalso\n    have := trials_zero (fun a => a.noMoreHarm) e h\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 7173,
+    "cache_creation_input_tokens": 6660,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.08846090000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "alogliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "alogliptin"
+}

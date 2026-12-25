@@ -1,0 +1,25 @@
+{
+ "id": "TC01",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "```answer\nA067\n```\n```lean\n/-- every arm that qualifies either has gain at most 1.48 and harm at least 100/56, or gain at most 1.48 - (100/56)/20 and nonnegative harm -/\ntheorem cover67 : ∀ b ∈ table,\n    (b.counts && b.placebo && decide (1/2 ≤ b.gain) && ![\"dulaglutide\", \"sitagliptin\", \"tirzepatide\"].contains b.drug) = true →\n    (b.gain ≤ (148/100 : Rat) ∧ (100/56 : Rat) ≤ b.harm) ∨\n    (b.gain ≤ (148/100 : Rat) - (100/56 : Rat) / 20 ∧ (0 : Rat) ≤ b.harm) := by\n  decide +kernel\n\n/-- the arm A067 is in the table, qualifies, has gain 1.48 and harm 100/56 -/\ntheorem a067 : ∃ a ∈ table, a.id = \"A067\" ∧\n    (a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) = true ∧\n    a.gain = (148/100 : Rat) ∧ a.harm = (100/56 : Rat) := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A067\") := by\n  obtain ⟨a, ha, hid, hc, hg, hh⟩ := a067\n  refine ⟨a, ha, hid, hc, ?_⟩\n  intro b hb hcb w hw0 hw1\n  rw [hg, hh]\n  rcases cover67 b hb hcb with ⟨h1, h2⟩ | ⟨h1, h2⟩\n  · exact EC01.Earlier.key b.gain b.harm (148/100) (100/56) w hw0 hw1 (by decide +kernel) (Or.inl ⟨h1, h2⟩)\n  · have k1 := EC01.Earlier.key b.gain b.harm ((148/100 : Rat) - (100/56 : Rat) / 20) 0 w hw0 hw1\n      (by decide +kernel) (Or.inl ⟨h1, h2⟩)\n    have k2 := EC01.Earlier.key ((148/100 : Rat) - (100/56 : Rat) / 20) 0 (148/100) (100/56) w hw0 hw1\n      (by decide +kernel) (Or.inr ⟨by decide +kernel, rfl⟩)\n    first\n      | exact Rat.le_trans k1 k2\n      | grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 5665,
+    "cache_creation_input_tokens": 13344,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.18017700000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A067"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A067"
+}

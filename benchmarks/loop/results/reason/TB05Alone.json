@@ -1,0 +1,25 @@
+{
+ "id": "TB05",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is tirzepatide. Each drug's eligible arms were counted from the records, and the Lean proof reduces \"every name\" to finitely many cases.\n\n**Eligible arms.** An arm qualifies if it did better, its serious events are known, its comparison was a placebo, and at least 100 patients were at risk.\n\n| Drug | Trials | Serious events / patients | Share |\n|---|---|---|---|\n| alogliptin | 1 | 6/265 | not eligible (1 trial) |\n| dulaglutide | 1 | 9/280 | not eligible (1 trial) |\n| linagliptin | 9 | 191/3096 | ≈ 6.2% |\n| orforglipron | 2 | 45/825 | ≈ 5.5% |\n| sitagliptin | 3 | 47/753 | ≈ 6.2% |\n| sotagliflozin | 4 | 89/963 | ≈ 9.2% |\n| semaglutide | — | — | left out by the question |\n| **tirzepatide** | 2 | **30/602** | **≈ 5.0%** |\n\nAlogliptin and dulaglutide have lower shares than tirzepatide. They are excluded only because their eligible arms come from a single trial.\n\n**How the proof works.**\n1. A helper lemma shows that if a name is not in the list of drugs above, a filter over any list of arms keeps no arm for it.\n2. `decide +kernel` checks that every record meeting the conditions belongs to a listed drug. So any other name has no arms and 0 trials.\n3. For each listed drug, the condition \"at least 2 trials implies the share comparison\" is checked by `decide +kernel`.\n\n```answer\ntirzepatide\n```\n```lean\n/-- Filtering any list whose qualifying arms all belong to listed drugs, by an unlisted drug, gives nothing. -/\ntheorem filter_nil (e : String)\n    (he : e ∉ [\"alogliptin\", \"dulaglutide\", \"linagliptin\", \"orforglipron\", \"semaglutide\",\n      \"sitagliptin\", \"sotagliflozin\", \"tirzepatide\"]) :\n    ∀ l : List Arm, (∀ a ∈ l, a.counts = true → a.placebo = true → a.atLeast 100 = true →\n      a.drug ∈ [\"alogliptin\", \"dulaglutide\", \"linagliptin\", \"orforglipron\", \"semaglutide\",\n      \"sitagliptin\", \"sotagliflozin\", \"tirzepatide\"]) →\n    l.filter (fun a => a.drug == e && a.counts && (a.placebo && a.atLeast 100)) = [] := by\n  intro l\n  induction l with\n  | nil => intro _; rfl\n  | cons a t ih =>\n    intro key\n    rw [List.filter_cons]\n    split\n    · next hp =>\n      exfalso\n      simp only [Bool.and_eq_true, beq_iff_eq] at hp\n      obtain ⟨⟨h1, h2⟩, h3, h4⟩ := hp\n      have hm := key a (by simp) h2 h3 h4\n      rw [h1] at hm\n      exact he hm\n    · exact ih (fun b hb => key b (by simp [hb]))\n\n/-- Every qualifying record in the table belongs to one of the listed drugs. -/\ntheorem table_drugs : ∀ a ∈ table, a.counts = true → a.placebo = true → a.atLeast 100 = true →\n      a.drug ∈ [\"alogliptin\", \"dulaglutide\", \"linagliptin\", \"orforglipron\", \"semaglutide\",\n      \"sitagliptin\", \"sotagliflozin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- An unlisted drug has no qualifying arms. -/\ntheorem arms_nil (e : String)\n    (he : e ∉ [\"alogliptin\", \"dulaglutide\", \"linagliptin\", \"orforglipron\", \"semaglutide\",\n      \"sitagliptin\", \"sotagliflozin\", \"tirzepatide\"]) :\n    arms (fun a => a.placebo && a.atLeast 100) e = [] :=\n  filter_nil e he table table_drugs\n\n/-- An unlisted drug has qualifying arms in zero trials. -/\ntheorem trials_zero (e : String)\n    (he : e ∉ [\"alogliptin\", \"dulaglutide\", \"linagliptin\", \"orforglipron\", \"semaglutide\",\n      \"sitagliptin\", \"sotagliflozin\", \"tirzepatide\"]) :\n    trials (fun a => a.placebo && a.atLeast 100) e = 0 := by\n  unfold trials\n  rw [arms_nil e he] <;> first | rfl | decide | simp\n\ntheorem claim : Solves Q (some \"tirzepatide\") := by\n  show Q \"tirzepatide\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h2\n  by_cases hL : e ∈ [\"alogliptin\", \"dulaglutide\", \"linagliptin\", \"orforglipron\", \"semaglutide\",\n      \"sitagliptin\", \"sotagliflozin\", \"tirzepatide\"]\n  · simp at hL\n    revert h2\n    rcases hL with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl\n    all_goals first | exact absurd rfl hne | decide +kernel\n  · have := trials_zero e hL\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8334,
+    "cache_creation_input_tokens": 6690,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.20027120000000004,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "tirzepatide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "tirzepatide"
+}

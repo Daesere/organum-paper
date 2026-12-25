@@ -1,0 +1,25 @@
+{
+ "id": "TB07",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "```answer\ndulaglutide\n```\n```lean\n/-- For every drug in the records, other than the excluded one, that has qualifying arms in at least 3 trials, dulaglutide's share of serious events is no higher. -/\ntheorem check : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"insulin degludec/insulin aspart\" → 3 ≤ trials (fun a => !a.placebo && a.atLeast 100) e →\n    harmed (fun a => !a.placebo && a.atLeast 100) \"dulaglutide\" * atRisk (fun a => !a.placebo && a.atLeast 100) e ≤ harmed (fun a => !a.placebo && a.atLeast 100) e * atRisk (fun a => !a.placebo && a.atLeast 100) \"dulaglutide\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"dulaglutide\") := by\n  show Q \"dulaglutide\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h\n  obtain ⟨a, ha, hd⟩ := EB02.Earlier.exists_of_trials h\n  have hm := EB02.Earlier.drug_mem a ha\n  rw [hd] at hm\n  exact check e hm hne h\n```\n\nThe answer is dulaglutide, with 128 of 2261 patients having serious events (about 5.7%).\n\n**Which arms count.** An arm counts if it did better, its serious events are known, its comparison was not a placebo, and it had at least 100 patients. Four drugs remain, and three of them have such arms in at least 3 trials:\n\n| Drug | Trials | Serious events / patients | Share |\n|---|---|---|---|\n| dulaglutide (NCT01126580, NCT01644500, NCT03495102) | 3 | 128 / 2261 | about 5.66% |\n| tirzepatide | 4 | 152 / 2592 | about 5.86% |\n| semaglutide | 4 | 142 / 1879 | about 7.56% |\n| insulin icodec | 3 | 131 / 1296 | about 10.1% |\n\nOrforglipron has qualifying arms in only 2 trials, so it is not compared. No other drug has a qualifying arm.\n\n**How the proof works.**\n1. The helper `check` covers every drug name in the records. Because that list is finite, `decide +kernel` can settle the comparison for each name.\n2. In `claim`, the \"for every name\" part uses two earlier entries:\n   - `EB02.Earlier.exists_of_trials`: any drug with at least 3 trials has an arm in `table`.\n   - `EB02.Earlier.drug_mem`: every arm's drug is in that finite list.\n3. Together these reduce any name `e` to the cases `check` already covers.",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3053,
+    "cache_creation_input_tokens": 13305,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.12774200000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "dulaglutide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "dulaglutide"
+}

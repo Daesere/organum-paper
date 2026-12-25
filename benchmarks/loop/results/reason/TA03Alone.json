@@ -1,0 +1,25 @@
+{
+ "id": "TA03",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "```answer\nNONE\n```\n```lean\n/-- every arm that counts for this condition belongs to one of five drugs -/\ntheorem drug_mem (d : String)\n    (h : arms (fun a => a.noMoreHarm && !a.placebo) d ≠ []) :\n    d ∈ [\"dulaglutide\", \"insulin icodec\", \"orforglipron\", \"semaglutide\", \"tirzepatide\"] := by\n  obtain ⟨a, ha⟩ := List.exists_mem_of_ne_nil _ h\n  unfold arms at ha\n  simp only [List.mem_filter, Bool.and_eq_true] at ha\n  obtain ⟨hmem, ⟨hd, hc⟩, hn, hpl⟩ := ha\n  have key : ∀ b ∈ table, b.counts = true → b.noMoreHarm = true → (!b.placebo) = true →\n      b.drug ∈ [\"dulaglutide\", \"insulin icodec\", \"orforglipron\", \"semaglutide\", \"tirzepatide\"] := by\n    decide +kernel\n  have hdd : a.drug = d := beq_iff_eq.mp hd\n  rw [← hdd]\n  exact key a hmem hc hn hpl\n\ntheorem claim : Solves Q none := by\n  intro d hq\n  obtain ⟨h1, h2, h3⟩ := hq\n  by_cases hnil : arms (fun a => a.noMoreHarm && !a.placebo) d = []\n  · unfold trials at h1\n    rw [hnil] at h1\n    exact absurd h1 (by decide)\n  · have hm := drug_mem d hnil\n    simp at hm\n    rcases hm with rfl | rfl | rfl | rfl | rfl <;> revert h1 h2 h3 <;> decide +kernel\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6059,
+    "cache_creation_input_tokens": 6653,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.1545862,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "NONE"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "NONE"
+}

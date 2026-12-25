@@ -1,0 +1,25 @@
+{
+ "id": "TB10",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "**Answer: tirzepatide.** An arm counts here if the comparison was not a placebo, the interval shows it did better, and its own serious events are known.\n\n| drug | trials | serious events / patients |\n|---|---|---|\n| tirzepatide | 4 | 152 / 2592 (≈ 5.9%) |\n| semaglutide | 4 | 142 / 1879 (≈ 7.6%) |\n| insulin icodec | 3 | 131 / 1296 (≈ 10.1%) |\n\n- **Tirzepatide** counts A121–A123, A124–A125, A129–A130 and A133–A134. A119 and A120 do not count because their `better` cell is empty.\n- **Semaglutide** counts A081, A084, A086, A087 and A093. A080 does not count because its events are unknown.\n- **Insulin icodec** counts A051–A053.\n- **Orforglipron** has such arms in only 2 trials, and dulaglutide is left out. No other drug has a counting arm against a non-placebo comparison.\n\nThe proof works in two steps:\n- **Finite list of names.** Any name with at least one counting trial must be one of the drug names in the table. This reduces \"every name\" to 15 cases.\n- **Each case.** Dulaglutide is ruled out by the question itself. A drug with fewer than 3 trials is ruled out by computing its trial count. For the rest, Lean computes the cross-multiplied comparison of shares directly.\n\n```answer\ntirzepatide\n```\n```lean\n/-- every drug of the table is one of these names. -/\ntheorem drugs_in : ∀ a ∈ table, a.drug ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- a name with at least one counting trial is one of the table's drug names. -/\ntheorem mem_of_trials (P : Arm → Bool) (e : String) (h : 0 < trials P e) :\n    e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  unfold trials at h\n  cases hA : arms P e with\n  | nil =>\n    rw [hA] at h\n    exact absurd h (by decide)\n  | cons a rest =>\n    have ha : a ∈ arms P e := by rw [hA]; exact List.mem_cons_self ..\n    unfold arms at ha\n    rw [List.mem_filter] at ha\n    have h1 := drugs_in a ha.1\n    have h3 := ha.2\n    simp only [Bool.and_eq_true, beq_iff_eq] at h3\n    rw [← h3.1.1]\n    exact h1\n\ntheorem claim : Solves Q (some \"tirzepatide\") := by\n  show Q \"tirzepatide\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h3\n  have hm := mem_of_trials (fun a => !a.placebo) e (by omega)\n  simp only [List.mem_cons, List.not_mem_nil, or_false] at hm\n  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl\n  all_goals first\n    | exact absurd rfl he\n    | exact absurd h3 (by decide +kernel)\n    | decide +kernel\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6092,
+    "cache_creation_input_tokens": 6647,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.1552162,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "tirzepatide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "tirzepatide"
+}

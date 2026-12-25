@@ -1,0 +1,25 @@
+{
+ "id": "EB03",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "Tirzepatide has the lowest share, 74/1294 (about 5.7%) over its counted arms. I have not run the Lean proof.\n\nArms count when the comparison is not a placebo, the interval shows the arm did better, its own serious-event counts are known, and its serious-event share is no higher than the comparison's. Drugs with such arms in at least 2 trials:\n\n| Drug | Trials | Events / patients | Share |\n|---|---|---|---|\n| tirzepatide | 3 | 74/1294 | ≈ 5.7% |\n| dulaglutide | 2 | 98/1499 | ≈ 6.5% |\n| semaglutide | 5 | 142/1879 | ≈ 7.6% |\n| insulin icodec | 2 | 109/1034 | ≈ 10.5% |\n\n- **Tirzepatide:** the counted arms are A121–A124, A133 and A134, from trials NCT03861052, NCT03882970 and NCT04093752.\n- **Dulaglutide:** the counted arms are A027, A034 and A035, from trials NCT01126580 and NCT03495102.\n- **Semaglutide:** the counted arms are A081, A084, A086, A087 and A093.\n- **Insulin icodec:** the counted arms are A051 and A052.\n- **Orforglipron:** it has counted arms (A078, A079) in only one trial, so it is excluded.\n- **Other drugs:** none qualifies; most only compare against placebo or have unknown `better` or event counts.\n\nFor the proof, a helper lemma shows that a name that is not a drug in `table` has no arms and so zero trials. That reduces \"for every name\" to the finitely many drug names in the table, which `decide +kernel` checks.\n\n```answer\ntirzepatide\n```\n```lean\n/-- If a drug name does not occur in a list of arms, filtering that list for the drug gives nothing. -/\ntheorem filter_drug_nil (l : List Arm) (d : String) (P : Arm → Bool)\n    (h : d ∉ l.map (·.drug)) :\n    l.filter (fun a => a.drug == d && a.counts && P a) = [] := by\n  induction l with\n  | nil => rfl\n  | cons x xs ih =>\n    simp only [List.map_cons, List.mem_cons, not_or] at h\n    have hx : (x.drug == d) = false := by\n      cases hb : (x.drug == d)\n      · rfl\n      · exact absurd (eq_of_beq hb).symm h.1\n    rw [List.filter_cons_of_neg (by simp [hx])]\n    exact ih h.2\n\n/-- A name that is not the drug of any row of the table has in no trial a counted arm. -/\ntheorem trials_zero_of_not_mem (P : Arm → Bool) (d : String)\n    (h : d ∉ table.map (·.drug)) : trials P d = 0 := by\n  unfold trials arms\n  rw [filter_drug_nil table d P h]\n  rfl\n\n/-- For every drug of the table with at least two trials, tirzepatide's share is no larger. -/\ntheorem key_check : ∀ e ∈ table.map (·.drug),\n    2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) e →\n    harmed (fun a => a.noMoreHarm && !a.placebo) \"tirzepatide\" * atRisk (fun a => a.noMoreHarm && !a.placebo) e ≤ harmed (fun a => a.noMoreHarm && !a.placebo) e * atRisk (fun a => a.noMoreHarm && !a.placebo) \"tirzepatide\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"tirzepatide\") := by\n  show Q \"tirzepatide\"\n  refine ⟨by decide +kernel, ?_⟩\n  intro e he\n  by_cases hm : e ∈ table.map (·.drug)\n  · exact key_check e hm he\n  · exfalso\n    have h0 := trials_zero_of_not_mem (fun a => a.noMoreHarm && !a.placebo) e hm\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 5005,
+    "cache_creation_input_tokens": 6688,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.0668509,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "tirzepatide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "tirzepatide"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "TB10",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is **tirzepatide**: among the drugs that qualify, it has the lowest share of patients with serious events.\n\n**Arms that count.** An arm counts if its comparison was not a placebo, its interval shows it did better, and its own serious events and patients at risk are both known. Dulaglutide is left out.\n\n| Drug | Trials | Serious events / patients | Share |\n|---|---|---|---|\n| tirzepatide | 4 (NCT03861052, NCT03882970, NCT03987919, NCT04093752) | 152 / 2592 | ≈ 5.9% |\n| semaglutide | 4 (A080 is dropped: its events are unknown) | 142 / 1879 | ≈ 7.6% |\n| insulin icodec | 3 | 131 / 1296 | ≈ 10.1% |\n| orforglipron | 2 | — | not eligible (needs 3 trials) |\n\nNo other drug has an arm that counts.\n\n**Proof.**\n1. The helper `check_all` checks every drug name that appears in the table by computation (`decide +kernel`).\n2. For an arbitrary name `e` with at least 3 trials, the earlier entry `EB02.Earlier.exists_of_trials` gives an arm in the table whose drug is `e`.\n3. `EB02.Earlier.drug_mem` then places `e` in the list of drug names, so `check_all` covers it.\n\n```answer\ntirzepatide\n```\n```lean\n/-- every drug name occurring in the table, other than dulaglutide, with at least 3 trials, has a share no lower than tirzepatide. -/\ntheorem check_all : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"dulaglutide\" → 3 ≤ trials (fun a => !a.placebo) e →\n      harmed (fun a => !a.placebo) \"tirzepatide\" * atRisk (fun a => !a.placebo) e ≤\n        harmed (fun a => !a.placebo) e * atRisk (fun a => !a.placebo) \"tirzepatide\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"tirzepatide\") := by\n  show Q \"tirzepatide\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h3\n  obtain ⟨a, ha, hd⟩ := EB02.Earlier.exists_of_trials h3\n  have hm := EB02.Earlier.drug_mem a ha\n  rw [hd] at hm\n  exact check_all e hm he h3\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 2881,
+    "cache_creation_input_tokens": 13216,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.12385700000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "tirzepatide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "tirzepatide"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "TC04",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A067 (orforglipron, gain 1.48, 1 serious event in 56 patients).\n\n**Which arms count.** An arm counts if its result is shown better, its serious events are known, its gain is at least 0.5, and its drug is not dulaglutide, semaglutide or tirzepatide.\n\n**Why A067 wins.**\n- A067 has the largest gain of all counting arms. The next largest is A069 at 1.44.\n- Its harm is 100/56 = 25/14, about 1.79%.\n- The score is linear in w, so checking the two ends of the range (w = 0 and w = 1/20) is enough for each arm:\n  - **Arms with harm of at least 25/14:** they never gain more than 1.48, so they never score higher.\n  - **Arms with lower harm:** these are A002, A012, A014, A015, A016 and A060. Their gains are at most 0.73. That is below 1.48 − (25/14 − harm)/20 for each of them.\n\n**Proof outline.**\n- `cover` checks every record with `decide +kernel` and sorts each counting arm into one of the two cases above.\n- `key2` turns each case into the score comparison for every w from 0 to 1/20.\n\nI could not run Lean here, so the proof has not been compiled.\n\n```answer\nA067\n```\n```lean\n/-- arithmetic core: either the arm is dominated in both gain and harm, or it has less harm but its gain is too small to catch up at w = 1/20. -/\ntheorem key2 (g h G H w : Rat) (hw0 : 0 ≤ w) (hw1 : w ≤ 1/20)\n    (hc : (g ≤ G ∧ H ≤ h) ∨ (h ≤ H ∧ g + (H - h)/20 ≤ G)) : g - w*h ≤ G - w*H := by\n  rcases hc with ⟨h1, h2⟩ | ⟨h1, h2⟩\n  · have := EC01.Earlier.mulnn w (h - H) hw0 (by grind)\n    grind\n  · have := EC01.Earlier.mulnn (1/20 - w) (H - h) (by grind) (by grind)\n    grind\n\n/-- every counted arm is bounded against A067's gain 37/25 and harm 25/14. -/\ntheorem cover : ∀ b ∈ table,\n    (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"semaglutide\", \"tirzepatide\"].contains a.drug) b = true →\n    (b.gain ≤ 37/25 ∧ 25/14 ≤ b.harm) ∨ (b.harm ≤ 25/14 ∧ b.gain + (25/14 - b.harm)/20 ≤ 37/25) := by\n  decide +kernel\n\n/-- the arm A067 is in the table, counts, and has gain 37/25 and harm 25/14. -/\ntheorem a067 : ∃ a ∈ table, a.id = \"A067\" ∧\n    (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"semaglutide\", \"tirzepatide\"].contains a.drug) a = true ∧\n    a.gain = 37/25 ∧ a.harm = 25/14 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A067\") := by\n  show Q \"A067\"\n  unfold Q\n  obtain ⟨a, ha, hid, hf, hg, hh⟩ := a067\n  refine Exists.intro a ⟨ha, hid, hf, ?_⟩\n  intro b hb hfb w hw0 hw1\n  have hc := cover b hb hfb\n  rw [hg, hh]\n  exact key2 _ _ _ _ w hw0 hw1 hc\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6985,
+    "cache_creation_input_tokens": 13318,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.20644700000000005,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A067"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A067"
+}

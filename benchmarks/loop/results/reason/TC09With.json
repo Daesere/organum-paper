@@ -1,0 +1,25 @@
+{
+ "id": "TC09",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "**A028**, a dulaglutide arm (trial NCT01558271), is the answer. Its gain is 1.57 and 9 of 280 patients had serious events, so its harm is 45/14 %.\n\n1. **Which arms qualify.** The answer has to be an arm with better = yes, known serious-event counts, serious events no more frequent than the comparison arm, and a drug other than empagliflozin, orforglipron or tirzepatide.\n2. **Why A028 wins.** No other qualifying arm gains more than 0.96. The arms with larger gains do not qualify: A090 (1.1) and A092 (1.4) had more frequent serious events, and A022 has no posted interval.\n3. **Every weight is covered.** At the worst weight, w = 0.05, A028 still scores 1.57 − 0.05 · 45/14 ≈ 1.409. That is above any other arm's gain, and an arm's score is never above its gain.\n4. **How the proof works.** It checks all records at once and puts each qualifying arm into one of two cases.\n   - In the first case, the arm's gain is at most 1.57 − (45/14)/20 and its harm is not negative. Two uses of the earlier entry's `key` lemma then give the result: first comparing the arm with its own gain at zero harm, then comparing that with A028.\n   - In the second case, the arm is A028 itself.\n\nI could not run Lean here, so this proof has not been checked. The one uncertain point is which core lemmas exist for `≤` on `Rat`. Those steps use `first` with fallbacks: `Rat.le_refl`, `Std.le_refl`, `Rat.le_trans`, `simp`, `grind`.\n\n```answer\nA028\n```\n```lean\n/-- every arm that counts here has a gain low enough to lose to A028 at every weight, or is A028 itself. -/\ntheorem cover28 : ∀ b ∈ table,\n    (b.counts && b.noMoreHarm && ![\"empagliflozin\", \"orforglipron\", \"tirzepatide\"].contains b.drug) = true →\n      (b.gain ≤ 157/100 - 45/14/20 ∧ 0 ≤ b.harm) ∨ (b.gain = 157/100 ∧ b.harm = 45/14) := by\n  decide +kernel\n\n/-- the arm A028 is in the records, counts here, and has gain 1.57 and harm 45/14. -/\ntheorem a028 : ∃ a, a ∈ table ∧ a.id = \"A028\" ∧\n    (a.counts && a.noMoreHarm && ![\"empagliflozin\", \"orforglipron\", \"tirzepatide\"].contains a.drug) = true ∧\n    a.gain = 157/100 ∧ a.harm = 45/14 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A028\") := by\n  show Q \"A028\"\n  unfold Q\n  obtain ⟨a, ha, hid, hp, hg, hh⟩ := a028\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w hw0 hw1\n  rw [hg, hh]\n  rcases cover28 b hb hpb with ⟨hbg, hbh⟩ | ⟨hbg, hbh⟩\n  · have hrefl : b.gain ≤ b.gain := by\n      first\n        | exact Rat.le_refl\n        | exact Rat.le_refl _\n        | exact Std.le_refl _\n        | simp\n        | grind\n    have h1 : b.gain - w * b.harm ≤ b.gain - w * 0 :=\n      EC01.Earlier.key b.gain b.harm b.gain 0 w hw0 hw1 (by decide +kernel) (Or.inl ⟨hrefl, hbh⟩)\n    have h2 : b.gain - w * 0 ≤ 157/100 - w * (45/14) :=\n      EC01.Earlier.key b.gain 0 (157/100) (45/14) w hw0 hw1 (by decide +kernel) (Or.inr ⟨hbg, rfl⟩)\n    first\n      | exact Rat.le_trans h1 h2\n      | grind\n  · rw [hbg, hbh]\n    exact EC01.Earlier.key (157/100) (45/14) (157/100) (45/14) w hw0 hw1 (by decide +kernel)\n      (Or.inl ⟨by decide +kernel, by decide +kernel⟩)\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8658,
+    "cache_creation_input_tokens": 13298,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.23980700000000005,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A028"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A028"
+}

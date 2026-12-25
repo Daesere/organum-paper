@@ -1,0 +1,25 @@
+{
+ "id": "TC05",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A028, the dulaglutide arm in NCT01558271. It scores at least as well as every other counted arm for every weight w from 0 to 0.2. I could not run Lean, so the proof below has not been checked. The step most likely to fail is the final `grind` in `key5`, which has to handle products such as `w * h` as plain terms.\n\n**Which arms count.** An arm counts if it is shown better, its serious events are known, its gain is at least 0.5, it has at least 100 patients at risk, and its drug is not semaglutide, sotagliflozin or tirzepatide. The arms that meet all of this are:\n- A001 and A002 (alogliptin)\n- A028 and A030 (dulaglutide)\n- A057–A060, A062–A064 and A066 (linagliptin)\n- A069–A072 and A074–A079 (orforglipron)\n- A094 and A097 (sitagliptin)\n\n**Why A028 wins.** A028 has the largest gain, 1.57, and its harm is 900/280 = 45/14 percent. Each score is a straight line in w, so it is enough to check the two ends, w = 0 and w = 1/5. Comparing the two ends of each line is the same as checking two things for every counted arm b:\n- **At w = 0:** b.gain ≤ 1.57.\n- **At w = 1/5:** 5·b.gain − b.harm ≤ 5·1.57 − 45/14. The closest other arm is A071, at 6.5 − 400/141 ≈ 3.66, against 4.64 for A028.\n\n**How the proof works.**\n- `key5` proves the general step: if both end checks hold, then b's score is at most a's for every w between 0 and 1/5. It splits the difference into two products that are both non-negative, using the earlier lemma `EC01.Earlier.mulnn`.\n- `cover` checks the two conditions above for every counted arm in `table`, by computation.\n- `a028` checks by computation that A028 counts and has gain 157/100 and harm 45/14.\n\n```answer\nA028\n```\n```lean\n/-- linear in w: comparing at both ends w = 0 and w = 1/5 suffices. -/\ntheorem key5 (g h G H w : Rat) (hw0 : 0 ≤ w) (hw1 : w ≤ 1/5) (h1 : g ≤ G)\n    (h2 : 5 * g - h ≤ 5 * G - H) : g - w * h ≤ G - w * H := by\n  have e1 := EC01.Earlier.mulnn (1 - 5 * w) (G - g) (by grind) (by grind)\n  have e2 := EC01.Earlier.mulnn w ((5 * G - H) - (5 * g - h)) hw0 (by grind)\n  grind\n\n/-- every counted arm has gain at most 1.57 and a score at w = 1/5 no higher than A028's. -/\ntheorem cover : ∀ b ∈ table,\n    (b.counts && decide (1/2 ≤ b.gain) && b.atLeast 100 && ![\"semaglutide\", \"sotagliflozin\", \"tirzepatide\"].contains b.drug) = true →\n    b.gain ≤ 157/100 ∧ 5 * b.gain - b.harm ≤ 5 * (157/100) - 45/14 := by\n  decide +kernel\n\n/-- the arm A028 counts, with its gain and harm. -/\ntheorem a028 : ∃ a ∈ table, a.id = \"A028\" ∧\n    (a.counts && decide (1/2 ≤ a.gain) && a.atLeast 100 && ![\"semaglutide\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) = true ∧\n    a.gain = 157/100 ∧ a.harm = 45/14 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A028\") := by\n  show Q \"A028\"\n  unfold Q\n  obtain ⟨a, ha, hid, hp, hg, hh⟩ := a028\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w hw0 hw1\n  obtain ⟨c1, c2⟩ := cover b hb hpb\n  rw [hg, hh]\n  exact key5 b.gain b.harm (157/100) (45/14) w hw0 hw1 c1 c2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8891,
+    "cache_creation_input_tokens": 13352,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.24473700000000004,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A028"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A028"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "TA09",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is orforglipron, which meets all three conditions. I worked the arm checks out by hand; the Lean proof below rechecks them with `decide +kernel`, but I could not run it here.\n\n**Which orforglipron arms count.** An arm counts if its interval shows it did better, its serious events are known, it has no more serious events than its comparison (s·m ≤ c·n), and its gain is at least 0.5.\n\n| Arm | Trial | Serious events check | Gain | Counts |\n|---|---|---|---|---|\n| A067 | NCT05048719 | 1·55 = 55 ≤ 3·56 = 168 | 1.48 | yes |\n| A068 | NCT05048719 | 5·55 = 275 > 3·47 = 141 | 1.36 | no |\n| A069 | NCT05971940 | 7·138 = 966 > 5·137 = 685 | 1.44 | no |\n| A070 | NCT05971940 | 8·138 = 1104 > 5·143 = 715 | 1.11 | no |\n| A071 | NCT05971940 | 4·138 = 552 ≤ 5·141 = 705 | 1.30 | yes |\n| A072 | NCT06045221 | 21·426 = 8946 > 19·424 = 8056 | 0.80 | no |\n| A073 | NCT06045221 | `better` is empty | 1.05 | no |\n| A074 | NCT06109311 | 9·140 = 1260 > 6·132 = 792 | 1.28 | no |\n| A075 | NCT06109311 | 7·140 = 980 > 6·137 = 822 | 0.77 | no |\n| A076 | NCT06109311 | 10·140 = 1400 > 6·135 = 810 | 1.13 | no |\n| A077 | NCT06192108 | 14·240 = 3360 > 11·241 = 2651 | 0.98 | no |\n| A078 | NCT06192108 | 8·240 = 1920 ≤ 11·240 = 2640 | 0.56 | yes |\n| A079 | NCT06192108 | 10·240 = 2400 ≤ 11·241 = 2651 | 0.97 | yes |\n\n**The three conditions for orforglipron.**\n- **Trials:** the counting arms come from 3 different trials, which is at least 2.\n- **Serious events:** 1 + 4 + 8 + 10 = 23 patients out of 56 + 141 + 240 + 241 = 678. Then 100 · 23 = 2300 < 5 · 678 = 3390, so the share is under 5%.\n- **Mean gain:** (1.48 + 1.30 + 0.56 + 0.97) / 4 = 1.0775, which is at least 1.\n\nFor comparison, tirzepatide also has counting arms in several trials, but it fails the 5% test. Its 9 counting arms give 86 events out of 1656 patients, and 8600 is not under 8280.\n\n```answer\norforglipron\n```\n```lean\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  show Q \"orforglipron\"\n  unfold Q\n  decide +kernel\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 2248,
+    "cache_creation_input_tokens": 6687,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.0785362,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}

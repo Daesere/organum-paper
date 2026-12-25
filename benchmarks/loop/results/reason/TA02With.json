@@ -1,0 +1,25 @@
+{
+ "id": "TA02",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "No drug meets the question, so the answer is NONE.\n\nThese are the drugs that come closest. For each one I took the arms that count (better = yes, serious events known) and also have serious events no more frequent than their comparison arm.\n\n- **Tirzepatide:** arms A121–A124, A126, A127, A132, A133 and A134. That is 86 of 1656 patients, which is not under 3%.\n- **Orforglipron:** arms A067, A071, A078 and A079. That is 23 of 678 patients, which is not under 3%.\n- **Semaglutide:** arms A081, A084, A086, A087, A089 and A093. That is 159 of 2042 patients, which is not under 3%.\n- **Dulaglutide:** arms A027, A028, A033, A034 and A035. That is 110 of 1855 patients, which is not under 3%.\n- **Sotagliflozin:** arms A105, A108 and A109. That is 86 of 821 patients, which is not under 3%.\n- **Empagliflozin:** no arm qualifies.\n- **The other drugs:** each fails on the mean gain, which is under 0.75, or has no qualifying arms.\n\nThe proof has two cases:\n\n1. **The name is a drug in the table.** The earlier entry `EB01.Earlier.drug_mem` says it is one of 15 drugs. The helper `all_drugs` checks all 15 by computation.\n2. **The name is not in the table.** The earlier entry `EB05.Earlier.trials_zero` gives 0 trials, which contradicts \"at least 2 trials\".\n\n```answer\nNONE\n```\n```lean\n/-- No drug among the fifteen in the table meets the question. -/\ntheorem all_drugs : ∀ e ∈\n      [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    ¬ (2 ≤ trials (fun a => a.noMoreHarm) e ∧\n        100 * harmed (fun a => a.noMoreHarm) e < 3 * atRisk (fun a => a.noMoreHarm) e ∧\n        3/4 ≤ meanGain (fun a => a.noMoreHarm) e) := by\n  decide +kernel\n\ntheorem claim : Solves Q none := by\n  intro d hd\n  by_cases hm : d ∈ List.map (fun x => x.drug) table\n  · exact all_drugs d (EB01.Earlier.drug_mem d hm) hd\n  · have h0 := EB05.Earlier.trials_zero (fun a => a.noMoreHarm) d hm\n    have h1 : 2 ≤ trials (fun a => a.noMoreHarm) d := hd.1\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3704,
+    "cache_creation_input_tokens": 13909,
+    "cache_read_input_tokens": 0,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.143633,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "NONE"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "NONE"
+}

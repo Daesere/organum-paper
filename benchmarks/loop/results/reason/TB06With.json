@@ -1,0 +1,25 @@
+{
+ "id": "TB06",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is dulaglutide. The counted arms have a non-placebo comparison, `better = yes`, and known serious-event and patient counts. Leaving out sitagliptin, these are the drugs whose counted arms span at least 3 trials:\n\n| Drug | Trials | Arms counted | Harmed / at risk | Share |\n|---|---|---|---|---|\n| dulaglutide | 3 | A026, A027, A029, A030, A034, A035 | 128 / 2261 | ≈ 5.66% |\n| tirzepatide | 4 | A121–A125, A129, A130, A133, A134 | 152 / 2592 | ≈ 5.86% |\n| semaglutide | 4 | A081, A084, A086, A087, A093 (A080 has unknown events, so it is left out) | 142 / 1879 | ≈ 7.56% |\n| insulin icodec | 3 | A051–A053 | 131 / 1296 | ≈ 10.1% |\n\nOrforglipron has such arms in only 2 trials, so it does not qualify. No other drug has any counted non-placebo arms.\n\nDulaglutide beats tirzepatide because 128 · 2592 = 331776, which is at most 152 · 2261 = 343672.\n\nThe proof works in two steps:\n1. Any drug with at least 3 trials must have an arm in `table`. So by `EB02.Earlier.drug_mem` it is one of the 15 listed drug names.\n2. The lemma `check` settles all 15 names at once by kernel computation.\n\n```answer\ndulaglutide\n```\n```lean\n/-- for every drug name in the records, dulaglutide's share of serious events (non-placebo comparisons) is no higher than that drug's, when that drug qualifies -/\ntheorem check : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"sitagliptin\" → 3 ≤ trials (fun a => !a.placebo) e →\n    harmed (fun a => !a.placebo) \"dulaglutide\" * atRisk (fun a => !a.placebo) e ≤\n      harmed (fun a => !a.placebo) e * atRisk (fun a => !a.placebo) \"dulaglutide\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"dulaglutide\") := by\n  show Q \"dulaglutide\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h3\n  obtain ⟨a, ha, hd⟩ := EB02.Earlier.exists_of_trials h3\n  have hm := EB02.Earlier.drug_mem a ha\n  rw [hd] at hm\n  exact check e hm he h3\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 2725,
+    "cache_creation_input_tokens": 13215,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.12073200000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "dulaglutide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "dulaglutide"
+}

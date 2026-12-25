@@ -1,0 +1,25 @@
+{
+ "id": "EC05",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "Arm A028 (dulaglutide, NCT01558271) should be the answer. I could not run Lean here, so the proof has not been checked.\n\n**Which arms count.** I kept arms with a placebo comparison, `better = yes`, known events and patients, at least 100 patients at risk, and a drug other than canagliflozin, sotagliflozin or tirzepatide. A028 has gain 1.57 and harm 100·9/280 ≈ 3.21%.\n\n**Why A028 wins.** Its gain of 1.57 is the highest among the qualifying arms. The nearest rivals are:\n\n| Arm | Gain | Harm (%) | Score at w = 0.2 |\n|---|---|---|---|\n| A028 | 1.57 | ≈ 3.21 | ≈ 0.93 |\n| A071 | 1.3 | ≈ 2.84 | ≈ 0.73 |\n| A092 | 1.4 | ≈ 4.67 | ≈ 0.47 |\n| A002 | 0.57 | ≈ 0.76 | ≈ 0.42 |\n\n**How the proof works.** A score is linear in w, so it is enough to compare scores at w = 0 and w = 1/5. The helper lemma `lin` turns those two endpoint comparisons into the claim for every w in between. It uses `Rat.mul_nonneg` and `grind`, whose behaviour on `Rat` I could not check. `decide +kernel` then checks both endpoints against every qualifying record, and separately that the arm A028 exists.\n\n```answer\nA028\n```\n```lean\n/-- For a score that is linear in w, if arm 2 scores at least arm 1 at w = 0 and at w = 1/5, it does so for every w between. -/\ntheorem lin (g1 h1 g2 h2 : Rat) (h0 : g1 ≤ g2)\n    (h5 : g1 - 1/5*h1 ≤ g2 - 1/5*h2) (w : Rat) (hw : 0 ≤ w) (hw5 : w ≤ 1/5) :\n    g1 - w*h1 ≤ g2 - w*h2 := by\n  by_cases h : h1 ≤ h2\n  · have a : 0 ≤ (1/5 - w) * (h2 - h1) := Rat.mul_nonneg (by grind) (by grind)\n    grind\n  · have h' : h2 ≤ h1 := by grind\n    have a : 0 ≤ w * (h1 - h2) := Rat.mul_nonneg hw (by grind)\n    grind\n\n/-- A028 exists in the table and meets the filter. -/\ntheorem hex_A028 : ∃ a ∈ table, a.id = \"A028\" ∧ (a.counts && a.placebo && a.atLeast 100 && ![\"canagliflozin\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) = true := by\n  decide +kernel\n\n/-- At both endpoints w = 0 and w = 1/5, every qualifying arm scores no more than A028. -/\ntheorem key_A028 : ∀ a ∈ table, a.id = \"A028\" → ∀ b ∈ table,\n    (b.counts && b.placebo && b.atLeast 100 && ![\"canagliflozin\", \"sotagliflozin\", \"tirzepatide\"].contains b.drug) = true →\n    b.gain ≤ a.gain ∧ b.gain - 1/5 * b.harm ≤ a.gain - 1/5 * a.harm := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A028\") := by\n  show Q \"A028\"\n  obtain ⟨a, ha, hid, hc⟩ := hex_A028\n  refine ⟨a, ha, hid, hc, ?_⟩\n  intro b hb hcb w hw0 hw5\n  obtain ⟨h0, h5⟩ := key_A028 a ha hid b hb hcb\n  exact lin _ _ _ _ h0 h5 w hw0 hw5\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6289,
+    "cache_creation_input_tokens": 6756,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.07986090000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A028"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A028"
+}

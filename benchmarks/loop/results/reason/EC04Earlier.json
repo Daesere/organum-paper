@@ -1,0 +1,25 @@
+{
+ "id": "EC04",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "The best arm is A028, a dulaglutide arm with gain 1.57 and serious events in 9 of 280 patients (about 3.21%). I could not run Lean, so the proof is untested.\n\nThe eligible arms are those with a known better result and known serious events, a placebo comparison, and a drug other than orforglipron, sitagliptin and tirzepatide.\n\n- **Higher gain, no more harm:** A028 has the largest gain among eligible arms (1.57). Every other eligible arm either has a gain at most 1.57 and a harm percentage at least A028's, or has a gain at most 1.4 (A092 is the highest). In the first case A028 wins for any w ≥ 0.\n- **Lower harm percentage, lower gain:** In the second case, A028's score is at least 1.57 − 0.05 × 3.214, which is about 1.409. That is above 1.4, so A028 wins for every w up to 0.05.\n\nThe helper lemma `case_split` checks this split for every eligible row of `table` with `decide +kernel`. `a028_facts` then pins down A028's gain and harm.\n\n```answer\nA028\n```\n```lean\n/-- Every eligible arm (counts, placebo, drug not excluded) either has gain ≤ 1.57 and harm ≥ 100*9/280, or has gain ≤ 7/5 and nonnegative harm. -/\ntheorem case_split : ∀ b ∈ table,\n    (fun a : Arm => a.counts && a.placebo && ![\"orforglipron\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) b = true →\n    (b.gain ≤ 157/100 ∧ 100*9/280 ≤ b.harm) ∨ (b.gain ≤ 7/5 ∧ 0 ≤ b.harm) := by\n  decide +kernel\n\n/-- The arm A028 is in the table, is eligible, and has gain 1.57 and harm 100*9/280. -/\ntheorem a028_facts : ∃ a ∈ table, a.id = \"A028\" ∧\n    (fun a : Arm => a.counts && a.placebo && ![\"orforglipron\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) a = true ∧\n    a.gain = 157/100 ∧ a.harm = 100*9/280 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A028\") := by\n  obtain ⟨a, ha, hid, hp, hg, hh⟩ := a028_facts\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w w0 w1\n  rw [hg, hh]\n  rcases case_split b hb hpb with ⟨h1, h2⟩ | ⟨h1, h2⟩\n  · have h3 : w * (100*9/280) ≤ w * b.harm := by\n      first\n        | exact Rat.mul_le_mul_of_nonneg_left h2 w0\n        | grind\n    grind\n  · have h3 : 0 ≤ w * b.harm := by\n      first\n        | exact Rat.mul_nonneg w0 h2\n        | grind\n    grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 4532,
+    "cache_creation_input_tokens": 6718,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.062195900000000005,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A028"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A028"
+}

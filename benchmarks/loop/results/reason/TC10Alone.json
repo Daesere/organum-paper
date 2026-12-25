@@ -1,0 +1,25 @@
+{
+ "id": "TC10",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A028 (dulaglutide). Nothing was compiled, and the step most likely to fail is the name of the core lemma for multiplying non-negative rationals. `mulnn` tries several candidates in turn.\n\n**How the answer was found.** The qualifying arms are those whose interval shows a benefit (`better` is yes), whose own serious events and patients at risk are known, and whose drug is not insulin icodec, semaglutide or tirzepatide.\n\n- **Gain (w = 0):** A028 has the largest gain of all qualifying arms, 1.57. The next highest is orforglipron A067 at 1.48.\n- **Score at w = 1/20:** A028 has harm 900/280 ≈ 3.21, so it scores about 1.409. A067 has harm 100/56 ≈ 1.79 and scores about 1.391. Every other qualifying arm has a gain below 1.41, so none can beat A028.\n- **Why the two ends are enough:** each score is a straight line in w. If A028 is at least as high at both ends of [0, 1/20], it is at least as high everywhere between them.\n\n**How the proof is built.**\n1. `ends` checks both end conditions against every row of `table` with `decide +kernel`. The second condition is multiplied by 20 to avoid fractions.\n2. `key` covers every w in between. It writes the difference of scores as (1 − 20w)·(gain difference) plus w·(20·gain − harm difference). Both products are non-negative, so the sum is too.\n\n```answer\nA028\n```\n```lean\n/-- the product of two non-negative rationals is non-negative. -/\ntheorem mulnn (x y : Rat) (hx : 0 ≤ x) (hy : 0 ≤ y) : 0 ≤ x * y := by\n  first\n  | exact Rat.mul_nonneg hx hy\n  | exact Lean.Grind.OrderedRing.mul_nonneg hx hy\n  | grind\n  | (have := Rat.mul_le_mul_of_nonneg_left hy hx; simpa using this)\n\n/-- if one score dominates at w = 0 and at w = 1/20, it dominates for every w in between. -/\ntheorem key (ga ha gb hb w : Rat) (h0 : gb ≤ ga) (h1 : 20 * gb - hb ≤ 20 * ga - ha)\n    (hw0 : 0 ≤ w) (hw1 : w ≤ 1/20) : gb - w * hb ≤ ga - w * ha := by\n  have q : 0 ≤ 1 - 20 * w := by grind\n  have p1 := mulnn (1 - 20 * w) (ga - gb) q (by grind)\n  have p2 := mulnn w ((20 * ga - ha) - (20 * gb - hb)) hw0 (by grind)\n  grind\n\n/-- arm A028 counts and dominates every counted arm at both ends of the weight range. -/\ntheorem ends : ∃ a ∈ table, a.id = \"A028\" ∧\n    (fun a : Arm => a.counts && true && ![\"insulin icodec\", \"semaglutide\", \"tirzepatide\"].contains a.drug) a ∧\n    ∀ b ∈ table, (fun a : Arm => a.counts && true && ![\"insulin icodec\", \"semaglutide\", \"tirzepatide\"].contains a.drug) b →\n      b.gain ≤ a.gain ∧ 20 * b.gain - b.harm ≤ 20 * a.gain - a.harm := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A028\") := by\n  show Q \"A028\"\n  unfold Q\n  obtain ⟨a, ha, hid, hp, hall⟩ := ends\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w hw0 hw1\n  obtain ⟨h0, h1⟩ := hall b hb hpb\n  exact key _ _ _ _ w h0 h1 hw0 hw1\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 12122,
+    "cache_creation_input_tokens": 6694,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.2760512,
+   "verdict": "Not allowed: Lean",
+   "free": false,
+   "answer": "A028"
+  }
+ ],
+ "done": true,
+ "accepted": false,
+ "stopped": "tries"
+}

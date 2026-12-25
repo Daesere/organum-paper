@@ -1,0 +1,25 @@
+{
+ "id": "TB05",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is **tirzepatide**: among the drugs that qualify, it has the lowest share of patients with serious events.\n\n**Qualifying arms.** An arm counts if it was shown to do better, its serious events are known, its comparison was a placebo, and it had at least 100 patients at risk.\n\n**Drugs with qualifying arms in at least 2 trials** (semaglutide left out):\n\n| Drug | Trials | Serious events | Patients at risk | Share |\n|---|---|---|---|---|\n| tirzepatide | 2 | 30 | 602 | ≈ 4.98% |\n| orforglipron | 2 | 45 | 825 | ≈ 5.45% |\n| linagliptin | many | 191 | 3096 | ≈ 6.17% |\n| sitagliptin | 3 | 47 | 753 | ≈ 6.24% |\n| sotagliflozin | 4 | 89 | 963 | ≈ 9.2% |\n\nAlogliptin and dulaglutide have qualifying arms in only one trial each. Canagliflozin, empagliflozin and teneligliptin have none. The insulins never had a placebo comparison.\n\n**How the proof works.**\n- A name that is not a drug in `table` has 0 trials, so it cannot qualify.\n- Every other name is one of the 15 drugs listed in `EB01.Earlier.drug_mem`.\n- For each of those 15, the comparison is checked by computation. The hypotheses are kept in the goal, so drugs with fewer than 2 trials are excluded. Alogliptin needs this: its share (6/265) is lower than tirzepatide's, but it qualifies in only one trial.\n\n```answer\ntirzepatide\n```\n```lean\ntheorem claim : Solves Q (some \"tirzepatide\") := by\n  show Q \"tirzepatide\"\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h2\n  by_cases hm : e ∈ List.map (fun x => x.drug) table\n  · have hmem := EB01.Earlier.drug_mem e hm\n    simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem\n    rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>\n      revert he h2 <;> decide +kernel\n  · rw [EB05.Earlier.trials_zero _ e hm] at h2\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3240,
+    "cache_creation_input_tokens": 13257,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.13124200000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "tirzepatide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "tirzepatide"
+}

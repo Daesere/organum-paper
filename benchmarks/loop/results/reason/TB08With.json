@@ -1,0 +1,25 @@
+{
+ "id": "TB08",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "Orforglipron is the answer. It has qualifying arms in 3 trials, with 23 of 678 patients (about 3.4%) having serious events.\n\n**Which arms count.** An arm counts if its interval shows it did better and its own serious-event counts are known. It must also have serious events no more frequent than its comparison arm and a gain of at least 0.5.\n\nDrugs with qualifying arms in at least 3 different trials:\n\n| Drug | Trials | Serious events / patients | Share |\n|---|---|---|---|\n| orforglipron | 3 (A067, A071, A078, A079) | 23 / 678 | ≈ 3.39% |\n| linagliptin | 5 | 68 / 1584 | ≈ 4.29% |\n| tirzepatide | 5 | 86 / 1656 | ≈ 5.19% |\n| semaglutide | 4 | 95 / 1277 | ≈ 7.44% |\n\nEvery other drug has qualifying arms in at most 2 trials.\n\n**How the proof works.**\n1. The first condition, at least 3 trials for orforglipron, is computed directly with `decide +kernel`.\n2. For any other name `e`, there are two cases:\n   - If `e` is not a drug in the table, the earlier lemma `EB05.Earlier.trials_zero` gives 0 trials, which contradicts the assumption of at least 3.\n   - If `e` is a drug in the table, the earlier lemma `EB01.Earlier.drug_mem` places it in the list of 15 drug names. The comparison is then checked for all 15 names at once with `decide +kernel`.\n\n```answer\norforglipron\n```\n```lean\n/-- for every drug in the finite list of drug names, the comparison with orforglipron holds whenever that drug has qualifying arms in at least 3 trials -/\ntheorem orf_key : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    3 ≤ trials (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) e →\n    harmed (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) \"orforglipron\" * atRisk (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) e ≤ harmed (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) e * atRisk (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) \"orforglipron\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  refine ⟨by decide +kernel, ?_⟩\n  intro e he\n  by_cases hm : e ∈ List.map (fun x => x.drug) table\n  · exact orf_key e (EB01.Earlier.drug_mem e hm) he\n  · have h0 := EB05.Earlier.trials_zero (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) e hm\n    rw [h0] at he\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 4748,
+    "cache_creation_input_tokens": 13309,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.16166200000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}

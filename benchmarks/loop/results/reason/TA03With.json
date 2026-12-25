@@ -1,0 +1,25 @@
+{
+ "id": "TA03",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "No drug meets the question, so the answer is NONE.\n\nI checked every arm by hand. An arm counts if its interval shows it did better, its serious events are known, its serious events are no more frequent than in the comparison arm, and the comparison was not a placebo. Only six drugs have such arms, and each one fails at least one of the three conditions:\n\n| Drug | Counting arms | Trials | Serious events | Mean gain | Fails on |\n|---|---|---|---|---|---|\n| dulaglutide | A027, A034, A035 | 2 | 98 / 1497 ≈ 6.5% | ≈ 0.25 | events, gain |\n| insulin icodec | A051, A052 | 2 | 109 / 1034 | ≈ 0.29 | events, gain |\n| orforglipron | A078, A079 | 1 | — | — | trials |\n| semaglutide | A081, A084, A086, A087, A093 | 5 | 142 / 1879 ≈ 7.6% | — | events |\n| tirzepatide | A121–A124, A133, A134 | 4 | 74 / 1294 ≈ 5.7% | — | events |\n| sitagliptin | none (A100 has unknown events) | 0 | — | — | trials |\n\nThe proof runs in two steps:\n1. **Drugs in the records.** The earlier lemma `EB01.Earlier.drug_mem` reduces these to a list of 15 names. `decide +kernel` then checks the condition fails for each name.\n2. **Any other name.** The earlier lemma `EB03.Earlier.trials_zero_of_not_mem` gives zero trials, which contradicts \"at least 2 trials\".\n\n```answer\nNONE\n```\n```lean\n/-- every drug in the explicit list of drugs fails the question. -/\ntheorem listed_fail : ∀ e ∈\n      [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    ¬ (2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) e ∧\n      100 * harmed (fun a => a.noMoreHarm && !a.placebo) e < 4 * atRisk (fun a => a.noMoreHarm && !a.placebo) e ∧\n      1/2 ≤ meanGain (fun a => a.noMoreHarm && !a.placebo) e) := by\n  decide +kernel\n\ntheorem claim : Solves Q none := by\n  intro d h\n  have h' : 2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) d ∧\n      100 * harmed (fun a => a.noMoreHarm && !a.placebo) d < 4 * atRisk (fun a => a.noMoreHarm && !a.placebo) d ∧\n      1/2 ≤ meanGain (fun a => a.noMoreHarm && !a.placebo) d := h\n  by_cases hd : d ∈ List.map (fun x => x.drug) table\n  · exact listed_fail d (EB01.Earlier.drug_mem d hd) h'\n  · have h0 := EB03.Earlier.trials_zero_of_not_mem (fun a => a.noMoreHarm && !a.placebo) d hd\n    have h1 := h'.1\n    rw [h0] at h1\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3193,
+    "cache_creation_input_tokens": 13219,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.130112,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "NONE"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "NONE"
+}

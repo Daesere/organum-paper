@@ -1,0 +1,25 @@
+{
+ "id": "EA05",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "The answer is NONE: no drug meets all three conditions. I couldn't run Lean, so the proof below is untested.\n\nThe counted arms are those with a non-placebo comparison, `better = some true`, known events and patients, and at least 100 patients. Only five drugs have at least one such arm:\n\n| Drug | Trials | Serious events / patients at risk | Share | Mean gain |\n|---|---|---|---|---|\n| dulaglutide | 3 | 128 / 2261 | about 5.7% | not needed |\n| tirzepatide | 4 | 152 / 2592 | about 5.9% | not needed |\n| semaglutide | 4 | 142 / 1879 | about 7.6% | not needed |\n| insulin icodec | 3 | 131 / 1296 | about 10% | below 0.4 |\n| orforglipron | 2 | not needed | not needed | not needed |\n\n- **Dulaglutide, tirzepatide, semaglutide, insulin icodec:** each has enough trials, but serious events are 4% or more of patients at risk.\n- **Orforglipron:** it has only 2 trials.\n- **Every other drug in the records:** none has a counted arm. Its comparison is a placebo, or `better` is not \"yes\", or the patient count is unknown.\n\nThe proof has two parts. A helper lemma shows that a name not among the table's drugs has no counted arms, so it has 0 trials. For the finitely many drugs in the table, `decide +kernel` checks that the condition fails.\n\n```answer\nNONE\n```\n```lean\n/-- A name that is not the drug of any row has no counted arms, whatever the condition P. -/\ntheorem arms_nil (P : Arm → Bool) (d : String) (h : d ∉ table.map (·.drug)) : arms P d = [] := by\n  unfold arms\n  apply List.filter_eq_nil_iff.mpr\n  intro a ha hp\n  simp only [Bool.and_eq_true] at hp\n  obtain ⟨⟨h1, _⟩, _⟩ := hp\n  have h1' : a.drug = d := by simpa using h1\n  exact h (List.mem_map.mpr ⟨a, ha, h1'⟩)\n\n/-- A name that is not the drug of any row appears in no trials, whatever the condition P. -/\ntheorem trials_nil (P : Arm → Bool) (d : String) (h : d ∉ table.map (·.drug)) : trials P d = 0 := by\n  simp [trials, arms_nil P d h]\n\n/-- For every drug occurring in the table, the question's condition fails. -/\ntheorem all_drugs : ∀ d ∈ table.map (·.drug),\n    ¬ (3 ≤ trials (fun a => !a.placebo && a.atLeast 100) d ∧\n       100 * harmed (fun a => !a.placebo && a.atLeast 100) d < 4 * atRisk (fun a => !a.placebo && a.atLeast 100) d ∧\n       2/5 ≤ meanGain (fun a => !a.placebo && a.atLeast 100) d) := by\n  decide +kernel\n\ntheorem claim : Solves Q none := by\n  show ∀ d, ¬ Q d\n  intro d hQ\n  unfold Q at hQ\n  by_cases h : d ∈ table.map (·.drug)\n  · exact all_drugs d h hQ\n  · have h0 : trials (fun a => !a.placebo && a.atLeast 100) d = 0 := trials_nil _ d h\n    have h3 := hQ.1\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 4563,
+    "cache_creation_input_tokens": 6646,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.0623259,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "NONE"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "NONE"
+}

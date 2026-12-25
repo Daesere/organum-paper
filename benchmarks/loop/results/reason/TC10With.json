@@ -1,0 +1,25 @@
+{
+ "id": "TC10",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is arm A028 (dulaglutide). The proof below has not been run through Lean, and the final `grind` step in `interp` is the part most at risk.\n\n**Which arms are in play.** The arms that count are those shown to do better, with known serious events, and not insulin icodec, semaglutide or tirzepatide. The arms with the highest gain among them are:\n\n| Arm | Drug | Gain | Serious events | Harm (%) | Score at w = 0 | Score at w = 0.05 |\n|---|---|---|---|---|---|---|\n| A028 | dulaglutide | 1.57 | 9 of 280 | 45/14 ≈ 3.21 | 1.57 | ≈ 1.409 |\n| A067 | orforglipron | 1.48 | 1 of 56 | 25/14 ≈ 1.79 | 1.48 | ≈ 1.391 |\n| A069 | orforglipron | 1.44 | 7 of 137 | ≈ 5.11 | 1.44 | ≈ 1.18 |\n\nEvery other arm that counts has a gain of at most 1.36. Its score therefore stays at or below 1.36, which is under 1.409 at both ends.\n\n**Why the two ends are enough.** Each arm's score is a straight line in w. If A028's score is at least another arm's at w = 0 and at w = 0.05, it is at least that arm's for every w in between.\n\n**How the proof is built.**\n- `cover` uses `decide +kernel` to check both end-point comparisons for every arm in the table that passes the question's filter.\n- `interp` shows that winning at both ends means winning for every w from 0 to 0.05. It writes the gap as a mix of the two end-point gaps and uses the earlier entry `EC01.Earlier.mulnn` for the two products.\n- `claim` pulls A028 out of the table with its gain 157/100 and harm 45/14. It then combines `cover` and `interp` for each other arm.\n\n```answer\nA028\n```\n```lean\n/-- if one linear score beats another at both ends w = 0 and w = 1/20, it beats it for every w in between -/\ntheorem interp (g h G H w : Rat) (hw0 : 0 ≤ w) (hw1 : w ≤ 1/20)\n    (h1 : g ≤ G) (h2 : g - h/20 ≤ G - H/20) : g - w*h ≤ G - w*H := by\n  have p1 := EC01.Earlier.mulnn (1/20 - w) (G - g) (by grind) (by grind)\n  have p2 := EC01.Earlier.mulnn w ((G - H/20) - (g - h/20)) hw0 (by grind)\n  grind\n\n/-- every arm that qualifies is beaten by A028 at both ends of the weight range -/\ntheorem cover : ∀ b ∈ table,\n    (fun a : Arm => a.counts && true && ![\"insulin icodec\", \"semaglutide\", \"tirzepatide\"].contains a.drug) b = true →\n    b.gain ≤ 157/100 ∧ b.gain - b.harm/20 ≤ 157/100 - 45/14/20 := by\n  decide +kernel\n\n/-- the arm A028 is in the table, qualifies, and has gain 1.57 and harm 45/14 percent -/\ntheorem a028 : ∃ a ∈ table, a.id = \"A028\" ∧\n    (fun a : Arm => a.counts && true && ![\"insulin icodec\", \"semaglutide\", \"tirzepatide\"].contains a.drug) a = true ∧\n    a.gain = 157/100 ∧ a.harm = 45/14 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A028\") := by\n  show Q \"A028\"\n  unfold Q\n  obtain ⟨a, ha, hid, hp, hg, hh⟩ := a028\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w hw0 hw1\n  obtain ⟨c1, c2⟩ := cover b hb hpb\n  rw [hg, hh]\n  exact interp _ _ _ _ _ hw0 hw1 c1 c2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6952,
+    "cache_creation_input_tokens": 13261,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.20550200000000005,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A028"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A028"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "TC07",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A127, the tirzepatide arm of trial NCT03954834.\n\n**Why A127 wins.** Leaving out alogliptin, linagliptin and sitagliptin, A127 qualifies:\n- Its interval shows it did better.\n- Its serious events are known: 1 patient of 121.\n- That is no more frequent than in its comparison arm (3 of 115), since 1·115 ≤ 3·121.\n\nIt has the largest gain of any qualifying arm, 2.11 points. Its harm, 100/121 ≈ 0.83%, is also the smallest. The only qualifying arm with zero serious events is A056, and it is linagliptin, so it is left out.\n\nEvery other qualifying arm therefore has a gain no higher and a harm no lower. For any weight w ≥ 0, its score cannot exceed A127's.\n\n**How the proof works.**\n- `cover` checks that bound on every qualifying arm of `table`.\n- `a127_facts` picks out A127 and its exact gain and harm.\n- `claim` turns the two bounds into the score comparison for each weight. It uses the earlier lemma `EC01.Earlier.mulnn` to get 0 ≤ w·(harm − 100/121), then linear arithmetic.\n\n```answer\nA127\n```\n```lean\n/-- every qualifying arm has gain at most 2.11 and harm at least 100/121 percent -/\ntheorem cover : ∀ b ∈ table,\n    (b.counts && b.noMoreHarm && ![\"alogliptin\", \"linagliptin\", \"sitagliptin\"].contains b.drug) = true →\n    b.gain ≤ 211/100 ∧ 100/121 ≤ b.harm := by\n  decide +kernel\n\n/-- the arm A127 qualifies, with gain 2.11 and harm 100/121 -/\ntheorem a127_facts : ∃ a ∈ table, a.id = \"A127\" ∧\n    (a.counts && a.noMoreHarm && ![\"alogliptin\", \"linagliptin\", \"sitagliptin\"].contains a.drug) = true ∧\n    a.gain = 211/100 ∧ a.harm = 100/121 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A127\") := by\n  obtain ⟨a, ha, hid, hc, hg, hh⟩ := a127_facts\n  refine ⟨a, ha, hid, hc, ?_⟩\n  intro b hb hcb w hw0 hw1\n  obtain ⟨h1, h2⟩ := cover b hb hcb\n  rw [hg, hh]\n  have h3 : 0 ≤ b.harm - 100/121 := by grind\n  have h4 := EC01.Earlier.mulnn w (b.harm - 100/121) hw0 h3\n  grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3944,
+    "cache_creation_input_tokens": 13294,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.145507,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "EB04",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "Linagliptin has the lowest share, 43 of 1,516 patients, about 2.8%. I did not run Lean, so the proof is untested.\n\nFor each drug I kept the arms that were shown better, have known events and patients, had no more serious events than the comparison arm, and had at least 100 patients at risk. The drugs with such arms in at least 2 different trials were:\n\n| Drug | Trials | Patients with serious events | Patients at risk | Share |\n|---|---|---|---|---|\n| linagliptin | 4 | 43 | 1,516 | about 2.8% |\n| orforglipron | 2 | 22 | 622 | about 3.5% |\n| tirzepatide | 6 | 86 | 1,656 | about 5.2% |\n| dulaglutide | 3 | 107 | 1,779 | about 6.0% |\n| semaglutide | 5 | 159 | 2,042 | about 7.8% |\n| sotagliflozin | 3 | 86 | 821 | about 10.5% |\n| insulin icodec | 2 | 109 | 1,034 | about 10.5% |\n\nAlogliptin and sitagliptin each have such arms in only one trial, so they drop out. Insulin efsitora alfa is excluded by the question.\n\nThe proof checks linagliptin's conditions by kernel computation. For the \"every other name\" part, a helper lemma shows a name that is not a drug in the table has no arms and so no trials. The remaining names are the drugs in the table, and a finite kernel check covers all of them.\n\n```answer\nlinagliptin\n```\n```lean\n/-- A drug name that does not occur in the table has no arms, whatever the condition P. -/\ntheorem arms_nil (P : Arm → Bool) (e : String) (h : e ∉ table.map (·.drug)) :\n    arms P e = [] := by\n  unfold arms\n  rw [List.filter_eq_nil_iff]\n  intro a ha hp\n  apply h\n  rw [List.mem_map]\n  refine ⟨a, ha, ?_⟩\n  have h1 : (a.drug == e) = true := by\n    revert hp\n    cases h' : (a.drug == e) <;> simp\n  exact beq_iff_eq.mp h1\n\n/-- A drug name that does not occur in the table is in no trials, whatever the condition P. -/\ntheorem trials_nil (P : Arm → Bool) (e : String) (h : e ∉ table.map (·.drug)) :\n    trials P e = 0 := by\n  unfold trials\n  rw [arms_nil P e h]\n  rfl\n\n/-- Finite check: among the drugs of the table, linagliptin has the lowest share for the question's condition. -/\ntheorem all_drugs : ∀ e ∈ table.map (·.drug), e ≠ \"insulin efsitora alfa\" →\n    2 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) e →\n    harmed (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" * atRisk (fun a => a.noMoreHarm && a.atLeast 100) e\n      ≤ harmed (fun a => a.noMoreHarm && a.atLeast 100) e * atRisk (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"linagliptin\") := by\n  show Q \"linagliptin\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h2\n  by_cases hm : e ∈ table.map (·.drug)\n  · exact all_drugs e hm he h2\n  · have h0 := trials_nil (fun a => a.noMoreHarm && a.atLeast 100) e hm\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6425,
+    "cache_creation_input_tokens": 6739,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.08117840000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "linagliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "linagliptin"
+}

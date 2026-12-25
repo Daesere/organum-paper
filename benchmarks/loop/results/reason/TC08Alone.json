@@ -1,0 +1,25 @@
+{
+ "id": "TC08",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A127, the tirzepatide arm of NCT03954834 with gain 2.11 and 1 serious event in 121 patients. I could not run Lean, so the proof is unchecked. The `grind` steps for the rational arithmetic and the use of `Rat.mul_nonneg` are the parts most likely to fail.\n\n**Why A127.** An arm qualifies if it shows a better result, its serious events are known, its gain is at least 0.5 and its drug is not excluded.\n- A127 has the largest gain of any qualifying arm. Its harm is 100/121, about 0.83%.\n- The score is linear in w, so it is enough to check w = 0 and w = 1/10.\n- At w = 1/10, A127 scores 2.11 − 10/121 ≈ 2.027.\n- Every other qualifying arm has gain at most 2 (the next best is A126 at 1.93). Its harm is never negative, so its score is at most 2 for any w in the range.\n\n**How the proof works.**\n- `witness` finds A127 in `table` and checks it qualifies. It also confirms gain 211/100 and harm 100/121.\n- `bound` says every qualifying arm either has A127's exact gain and harm, or has gain ≤ 2 and harm ≥ 0.\n- `claim` handles the first case by showing the two scores are equal. In the second case, b's score is at most 2. A127's score is at least 2.11 − 10/121, which is above 2.\n\n```answer\nA127\n```\n```lean\n/-- A127 is in the table, qualifies, and has gain 211/100 and harm 100/121. -/\ntheorem witness : ∃ a ∈ table, a.id = \"A127\" ∧\n    (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"insulin icodec\", \"semaglutide\", \"sitagliptin\"].contains a.drug) a = true ∧\n    a.gain = 211/100 ∧ a.harm = 100/121 := by\n  decide +kernel\n\n/-- every qualifying arm either has A127's gain and harm, or has gain at most 2 and nonnegative harm. -/\ntheorem bound : ∀ b ∈ table,\n    (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"insulin icodec\", \"semaglutide\", \"sitagliptin\"].contains a.drug) b = true →\n    (b.gain = 211/100 ∧ b.harm = 100/121) ∨ (b.gain ≤ 2 ∧ 0 ≤ b.harm) := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  unfold Q\n  obtain ⟨a, ha, hid, hP, hg, hh⟩ := witness\n  refine ⟨a, ha, hid, hP, ?_⟩\n  intro b hb hPb w hw0 hw1\n  rcases bound b hb hPb with ⟨hbg, hbh⟩ | ⟨hbg, hbh⟩\n  · have e : b.gain - w * b.harm = a.gain - w * a.harm := by\n      rw [hbg, hbh, hg, hh]\n    first\n      | (rw [e]; exact Rat.le_refl)\n      | (rw [e]; exact Rat.le_refl _)\n      | grind\n  · have h1 : 0 ≤ w * b.harm := by\n      first\n        | exact Rat.mul_nonneg hw0 hbh\n        | grind\n    rw [hg, hh]\n    grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6542,
+    "cache_creation_input_tokens": 6751,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.16473620000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

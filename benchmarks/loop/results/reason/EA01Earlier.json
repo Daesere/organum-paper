@@ -1,0 +1,41 @@
+{
+ "id": "EA01",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "The answer is NONE: no drug meets the question. I could not run Lean, and I checked the numbers by hand rather than by running the proof.\n\n**Which drugs come closest.** Only arms with `better = some true`, known events and patients, and at least 100 patients at risk are counted.\n- **Tirzepatide:** it has 6 qualifying trials and a mean gain well above 1. Its serious events are 182 out of 3194 patients, which is about 5.7% and not under 5%.\n- **Orforglipron:** it has 4 qualifying trials and 98 serious events out of 1971 patients, which is under 5%. Its mean gain is 10.34 / 11, about 0.94, which is below 1.\n- **All other drugs:** their qualifying arms have mean gains clearly below 1.\n\n**How the proof works.**\n- A name that is not a drug in `table` has no arms, so it has 0 trials and fails the first condition.\n- For the other names, `decide +kernel` checks that every drug in the table fails `Q`.\n\n```answer\nNONE\n```\n```lean\n/-- the list of drug names occurring in the records. -/\ndef drugNames : List String :=\n  [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n   \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\",\n   \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"]\n\n/-- every record's drug is one of `drugNames`. -/\ntheorem all_drugs_listed : ∀ a ∈ table, a.drug ∈ drugNames := by\n  decide +kernel\n\n/-- a drug that appears in no record has no arms, for any condition P. -/\ntheorem arms_nil (P : Arm → Bool) (d : String) (h : ∀ a ∈ table, a.drug ≠ d) :\n    arms P d = [] := by\n  unfold arms\n  apply List.filter_eq_nil_iff.mpr\n  intro a ha\n  have h1 := h a ha\n  simp [h1]\n\n/-- a drug that appears in no record fails Q (it has no trials). -/\ntheorem Q_false_of_absent (d : String) (h : ∀ a ∈ table, a.drug ≠ d) : ¬ Q d := by\n  intro hq\n  unfold Q at hq\n  obtain ⟨h3, _, _⟩ := hq\n  unfold trials at h3\n  rw [arms_nil (fun a => a.atLeast 100) d h] at h3\n  revert h3\n  decide\n\n/-- every drug name occurring in the records fails Q. -/\ntheorem names_not : ∀ d ∈ drugNames, ¬ Q d := by\n  unfold Q\n  decide +kernel\n\ntheorem claim : Solves Q none := by\n  intro d hq\n  by_cases h : ∀ a ∈ table, a.drug ≠ d\n  · exact Q_false_of_absent d h hq\n  · obtain ⟨a, ha, hd⟩ : ∃ a ∈ table, a.drug = d := by\n      apply Classical.byContradiction\n      intro hn\n      apply h\n      intro a ha hd\n      exact hn ⟨a, ha, hd⟩\n    have h2 := all_drugs_listed a ha\n    rw [hd] at h2\n    exact names_not d h2 hq\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 5925,
+    "cache_creation_input_tokens": 7358,
+    "cache_read_input_tokens": 0,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.077649,
+   "verdict": "line 37:2: error: Tactic `decide` failed to reduce\n  @decide\n    (∀ (d : String),\n      d ∈ drugNames →\n        ¬(3 ≤ trials (fun a => Arm.atLeast 100 a) d ∧\n            100 * harmed (fun a => Arm.atLeast 100 a) d < 5 * atRisk (fun a => Arm.atLeast 100 a) d ∧\n              1 ≤ meanGain (fun a => Arm.atLeast 100 a) d))\n    (List.decidableBAll\n      (fun d =>\n        ¬(3 ≤ trials (fun a => Arm.atLeast 100 a) d ∧\n            100 * harmed (fun a => Arm.atLeast 100 a) d < 5 * atRisk (fun a => Arm.atLeast 100 a) d ∧\n              1 ≤ meanGain (fun a => Arm.atLeast 100 a) d))\n      drugNames)\nto `true` or `false`.\n\nReduction got stuck at\n  match 0 - ((meanGain (fun a => Arm.atLeast 100 a) \"orforglipron\").num + 1) with\n  | Int.ofNat m => isTrue ⋯\n  | Int.negSucc i => isFalse ⋯\n'Organum.LoopTests.EA01.Earlier.certified' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]\n",
+   "free": false,
+   "answer": "NONE"
+  },
+  {
+   "text": "The answer is orforglipron. My earlier answer, NONE, was wrong: I counted 11 qualifying orforglipron arms when there are 10. I checked the numbers by hand and have not run the Lean.\n\nQualifying arms for orforglipron are those with `better = some true`, known events and patients, and at least 100 patients at risk. There are 10 of them:\n- NCT05971940: A069, A070, A071\n- NCT06045221: A072. A073 is excluded because its `better` cell is empty.\n- NCT06109311: A074, A075, A076\n- NCT06192108: A077, A078, A079\n\nThe three conditions hold:\n- **Trials:** the arms span 4 different trials, which is at least 3.\n- **Serious events:** the arms have 7+8+4+21+9+7+10+14+8+10 = 98 events among 137+143+141+424+132+137+135+241+240+241 = 1971 patients. Since 100·98 = 9800 is less than 5·1971 = 9855, this is under 5%.\n- **Mean gain:** the 10 gains sum to 10.34, so the mean is 1.034, which is at least 1.\n\nI split `claim` into three helper lemmas, one per condition, each checked with `decide +kernel`. The first two are plain Nat comparisons. The third lemma, about the mean gain, is checked in the kernel because rational arithmetic is not reduced by the ordinary `decide`.\n\n```answer\norforglipron\n```\n```lean\n/-- orforglipron has qualifying arms in at least 3 different trials (it has 4). -/\ntheorem orfor_trials : 3 ≤ trials (fun a => a.atLeast 100) \"orforglipron\" := by\n  decide +kernel\n\n/-- orforglipron's serious events over the qualifying arms are under 5% of patients at risk (98 of 1971). -/\ntheorem orfor_harm :\n    100 * harmed (fun a => a.atLeast 100) \"orforglipron\" < 5 * atRisk (fun a => a.atLeast 100) \"orforglipron\" := by\n  decide +kernel\n\n/-- orforglipron's mean gain over the qualifying arms is at least 1 (10.34 / 10). -/\ntheorem orfor_gain : 1 ≤ meanGain (fun a => a.atLeast 100) \"orforglipron\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  show Q \"orforglipron\"\n  exact ⟨orfor_trials, orfor_harm, orfor_gain⟩\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6825,
+    "cache_creation_input_tokens": 8309,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.08910340000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}

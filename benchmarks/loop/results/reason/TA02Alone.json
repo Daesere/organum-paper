@@ -1,0 +1,25 @@
+{
+ "id": "TA02",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "No drug meets all three conditions, so the answer is NONE. I have not compiled the proof; Lean will check it. The arm-by-arm figures below are worked by hand.\n\n**Why no drug qualifies.** An arm is used when its interval shows it did better, its own serious-event counts are known, and its serious events were no more frequent than in the comparison arm.\n\n| Drug | Arms used | Fails because |\n|---|---|---|\n| tirzepatide | 9 | Serious events are 86 of 1656 patients, about 5.2%, not under 3%. |\n| orforglipron | 4 | Serious events are 23 of 678 patients, about 3.4%, not under 3%. |\n| dulaglutide | — | Serious events are about 5.9%. |\n| semaglutide | — | Serious events are about 7.8%. |\n| alogliptin | 2 | Mean gain is 0.57, below 0.75. |\n| insulin icodec | — | Mean gain is below 0.75. |\n| sotagliflozin | — | Mean gain is below 0.75. |\n| canagliflozin, linagliptin, sitagliptin | — | No arm gains more than 0.73, so the mean is below 0.75. |\n| empagliflozin | 0 | No arm qualifies. |\n| the four insulin degludec / efsitora products | 0 | No arm qualifies. |\n| teneligliptin | 0 | No arm qualifies. |\n\n**How the proof works.**\n- A name with no qualifying arms is in 0 trials, so it fails the \"at least 2 trials\" condition.\n- A name with any qualifying arm must be the drug of some row in the table.\n- Every row's drug is one of 15 listed names, checked by `decide +kernel`.\n- Each of those 15 names fails the question, also checked by `decide +kernel`.\n\n```answer\nNONE\n```\n```lean\n/-- every arm of the records belongs to one of these drugs. -/\ntheorem drug_listed : ∀ a ∈ table, a.drug ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- none of the listed drugs meets the question. -/\ntheorem listed_fail : ∀ x ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    ¬ (2 ≤ trials (fun a => a.noMoreHarm) x ∧ 100 * harmed (fun a => a.noMoreHarm) x < 3 * atRisk (fun a => a.noMoreHarm) x ∧ (3/4 : Rat) ≤ meanGain (fun a => a.noMoreHarm) x) := by\n  decide +kernel\n\ntheorem claim : Solves Q none := by\n  show ∀ d, ¬ Q d\n  intro d hq\n  unfold Q at hq\n  obtain ⟨h1, h2, h3⟩ := hq\n  cases hA : arms (fun a => a.noMoreHarm) d with\n  | nil =>\n    unfold trials at h1\n    rw [hA] at h1\n    exact absurd h1 (by decide)\n  | cons a t =>\n    have hmem : a ∈ arms (fun a => a.noMoreHarm) d := by rw [hA]; simp\n    unfold arms at hmem\n    rw [List.mem_filter] at hmem\n    obtain ⟨hmt, hp⟩ := hmem\n    have hb : (a.drug == d) = true := by\n      revert hp\n      cases (a.drug == d) <;> simp\n    have hd : a.drug = d := by simpa using hb\n    subst hd\n    exact listed_fail _ (drug_listed a hmt) ⟨h1, h2, h3⟩\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 11020,
+    "cache_creation_input_tokens": 7264,
+    "cache_read_input_tokens": 0,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.256728,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "NONE"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "NONE"
+}

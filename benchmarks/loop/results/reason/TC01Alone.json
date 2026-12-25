@@ -1,0 +1,25 @@
+{
+ "id": "TC01",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A067 (orforglipron, gain 1.48, serious events 1 of 56, about 1.79%). I could not run Lean, so the proof below has not been checked.\n\n**Why A067.** 33 arms meet every condition. A067 has the largest gain of them. Six arms report fewer serious events than A067: A002 at 0.76%, A060 at 0.66%, and A012, A014, A015 and A016 at 1.56%. Their gains are at most 0.73. At w = 0.05, A067 still scores 1.48 − 0.089 ≈ 1.39, so none of the six can catch up. Every other arm has both a gain no larger and a serious-event share no smaller, so A067 is never beaten for any w from 0 to 0.05.\n\n**How the proof works.**\n- `key` uses `decide +kernel` to check that every qualifying arm has its (gain, harm) pair in an explicit list of 33 pairs.\n- `pairs` checks each listed pair against A067. With concrete numbers the inequality is linear in w, so `grind` should close each case.\n- `pick` uses `decide +kernel` to fix A067's gain and harm.\n- `claim` puts the three together.\n\n**Main risk.** The `pairs` step depends on `grind` simplifying products of w with fractions such as 100*5/133. If it does not, that step fails.\n\n```answer\nA067\n```\n```lean\n/-- every qualifying arm has its (gain, harm) pair in this explicit list -/\ntheorem key : ∀ b ∈ table, (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) b = true →\n    ∃ p ∈ ([(54/100, 100*5/133), (57/100, 100*1/132), (57/100, 100*2/92), (54/100, 100*1/64),\n      (70/100, 100*1/64), (73/100, 100*1/64), (57/100, 100*1/64), (92/100, 100*9/86),\n      (100/100, 100*8/90), (99/100, 100*10/73), (99/100, 100*7/73), (64/100, 100*18/523),\n      (62/100, 100*25/792), (69/100, 100*10/336), (58/100, 100*1/151), (61/100, 100*25/68),\n      (65/100, 100*87/631), (57/100, 100*4/183), (65/100, 100*14/162), (52/100, 100*4/205),\n      (148/100, 100*1/56), (136/100, 100*5/47), (144/100, 100*7/137), (111/100, 100*8/143),\n      (130/100, 100*4/141), (128/100, 100*9/132), (77/100, 100*7/137), (113/100, 100*10/135),\n      (90/100, 100*17/163), (110/100, 100*31/285), (140/100, 100*7/150), (69/100, 100*3/142),\n      (76/100, 100*32/254)] : List (Rat × Rat)), b.gain = p.1 ∧ b.harm = p.2 := by\n  decide +kernel\n\n/-- each listed pair scores no more than A067 for every weight in range -/\ntheorem pairs : ∀ p ∈ ([(54/100, 100*5/133), (57/100, 100*1/132), (57/100, 100*2/92), (54/100, 100*1/64),\n      (70/100, 100*1/64), (73/100, 100*1/64), (57/100, 100*1/64), (92/100, 100*9/86),\n      (100/100, 100*8/90), (99/100, 100*10/73), (99/100, 100*7/73), (64/100, 100*18/523),\n      (62/100, 100*25/792), (69/100, 100*10/336), (58/100, 100*1/151), (61/100, 100*25/68),\n      (65/100, 100*87/631), (57/100, 100*4/183), (65/100, 100*14/162), (52/100, 100*4/205),\n      (148/100, 100*1/56), (136/100, 100*5/47), (144/100, 100*7/137), (111/100, 100*8/143),\n      (130/100, 100*4/141), (128/100, 100*9/132), (77/100, 100*7/137), (113/100, 100*10/135),\n      (90/100, 100*17/163), (110/100, 100*31/285), (140/100, 100*7/150), (69/100, 100*3/142),\n      (76/100, 100*32/254)] : List (Rat × Rat)),\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/20 → p.1 - w * p.2 ≤ 37/25 - w * (100*1/56) := by\n  repeat' (refine List.forall_mem_cons.2 ⟨?_, ?_⟩)\n  all_goals first\n    | (intro x hx; simp at hx)\n    | (intro w h0 h1; try dsimp only; grind)\n\n/-- the arm A067 qualifies, with its gain and harm -/\ntheorem pick : ∃ a ∈ table, a.id = \"A067\" ∧\n    (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) a = true ∧\n    a.gain = 37/25 ∧ a.harm = 100*1/56 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A067\") := by\n  show Q \"A067\"\n  unfold Q\n  obtain ⟨a, ha, hid, hP, hag, hah⟩ := pick\n  refine ⟨a, ha, hid, hP, ?_⟩\n  intro b hb hPb w h0 h1\n  obtain ⟨p, hp, hbg, hbh⟩ := key b hb hPb\n  have h := pairs p hp w h0 h1\n  rw [hbg, hbh, hag, hah]\n  exact h\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 18995,
+    "cache_creation_input_tokens": 6775,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.4139162,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A067"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A067"
+}

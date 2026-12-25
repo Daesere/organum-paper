@@ -1,0 +1,25 @@
+{
+ "id": "TB04",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "```answer\nlinagliptin\n```\n```lean\n/-- every arm of the table belongs to one of the listed drugs -/\ntheorem drugs_cover : ∀ a ∈ table, a.drug ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- a name outside the listed drugs has no arms, hence no trials -/\ntheorem trials_zero (P : Arm → Bool) (e : String)\n    (h : e ∉ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"]) :\n    trials P e = 0 := by\n  have hn : arms P e = [] := by\n    unfold arms\n    rw [List.filter_eq_nil_iff]\n    intro a ha hp\n    apply h\n    have hd := drugs_cover a ha\n    have he : a.drug = e := by\n      cases h1 : (a.drug == e) with\n      | true => exact beq_iff_eq.mp h1\n      | false => simp [h1] at hp\n    rw [← he]; exact hd\n  unfold trials; rw [hn]; rfl\n\n/-- the comparison holds for every listed drug -/\ntheorem listed_ok : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"semaglutide\" → 2 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) e →\n    harmed (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" * atRisk (fun a => a.noMoreHarm && a.atLeast 100) e ≤ harmed (fun a => a.noMoreHarm && a.atLeast 100) e * atRisk (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"linagliptin\") := by\n  show Q \"linagliptin\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he ht\n  by_cases hm : e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"]\n  · exact listed_ok e hm he ht\n  · have h0 : trials (fun a => a.noMoreHarm && a.atLeast 100) e = 0 := trials_zero _ e hm\n    omega\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8914,
+    "cache_creation_input_tokens": 6722,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.21203120000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "linagliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "linagliptin"
+}
