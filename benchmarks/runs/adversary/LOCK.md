@@ -138,3 +138,9 @@ whether any outcome had been seen.
    are unchanged, and there is still one Lean check at a time. Finished replies are kept; replies that were being written at the stop were lost and asked for
    again, so what OpenRouter billed can be about a dollar more than the run counts. With more tasks in flight the cap can be passed by the replies already
    being written, about $2, and up to 8 instead of 3 tasks may be left unfinished if it is reached.
+2. 24 and 25 December: the run stopped twice more by itself, both times at 25 of 40 tasks, on OpenRouter's error 402 `in_flight_budget_exhausted`: the
+   credit left did not cover what OpenRouter holds back for the replies being written. The first time it was started again before credit was added and
+   stopped on the same error; the second time Thomas Lewis added credit first, and it ran to the end. With the stop of item 1 that makes three stops and
+   three restarts. `run-wide.sh`, the models, the instructions, the tasks and the cap were not changed, no file was edited and no saved reply was opened.
+   Finished replies were kept and those being written were asked for again. OpenRouter's own chart was compared with the run's count at the second stop
+   (about $30 against $29.82), so no large amount went uncounted. The log of the earlier starts was overwritten by the last one.
