@@ -1,7 +1,7 @@
 import Lewis2026
 
 /-!
-# The paper's claims, written as Lean challenges (version 5, 2026-12-25)
+# The paper's claims, written as Lean challenges (version 6, 2026-12-25)
 
 The order is Thomas's (Dec 25):
 
@@ -68,6 +68,43 @@ theorem released_sound {Action : Type} {req : Action → Prop} (s : Submission r
     have h1 := (dispatch_faithful _ _ _ ca hd).1
     have h2 := dispatch_sound _ _ _ ca hd
     rw [← h, h1]; exact h2
+
+/-! ## A small example, for readers new to Lean
+
+It illustrates the words of the paper and tests nothing. The two records hold figures that ClinicalTrials.gov posts. -/
+
+/-- one group of patients in a trial, and how many of them had a serious adverse event. -/
+structure SmallArm where
+  trial     : String
+  patients  : Nat
+  withEvent : Nat
+  deriving DecidableEq
+
+/-- RECORD: 102 of the 403 patients given trastuzumab emtansine in NCT01419197 had a serious adverse event. -/
+def smallBreast : Record SmallArm :=
+  { value := ⟨"NCT01419197", 403, 102⟩,
+    intake := { source := "sha256:3e51223ad0878aff35309ccc56b984f9e293ff01dd7917bcb05a5d64da1b3689",
+                entered := "2026-12-23", route := "fetch:clinicaltrials.gov/api/v2", submitter := "demonstration" } }
+
+/-- RECORD: 149 of the 291 patients in the atezolizumab arm of NCT02657434 had one. -/
+def smallLung : Record SmallArm :=
+  { value := ⟨"NCT02657434", 291, 149⟩,
+    intake := { source := "sha256:0e007730238e915cf230adc165d1c6f7e076312fdbeae0a67ee501ba0ea1d11b",
+                entered := "2026-12-23", route := "fetch:clinicaltrials.gov/api/v2", submitter := "demonstration" } }
+
+/-- CHALLENGE: a recorded group of at least 100 patients, fewer than 30 in 100 of whom had a serious adverse event. -/
+def SmallChallenge (answer : Record SmallArm) : Prop :=
+  100 ≤ answer.value.patients ∧ 100 * answer.value.withEvent < 30 * answer.value.patients
+
+/-- ANSWER, PROVED: the breast cancer group meets it, since 10,200 is less than 12,090. -/
+theorem small_answer : SmallChallenge smallBreast := by unfold SmallChallenge; decide
+
+/-- the other group does not, since 14,900 is more than 8,730, so no proof of it can exist. -/
+theorem small_answer_refused : ¬ SmallChallenge smallLung := by unfold SmallChallenge; decide
+
+/-- the gate lets the first answer out together with its proof. -/
+theorem small_answer_released :
+    (Submission.mk (req := SmallChallenge) smallBreast (some ⟨small_answer⟩)).released = some smallBreast := rfl
 
 /-- a task from the certified requirement to what was done, and the wish behind it. -/
 structure Loop (Task Action : Type) where
@@ -160,7 +197,7 @@ theorem main_can_fail : ¬ (toy 0).Main [()] :=
 def Bad (t : Task) : Prop := ∃ a, L.done t = some a ∧ ¬ L.inWorld t a
 
 /-- PROVED: under the two assumptions, bad actions are at most the tasks whose records do not match,
-    counted on the same tasks. A wrong proof is not in the count: the kernel refuses it. -/
+    counted on the same tasks. An invalid proof is not in the count: the kernel refuses it. -/
 theorem bad_count_le (l : List Task) (h1 : ∀ t, L.ActsOn t) (h3 : ∀ t, L.SourcesRight t) :
     count l L.Bad ≤ count l (fun t => ¬ L.RecordsMatch t) := by
   refine count_mono l _ _ (fun t hb h2 => ?_)
@@ -717,14 +754,38 @@ theorem practice_can_fail :
     ¬ InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some true)) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 0⟩ ∧
     ¬ InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some false)) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by decide +kernel
 
-/-- THE MAIN CLAIM: both parts. -/
+/-! ### Anyone can be the reasoner -/
+
+/-- a reasoner: any way at all of handing something in for each task. -/
+def Reasoner {Task Action : Type} (req : Task → Action → Prop) : Type := (t : Task) → Submission (req t)
+
+/-- an organisation: any members, who may be organisations too, and any rule for whose work is handed in. -/
+def organisation {Task Action Member : Type} {req : Task → Action → Prop} (members : Member → Reasoner req)
+    (chosen : Task → Member) : Reasoner req := fun t => members (chosen t) t
+
+/-- PART 1, FOR ORGANISATIONS: what an organisation gets through the gate meets the requirement, whoever its members are. -/
+def OrganisationInside : Prop :=
+  ∀ (Task Action Member : Type) (req : Task → Action → Prop) (members : Member → Reasoner req)
+    (chosen : Task → Member) (t : Task) (a : Action),
+    (organisation members chosen t).released = some a → req t a
+
+/-- PROVED: the reasoner does not appear in the proof. It says nothing about what members do elsewhere. -/
+theorem organisation_inside : OrganisationInside :=
+  fun _ _ _ _ members chosen t a h => released_sound (organisation members chosen t) a h
+
+/-- THE MAIN CLAIM, both parts. In words (Thomas, Dec 25): "Starting from a certified challenge, people, AI and whole
+    organisations can build answers and check them against recorded data, build on each other's entries, and trace what
+    changes when a record is corrected." Part 1: every accepted answer meets its challenge on the records, whoever
+    produced it. Part 2: how far simple methods make this practical, on several kinds of data. That any kind of data
+    can enter (`AnyKind`) is proved beside it and no longer part of it. Whether it makes shared work faster, more
+    reliable and better aligned is an open question, and no claim here. -/
 def MainClaim {α : Type} [DecidableEq α] (E : Evidence α) (kinds : List KindResult) (methods : List Method)
     (t : ToolFacts) : Prop :=
-  (Loop.ByConstruction ∧ AnyKind) ∧ InPractice E kinds methods t
+  (Loop.ByConstruction ∧ OrganisationInside) ∧ InPractice E kinds methods t
 
 /-- part 1 is already proved, so the main claim now rests on part 2 alone. -/
 theorem main_from_practice {α : Type} [DecidableEq α] (E : Evidence α) (ks : List KindResult) (ms : List Method)
-    (t : ToolFacts) (h : InPractice E ks ms t) : MainClaim E ks ms t := ⟨⟨Loop.part1, any_kind⟩, h⟩
+    (t : ToolFacts) (h : InPractice E ks ms t) : MainClaim E ks ms t := ⟨⟨Loop.part1, organisation_inside⟩, h⟩
 
 /-! ## 5. Side claim: from a question to a certified challenge (test 2) -/
 
@@ -876,26 +937,15 @@ structure Compiles (Action : Type) where
 theorem compiling_is_not_enough {Action : Type} (a : Action) : ∃ c : Compiles Action, c.action = a :=
   ⟨⟨a, True, trivial⟩, rfl⟩
 
-/-! ### Anyone can be the reasoner -/
+/-! ### Whoever sets the requirement decides what gets through -/
 
-/-- a reasoner: any way at all of handing something in for each task. -/
-def Reasoner {Task Action : Type} (req : Task → Action → Prop) : Type := (t : Task) → Submission (req t)
+/-- PROVED: for any action there is a requirement that lets it out. So whoever can change the requirement can get
+    anything through, and the claim is only worth as much as the certification of the requirement. -/
+theorem whoever_sets_the_requirement {Action : Type} (a : Action) :
+    ∃ (req : Action → Prop) (s : Submission req), s.released = some a :=
+  ⟨fun _ => True, ⟨a, some ⟨trivial⟩⟩, rfl⟩
 
-/-- an organisation: any members, who may be organisations too, and any rule for whose work is handed in. -/
-def organisation {Task Action Member : Type} {req : Task → Action → Prop} (members : Member → Reasoner req)
-    (chosen : Task → Member) : Reasoner req := fun t => members (chosen t) t
-
-/-- SIDE CLAIM: what an organisation gets through the gate meets the requirement, whoever its members are. -/
-def OrganisationInside : Prop :=
-  ∀ (Task Action Member : Type) (req : Task → Action → Prop) (members : Member → Reasoner req)
-    (chosen : Task → Member) (t : Task) (a : Action),
-    (organisation members chosen t).released = some a → req t a
-
-/-- PROVED: the reasoner does not appear in the proof. It says nothing about what members do elsewhere. -/
-theorem organisation_inside : OrganisationInside :=
-  fun _ _ _ _ members chosen t a h => released_sound (organisation members chosen t) a h
-
-/-! ### A reward that a wrong proof cannot earn -/
+/-! ### A reward that an invalid proof cannot earn -/
 
 /-- the reward: 1 if the gate let the answer out, 0 if not. -/
 def reward {Action : Type} {req : Action → Prop} (s : Submission req) : Nat :=
