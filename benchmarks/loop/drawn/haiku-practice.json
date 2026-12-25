@@ -1,0 +1,506 @@
+{
+ "seed": 17446550306123217434,
+ "challenges": [
+  {
+   "id": "HX01",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "large",
+     "placebo"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.large && r.placebo) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.large && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.large && r.placebo), 2 ≤ trials (everyRow.take 100) (fun r => r.large && r.placebo) e →\n    atRisk (everyRow.take 100) (fun r => r.large && r.placebo) e ≤ atRisk (everyRow.take 100) (fun r => r.large && r.placebo) n",
+   "right": [
+    "vortioxetine"
+   ]
+  },
+  {
+   "id": "HX02",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "noMoreHarm"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.noMoreHarm), 2 ≤ trials (everyRow.take 100) (fun r => r.noMoreHarm) e →\n    harmed (everyRow.take 100) (fun r => r.noMoreHarm) e * atRisk (everyRow.take 100) (fun r => r.noMoreHarm) n ≤ harmed (everyRow.take 100) (fun r => r.noMoreHarm) n * atRisk (everyRow.take 100) (fun r => r.noMoreHarm) e",
+   "right": [
+    "linagliptin"
+   ]
+  },
+  {
+   "id": "HX03",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "didBetter"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.didBetter) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.didBetter), 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter) e →\n    harmed (everyRow.take 100) (fun r => r.didBetter) e * atRisk (everyRow.take 100) (fun r => r.didBetter) n ≤ harmed (everyRow.take 100) (fun r => r.didBetter) n * atRisk (everyRow.take 100) (fun r => r.didBetter) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HX04",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "didBetter",
+     "placebo"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.didBetter && r.placebo) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.didBetter && r.placebo), 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter && r.placebo) e →\n    harmed (everyRow.take 100) (fun r => r.didBetter && r.placebo) e * atRisk (everyRow.take 100) (fun r => r.didBetter && r.placebo) n ≤ harmed (everyRow.take 100) (fun r => r.didBetter && r.placebo) n * atRisk (everyRow.take 100) (fun r => r.didBetter && r.placebo) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HX05",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "large"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.large) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.large) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.large), 2 ≤ trials (everyRow.take 100) (fun r => r.large) e →\n    harmed (everyRow.take 100) (fun r => r.large) n * atRisk (everyRow.take 100) (fun r => r.large) e ≤ harmed (everyRow.take 100) (fun r => r.large) e * atRisk (everyRow.take 100) (fun r => r.large) n",
+   "right": [
+    "azilsartan medoxomil"
+   ]
+  },
+  {
+   "id": "HX06",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "didBetter",
+     "placebo"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.didBetter && r.placebo) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.didBetter && r.placebo), 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter && r.placebo) e →\n    harmed (everyRow.take 100) (fun r => r.didBetter && r.placebo) n * atRisk (everyRow.take 100) (fun r => r.didBetter && r.placebo) e ≤ harmed (everyRow.take 100) (fun r => r.didBetter && r.placebo) e * atRisk (everyRow.take 100) (fun r => r.didBetter && r.placebo) n",
+   "right": [
+    "azilsartan medoxomil"
+   ]
+  },
+  {
+   "id": "HX07",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "didBetter"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.didBetter) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.didBetter), 2 ≤ trials (everyRow.take 100) (fun r => r.didBetter) e →\n    atRisk (everyRow.take 100) (fun r => r.didBetter) e ≤ atRisk (everyRow.take 100) (fun r => r.didBetter) n",
+   "right": [
+    "dulaglutide"
+   ]
+  },
+  {
+   "id": "HX08",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "noMoreHarm"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.noMoreHarm), 2 ≤ trials (everyRow.take 100) (fun r => r.noMoreHarm) e →\n    atRisk (everyRow.take 100) (fun r => r.noMoreHarm) e ≤ atRisk (everyRow.take 100) (fun r => r.noMoreHarm) n",
+   "right": [
+    "dulaglutide"
+   ]
+  },
+  {
+   "id": "HX09",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "placebo"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.placebo) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.placebo), 2 ≤ trials (everyRow.take 100) (fun r => r.placebo) e →\n    harmed (everyRow.take 100) (fun r => r.placebo) e * atRisk (everyRow.take 100) (fun r => r.placebo) n ≤ harmed (everyRow.take 100) (fun r => r.placebo) n * atRisk (everyRow.take 100) (fun r => r.placebo) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HX10",
+   "size": 100,
+   "rule": [
+    100,
+    [
+     "placebo"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 100) (fun r => r.placebo) ∧ 2 ≤ trials (everyRow.take 100) (fun r => r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 100) (fun r => r.placebo), 2 ≤ trials (everyRow.take 100) (fun r => r.placebo) e →\n    atRisk (everyRow.take 100) (fun r => r.placebo) e ≤ atRisk (everyRow.take 100) (fun r => r.placebo) n",
+   "right": [
+    "vortioxetine"
+   ]
+  },
+  {
+   "id": "HY01",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "large",
+     "noMoreHarm"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk and serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.large && r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.large && r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.large && r.noMoreHarm), 2 ≤ trials (everyRow.take 300) (fun r => r.large && r.noMoreHarm) e →\n    harmed (everyRow.take 300) (fun r => r.large && r.noMoreHarm) n * atRisk (everyRow.take 300) (fun r => r.large && r.noMoreHarm) e ≤ harmed (everyRow.take 300) (fun r => r.large && r.noMoreHarm) e * atRisk (everyRow.take 300) (fun r => r.large && r.noMoreHarm) n",
+   "right": [
+    "antidepressant therapy+cariprazine"
+   ]
+  },
+  {
+   "id": "HY02",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "placebo",
+     "noMoreHarm"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the comparison was a placebo and serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm), 2 ≤ trials (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm) e →\n    harmed (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm) n * atRisk (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm) e ≤ harmed (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm) e * atRisk (everyRow.take 300) (fun r => r.placebo && r.noMoreHarm) n",
+   "right": [
+    "mk-1602+rescue medication"
+   ]
+  },
+  {
+   "id": "HY03",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "didBetter",
+     "large",
+     "placebo"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and at least 100 patients were at risk and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.didBetter && r.large && r.placebo) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter && r.large && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.didBetter && r.large && r.placebo), 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter && r.large && r.placebo) e →\n    atRisk (everyRow.take 300) (fun r => r.didBetter && r.large && r.placebo) e ≤ atRisk (everyRow.take 300) (fun r => r.didBetter && r.large && r.placebo) n",
+   "right": [
+    "ubrogepant"
+   ]
+  },
+  {
+   "id": "HY04",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "didBetter",
+     "noMoreHarm"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.didBetter && r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter && r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.didBetter && r.noMoreHarm), 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter && r.noMoreHarm) e →\n    atRisk (everyRow.take 300) (fun r => r.didBetter && r.noMoreHarm) e ≤ atRisk (everyRow.take 300) (fun r => r.didBetter && r.noMoreHarm) n",
+   "right": [
+    "dulaglutide"
+   ]
+  },
+  {
+   "id": "HY05",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "large",
+     "placebo"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.large && r.placebo) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.large && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.large && r.placebo), 2 ≤ trials (everyRow.take 300) (fun r => r.large && r.placebo) e →\n    atRisk (everyRow.take 300) (fun r => r.large && r.placebo) e ≤ atRisk (everyRow.take 300) (fun r => r.large && r.placebo) n",
+   "right": [
+    "ubrogepant"
+   ]
+  },
+  {
+   "id": "HY06",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "large",
+     "placebo",
+     "noMoreHarm"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk and the comparison was a placebo and serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm), 2 ≤ trials (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm) e →\n    harmed (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm) e * atRisk (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm) n ≤ harmed (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm) n * atRisk (everyRow.take 300) (fun r => r.large && r.placebo && r.noMoreHarm) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HY07",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "noMoreHarm"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.noMoreHarm), 2 ≤ trials (everyRow.take 300) (fun r => r.noMoreHarm) e →\n    harmed (everyRow.take 300) (fun r => r.noMoreHarm) e * atRisk (everyRow.take 300) (fun r => r.noMoreHarm) n ≤ harmed (everyRow.take 300) (fun r => r.noMoreHarm) n * atRisk (everyRow.take 300) (fun r => r.noMoreHarm) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HY08",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "didBetter"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.didBetter) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.didBetter), 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter) e →\n    harmed (everyRow.take 300) (fun r => r.didBetter) e * atRisk (everyRow.take 300) (fun r => r.didBetter) n ≤ harmed (everyRow.take 300) (fun r => r.didBetter) n * atRisk (everyRow.take 300) (fun r => r.didBetter) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HY09",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "didBetter",
+     "placebo"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.didBetter && r.placebo) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.didBetter && r.placebo), 2 ≤ trials (everyRow.take 300) (fun r => r.didBetter && r.placebo) e →\n    harmed (everyRow.take 300) (fun r => r.didBetter && r.placebo) e * atRisk (everyRow.take 300) (fun r => r.didBetter && r.placebo) n ≤ harmed (everyRow.take 300) (fun r => r.didBetter && r.placebo) n * atRisk (everyRow.take 300) (fun r => r.didBetter && r.placebo) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HY10",
+   "size": 300,
+   "rule": [
+    300,
+    [
+     "large"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 300) (fun r => r.large) ∧ 2 ≤ trials (everyRow.take 300) (fun r => r.large) n ∧\n  ∀ e ∈ names (everyRow.take 300) (fun r => r.large), 2 ≤ trials (everyRow.take 300) (fun r => r.large) e →\n    harmed (everyRow.take 300) (fun r => r.large) n * atRisk (everyRow.take 300) (fun r => r.large) e ≤ harmed (everyRow.take 300) (fun r => r.large) e * atRisk (everyRow.take 300) (fun r => r.large) n",
+   "right": [
+    "ubrogepant"
+   ]
+  },
+  {
+   "id": "HZ01",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "large",
+     "noMoreHarm"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk and serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.large && r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.large && r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.large && r.noMoreHarm), 2 ≤ trials (everyRow.take 719) (fun r => r.large && r.noMoreHarm) e →\n    harmed (everyRow.take 719) (fun r => r.large && r.noMoreHarm) n * atRisk (everyRow.take 719) (fun r => r.large && r.noMoreHarm) e ≤ harmed (everyRow.take 719) (fun r => r.large && r.noMoreHarm) e * atRisk (everyRow.take 719) (fun r => r.large && r.noMoreHarm) n",
+   "right": [
+    "rapastinel"
+   ]
+  },
+  {
+   "id": "HZ02",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "didBetter",
+     "large",
+     "placebo"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and at least 100 patients were at risk and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.didBetter && r.large && r.placebo) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.large && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.didBetter && r.large && r.placebo), 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.large && r.placebo) e →\n    atRisk (everyRow.take 719) (fun r => r.didBetter && r.large && r.placebo) e ≤ atRisk (everyRow.take 719) (fun r => r.didBetter && r.large && r.placebo) n",
+   "right": [
+    "linagliptin"
+   ]
+  },
+  {
+   "id": "HZ03",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "didBetter",
+     "noMoreHarm"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.didBetter && r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.didBetter && r.noMoreHarm), 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.noMoreHarm) e →\n    atRisk (everyRow.take 719) (fun r => r.didBetter && r.noMoreHarm) e ≤ atRisk (everyRow.take 719) (fun r => r.didBetter && r.noMoreHarm) n",
+   "right": [
+    "semaglutide"
+   ]
+  },
+  {
+   "id": "HZ04",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "large",
+     "placebo"
+    ],
+    "patients"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the most patients at risk, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.large && r.placebo) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.large && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.large && r.placebo), 2 ≤ trials (everyRow.take 719) (fun r => r.large && r.placebo) e →\n    atRisk (everyRow.take 719) (fun r => r.large && r.placebo) e ≤ atRisk (everyRow.take 719) (fun r => r.large && r.placebo) n",
+   "right": [
+    "linagliptin"
+   ]
+  },
+  {
+   "id": "HZ05",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "large",
+     "placebo",
+     "noMoreHarm"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk and the comparison was a placebo and serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm), 2 ≤ trials (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm) e →\n    harmed (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm) e * atRisk (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm) n ≤ harmed (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm) n * atRisk (everyRow.take 719) (fun r => r.large && r.placebo && r.noMoreHarm) e",
+   "right": [
+    "sotagliflozin"
+   ]
+  },
+  {
+   "id": "HZ06",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "noMoreHarm"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where serious events were no more frequent than in the comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.noMoreHarm) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.noMoreHarm) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.noMoreHarm), 2 ≤ trials (everyRow.take 719) (fun r => r.noMoreHarm) e →\n    harmed (everyRow.take 719) (fun r => r.noMoreHarm) e * atRisk (everyRow.take 719) (fun r => r.noMoreHarm) n ≤ harmed (everyRow.take 719) (fun r => r.noMoreHarm) n * atRisk (everyRow.take 719) (fun r => r.noMoreHarm) e",
+   "right": [
+    "trastuzumab emtansine"
+   ]
+  },
+  {
+   "id": "HZ07",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "didBetter"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.didBetter) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.didBetter), 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter) e →\n    harmed (everyRow.take 719) (fun r => r.didBetter) e * atRisk (everyRow.take 719) (fun r => r.didBetter) n ≤ harmed (everyRow.take 719) (fun r => r.didBetter) n * atRisk (everyRow.take 719) (fun r => r.didBetter) e",
+   "right": [
+    "ceritinib"
+   ]
+  },
+  {
+   "id": "HZ08",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "didBetter",
+     "placebo"
+    ],
+    "high"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the highest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.didBetter && r.placebo) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.didBetter && r.placebo), 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.placebo) e →\n    harmed (everyRow.take 719) (fun r => r.didBetter && r.placebo) e * atRisk (everyRow.take 719) (fun r => r.didBetter && r.placebo) n ≤ harmed (everyRow.take 719) (fun r => r.didBetter && r.placebo) n * atRisk (everyRow.take 719) (fun r => r.didBetter && r.placebo) e",
+   "right": [
+    "atezolizumab+tiragolumab"
+   ]
+  },
+  {
+   "id": "HZ09",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "large"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where at least 100 patients were at risk. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.large) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.large) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.large), 2 ≤ trials (everyRow.take 719) (fun r => r.large) e →\n    harmed (everyRow.take 719) (fun r => r.large) n * atRisk (everyRow.take 719) (fun r => r.large) e ≤ harmed (everyRow.take 719) (fun r => r.large) e * atRisk (everyRow.take 719) (fun r => r.large) n",
+   "right": [
+    "ubrogepant"
+   ]
+  },
+  {
+   "id": "HZ10",
+   "size": 719,
+   "rule": [
+    719,
+    [
+     "didBetter",
+     "placebo"
+    ],
+    "low"
+   ],
+   "english": "Count only the groups whose serious events and patients are known, where the group did better than its comparison group and the comparison was a placebo. Among the medicines with such groups in at least 2 different trials, which one has the lowest share of patients with a serious event, over those groups together?",
+   "lean": "n ∈ names (everyRow.take 719) (fun r => r.didBetter && r.placebo) ∧ 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.placebo) n ∧\n  ∀ e ∈ names (everyRow.take 719) (fun r => r.didBetter && r.placebo), 2 ≤ trials (everyRow.take 719) (fun r => r.didBetter && r.placebo) e →\n    harmed (everyRow.take 719) (fun r => r.didBetter && r.placebo) n * atRisk (everyRow.take 719) (fun r => r.didBetter && r.placebo) e ≤ harmed (everyRow.take 719) (fun r => r.didBetter && r.placebo) e * atRisk (everyRow.take 719) (fun r => r.didBetter && r.placebo) n",
+   "right": [
+    "ubrogepant"
+   ]
+  }
+ ]
+}
