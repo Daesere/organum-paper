@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -31,10 +32,11 @@ FORBIDDEN = re.compile(r"\b(sorry|admit|native_decide|axiom|unsafe|partial|impor
                        r"namespace|mutual|meta|include_str|_root_|Lean|IO)\b|@\[|#[a-z]\w*|\b\w+!\s*\"|\br#*\"|«|\+native")
 # $ per token at list price: input, output, cache write, cache read (as in reader/llm.py)
 PRICE = {OPUS: (4e-6, 20e-6, 5e-6, 0.20e-6), SONNET: (2e-6, 10e-6, 2.5e-6, 0.10e-6),
-         "claude-haiku-5-5": (0.10e-6, 0.50e-6, 0.125e-6, 0.010e-6)}
+         "claude-haiku-5-5": (0.10e-6, 0.50e-6, 0.125e-6, 0.010e-6), "google/gemini-helium": (1.5e-6, 7.5e-6, 1.5e-6, 1.5e-6)}
 BUDGET = float(os.environ.get("LOOP_BUDGET", "250"))            # for everything in the results folder together
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate limit|limit \S* ?resets|resets \d{1,2}(?::\d{2})?\s*(?:am|pm)", re.I)
+FLAGGED = re.compile(r"refus|flagged|usage policy|safety classifier", re.I)
 CUT = "(the reply was cut off because it was too long)"
 one_lean, purse = threading.Lock(), threading.Lock()
 money = {"spent": None, "held": 0.0}
@@ -95,7 +97,8 @@ class Claude:
             save(f"{sd}/system.txt", system)
             r = subprocess.run([self.exe, "-p", "--model", model, "--effort", self.effort, "--tools", "", "--system-prompt-file",
                                 f"{sd}/system.txt", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-                                "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"], cwd=cwd, env=self.env,
+                                "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config",
+                                "--settings", '{"switchModelsOnFlag": false}'], cwd=cwd, env=self.env,
                                input=json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n",
                                capture_output=True, text=True, timeout=3600)
         end = {}
@@ -106,17 +109,38 @@ class Claude:
         text = end.get("result") or ""
         if (not end or end.get("is_error") or not text) and LIMIT.search(text + r.stdout[-2000:] + r.stderr):
             raise Stop(f"usage limit reached: {(text or r.stderr)[-200:]}")
-        if end.get("stop_reason") == "refusal":
+        if end.get("stop_reason") == "refusal" or end.get("is_error") and FLAGGED.search(json.dumps(end)[:2000]):
             raise Refused(text[:200])
         u = end.get("usage") or {}
         usage = {**{k: u.get(k, 0) or 0 for k in USAGE}, "served_model": sorted(end.get("modelUsage") or {})}
         if end.get("stop_reason") == "max_tokens" or "output token maximum" in text:
             return CUT, usage
-        if usage["served_model"] and not any(m.startswith(model) for m in usage["served_model"]):
+        if any(not m.startswith(model) for m in usage["served_model"]):
             raise Stop(f"asked for {model}, served by {usage['served_model']}")
         if not text or end.get("is_error"):
             raise RuntimeError(f"no answer (exit {r.returncode}): {(text or r.stderr or r.stdout)[-300:]}")
         return text, usage
+
+
+class OpenRouter:
+    """A model of another maker, paid for with OPENROUTER_API_KEY. No other model may stand in for it."""
+    def __init__(self):
+        self.key = os.environ.get("OPENROUTER_API_KEY") or sys.exit("set OPENROUTER_API_KEY first")
+
+    def call(self, model, system, content):
+        body = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
+                "usage": {"include": True}, "max_tokens": 8000, "provider": {"allow_fallbacks": False}}
+        req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions", data=json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=600) as r:
+            j = json.load(r)
+        if "error" in j:
+            raise RuntimeError(f"OpenRouter: {str(j['error'])[:300]}")
+        if not str(j.get("model")).startswith(model):
+            raise Stop(f"asked for {model}, served by {j.get('model')}")
+        u = j.get("usage") or {}
+        return j["choices"][0]["message"]["content"] or "(empty)", {"input_tokens": u.get("prompt_tokens", 0), "output_tokens": u.get("completion_tokens", 0),
+                                                                   "cost": u.get("cost") or 0.0, "served_model": [j.get("model")]}
 
 
 def client(effort="high"):
@@ -130,7 +154,7 @@ def usd(model, usage):
 
 
 def already_spent():
-    return sum(r["usd"] for f in RESULTS.glob("*/*.json") for r in read(f).get("replies", []))
+    return sum(r["usd"] for f in RESULTS.glob("**/*.json") if f.parent != RESULTS for r in read(f).get("replies", []))
 
 
 def call(c, model, system, content):

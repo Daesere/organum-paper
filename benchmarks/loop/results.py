@@ -1,13 +1,16 @@
 """Turns the saved results of the reasoning test and the record check into Lean, where each claim is decided.
 
   results.py reason     writes LoopTests/Checked.lean and LoopTests/Results/Reasoning.lean, and compiles them
+  results.py main       after all four tests: LoopTests/Results/Main.lean, the main claim or its negation
 
 Every accepted attempt comes with the model's own proof on the records as entered, and with our proof that its answer
 still meets the challenge on the checked records, or that it doesn't. If a line here were wrong, Lean would refuse it.
 Which statements hold is not chosen here: Lean decides each claim, and the file says it or its negation."""
+import ast
 import json
 import math
 import re
+import subprocess
 import sys
 
 import draw
@@ -203,6 +206,51 @@ def reasoning():
         print(f"{'holds' if told[k] else 'FAILS'}: {about}")
 
 
+# --- the main claim ---------------------------------------------------------------------------------------------------
+
+def method(name, model, prompts, tries, cents, code, runner=True):
+    """A method as the definition of simple wants it. Code: the shared runner, and the functions that make its messages
+    and read its replies. Drawing the questions and scoring are left out. Rounds: drawn/rounds.json, kept by hand."""
+    count = len((loop.HERE / "loop.py").read_text(encoding="utf-8").splitlines()) if runner else 0
+    for f, names in code.items():
+        tree = ast.parse((loop.HERE / f).read_text(encoding="utf-8"))
+        count += sum(n.end_lineno - n.lineno + 1 for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names)
+    said = sum(len((loop.HERE / "prompts" / p).read_text(encoding="utf-8").split()) for p in prompts)
+    return (f"{{ name := {lit(name)}, models := {lit([model] if model else [])}, trained := false, words := {said}, tries := {tries}, "
+            f"limit := {opt(cents)}, code := {count}, rounds := {read(loop.HERE / 'drawn/rounds.json')[name]} }}")
+
+
+def main():
+    import run
+    cap = int(loop.CAP * 100)
+    ask = {"reason.py": ("lean_question", "message", "one", "system", "own")}
+    methods = [method("reasoner", loop.OPUS, ["solver.md", "entries-note.md"], 3, cap, ask), method("entry writer", loop.SONNET, ["solver.md", "writer-note.md"], 3, cap, ask),
+               method("solver in the full run", loop.OPUS, ["run-solver.md"], 3, cap, {"run.py": ("words", "shown", "ask", "judge", "used", "reason_at")})]
+    check = subprocess.run(["organum", "check"], cwd=PROJECT, capture_output=True, text=True)
+    print((check.stdout + check.stderr).strip())
+    entries = sum(read(f)["accepted"] for f in RESULTS.glob("reason/[TE]*.json")) + len(run.LEMMAS) + sum(bool(run.had(s)) for s in ("proved", "answered again"))
+    version = subprocess.run(["organum", "--version"], capture_output=True, text=True).stdout.strip() or "organum-tool d12b471"
+    path, space = PROJECT / "LoopTests/Results/Main.lean", f"{NS}.Main"
+    head = ("import LoopTests.Results.Reasoning\nimport LoopTests.Results.FullRun\nimport LoopTests.Results.Kinds\n/-! The four tests together. Written by `results.py main`; every line is checked by Lean. -/\n"
+            f"namespace {space}\nopen PaperClaims\n\n/-- the results of the reasoning test and the full run. -/\ndef evidence : Evidence Group := ⟨Results.pairs, LoopTests.Run.run⟩\n\n"
+            "/-- every method that the tests used, beside the readers of the kinds of data. -/\ndef methods : List Method :=\n  [registryProgram,\n   " + ",\n   ".join(methods) + "]\n\n"
+            f"/-- entries of the reasoning test and the full run, and how many of them the tool recorded and checked. -/\ndef tool : ToolFacts := ⟨\"v0.2.0\", {lit(version)}, {entries}, {entries if check.returncode == 0 else 0}⟩\n\n")
+    save(path, head + f"end {space}\n")
+    loop.build("LoopTests.Results.Main")
+    lines, told = [], {}
+    for key, about, claim in (("supported", "The reasoning test and the full run support the main claim.", "TestsSupportMain evidence"),
+                              ("all_simple", "Every method is simple.", "(∀ m ∈ methods, Simple m)"), ("tool_carries", "The tool carried every entry.", "ToolCarriesTests tool"),
+                              ("in_practice", "Part 2 of the main claim: it can be done in practice.", "InPractice evidence KindsResults.kinds methods tool")):
+        told[key], line = decide(key, about, claim, "LoopTests.Results.Main", space)
+        lines.append(line)
+        print(f"{'holds' if told[key] else 'FAILS'}: {about}")
+    if told["in_practice"]:
+        lines.append("/-- THE MAIN CLAIM, both parts. -/\ntheorem main_claim : MainClaim evidence KindsResults.kinds methods tool := main_from_practice _ _ _ _ in_practice\n\n#print axioms main_claim\n")
+    save(path, head + "\n".join(lines) + f"end {space}\n")
+    loop.build("LoopTests.Results.Main")
+    print("THE MAIN CLAIM IS PROVED from these results." if told["in_practice"] else "The main claim is not supported by these results.")
+
+
 if __name__ == "__main__":
     held = loop.alone()
-    {"reason": reasoning}[sys.argv[1]]()
+    {"reason": reasoning, "main": main}[sys.argv[1]]()

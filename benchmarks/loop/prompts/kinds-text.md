@@ -1,0 +1,1 @@
+According to this article, what happened to OUTCOME with TREATMENT compared with COMPARISON? Reply with one line: `increased`, `decreased`, `no difference` or `unknown`. Use the first two only if the article reports a statistically significant difference. Then quote the sentence or table row you used.

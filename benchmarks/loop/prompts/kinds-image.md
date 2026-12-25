@@ -1,0 +1,1 @@
+This is a microscope picture of blood. Count the platelets (small purple dots or clumps, much smaller than the red cells) and the white cells (large cells with a dark purple centre). Count those cut off by the edge. Reply with one line: `platelets N, white cells M`. Write `unknown` for a number you can't tell.

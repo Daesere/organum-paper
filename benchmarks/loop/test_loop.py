@@ -7,6 +7,7 @@ import threading
 
 import draw
 import haiku
+import kinds
 import loop
 import reason
 import run
@@ -27,6 +28,15 @@ class Client:
         usage = {"input_tokens": 12000, "output_tokens": 3000}
         if model == haiku.HAIKU:
             return self.haiku(text, usage)
+        if "format that is asked for" in system:
+            return self.reader(content, text, {"input_tokens": 9000, "output_tokens": 800})
+        if "about recorded data, and" in system:
+            c = next(c for cs in kinds.challenges().values() for c in cs if c["english"] in text)
+            if c["id"].endswith("4") or c["id"].startswith(os.environ.get("FAKE_FAIL", "-")):
+                return "```answer\nx\n```", usage
+            turn = text.count("message to you]") or 1
+            name = c["right"][0]
+            return f"```answer\n{name}\n```\n```lean\ntheorem claim : Solves Q (some {json.dumps(name)}) := by\n  show Q {json.dumps(name)}\n  {'rfl' if turn == 1 else 'unfold Q; decide +kernel'}\n```", usage
         if "one lemma about" in system:
             says = re.search(r"theorem claim : (.*)\n", text).group(1)
             return f"```lean\ntheorem claim : {says} := by {'decide +kernel' if 'records1' in says else 'simp [ev, pa, good]'}\n```", usage
@@ -76,3 +86,22 @@ class Client:
         name = right if turn > 1 or os.environ.get("FAKE_EASY") else next(d for d in options if d != right)
         have = "have _ := @ev_append\n  " if turn != 2 else ""
         return f"```answer\n{name}\n```\n```lean\ntheorem claim : Q {json.dumps(name)} := by\n  {have}unfold Q; decide +kernel\n```", usage
+
+    def reader(self, content, text, usage):
+        """Reads the label back, with a wrong value now and then, an unknown, and a reply out of format."""
+        d = kinds.drawn() if (loop.HERE / "drawn/kinds-test.json").exists() else kinds.drawn("practice")
+        data = [p.get("source", p.get("input_audio", {})).get("data") for p in content if p["type"] != "text"]
+        if data:
+            kind = "pictures" if "microscope" in text else "clips"
+            base = f"{kinds.BCCD}JPEGImages/{{}}.jpg" if kind == "pictures" else f"{kinds.ESC}audio/{{}}"
+            r = next(r for r in d[kind] if kinds.base64.b64encode((kinds.DATA / base.format(r["id"])).read_bytes()).decode() == data[0])
+        else:
+            r = next(r for k in ("findings", "tables") for r in d[k] if f"happened to {r['outcome']} with {r['treatment']} compared with {r['comparison']}?" in text)
+        n = sum(map(ord, r["id"])) % 12
+        if n == 1 and "didn't follow" not in text:
+            return "I think it is hard to say.", usage
+        if "platelets" in r:
+            return f"platelets {'unknown' if n == 2 else r['platelets'] + (n == 3)}, white cells {r['white']}", usage
+        if "sound" in r:
+            return ("unknown" if n == 2 else "wind" if n == 3 else r["sound"]), usage
+        return ("unknown" if n == 2 else "increased" if n == 3 else r["said"]) + '\n"a quote"', usage
