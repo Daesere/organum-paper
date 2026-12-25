@@ -7,6 +7,8 @@ Lean decides every claim. The scripts only draw, ask, save replies and write dow
 - Both rehearsals are over, and their results are in `benchmarks/loop/results`. Opus solved 12 of 12 challenges in one try, so the reasoning test gives one try. Haiku alone was never wrong (30 table questions, 12 harder ones), so by the rules fixed beforehand no Haiku test is run, and the script skips it.
 - `lake` works, Python is 3.10 or newer, and the Organum tool is installed:
   `uv tool install --python 3.11 "git+https://github.com/organum-lean/organum-tool@d12b471"`
+  The tool has no `--version`. This prints the commit that is installed, which must start with `d12b471`:
+  `$(head -1 "$(command -v organum)" | cut -c3-) -c "import importlib.metadata as m, json; print(json.loads(m.distribution('organum').read_text('direct_url.json'))['vcs_info']['commit_id'])"`
 - The pinned `claude` 2.1.353 is at `/home/thoma/organum-data/claude-2.1.353/claude`, or `READER_CLAUDE` says where. The subscription is used, never an API key.
 - `OPENROUTER_API_KEY` is set, for the 100 sounds only (under $2).
 
