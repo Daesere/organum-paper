@@ -29,3 +29,7 @@ a better one from the middle. A training that stops for a technical reason start
 **Reported whatever comes out**, with the reading of each result fixed in the design's table.
 **Not claimed:** that the challenges are hard (`solve.py` settles them), that the model got better at Lean in general, or that
 this holds for other models or kinds of challenge.
+
+**First check (2026-12-25, Kaggle, commit 9a90736): STOP.** Of 100 throwaway challenges, 7 were settled in 8 tries with the
+plain prompt (1.4% of tries accepted, average reward 0.005) and 7 with the examples (1.0%, 0.010). 10 were needed. The paper
+reports this check, whatever is done next.
