@@ -345,8 +345,8 @@ structure KindResult where
   method : Method
   deriving Repr, DecidableEq
 
-/-- the kinds of data the main claim speaks for in practice. Text read by an AI is not among them: its reader is
-    not simple. -/
+/-- the kinds of data the main claim speaks for in practice. Translating the claims of papers into Lean is not among
+    them: it is another task, reported beside them, and its reader is not simple. -/
 def kindsNamed : List String := ["registry tables", "images", "sound", "typed by a person"]
 
 /-- 1, CAN FAIL: every named kind was tried with a simple method, and some of it came in right. How much came in
