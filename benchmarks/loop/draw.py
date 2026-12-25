@@ -18,7 +18,7 @@ COND = {   # name: (test, Lean, English)
     "noMoreHarm": (lambda r: None not in (r["compEvents"], r["compPatients"]) and r["events"] * r["compPatients"] <= r["compEvents"] * r["patients"],
                    "a.noMoreHarm", "serious events were no more frequent than in the comparison arm"),
     "placebo": (lambda r: r["placebo"], "a.placebo", "the comparison was a placebo"),
-    "active": (lambda r: not r["placebo"], "!a.placebo", "the comparison was another treatment, not a placebo"),
+    "active": (lambda r: not r["placebo"], "!a.placebo", "the comparison was not a placebo (it was another medicine, or another dose of the same one)"),
     "gainHalf": (lambda r: num(r["gain"]) >= F(1, 2), "decide (1/2 ≤ a.gain)", "HbA1c fell at least 0.5 points more than in the comparison arm"),
     "hundred": (lambda r: r["patients"] >= 100, "a.atLeast 100", "at least 100 patients were at risk"),
 }
