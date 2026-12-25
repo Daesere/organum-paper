@@ -1,9 +1,12 @@
-# Training on open challenges (NOT locked, no real model called)
+# Training on open challenges (NOT locked)
 
 Can a model be trained on challenges whose answer nobody has worked out? A small open model writes a claim about trial
 records and its proof, Lean checks it, and a stronger proved claim earns more. The model is compared with itself before
 training. This is AlphaProof's loop at a small scale, without its tree search.
 Design with one complete example: https://claude.ai/artifact/R3NZN4PSYg9R6q3bbgLqbi
+
+**State (2026-12-25).** The check said STOP: 7 of 100 challenges settled, 10 needed. Thomas decided to try a training anyway, as
+an exploratory run.
 
 | File | What it does |
 | --- | --- |
@@ -12,6 +15,7 @@ Design with one complete example: https://claude.ai/artifact/R3NZN4PSYg9R6q3bbgL
 | `prompt.md`, `examples.md` | what the model is shown; the examples only if the plain prompt settles too little |
 | `train.py` | one training, or one round of tries |
 | `check.py` | the short check before the lock: does the untrained model settle anything, and how long does a step take |
+| `first.py`, `FIRST-RUN.md` | a first, exploratory training on `first-challenges/`, and what was written down before it |
 | `real.py` | the real run; refuses to start if a file differs from `lock.json` |
 | `score.py`, `fixed.py`, `solve.py` | the scoring, the fixed submissions, and the strongest true claims (only after the test) |
 | `make_notebook.py` | packs code and challenges into one Kaggle notebook |

@@ -1,0 +1,6107 @@
+[
+ {
+  "id": "test-0000",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 58⟩, ⟨\"R02\", 98, 45⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 98, 58⟩ ≤ harm w ⟨\"R02\", 98, 45⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0001",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    31,
+    4,
+    "NCT02597049|1.5 mg Dulaglutide"
+   ],
+   [
+    15,
+    5,
+    "NCT02577016|Sitagliptin + Ipragliflozin"
+   ],
+   [
+    44,
+    6,
+    "NCT02648204|Semaglutide 0.5 mg/Week"
+   ],
+   [
+    78,
+    5,
+    "NCT01064687|1.5 mg LY2189265"
+   ],
+   [
+    17,
+    2,
+    "NCT02068443|Alogliptin + Metformin Hydrochloride QD"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 31, 4⟩, ⟨\"R02\", 15, 5⟩, ⟨\"R03\", 44, 6⟩, ⟨\"R04\", 78, 5⟩, ⟨\"R05\", 17, 2⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 31, 4⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0002",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 100, 58⟩, ⟨\"R03\", 98, 45⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0003",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 68, 28⟩, ⟨\"R02\", 99, 31⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 68, 28⟩ ≤ harm w ⟨\"R02\", 99, 31⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0004",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 3⟩, ⟨\"R02\", 66, 7⟩, ⟨\"R03\", 23, 6⟩, ⟨\"R04\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 32, 3⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0005",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 68, 28⟩, ⟨\"R03\", 93, 26⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0006",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 23, 6⟩, ⟨\"R02\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 23, 6⟩ ≤ harm w ⟨\"R02\", 32, 3⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0007",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 36, 2⟩, ⟨\"R03\", 31, 6⟩, ⟨\"R04\", 42, 7⟩, ⟨\"R05\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 56, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0008",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    15,
+    5,
+    "NCT02577016|Sitagliptin + Ipragliflozin"
+   ],
+   [
+    41,
+    17,
+    "NCT02561078|Human regular U-500 insulin administered by CSII"
+   ],
+   [
+    40,
+    6,
+    "NCT03987919|10 mg Tirzepatide"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 15, 5⟩, ⟨\"R02\", 41, 17⟩, ⟨\"R03\", 40, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0009",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    46,
+    12,
+    "NCT00086515|Sitagliptin 100 mg"
+   ],
+   [
+    52,
+    11,
+    "NCT02863419|Oral Semaglutide"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 46, 12⟩, ⟨\"R02\", 52, 11⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 46, 12⟩ ≤ harm w ⟨\"R02\", 52, 11⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0010",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    19,
+    2,
+    "NCT02354235|Canagliflozin + Teneligliptin"
+   ],
+   [
+    53,
+    3,
+    "NCT00804986|0.5 mg LY2428757"
+   ],
+   [
+    83,
+    6,
+    "NCT05971940|3 mg Orforglipron"
+   ],
+   [
+    45,
+    14,
+    "NCT04460885|Insulin icodec"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 19, 2⟩, ⟨\"R02\", 53, 3⟩, ⟨\"R03\", 83, 6⟩, ⟨\"R04\", 45, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 19, 2⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0011",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 34, 4⟩, ⟨\"R02\", 42, 7⟩, ⟨\"R03\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0012",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    24,
+    3,
+    "NCT01076075|Sitagliptin"
+   ],
+   [
+    42,
+    14,
+    "NCT03021187|Semaglutide 3 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 24, 3⟩, ⟨\"R02\", 42, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 24, 3⟩ ≤ harm w ⟨\"R02\", 42, 14⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0013",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 95, 60⟩, ⟨\"R02\", 100, 45⟩, ⟨\"R03\", 100, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 95, 60⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0014",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 50⟩, ⟨\"R02\", 92, 51⟩, ⟨\"R03\", 98, 42⟩, ⟨\"R04\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0015",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 95, 60⟩, ⟨\"R02\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 95, 60⟩ ≤ harm w ⟨\"R02\", 93, 33⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0016",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 90, 44⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 92, 51⟩, ⟨\"R04\", 100, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 90, 44⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0017",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 3⟩, ⟨\"R02\", 23, 6⟩, ⟨\"R03\", 34, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0018",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 99, 31⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w ⟨\"R02\", 99, 31⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0019",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    46,
+    5,
+    "NCT01617434|Liraglutide"
+   ],
+   [
+    22,
+    3,
+    "NCT01545388|Metformin 500 mg q.d."
+   ],
+   [
+    39,
+    5,
+    "NCT01106651|Canagliflozin 100 mg"
+   ],
+   [
+    87,
+    6,
+    "NCT05971940|12 mg Orforglipron"
+   ],
+   [
+    0,
+    4,
+    "NCT01340664|Canagliflozin 150 mg bid"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 46, 5⟩, ⟨\"R02\", 22, 3⟩, ⟨\"R03\", 39, 5⟩, ⟨\"R04\", 87, 6⟩, ⟨\"R05\", 0, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 46, 5⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0020",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    31,
+    4,
+    "NCT02597049|1.5 mg Dulaglutide"
+   ],
+   [
+    42,
+    7,
+    "NCT01137812|Canagliflozin 300 mg"
+   ],
+   [
+    25,
+    3,
+    "NCT02597049|0.75 mg Dulaglutide"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 31, 4⟩, ⟨\"R02\", 42, 7⟩, ⟨\"R03\", 25, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0021",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 45⟩, ⟨\"R02\", 99, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 98, 45⟩ ≤ harm w ⟨\"R02\", 99, 50⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0022",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0023",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 100, 16⟩, ⟨\"R04\", 99, 31⟩, ⟨\"R05\", 100, 21⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0024",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    27,
+    6,
+    "NCT00094757|Sitagliptin 200 mg"
+   ],
+   [
+    13,
+    14,
+    "NCT03285594|Sotagliflozin 200 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 6⟩, ⟨\"R02\", 13, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 27, 6⟩ ≤ harm w ⟨\"R02\", 13, 14⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0025",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 54, 6⟩, ⟨\"R03\", 34, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0026",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 34, 4⟩, ⟨\"R02\", 27, 5⟩, ⟨\"R03\", 23, 6⟩, ⟨\"R04\", 32, 3⟩, ⟨\"R05\", 42, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0027",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 99, 31⟩ ≤ harm w ⟨\"R02\", 68, 28⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0028",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 50⟩, ⟨\"R02\", 95, 60⟩, ⟨\"R03\", 100, 50⟩, ⟨\"R04\", 98, 45⟩, ⟨\"R05\", 100, 58⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 99, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0029",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 99, 31⟩, ⟨\"R04\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0030",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 16⟩ ≤ harm w ⟨\"R02\", 97, 19⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0031",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 58⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 99, 50⟩, ⟨\"R04\", 92, 30⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 98, 58⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0032",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 54, 6⟩, ⟨\"R02\", 32, 3⟩, ⟨\"R03\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0033",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 93, 26⟩ ≤ harm w ⟨\"R02\", 68, 28⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0034",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 54, 6⟩, ⟨\"R03\", 23, 6⟩, ⟨\"R04\", 31, 6⟩, ⟨\"R05\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0035",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 36, 2⟩, ⟨\"R03\", 54, 6⟩, ⟨\"R04\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0036",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 58⟩, ⟨\"R02\", 98, 58⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 58⟩ ≤ harm w ⟨\"R02\", 98, 58⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0037",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    27,
+    4,
+    "NCT01106625|Canagliflozin 100 mg"
+   ],
+   [
+    16,
+    10,
+    "NCT03285594|Sotagliflozin 400 mg"
+   ],
+   [
+    72,
+    10,
+    "NCT01648582|1.5 mg Dulaglutide"
+   ],
+   [
+    85,
+    8,
+    "NCT00734474|0.75 mg LY2189265"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 4⟩, ⟨\"R02\", 16, 10⟩, ⟨\"R03\", 72, 10⟩, ⟨\"R04\", 85, 8⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 27, 4⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0038",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    41,
+    17,
+    "NCT02561078|Human regular U-500 insulin administered by CSII"
+   ],
+   [
+    74,
+    5,
+    "NCT01584232|LY2189265 + OAM"
+   ],
+   [
+    87,
+    6,
+    "NCT05971940|12 mg Orforglipron"
+   ],
+   [
+    19,
+    5,
+    "NCT01717313|Omarigliptin"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 41, 17⟩, ⟨\"R02\", 74, 5⟩, ⟨\"R03\", 87, 6⟩, ⟨\"R04\", 19, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0039",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w ⟨\"R02\", 68, 28⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0040",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 58⟩, ⟨\"R02\", 92, 30⟩, ⟨\"R03\", 95, 60⟩, ⟨\"R04\", 98, 45⟩, ⟨\"R05\", 98, 42⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 98, 58⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0041",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 68, 28⟩, ⟨\"R03\", 100, 21⟩, ⟨\"R04\", 93, 26⟩, ⟨\"R05\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0042",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 56, 7⟩ ≤ harm w ⟨\"R02\", 27, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0043",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    8,
+    0,
+    "NCT01076088|Sitagliptin 50 mg + metformin 500 mg"
+   ],
+   [
+    27,
+    2,
+    "NCT01545388|Metformin 250 mg b.i.d."
+   ],
+   [
+    32,
+    7,
+    "NCT03495102|Dulaglutide 4.5 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 8, 0⟩, ⟨\"R02\", 27, 2⟩, ⟨\"R03\", 32, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 8, 0⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0044",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    30,
+    8,
+    "NCT00106704|Sitagliptin"
+   ],
+   [
+    0,
+    0,
+    "NCT01340664|Canagliflozin 50 mg bid"
+   ],
+   [
+    55,
+    5,
+    "NCT04867785|12 mg LY3437943 (2 mg)"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 30, 8⟩, ⟨\"R02\", 0, 0⟩, ⟨\"R03\", 55, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0045",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w ⟨\"R02\", 27, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0046",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 68, 28⟩, ⟨\"R04\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 99, 31⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0047",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 100, 21⟩, ⟨\"R03\", 68, 28⟩, ⟨\"R04\", 97, 19⟩, ⟨\"R05\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0048",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 93, 26⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 16⟩ ≤ harm w ⟨\"R02\", 93, 26⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0049",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 99, 31⟩, ⟨\"R03\", 100, 16⟩, ⟨\"R04\", 93, 26⟩, ⟨\"R05\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0050",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 3⟩, ⟨\"R02\", 27, 5⟩, ⟨\"R03\", 54, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0051",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    15,
+    5,
+    "NCT02577016|Sitagliptin + Ipragliflozin"
+   ],
+   [
+    57,
+    14,
+    "NCT00954447|Linagliptin"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 15, 5⟩, ⟨\"R02\", 57, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 15, 5⟩ ≤ harm w ⟨\"R02\", 57, 14⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0052",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 54, 6⟩, ⟨\"R02\", 36, 2⟩, ⟨\"R03\", 27, 5⟩, ⟨\"R04\", 32, 3⟩, ⟨\"R05\", 42, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 54, 6⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0053",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 3⟩, ⟨\"R02\", 27, 5⟩, ⟨\"R03\", 42, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0054",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 54⟩, ⟨\"R02\", 98, 42⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 54⟩ ≤ harm w ⟨\"R02\", 98, 42⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0055",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    56,
+    8,
+    "NCT04039503|15 mg Tirzepatide"
+   ],
+   [
+    33,
+    8,
+    "NCT02926950|Sotagliflozin 400 mg + Metformin"
+   ],
+   [
+    0,
+    6,
+    "NCT02413398|Dapagliflozin"
+   ],
+   [
+    16,
+    10,
+    "NCT03285594|Sotagliflozin 400 mg"
+   ],
+   [
+    0,
+    6,
+    "NCT01177384|Sitagliptin"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 8⟩, ⟨\"R02\", 33, 8⟩, ⟨\"R03\", 0, 6⟩, ⟨\"R04\", 16, 10⟩, ⟨\"R05\", 0, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 56, 8⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0056",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    37,
+    4,
+    "NCT00286455|Alogliptin 12.5 mg QD"
+   ],
+   [
+    45,
+    14,
+    "NCT04460885|Insulin icodec"
+   ],
+   [
+    5,
+    5,
+    "NCT00789750|Colesevelam"
+   ],
+   [
+    39,
+    5,
+    "NCT01106651|Canagliflozin 100 mg"
+   ],
+   [
+    0,
+    4,
+    "NCT01340664|Canagliflozin 150 mg bid"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 37, 4⟩, ⟨\"R02\", 45, 14⟩, ⟨\"R03\", 5, 5⟩, ⟨\"R04\", 39, 5⟩, ⟨\"R05\", 0, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0057",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 36, 2⟩, ⟨\"R02\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 36, 2⟩ ≤ harm w ⟨\"R02\", 27, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0058",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 36, 2⟩, ⟨\"R02\", 27, 5⟩, ⟨\"R03\", 66, 7⟩, ⟨\"R04\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 36, 2⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0059",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 31, 6⟩, ⟨\"R03\", 34, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0060",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w ⟨\"R02\", 32, 3⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0061",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 100, 21⟩, ⟨\"R03\", 68, 28⟩, ⟨\"R04\", 99, 31⟩, ⟨\"R05\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 93, 26⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0062",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    25,
+    4,
+    "NCT01106625|Canagliflozin 300 mg"
+   ],
+   [
+    41,
+    17,
+    "NCT02561078|Human regular U-500 insulin administered by CSII"
+   ],
+   [
+    0,
+    0,
+    "NCT01340664|Canagliflozin 50 mg bid"
+   ],
+   [
+    75,
+    10,
+    "NCT01191268|1.5 mg LY2189265"
+   ],
+   [
+    90,
+    37,
+    "NCT00800683|BI 1356"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 25, 4⟩, ⟨\"R02\", 41, 17⟩, ⟨\"R03\", 0, 0⟩, ⟨\"R04\", 75, 10⟩, ⟨\"R05\", 90, 37⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0063",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 99, 31⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 93, 26⟩ ≤ harm w ⟨\"R02\", 99, 31⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0064",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 50⟩, ⟨\"R02\", 95, 60⟩, ⟨\"R03\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 99, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0065",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 95, 60⟩, ⟨\"R03\", 92, 51⟩, ⟨\"R04\", 98, 45⟩, ⟨\"R05\", 90, 44⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0066",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    41,
+    17,
+    "NCT02561078|Human regular U-500 insulin administered by CSII"
+   ],
+   [
+    40,
+    5,
+    "NCT04867785|4 mg LY3437943 (2 mg)"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 41, 17⟩, ⟨\"R02\", 40, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 41, 17⟩ ≤ harm w ⟨\"R02\", 40, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0067",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    62,
+    8,
+    "NCT04867785|8 mg LY3437943 (2 mg)"
+   ],
+   [
+    27,
+    2,
+    "NCT01545388|Metformin 250 mg b.i.d."
+   ],
+   [
+    55,
+    5,
+    "NCT04867785|12 mg LY3437943 (2 mg)"
+   ],
+   [
+    85,
+    8,
+    "NCT00734474|0.75 mg LY2189265"
+   ],
+   [
+    13,
+    14,
+    "NCT03285594|Sotagliflozin 200 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 62, 8⟩, ⟨\"R02\", 27, 2⟩, ⟨\"R03\", 55, 5⟩, ⟨\"R04\", 85, 8⟩, ⟨\"R05\", 13, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 62, 8⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0068",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 99, 31⟩, ⟨\"R03\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0069",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 30⟩, ⟨\"R02\", 90, 44⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 92, 30⟩ ≤ harm w ⟨\"R02\", 90, 44⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0070",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 95, 60⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 100, 50⟩, ⟨\"R04\", 100, 45⟩, ⟨\"R05\", 92, 30⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 95, 60⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0071",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 95, 60⟩, ⟨\"R03\", 90, 44⟩, ⟨\"R04\", 100, 45⟩, ⟨\"R05\", 98, 45⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0072",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 45⟩, ⟨\"R02\", 90, 44⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 45⟩ ≤ harm w ⟨\"R02\", 90, 44⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0073",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 97, 19⟩, ⟨\"R03\", 68, 28⟩, ⟨\"R04\", 93, 26⟩, ⟨\"R05\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0074",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 23, 6⟩, ⟨\"R02\", 36, 2⟩, ⟨\"R03\", 66, 7⟩, ⟨\"R04\", 56, 7⟩, ⟨\"R05\", 54, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0075",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w ⟨\"R02\", 68, 28⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0076",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 68, 28⟩, ⟨\"R03\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0077",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    85,
+    8,
+    "NCT00734474|0.75 mg LY2189265"
+   ],
+   [
+    27,
+    4,
+    "NCT01106625|Canagliflozin 100 mg"
+   ],
+   [
+    37,
+    4,
+    "NCT00286455|Alogliptin 12.5 mg QD"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 85, 8⟩, ⟨\"R02\", 27, 4⟩, ⟨\"R03\", 37, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0078",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    27,
+    2,
+    "NCT01545388|Metformin 250 mg b.i.d."
+   ],
+   [
+    42,
+    4,
+    "NCT01106651|Canagliflozin 300 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 2⟩, ⟨\"R02\", 42, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 27, 2⟩ ≤ harm w ⟨\"R02\", 42, 4⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0079",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    42,
+    5,
+    "NCT03954834|5 mg Tirzepatide"
+   ],
+   [
+    40,
+    1,
+    "NCT00740051|Linagliptin"
+   ],
+   [
+    41,
+    17,
+    "NCT02561078|Human regular U-500 insulin administered by CSII"
+   ],
+   [
+    60,
+    10,
+    "NCT00804986|2.0 mg LY2428757"
+   ],
+   [
+    30,
+    8,
+    "NCT00106704|Sitagliptin"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 5⟩, ⟨\"R02\", 40, 1⟩, ⟨\"R03\", 41, 17⟩, ⟨\"R04\", 60, 10⟩, ⟨\"R05\", 30, 8⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 42, 5⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0080",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 54, 6⟩, ⟨\"R02\", 32, 3⟩, ⟨\"R03\", 36, 2⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0081",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    30,
+    8,
+    "NCT00106704|Sitagliptin"
+   ],
+   [
+    37,
+    4,
+    "NCT00286455|Alogliptin 12.5 mg QD"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 30, 8⟩, ⟨\"R02\", 37, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 30, 8⟩ ≤ harm w ⟨\"R02\", 37, 4⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0082",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 100, 21⟩, ⟨\"R03\", 68, 28⟩, ⟨\"R04\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0083",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 50⟩, ⟨\"R02\", 100, 58⟩, ⟨\"R03\", 100, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0084",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    77,
+    2,
+    "NCT02973321|SAR425899 0.16 mg"
+   ],
+   [
+    32,
+    5,
+    "NCT01894568|Insulin Peglispro"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 77, 2⟩, ⟨\"R02\", 32, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 77, 2⟩ ≤ harm w ⟨\"R02\", 32, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0085",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 68, 28⟩, ⟨\"R04\", 100, 21⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0086",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 97, 19⟩, ⟨\"R04\", 100, 21⟩, ⟨\"R05\", 99, 31⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0087",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 42⟩, ⟨\"R02\", 100, 58⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 98, 42⟩ ≤ harm w ⟨\"R02\", 100, 58⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0088",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 92, 51⟩, ⟨\"R03\", 99, 50⟩, ⟨\"R04\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0089",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 100, 21⟩, ⟨\"R03\", 99, 31⟩, ⟨\"R04\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0090",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 34, 4⟩, ⟨\"R02\", 54, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 34, 4⟩ ≤ harm w ⟨\"R02\", 54, 6⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0091",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 100, 50⟩, ⟨\"R03\", 90, 44⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 93, 33⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0092",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 54, 6⟩, ⟨\"R02\", 32, 3⟩, ⟨\"R03\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0093",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 56, 7⟩ ≤ harm w ⟨\"R02\", 31, 6⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0094",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 97, 19⟩, ⟨\"R03\", 100, 21⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 16⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0095",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 100, 21⟩, ⟨\"R03\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0096",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 93, 26⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w ⟨\"R02\", 93, 26⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0097",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 66, 7⟩, ⟨\"R02\", 34, 4⟩, ⟨\"R03\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 66, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0098",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 45⟩, ⟨\"R02\", 90, 44⟩, ⟨\"R03\", 92, 30⟩, ⟨\"R04\", 95, 60⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0099",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 93, 33⟩ ≤ harm w ⟨\"R02\", 100, 54⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0100",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 100, 21⟩, ⟨\"R04\", 100, 16⟩, ⟨\"R05\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0101",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 68, 28⟩, ⟨\"R03\", 93, 26⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0102",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 30⟩, ⟨\"R02\", 95, 60⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 92, 30⟩ ≤ harm w ⟨\"R02\", 95, 60⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0103",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    20,
+    9,
+    "NCT04770532|Insulin icodec"
+   ],
+   [
+    70,
+    6,
+    "NCT01064687|0.75 mg LY2189265"
+   ],
+   [
+    11,
+    4,
+    "NCT00601250|Linagliptin"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 20, 9⟩, ⟨\"R02\", 70, 6⟩, ⟨\"R03\", 11, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 20, 9⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0104",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    51,
+    11,
+    "NCT04039503|10 mg Tirzepatide"
+   ],
+   [
+    15,
+    4,
+    "NCT02182830|Empagliflozin"
+   ],
+   [
+    42,
+    14,
+    "NCT03021187|Semaglutide 3 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 51, 11⟩, ⟨\"R02\", 15, 4⟩, ⟨\"R03\", 42, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0105",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 30⟩, ⟨\"R02\", 98, 42⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 92, 30⟩ ≤ harm w ⟨\"R02\", 98, 42⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0106",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    27,
+    2,
+    "NCT01545388|Metformin 250 mg b.i.d."
+   ],
+   [
+    42,
+    4,
+    "NCT01106651|Canagliflozin 300 mg"
+   ],
+   [
+    42,
+    5,
+    "NCT03954834|5 mg Tirzepatide"
+   ],
+   [
+    12,
+    0,
+    "NCT01076088|Sitagliptin 50 mg + metformin 850 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 2⟩, ⟨\"R02\", 42, 4⟩, ⟨\"R03\", 42, 5⟩, ⟨\"R04\", 12, 0⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 27, 2⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0107",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 34, 4⟩, ⟨\"R02\", 42, 7⟩, ⟨\"R03\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0108",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    31,
+    4,
+    "NCT02597049|1.5 mg Dulaglutide"
+   ],
+   [
+    11,
+    4,
+    "NCT00601250|Linagliptin"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 31, 4⟩, ⟨\"R02\", 11, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 31, 4⟩ ≤ harm w ⟨\"R02\", 11, 4⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0109",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 100, 21⟩, ⟨\"R03\", 93, 26⟩, ⟨\"R04\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 99, 31⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0110",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 100, 21⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0111",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 93, 26⟩ ≤ harm w ⟨\"R02\", 97, 19⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0112",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 100, 16⟩, ⟨\"R03\", 99, 31⟩, ⟨\"R04\", 93, 26⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0113",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    87,
+    6,
+    "NCT05971940|12 mg Orforglipron"
+   ],
+   [
+    55,
+    5,
+    "NCT04867785|12 mg LY3437943 (2 mg)"
+   ],
+   [
+    13,
+    14,
+    "NCT03285594|Sotagliflozin 200 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 87, 6⟩, ⟨\"R02\", 55, 5⟩, ⟨\"R03\", 13, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0114",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 42⟩, ⟨\"R02\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 98, 42⟩ ≤ harm w ⟨\"R02\", 100, 54⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0115",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 34, 4⟩, ⟨\"R03\", 36, 2⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 27, 5⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0116",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    40,
+    6,
+    "NCT03987919|10 mg Tirzepatide"
+   ],
+   [
+    66,
+    6,
+    "NCT01126580|1.5 mg LY2189265"
+   ],
+   [
+    57,
+    14,
+    "NCT00954447|Linagliptin"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 40, 6⟩, ⟨\"R02\", 66, 6⟩, ⟨\"R03\", 57, 14⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0117",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    88,
+    3,
+    "NCT05971940|36 mg Orforglipron"
+   ],
+   [
+    37,
+    4,
+    "NCT00286455|Alogliptin 12.5 mg QD"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 88, 3⟩, ⟨\"R02\", 37, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 88, 3⟩ ≤ harm w ⟨\"R02\", 37, 4⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0118",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 100, 45⟩, ⟨\"R03\", 90, 44⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 93, 33⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0119",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    40,
+    5,
+    "NCT04867785|4 mg LY3437943 (2 mg)"
+   ],
+   [
+    15,
+    5,
+    "NCT02577016|Sitagliptin + Ipragliflozin"
+   ],
+   [
+    46,
+    5,
+    "NCT01617434|Liraglutide"
+   ],
+   [
+    19,
+    2,
+    "NCT02354235|Canagliflozin + Teneligliptin"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 40, 5⟩, ⟨\"R02\", 15, 5⟩, ⟨\"R03\", 46, 5⟩, ⟨\"R04\", 19, 2⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0120",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    25,
+    4,
+    "NCT01106625|Canagliflozin 300 mg"
+   ],
+   [
+    35,
+    8,
+    "NCT00094757|Sitagliptin 100 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 25, 4⟩, ⟨\"R02\", 35, 8⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 25, 4⟩ ≤ harm w ⟨\"R02\", 35, 8⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0121",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 92, 51⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0122",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 3⟩, ⟨\"R02\", 42, 7⟩, ⟨\"R03\", 23, 6⟩, ⟨\"R04\", 66, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0123",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 66, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 56, 7⟩ ≤ harm w ⟨\"R02\", 66, 7⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0124",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 99, 50⟩, ⟨\"R03\", 92, 30⟩, ⟨\"R04\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0125",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 58⟩, ⟨\"R02\", 98, 58⟩, ⟨\"R03\", 92, 51⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0126",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 95, 60⟩, ⟨\"R02\", 98, 45⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 95, 60⟩ ≤ harm w ⟨\"R02\", 98, 45⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0127",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 98, 42⟩, ⟨\"R03\", 98, 45⟩, ⟨\"R04\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 93, 33⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0128",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 99, 31⟩, ⟨\"R04\", 97, 19⟩, ⟨\"R05\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0129",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    37,
+    4,
+    "NCT00286455|Alogliptin 12.5 mg QD"
+   ],
+   [
+    44,
+    1,
+    "NCT03954834|15 mg Tirzepatide"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 37, 4⟩, ⟨\"R02\", 44, 1⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 37, 4⟩ ≤ harm w ⟨\"R02\", 44, 1⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0130",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 30⟩, ⟨\"R02\", 99, 50⟩, ⟨\"R03\", 95, 60⟩, ⟨\"R04\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 92, 30⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0131",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 23, 6⟩, ⟨\"R02\", 32, 3⟩, ⟨\"R03\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0132",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 34, 4⟩, ⟨\"R02\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 34, 4⟩ ≤ harm w ⟨\"R02\", 56, 7⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0133",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 99, 31⟩, ⟨\"R03\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0134",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 30⟩, ⟨\"R02\", 100, 45⟩, ⟨\"R03\", 90, 44⟩, ⟨\"R04\", 95, 60⟩, ⟨\"R05\", 98, 42⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0135",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 23, 6⟩, ⟨\"R02\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 23, 6⟩ ≤ harm w ⟨\"R02\", 27, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0136",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    52,
+    11,
+    "NCT02863419|Oral Semaglutide"
+   ],
+   [
+    84,
+    0,
+    "NCT05232071|Lanifibranor (800 mg/day)"
+   ],
+   [
+    56,
+    8,
+    "NCT04039503|15 mg Tirzepatide"
+   ],
+   [
+    69,
+    5,
+    "NCT02973321|SAR425899 0.12 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 52, 11⟩, ⟨\"R02\", 84, 0⟩, ⟨\"R03\", 56, 8⟩, ⟨\"R04\", 69, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 52, 11⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0137",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    53,
+    3,
+    "NCT00804986|0.5 mg LY2428757"
+   ],
+   [
+    87,
+    6,
+    "NCT05971940|12 mg Orforglipron"
+   ],
+   [
+    66,
+    8,
+    "NCT01126580|0.75 mg LY2189265"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 53, 3⟩, ⟨\"R02\", 87, 6⟩, ⟨\"R03\", 66, 8⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0138",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 27, 5⟩ ≤ harm w ⟨\"R02\", 32, 3⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0139",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 32, 3⟩, ⟨\"R03\", 66, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0140",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 30⟩, ⟨\"R02\", 98, 42⟩, ⟨\"R03\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0141",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 98, 58⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w ⟨\"R02\", 98, 58⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0142",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 34, 4⟩, ⟨\"R03\", 36, 2⟩, ⟨\"R04\", 54, 6⟩, ⟨\"R05\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 56, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0143",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 45⟩, ⟨\"R02\", 95, 60⟩, ⟨\"R03\", 93, 33⟩, ⟨\"R04\", 100, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0144",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    40,
+    6,
+    "NCT03987919|10 mg Tirzepatide"
+   ],
+   [
+    31,
+    4,
+    "NCT02597049|1.5 mg Dulaglutide"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 40, 6⟩, ⟨\"R02\", 31, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 40, 6⟩ ≤ harm w ⟨\"R02\", 31, 4⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0145",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 99, 31⟩, ⟨\"R03\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 16⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0146",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 54⟩, ⟨\"R02\", 90, 44⟩, ⟨\"R03\", 92, 30⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0147",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 58⟩, ⟨\"R02\", 92, 30⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 58⟩ ≤ harm w ⟨\"R02\", 92, 30⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0148",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 66, 7⟩, ⟨\"R02\", 54, 6⟩, ⟨\"R03\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 66, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0149",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ],
+   [
+    92,
+    30,
+    "NCT02125461|MEDI4736"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 42⟩, ⟨\"R02\", 100, 54⟩, ⟨\"R03\", 92, 30⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0150",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    30,
+    1,
+    "NCT00286455|Alogliptin 25 mg QD"
+   ],
+   [
+    40,
+    5,
+    "NCT04867785|4 mg LY3437943 (2 mg)"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 30, 1⟩, ⟨\"R02\", 40, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 30, 1⟩ ≤ harm w ⟨\"R02\", 40, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0151",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 100, 45⟩, ⟨\"R03\", 95, 60⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0152",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 32, 3⟩, ⟨\"R03\", 36, 2⟩, ⟨\"R04\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0153",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    14,
+    3,
+    "NCT01289119|Alogliptin Monotherapy"
+   ],
+   [
+    84,
+    0,
+    "NCT05232071|Lanifibranor (800 mg/day)"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 14, 3⟩, ⟨\"R02\", 84, 0⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 14, 3⟩ ≤ harm w ⟨\"R02\", 84, 0⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0154",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 66, 7⟩, ⟨\"R03\", 54, 6⟩, ⟨\"R04\", 36, 2⟩, ⟨\"R05\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 56, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0155",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 23, 6⟩, ⟨\"R02\", 34, 4⟩, ⟨\"R03\", 27, 5⟩, ⟨\"R04\", 42, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0156",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 36, 2⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 27, 5⟩ ≤ harm w ⟨\"R02\", 36, 2⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0157",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    8,
+    0,
+    "NCT01076088|Sitagliptin 50 mg + metformin 500 mg"
+   ],
+   [
+    56,
+    8,
+    "NCT04039503|15 mg Tirzepatide"
+   ],
+   [
+    30,
+    1,
+    "NCT00286455|Alogliptin 25 mg QD"
+   ],
+   [
+    44,
+    9,
+    "NCT01084005|linagliptin"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 8, 0⟩, ⟨\"R02\", 56, 8⟩, ⟨\"R03\", 30, 1⟩, ⟨\"R04\", 44, 9⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 8, 0⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0158",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 97, 19⟩, ⟨\"R04\", 68, 28⟩, ⟨\"R05\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0159",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w ⟨\"R02\", 100, 16⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0160",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 31, 6⟩, ⟨\"R02\", 54, 6⟩, ⟨\"R03\", 36, 2⟩, ⟨\"R04\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 31, 6⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0161",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    51,
+    11,
+    "NCT04039503|10 mg Tirzepatide"
+   ],
+   [
+    22,
+    3,
+    "NCT01545388|Metformin 500 mg q.d."
+   ],
+   [
+    42,
+    5,
+    "NCT03954834|5 mg Tirzepatide"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 51, 11⟩, ⟨\"R02\", 22, 3⟩, ⟨\"R03\", 42, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0162",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 36, 2⟩, ⟨\"R02\", 54, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 36, 2⟩ ≤ harm w ⟨\"R02\", 54, 6⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0163",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 93, 26⟩, ⟨\"R03\", 100, 16⟩, ⟨\"R04\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0164",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 31, 6⟩, ⟨\"R03\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0165",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 97, 19⟩, ⟨\"R02\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 97, 19⟩ ≤ harm w ⟨\"R02\", 100, 16⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0166",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    27,
+    4,
+    "NCT01106625|Canagliflozin 100 mg"
+   ],
+   [
+    72,
+    10,
+    "NCT01648582|1.5 mg Dulaglutide"
+   ],
+   [
+    0,
+    6,
+    "NCT01177384|Sitagliptin"
+   ],
+   [
+    46,
+    2,
+    "NCT03954834|10 mg Tirzepatide"
+   ],
+   [
+    71,
+    9,
+    "NCT04867785|4 mg LY3437943 (4 mg)"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 4⟩, ⟨\"R02\", 72, 10⟩, ⟨\"R03\", 0, 6⟩, ⟨\"R04\", 46, 2⟩, ⟨\"R05\", 71, 9⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 27, 4⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0167",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 54, 6⟩, ⟨\"R02\", 66, 7⟩, ⟨\"R03\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0168",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 99, 31⟩ ≤ harm w ⟨\"R02\", 100, 16⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0169",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 21⟩, ⟨\"R02\", 99, 31⟩, ⟨\"R03\", 100, 16⟩, ⟨\"R04\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 21⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0170",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    71,
+    9,
+    "NCT04867785|4 mg LY3437943 (4 mg)"
+   ],
+   [
+    11,
+    4,
+    "NCT00601250|Linagliptin"
+   ],
+   [
+    70,
+    6,
+    "NCT01064687|0.75 mg LY2189265"
+   ],
+   [
+    85,
+    8,
+    "NCT00734474|0.75 mg LY2189265"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 71, 9⟩, ⟨\"R02\", 11, 4⟩, ⟨\"R03\", 70, 6⟩, ⟨\"R04\", 85, 8⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0171",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 36, 2⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w ⟨\"R02\", 36, 2⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0172",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    66,
+    0,
+    "NCT00804986|17.6 mg LY2428757"
+   ],
+   [
+    83,
+    6,
+    "NCT05971940|3 mg Orforglipron"
+   ],
+   [
+    62,
+    8,
+    "NCT04867785|8 mg LY3437943 (2 mg)"
+   ],
+   [
+    66,
+    6,
+    "NCT01126580|1.5 mg LY2189265"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 66, 0⟩, ⟨\"R02\", 83, 6⟩, ⟨\"R03\", 62, 8⟩, ⟨\"R04\", 66, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 66, 0⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0173",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    42,
+    4,
+    "NCT01106651|Canagliflozin 300 mg"
+   ],
+   [
+    40,
+    5,
+    "NCT04867785|4 mg LY3437943 (2 mg)"
+   ],
+   [
+    42,
+    7,
+    "NCT01137812|Canagliflozin 300 mg"
+   ],
+   [
+    46,
+    2,
+    "NCT03954834|10 mg Tirzepatide"
+   ],
+   [
+    5,
+    5,
+    "NCT00789750|Colesevelam"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 4⟩, ⟨\"R02\", 40, 5⟩, ⟨\"R03\", 42, 7⟩, ⟨\"R04\", 46, 2⟩, ⟨\"R05\", 5, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0174",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    30,
+    1,
+    "NCT00286455|Alogliptin 25 mg QD"
+   ],
+   [
+    51,
+    11,
+    "NCT04039503|10 mg Tirzepatide"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 30, 1⟩, ⟨\"R02\", 51, 11⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 30, 1⟩ ≤ harm w ⟨\"R02\", 51, 11⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0175",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 51⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 100, 45⟩, ⟨\"R04\", 90, 44⟩, ⟨\"R05\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 92, 51⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0176",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    31,
+    4,
+    "NCT02597049|1.5 mg Dulaglutide"
+   ],
+   [
+    44,
+    6,
+    "NCT02648204|Semaglutide 0.5 mg/Week"
+   ],
+   [
+    5,
+    3,
+    "NCT01076088|Sitagliptin 100 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 31, 4⟩, ⟨\"R02\", 44, 6⟩, ⟨\"R03\", 5, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0177",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 16⟩ ≤ harm w ⟨\"R02\", 68, 28⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0178",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 100, 45⟩, ⟨\"R03\", 100, 54⟩, ⟨\"R04\", 98, 42⟩, ⟨\"R05\", 99, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 93, 33⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0179",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 54, 6⟩, ⟨\"R03\", 66, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0180",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 98, 45⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w ⟨\"R02\", 98, 45⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0181",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 56, 7⟩, ⟨\"R02\", 66, 7⟩, ⟨\"R03\", 23, 6⟩, ⟨\"R04\", 54, 6⟩, ⟨\"R05\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 56, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0182",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 36, 2⟩, ⟨\"R02\", 54, 6⟩, ⟨\"R03\", 66, 7⟩, ⟨\"R04\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0183",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    27,
+    6,
+    "NCT00094757|Sitagliptin 200 mg"
+   ],
+   [
+    88,
+    3,
+    "NCT05971940|36 mg Orforglipron"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 6⟩, ⟨\"R02\", 88, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 27, 6⟩ ≤ harm w ⟨\"R02\", 88, 3⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0184",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 58⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 100, 45⟩, ⟨\"R04\", 90, 44⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 58⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0185",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    31,
+    4,
+    "NCT02597049|1.5 mg Dulaglutide"
+   ],
+   [
+    66,
+    0,
+    "NCT00804986|17.6 mg LY2428757"
+   ],
+   [
+    19,
+    5,
+    "NCT01717313|Omarigliptin"
+   ],
+   [
+    44,
+    9,
+    "NCT01084005|linagliptin"
+   ],
+   [
+    0,
+    6,
+    "NCT02413398|Dapagliflozin"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 31, 4⟩, ⟨\"R02\", 66, 0⟩, ⟨\"R03\", 19, 5⟩, ⟨\"R04\", 44, 9⟩, ⟨\"R05\", 0, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0186",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 93, 26⟩ ≤ harm w ⟨\"R02\", 100, 16⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0187",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    40,
+    6,
+    "NCT03987919|10 mg Tirzepatide"
+   ],
+   [
+    32,
+    5,
+    "NCT01894568|Insulin Peglispro"
+   ],
+   [
+    42,
+    7,
+    "NCT01137812|Canagliflozin 300 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 40, 6⟩, ⟨\"R02\", 32, 5⟩, ⟨\"R03\", 42, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 40, 6⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0188",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 100, 16⟩, ⟨\"R03\", 99, 31⟩, ⟨\"R04\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0189",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 36, 2⟩, ⟨\"R02\", 23, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 36, 2⟩ ≤ harm w ⟨\"R02\", 23, 6⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0190",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 95, 60⟩, ⟨\"R02\", 92, 51⟩, ⟨\"R03\", 100, 54⟩, ⟨\"R04\", 100, 45⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 95, 60⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0191",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 34, 4⟩, ⟨\"R02\", 31, 6⟩, ⟨\"R03\", 36, 2⟩, ⟨\"R04\", 27, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0192",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 58⟩, ⟨\"R02\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 58⟩ ≤ harm w ⟨\"R02\", 93, 33⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0193",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 99, 50⟩, ⟨\"R03\", 92, 51⟩, ⟨\"R04\", 100, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 93, 33⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0194",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 34, 4⟩, ⟨\"R02\", 36, 2⟩, ⟨\"R03\", 32, 3⟩, ⟨\"R04\", 23, 6⟩, ⟨\"R05\", 54, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0195",
+  "kind": "pair",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 31⟩, ⟨\"R02\", 97, 19⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 99, 31⟩ ≤ harm w ⟨\"R02\", 97, 19⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0196",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 27, 5⟩, ⟨\"R03\", 56, 7⟩, ⟨\"R04\", 23, 6⟩, ⟨\"R05\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0197",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    70,
+    8,
+    "NCT05232071|Lanifibranor (800 mg/day) plus Empagliflozin (10mg/day)"
+   ],
+   [
+    78,
+    5,
+    "NCT01064687|1.5 mg LY2189265"
+   ],
+   [
+    66,
+    8,
+    "NCT01126580|0.75 mg LY2189265"
+   ],
+   [
+    27,
+    6,
+    "NCT00094757|Sitagliptin 200 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 70, 8⟩, ⟨\"R02\", 78, 5⟩, ⟨\"R03\", 66, 8⟩, ⟨\"R04\", 27, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0198",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w ⟨\"R02\", 100, 54⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0199",
+  "kind": "named",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 97, 19⟩, ⟨\"R03\", 93, 26⟩, ⟨\"R04\", 99, 31⟩, ⟨\"R05\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 16⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0200",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 54, 6⟩, ⟨\"R02\", 34, 4⟩, ⟨\"R03\", 66, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0201",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    19,
+    2,
+    "NCT02354235|Canagliflozin + Teneligliptin"
+   ],
+   [
+    52,
+    11,
+    "NCT02863419|Oral Semaglutide"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 19, 2⟩, ⟨\"R02\", 52, 11⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 19, 2⟩ ≤ harm w ⟨\"R02\", 52, 11⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0202",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    87,
+    6,
+    "NCT05971940|12 mg Orforglipron"
+   ],
+   [
+    19,
+    2,
+    "NCT02354235|Canagliflozin + Teneligliptin"
+   ],
+   [
+    8,
+    9,
+    "NCT04760626|Insulin icodec with DoseGuide"
+   ],
+   [
+    88,
+    3,
+    "NCT05971940|36 mg Orforglipron"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 87, 6⟩, ⟨\"R02\", 19, 2⟩, ⟨\"R03\", 8, 9⟩, ⟨\"R04\", 88, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 87, 6⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0203",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 68, 28⟩, ⟨\"R02\", 97, 19⟩, ⟨\"R03\", 93, 26⟩, ⟨\"R04\", 100, 16⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0204",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    36,
+    2,
+    "NCT02305849|Peficitinib 150 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 36, 2⟩, ⟨\"R02\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 36, 2⟩ ≤ harm w ⟨\"R02\", 56, 7⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0205",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    51,
+    11,
+    "NCT04039503|10 mg Tirzepatide"
+   ],
+   [
+    57,
+    14,
+    "NCT00954447|Linagliptin"
+   ],
+   [
+    62,
+    3,
+    "NCT00804986|6.2 mg LY2428757"
+   ],
+   [
+    43,
+    6,
+    "NCT03987919|15 mg Tirzepatide"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 51, 11⟩, ⟨\"R02\", 57, 14⟩, ⟨\"R03\", 62, 3⟩, ⟨\"R04\", 43, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 51, 11⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0206",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    54,
+    6,
+    "NCT02706873|Upadacitinib 15 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 3⟩, ⟨\"R02\", 54, 6⟩, ⟨\"R03\", 56, 7⟩, ⟨\"R04\", 66, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0207",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 31, 6⟩, ⟨\"R02\", 66, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 31, 6⟩ ≤ harm w ⟨\"R02\", 66, 7⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0208",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    32,
+    5,
+    "NCT01894568|Insulin Peglispro"
+   ],
+   [
+    15,
+    5,
+    "NCT02577016|Sitagliptin + Ipragliflozin"
+   ],
+   [
+    27,
+    6,
+    "NCT00094757|Sitagliptin 200 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 5⟩, ⟨\"R02\", 15, 5⟩, ⟨\"R03\", 27, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 32, 5⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0209",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 100, 50⟩, ⟨\"R04\", 92, 51⟩, ⟨\"R05\", 98, 42⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0210",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    44,
+    9,
+    "NCT01084005|linagliptin"
+   ],
+   [
+    26,
+    8,
+    "NCT03689374|Semaglutide"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 44, 9⟩, ⟨\"R02\", 26, 8⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 44, 9⟩ ≤ harm w ⟨\"R02\", 26, 8⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0211",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 50⟩, ⟨\"R02\", 99, 50⟩, ⟨\"R03\", 98, 58⟩, ⟨\"R04\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0212",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    37,
+    4,
+    "NCT00286455|Alogliptin 12.5 mg QD"
+   ],
+   [
+    59,
+    3,
+    "NCT00804986|12.0 mg LY2428757"
+   ],
+   [
+    71,
+    9,
+    "NCT04867785|4 mg LY3437943 (4 mg)"
+   ],
+   [
+    26,
+    8,
+    "NCT03689374|Semaglutide"
+   ],
+   [
+    33,
+    8,
+    "NCT02926950|Sotagliflozin 400 mg + Metformin"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 37, 4⟩, ⟨\"R02\", 59, 3⟩, ⟨\"R03\", 71, 9⟩, ⟨\"R04\", 26, 8⟩, ⟨\"R05\", 33, 8⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0213",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 45⟩, ⟨\"R02\", 92, 51⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 45⟩ ≤ harm w ⟨\"R02\", 92, 51⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0214",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    62,
+    8,
+    "NCT04867785|8 mg LY3437943 (2 mg)"
+   ],
+   [
+    13,
+    14,
+    "NCT03285594|Sotagliflozin 200 mg"
+   ],
+   [
+    72,
+    10,
+    "NCT01648582|1.5 mg Dulaglutide"
+   ],
+   [
+    59,
+    3,
+    "NCT00804986|12.0 mg LY2428757"
+   ],
+   [
+    63,
+    5,
+    "NCT04867785|8 mg LY3437943 (4 mg)"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 62, 8⟩, ⟨\"R02\", 13, 14⟩, ⟨\"R03\", 72, 10⟩, ⟨\"R04\", 59, 3⟩, ⟨\"R05\", 63, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 62, 8⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0215",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 42⟩, ⟨\"R02\", 92, 51⟩, ⟨\"R03\", 100, 45⟩, ⟨\"R04\", 98, 45⟩, ⟨\"R05\", 99, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0216",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    33,
+    8,
+    "NCT02926950|Sotagliflozin 400 mg + Metformin"
+   ],
+   [
+    84,
+    0,
+    "NCT05232071|Lanifibranor (800 mg/day)"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 33, 8⟩, ⟨\"R02\", 84, 0⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 33, 8⟩ ≤ harm w ⟨\"R02\", 84, 0⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0217",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    27,
+    2,
+    "NCT01545388|Metformin 250 mg b.i.d."
+   ],
+   [
+    27,
+    4,
+    "NCT01106625|Canagliflozin 100 mg"
+   ],
+   [
+    19,
+    5,
+    "NCT01717313|Omarigliptin"
+   ],
+   [
+    12,
+    0,
+    "NCT01076088|Sitagliptin 50 mg + metformin 850 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 2⟩, ⟨\"R02\", 27, 4⟩, ⟨\"R03\", 19, 5⟩, ⟨\"R04\", 12, 0⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 27, 2⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0218",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 31, 6⟩, ⟨\"R03\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0219",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ],
+   [
+    90,
+    44,
+    "NCT04294810|Tiragolumab + Atezolizumab"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 98, 42⟩, ⟨\"R02\", 90, 44⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 98, 42⟩ ≤ harm w ⟨\"R02\", 90, 44⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0220",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 23, 6⟩, ⟨\"R03\", 34, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 27, 5⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0221",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    25,
+    3,
+    "NCT02597049|0.75 mg Dulaglutide"
+   ],
+   [
+    56,
+    8,
+    "NCT04039503|15 mg Tirzepatide"
+   ],
+   [
+    55,
+    5,
+    "NCT04867785|12 mg LY3437943 (2 mg)"
+   ],
+   [
+    37,
+    4,
+    "NCT00286455|Alogliptin 12.5 mg QD"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 25, 3⟩, ⟨\"R02\", 56, 8⟩, ⟨\"R03\", 55, 5⟩, ⟨\"R04\", 37, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0222",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    52,
+    11,
+    "NCT02863419|Oral Semaglutide"
+   ],
+   [
+    63,
+    5,
+    "NCT04867785|8 mg LY3437943 (4 mg)"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 52, 11⟩, ⟨\"R02\", 63, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 52, 11⟩ ≤ harm w ⟨\"R02\", 63, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0223",
+  "kind": "named",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    24,
+    3,
+    "NCT01076075|Sitagliptin"
+   ],
+   [
+    85,
+    8,
+    "NCT00734474|0.75 mg LY2189265"
+   ],
+   [
+    74,
+    6,
+    "NCT01648582|0.75 mg Dulaglutide"
+   ],
+   [
+    51,
+    11,
+    "NCT04039503|10 mg Tirzepatide"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 24, 3⟩, ⟨\"R02\", 85, 8⟩, ⟨\"R03\", 74, 6⟩, ⟨\"R04\", 51, 11⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 24, 3⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0224",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 97, 19⟩, ⟨\"R03\", 93, 26⟩, ⟨\"R04\", 68, 28⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0225",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    74,
+    5,
+    "NCT01584232|LY2189265 + OAM"
+   ],
+   [
+    32,
+    5,
+    "NCT01894568|Insulin Peglispro"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 74, 5⟩, ⟨\"R02\", 32, 5⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 74, 5⟩ ≤ harm w ⟨\"R02\", 32, 5⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0226",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    98,
+    58,
+    "NCT02578680|Pembrolizumab+Pemetrexed+Platinum Chemotherapy Followed by Pembrolizumab+Pemetrexed"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 99, 50⟩, ⟨\"R02\", 98, 58⟩, ⟨\"R03\", 92, 51⟩, ⟨\"R04\", 98, 45⟩, ⟨\"R05\", 93, 33⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 99, 50⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0227",
+  "kind": "best",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    98,
+    45,
+    "NCT01523587|Afatinib"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 98, 45⟩, ⟨\"R03\", 98, 42⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0228",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    58,
+    "NCT02045446|Stereotactic Body Radiation Therapy"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 58⟩, ⟨\"R02\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 100, 58⟩ ≤ harm w ⟨\"R02\", 100, 54⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0229",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    100,
+    45,
+    "NCT03663205|Tislelizumab + Platinum + Pemetrexed"
+   ],
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    98,
+    42,
+    "NCT02737501|Randomized Phase: Brigatinib 90 mg QD/180 QD"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 45⟩, ⟨\"R02\", 92, 51⟩, ⟨\"R03\", 98, 42⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 100, 45⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0230",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    99,
+    31,
+    "NCT02819518|Part 2: Pembrolizumab + Chemotherapy"
+   ],
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 100, 16⟩, ⟨\"R02\", 68, 28⟩, ⟨\"R03\", 99, 31⟩, ⟨\"R04\", 93, 26⟩, ⟨\"R05\", 100, 21⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0231",
+  "kind": "pair",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    93,
+    33,
+    "NCT00550173|Pemetrexed + Erlotinib"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 33⟩, ⟨\"R02\", 100, 50⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 93, 33⟩ ≤ harm w ⟨\"R02\", 100, 50⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0232",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ],
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 42, 7⟩, ⟨\"R02\", 66, 7⟩, ⟨\"R03\", 34, 4⟩, ⟨\"R04\", 23, 6⟩, ⟨\"R05\", 32, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 42, 7⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0233",
+  "kind": "best",
+  "disease": "breast cancer",
+  "arms": [
+   [
+    93,
+    26,
+    "NCT01419197|Trastuzumab emtansine"
+   ],
+   [
+    100,
+    16,
+    "NCT03839823|Ribociclib 600 mg"
+   ],
+   [
+    68,
+    28,
+    "NCT01095003|Vinflunine plus Capecitabine"
+   ],
+   [
+    97,
+    19,
+    "NCT03262935|(vic-)trastuzumab duocarmazine"
+   ],
+   [
+    100,
+    21,
+    "NCT02297438|Palbociclib + Letrozole"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 93, 26⟩, ⟨\"R02\", 100, 16⟩, ⟨\"R03\", 68, 28⟩, ⟨\"R04\", 97, 19⟩, ⟨\"R05\", 100, 21⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0234",
+  "kind": "pair",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    59,
+    3,
+    "NCT00804986|12.0 mg LY2428757"
+   ],
+   [
+    14,
+    3,
+    "NCT01289119|Alogliptin Monotherapy"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 59, 3⟩, ⟨\"R02\", 14, 3⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 59, 3⟩ ≤ harm w ⟨\"R02\", 14, 3⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0235",
+  "kind": "named",
+  "disease": "lung cancer",
+  "arms": [
+   [
+    92,
+    51,
+    "NCT02576574|Avelumab Biweekly"
+   ],
+   [
+    95,
+    60,
+    "NCT03563716|Tiragolumab + Atezolizumab"
+   ],
+   [
+    100,
+    50,
+    "NCT01828112|Ceritinib"
+   ],
+   [
+    99,
+    50,
+    "NCT01828099|Ceritinib"
+   ],
+   [
+    100,
+    54,
+    "NCT03875092|Pembrolizumab + Chemotherapy"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 92, 51⟩, ⟨\"R02\", 95, 60⟩, ⟨\"R03\", 100, 50⟩, ⟨\"R04\", 99, 50⟩, ⟨\"R05\", 100, 54⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 92, 51⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0236",
+  "kind": "best",
+  "disease": "type 2 diabetes",
+  "arms": [
+   [
+    72,
+    10,
+    "NCT01648582|1.5 mg Dulaglutide"
+   ],
+   [
+    0,
+    6,
+    "NCT01177384|Sitagliptin"
+   ],
+   [
+    42,
+    14,
+    "NCT03021187|Semaglutide 3 mg"
+   ],
+   [
+    20,
+    9,
+    "NCT04770532|Insulin icodec"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 72, 10⟩, ⟨\"R02\", 0, 6⟩, ⟨\"R03\", 42, 14⟩, ⟨\"R04\", 20, 9⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0237",
+  "kind": "pair",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    56,
+    7,
+    "NCT02706873|Upadacitinib 30 mg"
+   ]
+  ],
+  "english": "Does R01 do no more harm than R02, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 27, 5⟩, ⟨\"R02\", 56, 7⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ w ≥ k, harm w ⟨\"R01\", 27, 5⟩ ≤ harm w ⟨\"R02\", 56, 7⟩\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0238",
+  "kind": "named",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    27,
+    5,
+    "NCT02873936|Filgotinib 200 mg"
+   ],
+   [
+    42,
+    7,
+    "NCT02151851|Certolizumab Pegol + Methotrexate"
+   ],
+   [
+    66,
+    7,
+    "NCT00071812|Belimumab 1 mg/kg plus SOC"
+   ],
+   [
+    31,
+    6,
+    "NCT01709578|Sarilumab 200 mg q2w"
+   ]
+  ],
+  "english": "Does R01 do the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 32, 3⟩, ⟨\"R02\", 27, 5⟩, ⟨\"R03\", 42, 7⟩, ⟨\"R04\", 66, 7⟩, ⟨\"R05\", 31, 6⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∀ b ∈ table, ∀ w ≥ k, harm w ⟨\"R01\", 32, 3⟩ ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ },
+ {
+  "id": "test-0239",
+  "kind": "best",
+  "disease": "rheumatoid arthritis",
+  "arms": [
+   [
+    23,
+    6,
+    "NCT02873936|Filgotinib 100 mg"
+   ],
+   [
+    32,
+    3,
+    "NCT02305849|Peficitinib 100 mg"
+   ],
+   [
+    34,
+    4,
+    "NCT01709578|Sarilumab 150 mg q2w"
+   ]
+  ],
+  "english": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?",
+  "lean": "def table : List Arm := [⟨\"R01\", 23, 6⟩, ⟨\"R02\", 32, 3⟩, ⟨\"R03\", 34, 4⟩]\n\n/-- the claim, for every weight from k up. -/\nabbrev From (k : Nat) : Prop := ∃ a ∈ table, ∀ b ∈ table, ∀ w ≥ k, harm w a ≤ harm w b\n\n/-- no k works. -/\nabbrev Never : Prop := ∀ k, ¬ From k\n"
+ }
+]

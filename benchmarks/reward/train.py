@@ -1,7 +1,7 @@
 """Training on open challenges: the model writes a claim and its proof, Lean checks it, and the proved claim is the reward.
 
     python train.py try    CHALLENGES.json OUT.jsonl plain|examples [ADAPTER]            8 tries per challenge, no training
-    python train.py train  CHALLENGES.json OUT_DIR plain|examples SEED STEPS             one training; every try is saved
+    python train.py train  CHALLENGES.json OUT_DIR plain|examples SEED STEPS [HOURS STOP_AT]    one training
 
 Lean sees a submission only after the model has written it. Nothing here knows which claims are true. Settings come from
 settings.json; the environment variable MODEL replaces the model's name (used by the tests).
@@ -67,14 +67,26 @@ def tries(model, tok, C, out, style, batch=4):
     save(rows, out)
 
 
-def train(C, out, style, seed, steps):
+def share(rows, first, last):
+    """The share of accepted tries in the steps from first up to, not including, last."""
+    v = [r["proved"] is not None for r in rows if first <= r["step"] < last]
+    return sum(v) / max(1, len(v))
+
+
+def train(C, out, style, seed, steps, hours=None, stop_at=None):
+    """Continues from its last checkpoint, if there is one. Ends early after `hours`, or at step `stop_at` if the share of
+    accepted tries was no higher in the second half up to there than in the first."""
     from datasets import Dataset
     from peft import LoraConfig
-    from transformers import PrinterCallback
+    from transformers import PrinterCallback, TrainerCallback
     from trl import GRPOConfig, GRPOTrainer
     out.mkdir(parents=True, exist_ok=True)
     tok, model = load()
-    by_id, log = {c["id"]: c for c in C}, open(out / "tries.jsonl", "w")
+    by_id, path, start = {c["id"]: c for c in C}, out / "tries.jsonl", time.time()
+    points = sorted((out / "trainer").glob("checkpoint-*"), key=lambda p: int(p.name.split("-")[1]))
+    past = int(points[-1].name.split("-")[1]) if points else 0
+    save([r for r in map(json.loads, path.read_text().splitlines()) if r["step"] < past] if past else [], path)
+    log, ended = open(path, "a"), {"why": "all steps done"}
     clock = {"lean": 0.0}
 
     def pay(completions, id, trainer_state, **_):
@@ -94,13 +106,33 @@ def train(C, out, style, seed, steps):
         per_device_train_batch_size=S["micro_batch"], gradient_accumulation_steps=parts, steps_per_generation=min(parts, 32 // S["micro_batch"]),     # at most 32 replies are written at once, to fit the card
         max_completion_length=S["max_proof_tokens"], loss_type="grpo", beta=0.0, temperature=1.0, learning_rate=S["learning_rate"],
         lr_scheduler_type="constant", max_grad_norm=S["max_grad_norm"], fp16=GPU, bf16=False, use_cpu=not GPU,
-        gradient_checkpointing=True, logging_steps=1, save_strategy="no", report_to="none", disable_tqdm=True)
-    tr = GRPOTrainer(model=model, reward_funcs=pay, args=cfg, processing_class=tok,
+        gradient_checkpointing=True, logging_steps=1, save_strategy="steps", save_steps=10,
+        save_total_limit=1, report_to="none", disable_tqdm=True)
+
+    class Trainer(GRPOTrainer):
+        """If all tries at a challenge earned the same, they teach nothing: their part of the loss has no gradient. Leaving out
+        the computation changes no result, and saves most of the time while few tries are accepted."""
+        def compute_loss(self, model, inputs, **kw):
+            if steps == 1 or inputs["advantages"].any():          # a single step is the test of the memory
+                return super().compute_loss(model, inputs, **kw)
+            return sum(p.sum() for p in model.parameters() if p.requires_grad) * 0.0
+
+    class Stop(TrainerCallback):
+        def on_step_end(self, args, state, control, **_):
+            n = state.global_step
+            if n == stop_at and n < steps:
+                rows = [json.loads(x) for x in path.read_text().splitlines()]
+                if share(rows, n // 2, n) <= share(rows, 0, n // 2):
+                    ended["why"], control.should_training_stop = f"the share of accepted tries didn't rise by step {n}", True
+            if hours and (time.time() - start) / 3600 > hours:
+                ended["why"], control.should_training_stop = "the time limit", True
+
+    tr = Trainer(model=model, reward_funcs=pay, args=cfg, processing_class=tok,
                      train_dataset=Dataset.from_list([{"prompt": prompt(tok, c, style), "id": c["id"]} for c in C]),
                      peft_config=LoraConfig(r=S["lora_rank"], lora_alpha=S["lora_rank"], target_modules="all-linear", task_type="CAUSAL_LM"))
     tr.remove_callback(PrinterCallback)          # its lines would show the rewards during the run
-    start = time.time()
-    tr.train()
+    tr.add_callback(Stop())
+    tr.train(resume_from_checkpoint=str(points[-1]) if points else None)
     log.close()
     tr.model.save_pretrained(out / "adapter")
     try:
@@ -108,7 +140,7 @@ def train(C, out, style, seed, steps):
         version = model_info(MODEL).sha
     except Exception as e:                       # only for the log
         version = f"unknown ({type(e).__name__})"
-    return {"seed": seed, "steps": steps, "prompt": style, "model": MODEL, "model_version": version, "seconds": time.time() - start,
+    return {"seed": seed, "steps": tr.state.global_step, "ended": ended["why"], "prompt": style, "model": MODEL, "model_version": version, "seconds": time.time() - start,
             "lean_seconds": clock["lean"], "peak_gib": torch.cuda.max_memory_allocated() / 2**30 if GPU else None, "log": tr.state.log_history}
 
 
@@ -121,7 +153,7 @@ def main(a):
             model = PeftModel.from_pretrained(model, a[4])
         tries(model, tok, C, out, style)
     else:
-        done = train(C, out, style, int(a[4]), int(a[5]))
+        done = train(C, out, style, int(a[4]), int(a[5]), *([float(a[6]), int(a[7])] if len(a) > 6 else []))
         (out / "done.json").write_text(json.dumps(done, indent=1))      # last, so an interrupted training starts again
 
 

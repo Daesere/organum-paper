@@ -12,6 +12,7 @@ from lean_check import reward
 from solve import best_claim
 
 DRAWS = 10000
+TRAININGS = (1, 2, 3)
 
 
 def per_challenge(path, ids):
@@ -32,14 +33,14 @@ def compare(after, before):
     return {"difference": sum(d) / n, "interval": [lo, hi], "each training": each, "better": all(e > 0 for e in each) and lo > 0}
 
 
-def main(C, out):
+def main(C, out, trainings=TRAININGS):
     ids, best = [c["id"] for c in C], [reward(best_claim(c)[0]) for c in C]
-    runs = {"before": per_challenge(out / "before.jsonl", ids), **{f"training {s}": per_challenge(out / f"training-{s}/after.jsonl", ids) for s in (1, 2, 3)}}
+    runs = {"before": per_challenge(out / "before.jsonl", ids), **{f"training {s}": per_challenge(out / f"training-{s}/after.jsonl", ids) for s in trainings}}
     mean = {n: [sum(r["reward"] for r in v) / len(v) for v in run] for n, run in runs.items()}
     guesses = list(zip(*fixed.rewards(C)))
     top = max(range(len(guesses)), key=lambda i: sum(guesses[i]))
-    after = [mean[f"training {s}"] for s in (1, 2, 3)]
-    n, kinds = len(C), ("pair", "named", "best")
+    after = [mean[f"training {s}"] for s in trainings]
+    n, kinds = len(C), sorted({c["kind"] for c in C})
     return {
         "average reward of a try": {k: sum(v) / n for k, v in mean.items()},
         "after against before": compare(after, mean["before"]),

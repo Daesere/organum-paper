@@ -54,10 +54,10 @@ ENGLISH = {"pair": "Does R01 do no more harm than R02, however much a serious pr
            "best": "Is there one arm that does the least harm in the table, however much a serious problem weighs, as long as it weighs at least k?"}
 
 
-def draw(which, n, seed):
+def draw(which, n, seed, kinds=KINDS):
     g, P, out, seen = random.Random(f"{seed}-{which}"), pools(which), [], set()
     while len(out) < n:
-        kind, fam = KINDS[len(out) % 3], g.choice(sorted(P))
+        kind, fam = kinds[len(out) % len(kinds)], g.choice(sorted(P))
         arms = g.sample(P[fam], 2 if kind == "pair" else g.choice([3, 4, 5]))
         key = (kind, tuple(a[:2] for a in arms))
         if key not in seen:
