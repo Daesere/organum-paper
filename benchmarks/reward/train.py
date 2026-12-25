@@ -1,178 +1,128 @@
-"""Training-reward test: GRPO on a small open model, with Lean's verdicts or an AI judge as the reward.
+"""Training on open challenges: the model writes a claim and its proof, Lean checks it, and the proved claim is the reward.
 
-    python train.py ask      QUESTIONS.json OUT.jsonl [ADAPTER]        greedy answers of the untrained or a trained model
-    python train.py train    QUESTIONS.json OUT_DIR lean|judge SEED STEPS   one training; every answer is saved
+    python train.py try    CHALLENGES.json OUT.jsonl plain|examples [ADAPTER]            8 tries per challenge, no training
+    python train.py train  CHALLENGES.json OUT_DIR plain|examples SEED STEPS             one training; every try is saved
 
-Lean marked every possible answer of every question before this file sees them (questions.py), so the Lean reward is
-a lookup and needs no Lean here. Settings come from settings.json; the environment variables MODEL and JUDGE replace
-the two model names (used for the 3B fallback and by the tests).
+Lean sees a submission only after the model has written it. Nothing here knows which claims are true. Settings come from
+settings.json; the environment variable MODEL replaces the model's name (used by the tests).
 """
-import json, os, re, sys, time
+import json, os, sys, time
 from pathlib import Path
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from challenges import WORDS
+from lean_check import check_all, reward
+
 HERE = Path(__file__).resolve().parent
 S = json.loads((HERE / "settings.json").read_text())
-MODEL, JUDGE = os.environ.get("MODEL", S["model"]), os.environ.get("JUDGE", S["judge"])
-GPU = torch.cuda.is_available()
-DTYPE = torch.float16 if GPU else torch.float32
-ANSWER = re.compile(r"ANSWER:[\s*]*(R\d\d|NONE)\b")
+MODEL, GPU = os.environ.get("MODEL", S["model"]), torch.cuda.is_available()
+SYSTEM = "You are an expert in mathematics and proving theorems in Lean 4."     # from the model's card
+START = "```lean4\ntheorem claim :"                                             # the reply starts here, so no long thinking first
 
 
-def answer(reply):
-    """The last answer line's record code or NONE; None if there is none in that form."""
-    found = ANSWER.findall(reply.upper())
-    return found[-1] if found else None
+def load():
+    kw = {"dtype": torch.float16, "device_map": {"": 0}} if GPU else {"dtype": torch.float32}
+    return AutoTokenizer.from_pretrained(MODEL), AutoModelForCausalLM.from_pretrained(MODEL, **kw).eval()
 
 
-def lean_accepts(q, reply):
-    """Lean's verdict: `right` lists the answers its theorem marks true. No readable answer = not accepted."""
-    return answer(reply) in q["right"]
+def prompt(tok, c, style):
+    text = (HERE / "prompt.md").read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", WORDS).replace("{LEAN}", c["lean"])
+    if style == "examples":
+        text += (HERE / "examples.md").read_text()
+    chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text.strip()}]
+    return tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True) + START
 
 
-def revision(name):
-    """The exact version of a model that was downloaded, for the log."""
-    try:
-        from huggingface_hub import model_info
-        return model_info(name).sha
-    except Exception as e:                       # logging only: a local path or no network must not stop a run
-        return f"unknown ({type(e).__name__})"
+def settle(C, replies):
+    """(proved claim or None, reward) per reply. Two Lean processes, since two trainings share Kaggle's four cores."""
+    got = check_all(list(zip(C, replies)), 2)
+    return [(g, reward(g)) for g in got]
 
 
-def load(name, four_bit=False):
-    kw = {"dtype": DTYPE}
-    if GPU:
-        kw["device_map"] = {"": 0}
-        if four_bit:
-            from transformers import BitsAndBytesConfig
-            kw["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16,
-                                                           bnb_4bit_quant_type="nf4")
-    return AutoModelForCausalLM.from_pretrained(name, **kw).eval()
-
-
-class Judge:
-    """One word, Yes or No, on the whole reply: Yes counts if the model finds it likelier than No."""
-
-    def __init__(self):
-        self.tok, self.model = AutoTokenizer.from_pretrained(JUDGE), load(JUDGE, four_bit=True)
-        self.yes, self.no = (self.tok.encode(w, add_special_tokens=False)[0] for w in ("Yes", "No"))
-        self.prompt = (HERE / "judge-prompt.md").read_text().strip()
-
-    @torch.no_grad()
-    def __call__(self, question, replies):
-        """Verdicts on several replies to one question. The question is read once and shared between them."""
-        text = self.tok.apply_chat_template([{"role": "user", "content": self.prompt}], tokenize=False,
-                                            add_generation_prompt=True, enable_thinking=False)
-        head, tail = text.split("{REPLY}")
-        dev = self.model.device
-        ids = lambda t: self.tok.encode(t, add_special_tokens=False)
-        head = torch.tensor([ids(head.replace("{QUESTION}", question))], device=dev)
-        cache = self.model(head, use_cache=True, logits_to_keep=1).past_key_values
-        cache.batch_repeat_interleave(len(replies))
-        ends = [ids(r + tail) for r in replies]
-        n, m = head.shape[1], max(map(len, ends))
-        x = torch.tensor([e + [0] * (m - len(e)) for e in ends], device=dev)
-        mask = torch.tensor([[1] * (n + len(e)) + [0] * (m - len(e)) for e in ends], device=dev)
-        pos = torch.arange(n, n + m, device=dev).expand(len(ends), -1)
-        hidden = self.model.model(input_ids=x, attention_mask=mask, position_ids=pos, past_key_values=cache).last_hidden_state
-        last = hidden[torch.arange(len(ends)), torch.tensor([len(e) - 1 for e in ends])]
-        logits = self.model.lm_head(last)
-        return (logits[:, self.yes] > logits[:, self.no]).tolist()
-
-
-def chat(q):
-    return [{"role": "user", "content": q["prompt"]}]
+def save(rows, path):
+    tmp = Path(str(path) + ".part")
+    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    tmp.rename(path)
 
 
 @torch.no_grad()
-def ask(model, tok, Q, out, batch=16):
-    """One greedy answer per question, saved with Lean's verdict."""
+def tries(model, tok, C, out, style, batch=4):
+    """The same number of tries, drawn in the same way, before and after training."""
     tok.padding_side = "left"
+    torch.manual_seed(0)
     rows = []
-    for i in range(0, len(Q), batch):
-        part = Q[i:i + batch]
-        x = tok([tok.apply_chat_template(chat(q), tokenize=False, add_generation_prompt=True) for q in part],
-                return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
+    for i in range(0, len(C), batch):
+        part = C[i:i + batch]
+        x = tok([prompt(tok, c, style) for c in part], return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
         with torch.autocast("cuda", torch.float16, enabled=GPU):
-            y = model.generate(**x, max_new_tokens=S["max_reply_tokens"], do_sample=False, temperature=None, top_p=None, top_k=None)
-        for q, r in zip(part, tok.batch_decode(y[:, x["input_ids"].shape[1]:], skip_special_tokens=True)):
-            rows.append({"id": q["id"], "right": lean_accepts(q, r), "answer": answer(r), "reply": r})
-        print(f"asked {len(rows)}/{len(Q)}", flush=True)
-    tmp = Path(str(out) + ".part")
-    tmp.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    tmp.rename(out)
+            y = model.generate(**x, max_new_tokens=S["max_proof_tokens"], do_sample=True, temperature=1.0, top_p=1.0, top_k=0,
+                               num_return_sequences=S["tries"])
+        replies = tok.batch_decode(y[:, x["input_ids"].shape[1]:], skip_special_tokens=True)
+        owner = [c for c in part for _ in range(S["tries"])]
+        rows += [{"id": c["id"], "kind": c["kind"], "proved": g, "reward": p, "reply": r}
+                 for c, r, (g, p) in zip(owner, replies, settle(owner, replies))]
+        print(f"{Path(out).stem}: {i + len(part)}/{len(C)} challenges tried", flush=True)
+    save(rows, out)
 
 
-def train(Q, out, arm, seed, steps):
+def train(C, out, style, seed, steps):
     from datasets import Dataset
     from peft import LoraConfig
+    from transformers import PrinterCallback
     from trl import GRPOConfig, GRPOTrainer
     out.mkdir(parents=True, exist_ok=True)
-    tok, model = AutoTokenizer.from_pretrained(MODEL), load(MODEL)
-    judge = Judge() if arm == "judge" else None
-    by_id, k = {q["id"]: q for q in Q}, S["answers_per_question"]
-    log, clock = open(out / "answers.jsonl", "w"), {"judge": 0.0, "steps": []}
+    tok, model = load()
+    by_id, log = {c["id"]: c for c in C}, open(out / "tries.jsonl", "w")
+    clock = {"lean": 0.0}
 
-    def reward(prompts, completions, id, trainer_state, **_):
-        t, replies, got = time.time(), [c[0]["content"] for c in completions], []
-        for i in range(0, len(replies), k):      # the k answers to one question arrive together
-            q, part = by_id[id[i]], replies[i:i + k]
-            assert set(id[i:i + k]) == {q["id"]}
-            lean = [lean_accepts(q, r) for r in part]
-            said = judge(q["prompt"], part) if judge else [None] * len(part)
-            for r, l, j in zip(part, lean, said):
-                pay = j if judge else l
-                got.append(float(pay))
-                log.write(json.dumps({"step": trainer_state.global_step, "id": q["id"], "answer": answer(r), "lean": l,
-                                      "judge": j, "reward": pay, "reply": r}) + "\n")
+    def pay(completions, id, trainer_state, **_):
+        t, owner = time.time(), [by_id[i] for i in id]
+        got = settle(owner, completions)
+        for c, r, (g, p) in zip(owner, completions, got):
+            log.write(json.dumps({"step": trainer_state.global_step, "id": c["id"], "kind": c["kind"], "proved": g, "reward": p,
+                                  "reply": r}, ensure_ascii=False) + "\n")
         log.flush()
-        clock["judge"] += time.time() - t
-        clock["steps"].append(time.time())
-        print(f"{out.name}: step {len(clock['steps'])}/{steps}", flush=True)
-        return got
+        clock["lean"] += time.time() - t
+        print(f"{out.name}: step {trainer_state.global_step + 1}/{steps}", flush=True)
+        return [p for _, p in got]
 
-    size = S["questions_per_step"] * k
+    parts = S["challenges_per_step"] * S["tries"] // S["micro_batch"]
     cfg = GRPOConfig(
-        output_dir=str(out / "trainer"), seed=seed, data_seed=seed, max_steps=steps, num_generations=k,
-        per_device_train_batch_size=S["micro_batch"], gradient_accumulation_steps=size // S["micro_batch"],
-        steps_per_generation=size // S["micro_batch"], max_completion_length=S["max_reply_tokens"], loss_type="grpo", beta=0.0,
-        temperature=1.0, learning_rate=S["learning_rate"], lr_scheduler_type="constant", max_grad_norm=S["max_grad_norm"],
-        fp16=GPU, bf16=False, use_cpu=not GPU, gradient_checkpointing=True, logging_steps=1, save_strategy="no", report_to="none", disable_tqdm=True)
-    data = Dataset.from_list([{"prompt": chat(q), "id": q["id"]} for q in Q])
-    tr = GRPOTrainer(model=model, reward_funcs=reward, args=cfg, train_dataset=data, processing_class=tok,
+        output_dir=str(out / "trainer"), seed=seed, data_seed=seed, max_steps=steps, num_generations=S["tries"],
+        per_device_train_batch_size=S["micro_batch"], gradient_accumulation_steps=parts, steps_per_generation=min(parts, 32 // S["micro_batch"]),     # at most 32 replies are written at once, to fit the card
+        max_completion_length=S["max_proof_tokens"], loss_type="grpo", beta=0.0, temperature=1.0, learning_rate=S["learning_rate"],
+        lr_scheduler_type="constant", max_grad_norm=S["max_grad_norm"], fp16=GPU, bf16=False, use_cpu=not GPU,
+        gradient_checkpointing=True, logging_steps=1, save_strategy="no", report_to="none", disable_tqdm=True)
+    tr = GRPOTrainer(model=model, reward_funcs=pay, args=cfg, processing_class=tok,
+                     train_dataset=Dataset.from_list([{"prompt": prompt(tok, c, style), "id": c["id"]} for c in C]),
                      peft_config=LoraConfig(r=S["lora_rank"], lora_alpha=S["lora_rank"], target_modules="all-linear", task_type="CAUSAL_LM"))
-    from transformers import PrinterCallback
-    tr.remove_callback(PrinterCallback)          # its lines would show the share of right answers during the run
+    tr.remove_callback(PrinterCallback)          # its lines would show the rewards during the run
     start = time.time()
     tr.train()
     log.close()
     tr.model.save_pretrained(out / "adapter")
-    done = {"arm": arm, "seed": seed, "steps": steps, "model": MODEL, "model_revision": revision(MODEL),
-            "judge": JUDGE if judge else None, "judge_revision": revision(JUDGE) if judge else None,
-            "seconds": time.time() - start, "reward_seconds": clock["judge"],
-            "first_step_seconds": clock["steps"][1] - clock["steps"][0] if len(clock["steps"]) > 1 else None,
-            "peak_gib": torch.cuda.max_memory_allocated() / 2**30 if GPU else None, "log": tr.state.log_history}
-    return tr.model, tok, done
+    try:
+        from huggingface_hub import model_info
+        version = model_info(MODEL).sha
+    except Exception as e:                       # only for the log
+        version = f"unknown ({type(e).__name__})"
+    return {"seed": seed, "steps": steps, "prompt": style, "model": MODEL, "model_version": version, "seconds": time.time() - start,
+            "lean_seconds": clock["lean"], "peak_gib": torch.cuda.max_memory_allocated() / 2**30 if GPU else None, "log": tr.state.log_history}
 
 
 def main(a):
-    Q = json.loads(Path(a[1]).read_text())
-    if a[0] == "ask":
-        tok, model = AutoTokenizer.from_pretrained(MODEL), load(MODEL)
-        if len(a) > 3:
+    C, out, style = json.loads(Path(a[1]).read_text()), Path(a[2]), a[3]
+    if a[0] == "try":
+        tok, model = load()
+        if len(a) > 4:
             from peft import PeftModel
-            model = PeftModel.from_pretrained(model, a[3])
-        ask(model, tok, Q, Path(a[2]))
-    elif a[0] == "train":
-        out = Path(a[2])
-        if (out / "done.json").exists():
-            return print(out, "is already finished")
-        _, _, done = train(Q, out, a[3], int(a[4]), int(a[5]))
-        (out / "done.json").write_text(json.dumps(done, indent=1))      # last, so an interrupted training starts again
+            model = PeftModel.from_pretrained(model, a[4])
+        tries(model, tok, C, out, style)
     else:
-        sys.exit(__doc__)
+        done = train(C, out, style, int(a[4]), int(a[5]))
+        (out / "done.json").write_text(json.dumps(done, indent=1))      # last, so an interrupted training starts again
 
 
 if __name__ == "__main__":

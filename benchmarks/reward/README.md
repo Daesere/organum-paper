@@ -1,27 +1,27 @@
-# Training reward test (design approved, NOT locked, nothing run)
+# Training on open challenges (NOT locked, no real model called)
 
-Does Lean's check work as a training reward? A small open model is trained with GRPO on questions about trial records,
-once with Lean deciding which answers are rewarded and once with an AI judge, and both are compared with the untrained
-model on new questions. Design with one complete example: https://claude.ai/artifact/C2nSqmoEPpkQL4wZPfiA2a
+Can a model be trained on challenges whose answer nobody has worked out? A small open model writes a claim about trial
+records and its proof, Lean checks it, and a stronger proved claim earns more. The model is compared with itself before
+training. This is AlphaProof's loop at a small scale, without its tree search.
+Design with one complete example: https://claude.ai/artifact/R3NZN4PSYg9R6q3bbgLqbi
 
 | File | What it does |
 | --- | --- |
-| `questions.py` | draws questions from `../fig2b/arms-v2.jsonl`; Lean proves the verdict of every possible answer |
-| `train.py` | one training (`lean` or `judge`), or one round of answers |
-| `check.py` | the two checks before the lock: is the untrained model wrong often enough, and how long does a step take |
+| `challenges.py` | draws open challenges from `../fig2b/arms-v2.jsonl`, without working out what is true |
+| `lean_check.py` | checks a submission with Lean, and turns the proved claim into a reward |
+| `prompt.md`, `examples.md` | what the model is shown; the examples only if the plain prompt settles too little |
+| `train.py` | one training, or one round of tries |
+| `check.py` | the short check before the lock: does the untrained model settle anything, and how long does a step take |
 | `real.py` | the real run; refuses to start if a file differs from `lock.json` |
-| `score.py` | scores the real run once |
-| `make_notebook.py` | packs code and questions into one Kaggle notebook |
-| `test_reward.py`, `tiny_models.py` | tests on a CPU with tiny random models |
+| `score.py`, `fixed.py`, `solve.py` | the scoring, the fixed submissions, and the strongest true claims (only after the test) |
+| `make_notebook.py` | packs code and challenges into one Kaggle notebook |
+| `test_check.py`, `test_train.py`, `tiny_models.py` | tests on a CPU, with Lean 4.37.0-rc2 and a tiny random model |
 
 ```
-python questions.py draw test easy 100 throwaway-check checks/check-easy && python questions.py prove checks/check-easy
-python make_notebook.py check checks check.ipynb
-python tiny_models.py checks/check-easy.json TINY && python test_reward.py TINY checks/check-easy.json
+python test_check.py
+python tiny_models.py throwaway/check.json TINY && python test_train.py TINY
+python make_notebook.py check throwaway check.ipynb
 ```
 
-`checks/` holds the throwaway questions: 100 per level for the first check (trials of the test half) and 160 per level for
-the timing (trials of the training half). They are never used again.
-
-On these questions Lean's reward equals what an answer key would give. What it shows is that a stated requirement is
-enough to train on, not that Lean beats an answer key.
+On 60 throwaway challenges, the best single fixed submission earns 0.41 on average, where 0.93 is possible. The best of all
+eight together earns 0.92, so the test scores single tries, not the best of 8.

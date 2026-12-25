@@ -1,0 +1,63 @@
+"""Lean checks a submission after the model has written it, and the reward follows from the claim that was proved."""
+import json, os, re, resource, subprocess, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from challenges import WORDS
+
+LEAN = os.environ.get("LEAN", "lean")
+SECONDS, MEMORY_MB = 30, 3000
+HEAD = re.compile(r"\s*(?:From\s+(\d{1,6})|(Never))\s*:=\s*by\b")
+# The proof may only be tactics: nothing that adds a declaration, changes Lean's settings or language, or runs a program.
+FORBIDDEN = re.compile(r"#|«|\b(sorry|admit|axiom|constant|native_decide|ofReduceBool|theorem|lemma|def|abbrev|example|instance|structure|inductive|"
+                       r"class|opaque|unsafe|partial|import|open|export|namespace|section|end|universe|variable|set_option|attribute|local|scoped|"
+                       r"notation|infixl?|infixr|prefix|postfix|macro|macro_rules|syntax|elab|elab_rules|declare_\w+|initialize|run_tac|run_cmd|"
+                       r"run_elab|by_elab|run_meta|eval|IO|Lean|unseal|mutual|deriving|debug|trace|dbg_trace|include|omit)\b")
+AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+
+
+def parse(reply):
+    """(k or "never", tactic text) from what follows `theorem claim : `, up to the end of the code block; None if unreadable."""
+    text = reply.split("```")[0].rstrip()
+    m = HEAD.match(text)
+    if not m or FORBIDDEN.search(text[m.end():]):
+        return None
+    return ("never" if m[2] else int(m[1])), text[m.end():]
+
+
+def limits():
+    resource.setrlimit(resource.RLIMIT_CPU, (SECONDS, SECONDS))
+
+
+def check(challenge, reply):
+    """The proved claim (k or "never"), or None. We write the statement; the model's text is only the proof below it."""
+    p = parse(reply)
+    if p is None:
+        return None
+    said, proof = p
+    src = f"namespace Open\n{WORDS}\n{challenge['lean']}\ntheorem claim : {'Never' if said == 'never' else f'From {said}'} := by{proof}\n\n"
+    line = src.count("\n") + 1
+    src += "#print axioms claim\nend Open\n"
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "S.lean"
+        f.write_text(src)
+        try:
+            r = subprocess.run([LEAN, "--json", "-j1", "-M", str(MEMORY_MB), str(f)], capture_output=True, text=True, timeout=2 * SECONDS, preexec_fn=limits, cwd=d)
+        except subprocess.TimeoutExpired:
+            return None
+    said_axioms = [m["data"] for m in map(json.loads, r.stdout.splitlines()) if m["severity"] == "information" and m["pos"]["line"] == line]
+    m = re.fullmatch(r"'Open\.claim' (?:does not depend on any axioms|depends on axioms: \[(.*)\])", said_axioms[0], re.S) if len(said_axioms) == 1 else None
+    if r.returncode or not m or not set(filter(None, re.split(r"[,\s]+", m[1] or ""))) <= AXIOMS:
+        return None
+    return said
+
+
+def reward(claim):
+    """0 if nothing was proved. "Never" settles the question fully: 1. "From k" earns more the smaller k is: 1 for 0,
+    a half for 10, a tenth for 90. The best possible k isn't needed, or known, to compute it."""
+    return 0.0 if claim is None else 1.0 if claim == "never" else 10 / (10 + claim)
+
+
+def check_all(pairs, workers=2):
+    with ThreadPoolExecutor(workers) as ex:
+        return list(ex.map(lambda p: check(*p), pairs))

@@ -1,61 +1,63 @@
-"""Scores the real test once: python score.py OUT_DIR SCORE.json
+"""Scores the real test once (needs Lean): python score.py TEST.json OUT_DIR SCORE.json
 
-Right = Lean accepts the answer. For each pair of models: the difference in percentage points, averaged over the three
-trainings, with a 95% interval from redrawing the test questions 10,000 times. "Ahead" = higher in all three trainings,
-and the interval above zero. The interval is about questions like these from the same records; the three trainings show
-how much luck there is between trainings.
+Main number: the average reward of a try on the test challenges, before and after training. "Better" = higher in all three
+trainings, and the 95% interval of the difference (test challenges redrawn 10,000 times) is above zero. The same comparison is
+made with the best of eight fixed submissions that never look at the challenge.
 """
 import json, random, sys
 from pathlib import Path
 
-SEEDS, DRAWS = (1, 2, 3), 10000
+import fixed
+from lean_check import reward
+from solve import best_claim
+
+DRAWS = 10000
 
 
-def rows(p):
-    return [json.loads(x) for x in Path(p).read_text().splitlines()]
+def per_challenge(path, ids):
+    by = {}
+    for r in map(json.loads, Path(path).read_text().splitlines()):
+        by.setdefault(r["id"], []).append(r)
+    assert list(by) == ids and len({len(v) for v in by.values()}) == 1
+    return [by[i] for i in ids]
 
 
-def compare(a, b):
-    """a, b: per training, a list with 1 or 0 per question (the same questions in the same order)."""
-    n, k = len(a[0]), len(a)
-    d = [100 * sum(x[i] - y[i] for x, y in zip(a, b)) / k for i in range(n)]
+def compare(after, before):
+    """after: one list per training, before: one list; an average reward per challenge, in the same order."""
+    n, k = len(before), len(after)
+    d = [sum(a[i] for a in after) / k - before[i] for i in range(n)]
     g = random.Random(20261225)
-    means = sorted(sum(g.choices(d, k=n)) / n for _ in range(DRAWS))
-    each, lo, hi = [100 * (sum(x) - sum(y)) / n for x, y in zip(a, b)], means[int(.025 * DRAWS)], means[int(.975 * DRAWS) - 1]
-    return {"difference": sum(d) / n, "interval": [lo, hi], "each training": each,
-            "ahead": all(e > 0 for e in each) and lo > 0, "behind": all(e < 0 for e in each) and hi < 0}
+    m = sorted(sum(g.choices(d, k=n)) / n for _ in range(DRAWS))
+    each, lo, hi = [(sum(a) - sum(before)) / n for a in after], m[int(.025 * DRAWS)], m[int(.975 * DRAWS) - 1]
+    return {"difference": sum(d) / n, "interval": [lo, hi], "each training": each, "better": all(e > 0 for e in each) and lo > 0}
 
 
-def main(out):
-    base = rows(out / "untrained.jsonl")
-    ids = [r["id"] for r in base]
-    right = {"untrained": [[int(r["right"]) for r in base]] * len(SEEDS)}
-    for arm in ("lean", "judge"):
-        tests = [rows(out / f"{arm}-{s}" / "test.jsonl") for s in SEEDS]
-        assert all([r["id"] for r in t] == ids for t in tests)
-        right[arm] = [[int(r["right"]) for r in t] for t in tests]
-    res = {"right, percent, per training": {k: [100 * sum(x) / len(x) for x in v] for k, v in right.items()},
-           "lean against untrained": compare(right["lean"], right["untrained"]),
-           "judge against untrained": compare(right["judge"], right["untrained"]),
-           "lean against judge": compare(right["lean"], right["judge"]), "rewards": {}}
-    for arm in ("lean", "judge"):
-        res["rewards"][arm] = []
-        for s in SEEDS:
-            log = rows(out / f"{arm}-{s}" / "answers.jsonl")
-            wrong, ok = [r for r in log if not r["lean"]], [r for r in log if r["lean"]]
-            fifth = max(r["step"] for r in log) // 5 + 1
-            share = lambda part, key: 100 * sum(bool(r[key]) for r in part) / len(part) if part else None
-            res["rewards"][arm].append({
-                "wrong answers": len(wrong), "wrong answers rewarded": sum(bool(r["reward"]) for r in wrong),
-                "right answers": len(ok), "right answers not rewarded": sum(not r["reward"] for r in ok),
-                "by fifth of the training": [{"rewarded, percent": share(p, "reward"), "right, percent": share(p, "lean")}
-                                             for i in range(5) for p in [[r for r in log if r["step"] // fifth == i]]]})
-    return res
+def main(C, out):
+    ids, best = [c["id"] for c in C], [reward(best_claim(c)[0]) for c in C]
+    runs = {"before": per_challenge(out / "before.jsonl", ids), **{f"training {s}": per_challenge(out / f"training-{s}/after.jsonl", ids) for s in (1, 2, 3)}}
+    mean = {n: [sum(r["reward"] for r in v) / len(v) for v in run] for n, run in runs.items()}
+    guesses = list(zip(*fixed.rewards(C)))
+    top = max(range(len(guesses)), key=lambda i: sum(guesses[i]))
+    after = [mean[f"training {s}"] for s in (1, 2, 3)]
+    n, kinds = len(C), ("pair", "named", "best")
+    return {
+        "average reward of a try": {k: sum(v) / n for k, v in mean.items()},
+        "after against before": compare(after, mean["before"]),
+        "best fixed submission": {"text": fixed.GUESSES[top], "average reward": sum(guesses[top]) / n},
+        "after against the best fixed submission": compare(after, list(guesses[top])),
+        "settled in 8 tries, percent": {k: 100 * sum(any(r["proved"] is not None for r in v) for v in run) / n for k, run in runs.items()},
+        "settled by any of the eight fixed submissions, percent": 100 * sum(any(g[i] for g in guesses) for i in range(n)) / n,
+        "accepted tries with the strongest true claim, percent": {
+            k: 100 * sum(r["reward"] == b for v, b in zip(run, best) for r in v if r["proved"] is not None)
+            / max(1, sum(r["proved"] is not None for v in run for r in v)) for k, run in runs.items()},
+        "highest possible average reward": sum(best) / n,
+        "average reward by kind": {q: {k: sum(m for m, c in zip(v, C) if c["kind"] == q) / sum(c["kind"] == q for c in C)
+                                       for k, v in mean.items()} for q in kinds}}
 
 
 if __name__ == "__main__":
-    if Path(sys.argv[2]).exists():
+    if Path(sys.argv[3]).exists():
         sys.exit("already scored")
-    r = main(Path(sys.argv[1]))
-    Path(sys.argv[2]).write_text(json.dumps(r, indent=1))
+    r = main(json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2]))
+    Path(sys.argv[3]).write_text(json.dumps(r, indent=1))
     print(json.dumps(r, indent=1))

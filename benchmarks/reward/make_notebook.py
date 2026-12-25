@@ -1,13 +1,23 @@
-"""Packs the code and the questions into one Kaggle notebook: python make_notebook.py check|real QUESTIONS_DIR OUT.ipynb"""
+"""Packs the code and the challenges into one Kaggle notebook: python make_notebook.py check|real CHALLENGES_DIR OUT.ipynb"""
 import base64, io, json, sys, tarfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PIP = "trl==1.20.0 transformers==5.27.1 peft==0.22.0 accelerate==1.16.0 datasets==5.2.0 bitsandbytes==0.51.0"
+PIP = "trl==1.20.0 transformers==5.27.1 peft==0.22.0 accelerate==1.16.0 datasets==5.2.0 zstandard"
+
+LEAN = """import glob, os, tarfile, urllib.request, zstandard
+name = 'lean-4.37.0-rc2-linux'
+if not os.path.exists('/kaggle/tmp/lean/' + name):
+    urllib.request.urlretrieve(f'https://github.com/leanprover/lean4/releases/download/v4.37.0-rc2/{name}.tar.zst', '/kaggle/tmp/lean.tar.zst')
+    with open('/kaggle/tmp/lean.tar.zst', 'rb') as f, zstandard.ZstdDecompressor().stream_reader(f) as z:
+        tarfile.open(fileobj=z, mode='r|').extractall('/kaggle/tmp/lean', filter='tar')
+os.environ['LEAN'] = f'/kaggle/tmp/lean/{name}/bin/lean'
+!$LEAN --version"""
 
 
 def main(which, qdir, out):
-    names = ["train.py", "check.py", "settings.json", "judge-prompt.md"] + (["real.py", "lock.json"] if which == "real" else [])
+    names = ["train.py", "check.py", "challenges.py", "lean_check.py", "settings.json", "prompt.md", "examples.md"] \
+        + (["real.py", "lock.json"] if which == "real" else [])
     questions = sorted(Path(qdir).glob("*.json"))
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:xz") as t:
@@ -16,7 +26,7 @@ def main(which, qdir, out):
         for q in questions:
             t.add(q, f"questions/{q.name}")
     data = base64.b85encode(buf.getvalue()).decode()
-    title = {"check": "Training reward test: the two checks before the lock", "real": "Training reward test: the real run"}[which]
+    title = {"check": "Training on open challenges: the short check before the lock", "real": "Training on open challenges: the real run"}[which]
     cells = [("markdown", f"# {title}\n\nSettings on the right: **Accelerator = GPU T4 x2**, **Internet = on**. Then **Save Version > Save & Run All**."
                           " The results are in the version's Output tab. If a run stops early, run it again."),
              ("code", "import subprocess\ngpus = subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout\nprint(gpus)\n"
@@ -25,8 +35,9 @@ def main(which, qdir, out):
              ("code", "import base64, io, tarfile\n"
                       f"data = {data!r}\n"
                       "tarfile.open(fileobj=io.BytesIO(base64.b85decode(data)), mode='r:xz').extractall('/kaggle/tmp/reward', filter='data')"),
+             ("code", LEAN),
              ("code", {"check": "!cd /kaggle/tmp/reward && python check.py questions /kaggle/working/check",
-                       "real": "import glob\nearlier = [p.rsplit('/', 1)[0] for p in glob.glob('/kaggle/input/**/real/untrained.jsonl', recursive=True)][:1]\n"
+                       "real": "import glob\nearlier = [p.rsplit('/', 1)[0] for p in glob.glob('/kaggle/input/**/real/before.jsonl', recursive=True)][:1]\n"
                                "!cd /kaggle/tmp/reward && python real.py questions /kaggle/working/real {' '.join(earlier)}"}[which])]
     nb = {"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                                                            "language_info": {"name": "python"}},
