@@ -59,7 +59,9 @@ def get(path, files):
                 with urllib.request.urlopen(RAW + urllib.parse.quote(path), timeout=120) as r:
                     data = r.read()
                 break
-            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
+            except (urllib.error.URLError, TimeoutError) as e:
+                if getattr(e, "code", 429) == 404:              # not in the set: the draw passes over it
+                    raise
                 if wait is None or getattr(e, "code", 429) not in (429, 500, 502, 503, 504):
                     raise loop.Stop(f"could not fetch {path}: {e}. The same command goes on from here")
                 time.sleep(wait)
