@@ -379,17 +379,22 @@ def rules(t, groups):
 
 def challenges():
     """Four a kind, by the seed of the draw, on the records as entered: 3 or more compared, 1 or 2 right answers. One whose
-    answer is already taken comes last."""
+    answer is already taken comes last. If fewer than four of a kind fit, that kind allows one more right answer, and so on
+    up to 5 (AMENDMENT.md)."""
     d, out = drawn(), {}
     for t in SHAPE:
         pool = rules(t, d["groups"])
         random.Random(f"{d['seed']} {t}").shuffle(pool)
-        rows, fit, seen = entered(t), [], []
-        for en, lean, find in pool:
-            right, compared = find(rows)
-            if compared >= 3 and 1 <= len(right) <= 2:
-                fit.append((sorted(right) in seen, len(fit), {"english": en, "lean": lean, "find": find, "right": right}))
-                seen.append(sorted(right))
+        rows = entered(t)
+        for most in (2, 3, 4, 5):
+            fit, seen = [], []
+            for en, lean, find in pool:
+                right, compared = find(rows)
+                if compared >= 3 and 1 <= len(right) <= most:
+                    fit.append((sorted(right) in seen, len(fit), {"english": en, "lean": lean, "find": find, "right": right}))
+                    seen.append(sorted(right))
+            if len(fit) >= 4:
+                break
         got = [{"id": f"K{t[:2].upper()}{i}", **c} for i, (_, _, c) in enumerate(sorted(fit, key=lambda x: x[:2])[:4], 1)]
         if len(got) < 4:
             sys.exit(f"{t}: only {len(got)} challenges fit the rule. Stop here and tell Thomas.")
