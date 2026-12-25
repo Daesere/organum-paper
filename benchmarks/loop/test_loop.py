@@ -66,14 +66,14 @@ class Client:
 
     def haiku(self, text, usage):
         """Alone it is wrong on long tables; with Lean it needs up to three tries."""
-        cs = loop.read(loop.HERE / "drawn/haiku-practice.json")["challenges"]
+        cs = [c for f in loop.HERE.glob("drawn/haiku-*.json") for c in loop.read(f)["challenges"]]
         c = max((c for c in cs if c["english"] in text and (f"G{c['size']:03d}" in text)), key=lambda c: c["size"])
         turn, n = text.count("message to you]") or 1, int(c["id"][-2:])
         other = next(r["drug"] for r in haiku.ROWS if r["drug"] not in c["right"])
         if "theorem claim" in text or "Solves" in text or "def Q" in text:
             name = c["right"][0] if turn > n % 3 else other
             return f"```answer\n{name}\n```\n```lean\ntheorem claim : Q {json.dumps(name)} := by decide +kernel\n```", usage
-        return f"```answer\n{'UNKNOWN' if n == 1 else other if n <= c['size'] / 80 else c['right'][0]}\n```", usage
+        return f"```answer\n{'UNKNOWN' if n == 1 else other if n <= (20 if os.environ.get('TRIAL') == 'pass' else c['size'] / 80) else c['right'][0]}\n```", usage
 
     def run(self, text, usage):
         """The full run: asks for records, answers with a wrong name once, then rightly."""
@@ -97,7 +97,7 @@ class Client:
             r = next(r for r in d[kind] if kinds.base64.b64encode((kinds.DATA / base.format(r["id"])).read_bytes()).decode() == data[0])
         else:
             r = next(r for k in ("findings", "tables") for r in d[k] if f"happened to {r['outcome']} with {r['treatment']} compared with {r['comparison']}?" in text)
-        n = sum(map(ord, r["id"])) % 12
+        n = 0 if os.environ.get("TRIAL") == "pass" else sum(map(ord, r["id"])) % 12
         if n == 1 and "didn't follow" not in text:
             return "I think it is hard to say.", usage
         if "platelets" in r:

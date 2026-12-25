@@ -1,0 +1,29 @@
+# The loop tests
+
+Lean decides every claim. The scripts only draw, ask, save replies and write down what came back.
+
+## Before you start
+
+- The rehearsal must be over (`REHEARSAL.md`), and its results in `benchmarks/loop/results`.
+- `lake` works, Python is 3.10 or newer, and the Organum tool is installed:
+  `uv tool install --python 3.11 "git+https://github.com/organum-lean/organum-tool@d12b471"`
+- The pinned `claude` 2.1.353 is at `/home/thoma/organum-data/claude-2.1.353/claude`, or `READER_CLAUDE` says where. The subscription is used, never an API key.
+- `OPENROUTER_API_KEY` is set, for the 100 sounds only (under $2).
+
+## The five steps
+
+| Command | What happens | Who |
+|---|---|---|
+| `loop-tests/start.sh draw` | draws every question, writes `loop-tests/CERTIFY.md` | no model |
+| `loop-tests/start.sh certify` | locks every file | after you have read `CERTIFY.md` |
+| `loop-tests/start.sh run` | reasoning, full run, the readers for the kinds of data, Haiku | unattended |
+| `loop-tests/start.sh person` | the record check and the differences, on local pages, no internet | you |
+| `loop-tests/start.sh finish` | shows the last 16 questions to certify, asks them, then every result through Lean | you, 15 minutes, then unattended |
+
+Commit and push `benchmarks/loop` and `loop-tests` after `draw`, before `certify`, and after each later step. A stopped step goes on with the same command. The spending limit is $180 at list price for everything together (`LOOP_BUDGET`).
+
+If a step says that a file changed since the lock, stop. Nothing may be edited after the lock.
+
+## Checks that call no model
+
+Run these in a copy of the repository: `python3 attacks.py` and `python3 rules.py` in `benchmarks/loop` (what a reply can't do, and how each kind of reply is counted). `./trial.sh pass` and `./trial.sh fail` make their own copy and run everything with made-up replies.

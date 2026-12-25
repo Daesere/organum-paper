@@ -4,6 +4,7 @@
   kinds.py draw test       100 or more items of each kind, with a new seed; downloads them and notes their fingerprints
   kinds.py enter SET       a simple reader enters every item as a record
   kinds.py judge           a page for a person: every item where the reader and the label differ
+  kinds.py show            prints the challenges, for the person to certify
   kinds.py ask             four challenges a kind, drawn by rule from the entered records, and the solver's attempts
   kinds.py score           writes LoopTests/Results/Kinds.lean, where Lean decides the claim
 
@@ -279,7 +280,10 @@ def judge():
         def log_message(self, *_):
             pass
     print(f"{len(boxes)} items. Open http://localhost:8765 . Press Ctrl+C when all are done.", flush=True)
-    http.server.HTTPServer(("127.0.0.1", 8765), Page).serve_forever()
+    try:
+        http.server.HTTPServer(("127.0.0.1", 8765), Page).serve_forever()
+    except KeyboardInterrupt:
+        print()
 
 
 def truth(t):
@@ -390,6 +394,12 @@ def questions(cs, suffix, space, name):
              f"instance {c['id']}.dec (n : String) : Decidable ({c['id']}.Q n) := by unfold {c['id']}.Q; infer_instance\n" for t in cs for c in cs[t]) + f"\nend {space}\n")
 
 
+def show():
+    cs = challenges()
+    questions(cs, "data", NS, "KindsQuestions")
+    print((PROJECT / "LoopTests/KindsWords.lean").read_text(encoding="utf-8") + "\n" + "\n".join(f"{c['id']}. {c['english']}\n    {c['lean'].replace('TABLE', t)}\n" for t in cs for c in cs[t]))
+
+
 def ask():
     left = len({f"{t}|{r['id']}|{f}" for t, r, f, _ in disputes()} - set(judged()))
     if left:
@@ -486,6 +496,6 @@ def score():
 if __name__ == "__main__":
     held = loop.alone()
     try:
-        {"draw": draw, "enter": enter, "judge": judge, "ask": ask, "score": score}[sys.argv[1]]()
+        {"draw": draw, "enter": enter, "judge": judge, "show": show, "ask": ask, "score": score}[sys.argv[1]]()
     except loop.Stop as e:
         sys.exit(f"Stopped: {e}\nNothing is lost. The same command goes on from here.")

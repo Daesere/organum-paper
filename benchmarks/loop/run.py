@@ -247,8 +247,6 @@ def show():
 def certify():
     if had("certified"):
         sys.exit("already certified")
-    if not (PROJECT / "LoopTests/RunEntries.lean").exists():
-        sys.exit("run.py entries comes first")
     note("certified")
 
 
@@ -334,6 +332,8 @@ def keeps(name):
 def go():
     if not had("certified"):
         sys.exit("a person certifies the challenge first: run.py show, then run.py certify")
+    if not (PROJECT / "LoopTests/RunEntries.lean").exists():
+        sys.exit("run.py entries comes first")
     if had("ended"):
         sys.exit("the run has ended; it is reported as it is, not run again")
     who = loop.client()

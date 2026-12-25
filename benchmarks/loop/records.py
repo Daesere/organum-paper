@@ -254,7 +254,10 @@ def serve():
         def log_message(self, *_):
             pass
     print("Open http://localhost:8765 . Press Ctrl+C to stop; every answer is saved.", flush=True)
-    http.server.HTTPServer(("127.0.0.1", 8765), Page).serve_forever()
+    try:
+        http.server.HTTPServer(("127.0.0.1", 8765), Page).serve_forever()
+    except KeyboardInterrupt:
+        print()
 
 
 # --- the score --------------------------------------------------------------------------------------------------------

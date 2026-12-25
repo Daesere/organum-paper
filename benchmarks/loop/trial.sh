@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The four tests from start to end with made-up replies, in a copy: once so that they succeed, once so that they fail.
+# Every test from start to end with made-up replies, in a copy: once so that they succeed, once so that they fail.
 # No model is called and nothing here is drawn for the real tests.   ./trial.sh pass   ./trial.sh fail
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
@@ -7,27 +7,27 @@ copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
 cp -r . "$copy/repo"
 cd "$copy/repo/benchmarks/loop"
-rm -rf results project/LoopTests/{Answers,Results} drawn/{test,earlier,run,kinds-test}.json
+rm -rf results project/LoopTests/{Answers,Results} drawn/{test,earlier,run,kinds-test,haiku-test}.json lock.json
 export LOOP_FAKE=test_loop PYTHONPATH=. TRIAL="$1"
-[ "$1" = fail ] && export FAKE_FAIL=KCL                     # no challenge on sounds is solved
-step() { echo "== $*"; "$@" | tail -"${KEEP:-1}"; }
-step python3 reason.py draw test earlier
-mkdir -p results && echo '{"tries": 3}' > results/tries.json
-step python3 reason.py prove
-step python3 reason.py entries
-step python3 reason.py run
-step python3 trial_person.py records
-KEEP=9 step python3 results.py reason
-step python3 run.py draw
-step python3 run.py entries
-step python3 run.py certify
-[ "$1" = fail ] && echo >> prompts/run-solver.md            # somebody changes a file in the middle of the run
-KEEP=2 step python3 run.py go
-KEEP=2 step python3 run.py score
-step python3 kinds.py draw test
-step python3 kinds.py enter test
-step python3 trial_person.py kinds
-step python3 kinds.py ask
-KEEP=9 step python3 kinds.py score
-KEEP=9 step python3 results.py main
-if [ -n "${TRIAL_KEEP:-}" ]; then rm -rf "$TRIAL_KEEP"; mkdir -p "$TRIAL_KEEP"; cp -r project/LoopTests/Results results "$TRIAL_KEEP"; fi
+start=../../loop-tests/start.sh
+mkdir results
+echo '{"tries": 3}' > results/tries.json
+if [ "$1" = fail ]; then
+  export FAKE_FAIL=KCL                                      # no challenge on sounds is solved
+  echo '{"chosen": null}' > results/haiku-practice.json     # no size of table qualified
+else
+  echo '{"chosen": 300}' > results/haiku-practice.json
+fi
+step() { echo "== $1 $(date +%T)"; }
+step draw;    $start draw
+step certify; $start certify
+if [ "$1" = fail ]; then                                    # somebody changes a file after the lock: the run must not start
+  cp prompts/run-solver.md /tmp/run-solver.md && echo >> prompts/run-solver.md
+  if $start run; then echo "WRONG: a changed file was not noticed"; exit 1; fi
+  mv /tmp/run-solver.md prompts/run-solver.md
+fi
+step run;     $start run
+step person;  python3 trial_person.py records; python3 trial_person.py kinds
+step finish;  echo yes | $start finish
+step end
+if [ -n "${TRIAL_KEEP:-}" ]; then rm -rf "$TRIAL_KEEP"; mkdir -p "$TRIAL_KEEP"; cp -r project/LoopTests/Results results ../../loop-tests/CERTIFY.md "$TRIAL_KEEP"; fi

@@ -3,9 +3,14 @@
   haiku.py draw       once: ten practice questions for each table size
   haiku.py practice   both ways on every practice question; picks the table size by the rule below
 
+  haiku.py draw test  30 new questions at the size the rule picked, with a new seed
+  haiku.py run        the test
+  haiku.py score      writes LoopTests/Results/Haiku.lean, where Lean decides both claims
+
 The rule, fixed before any reply: take the shortest table where Haiku alone ends with a wrong answer on at least 4 of 10
 questions and proves at least 3 of the 10 with Organum. New questions are then drawn at that size with a new seed. If no
-size qualifies, the comparison is not run, and that is what the paper reports."""
+size qualifies, the comparison is not run, and that is what the paper reports. The 100-row table has too few other
+questions for a test, so if it is picked, the test uses 300 rows. No question is ever dropped because of a reply."""
 import collections
 import csv
 import itertools
@@ -39,46 +44,65 @@ def rows():
 ROWS = rows()
 
 
-def solve(size, conds, ask):
+def solve(size, conds, ask, k=2):
     g = collections.defaultdict(list)
     for r in ROWS[:size]:
         if None not in (r["events"], r["patients"]) and all(COND[c][1](r) for c in conds):
             g[r["drug"]].append(r)
-    g = {d: v for d, v in g.items() if len({r["trial"] for r in v}) >= 2}
+    g = {d: v for d, v in g.items() if len({r["trial"] for r in v}) >= k}
     score = {d: sum(r["patients"] for r in v) if ask == "patients" else F(sum(r["events"] for r in v), sum(r["patients"] for r in v)) for d, v in g.items()}
     best = (min if ask == "low" else max)(score.values(), default=None)
     return [d for d in score if score[d] == best], len(score)
 
 
-def question(i, size, conds, ask):
+def question(i, size, conds, ask, k=2):
     P = "(fun r => " + (" && ".join(("!" if c == "active" else "") + "r." + c for c in conds)) + ")"
     en = (f"Count only the groups whose serious events and patients are known, where {' and '.join(COND[c][0] for c in conds)}. Among the medicines "
-          f"with such groups in at least 2 different trials, which one {ASK[ask][0]}?")
+          f"with such groups in at least {k} different trials, which one {ASK[ask][0]}?")
     fill = lambda s: s.replace("t P", f"(everyRow.take {size}) {P}")
-    lean = (f"{fill('n ∈ names t P')} ∧ {fill('2 ≤ trials t P n')} ∧\n  {fill('∀ e ∈ names t P')}, {fill('2 ≤ trials t P e')} →\n    {fill(ASK[ask][1])}")
-    return {"id": i, "size": size, "rule": [size, list(conds), ask], "english": en, "lean": lean, "right": solve(size, conds, ask)[0]}
+    lean = (f"{fill('n ∈ names t P')} ∧ {fill(f'{k} ≤ trials t P n')} ∧\n  {fill('∀ e ∈ names t P')}, {fill(f'{k} ≤ trials t P e')} →\n    {fill(ASK[ask][1])}")
+    return {"id": i, "size": size, "rule": [size, list(conds), ask] + [k] * (k != 2), "english": en, "lean": lean, "right": solve(size, conds, ask, k)[0]}
 
 
-def draw(seed, letter, size, n, avoid=()):
+def draw(seed, letter, size, n, avoid=(), ks=(2,)):
     """n questions of one size: one right answer, at least 3 medicines to compare, no two alike."""
-    pool = [(c, a) for k in (1, 2, 3) for c in itertools.combinations(COND, k) for a in ASK]
+    pool = [(c, a, k) for k in ks for many in (1, 2, 3) for c in itertools.combinations(COND, many) for a in ASK]
     random.Random(seed).shuffle(pool)
-    good = [x for x in pool if [size, list(x[0]), x[1]] not in avoid and len((s := solve(size, *x))[0]) == 1 and s[1] >= 3]
+    good = [x for x in pool if [size, list(x[0]), x[1]] + [x[2]] * (x[2] != 2) not in avoid and len((s := solve(size, *x))[0]) == 1 and s[1] >= 3]
     if len(good) < n:
         sys.exit(f"only {len(good)} questions of size {size} fit the rule")
     return [question(f"H{letter}{i:02d}", size, *x) for i, x in enumerate(good[:n], 1)]
 
 
+def write_questions(module, about, cs):
+    save(PROJECT / f"LoopTests/{module}.lean", f"import LoopTests.All\n/-! {about} -/\n"
+         f"namespace {NS}\nopen All\n\n" + "\n".join(f"/-- {c['english']} -/\ndef {c['id']}.Q (n : String) : Prop :=\n  {c['lean']}\n"
+         f"instance {c['id']}.dec (n : String) : Decidable ({c['id']}.Q n) := by unfold {c['id']}.Q; infer_instance\n" for c in cs) + f"\nend {NS}\n")
+
+
+def draw_test():
+    if (HERE / "drawn/haiku-test.json").exists():
+        sys.exit("already drawn")
+    size = read(RESULTS / "haiku-practice.json")["chosen"]
+    if size is None:
+        sys.exit("no size qualified in the practice, so the comparison is not run")
+    seed, before = secrets.randbits(64), [c["rule"] for c in read(HERE / "drawn/haiku-practice.json")["challenges"]]
+    cs = draw(seed, "T", max(size, 300), 30, before, (2, 3))
+    save(HERE / "drawn/haiku-test.json", {"seed": seed, "challenges": cs})
+    write_questions("HaikuTest", "The questions of the Haiku comparison.", cs)
+    print("30 questions drawn")
+
+
 def draw_practice():
+    if sys.argv[2:] == ["test"]:
+        return draw_test()
     if (HERE / "drawn/haiku-practice.json").exists():
         sys.exit("already drawn")
     seed, cs = secrets.randbits(64), []
     for letter, size in SIZES.items():
         cs += draw(seed, letter, size, 10)
     save(HERE / "drawn/haiku-practice.json", {"seed": seed, "challenges": cs})
-    save(PROJECT / "LoopTests/HaikuPractice.lean", "import LoopTests.All\n/-! The practice questions of the Haiku comparison. -/\n"
-         f"namespace {NS}\nopen All\n\n" + "\n".join(f"/-- {c['english']} -/\ndef {c['id']}.Q (n : String) : Prop :=\n  {c['lean']}\n"
-         f"instance (n : String) : Decidable ({c['id']}.Q n) := by unfold {c['id']}.Q; infer_instance\n" for c in cs) + f"\nend {NS}\n")
+    write_questions("HaikuPractice", "The practice questions of the Haiku comparison.", cs)
     print(len(cs), "practice questions drawn")
 
 
@@ -146,6 +170,44 @@ def practice():
     print(f"The rule picks {chosen} rows." if chosen else "No size qualifies, so by the rule the comparison is not run.")
 
 
+def run():
+    loop.build("LoopTests.HaikuTest")
+    loop.run(jobs(read(HERE / "drawn/haiku-test.json")["challenges"], "LoopTests.HaikuTest"), "Haiku test")
+
+
+def score():
+    import results
+    cs, lines, proofs, imports = read(HERE / "drawn/haiku-test.json")["challenges"], [], [], []
+    count = collections.Counter()
+    for c in cs:
+        a, b = (read(RESULTS / f"haiku/{c['id']}{k}.json") for k in ("Alone", "Lean"))
+        if not (a["done"] and b["done"]):
+            sys.exit(f"{c['id']} is not finished")
+        o = "right" if b["accepted"] else "none"
+        lines.append(f"⟨{json.dumps(c['id'])}, .{a['outcome']}, .{o}⟩")
+        count.update([("alone", a["outcome"]), ("organum", o)])
+        if b["accepted"]:
+            imports.append(f"import LoopTests.Answers.{c['id']}Lean\n")
+            proofs.append(f"example : {c['id']}.Q {json.dumps(b['answer'])} := {c['id']}.Lean.certified\n")
+        said = {r["drug"].lower(): r["drug"] for r in ROWS}.get(a["answer"])
+        if said:                                                # Lean also marks what the model said alone
+            proofs.append(f"example : {'' if a['outcome'] == 'right' else '¬ '}{c['id']}.Q {json.dumps(said)} := by decide +kernel\n")
+    head = ("import LoopTests.HaikuClaim\nimport LoopTests.HaikuTest\n" + "".join(imports) + f"/-! Result of the Haiku comparison. Written by `haiku.py score`; every line is checked by Lean. -/\nnamespace {NS}.HaikuResults\n\n"
+            "/-! The marks: each accepted answer with the model's own proof, and each answer given alone, right or not. -/\n" + "".join(proofs) + "\n/-- the results. -/\ndef compared : List Compared :=\n  [" + ",\n   ".join(lines) + "]\n\n")
+    path, told, out = PROJECT / "LoopTests/Results/Haiku.lean", {}, []
+    save(path, head + f"end {NS}.HaikuResults\n")
+    loop.build("LoopTests.Results.Haiku")
+    level = " ".join(str(count[w, o]) for w in ("alone", "organum") for o in ("right", "wrong", "none"))
+    for key, about, claim in (("fits", "30 different questions.", "FitsCompared compared"), ("level", "Right, wrong and no answer, alone and then through Organum.", f"LevelCompared compared {level}"),
+                              ("fewer_wrong", "Haiku gives fewer wrong answers through Organum.", "FewerWrong compared"), ("more_right", "Haiku gives more right answers through Organum.", "MoreRight compared")):
+        told[key], line = results.decide(key, about, claim, "LoopTests.Results.Haiku", f"{NS}.HaikuResults")
+        out.append(line)
+        print(f"{'holds' if told[key] else 'FAILS'}: {about}")
+    save(path, head + "\n".join(out) + f"end {NS}.HaikuResults\n")
+    loop.build("LoopTests.Results.Haiku")
+    save(RESULTS / "haiku-claims.json", {**told, "counts": level})
+
+
 if __name__ == "__main__":
     held = loop.alone()
-    {"draw": draw_practice, "practice": practice}[sys.argv[1]]()
+    {"draw": draw_practice, "practice": practice, "run": run, "score": score}[sys.argv[1]]()
