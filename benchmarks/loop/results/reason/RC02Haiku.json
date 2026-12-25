@@ -1,0 +1,41 @@
+{
+ "id": "RC02",
+ "model": "claude-haiku-5-5",
+ "replies": [
+  {
+   "text": "```answer\nA127\n```\n\n```lean\n/-- every kept arm either has gain at most 193/100, or is the arm A127 (gain 211/100, harm 100/121). Checked over the whole table. -/\ntheorem keep_bound : ∀ b ∈ table, (b.counts && b.noMoreHarm && b.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains b.drug) = true → b.gain ≤ 193/100 ∨ (b.gain = 211/100 ∧ b.harm = 100/121) := by\n  decide +kernel\n\n/-- the arm A127 has gain 211/100 and harm 100/121. Checked over the whole table. -/\ntheorem arm127_fixed : ∀ x ∈ table, x.id = \"A127\" → x.gain = 211/100 ∧ x.harm = 100/121 := by\n  decide +kernel\n\n/-- no arm has a negative share of serious events. Checked over the whole table. -/\ntheorem harm_nonneg : ∀ x ∈ table, (0 : Rat) ≤ x.harm := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A127\") := by\n  have hex : ∃ a ∈ table, a.id = \"A127\" ∧ (a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) = true := by\n    decide +kernel\n  obtain ⟨a, ha, hid, hF⟩ := hex\n  obtain ⟨hg, hh⟩ := arm127_fixed a ha hid\n  show Q \"A127\"\n  unfold Q\n  refine ⟨a, ha, hid, hF, ?_⟩\n  intro b hb hFb w hw0 hw1\n  rw [hg, hh]\n  have hb0 : (0 : Rat) ≤ b.harm := harm_nonneg b hb\n  have hprod : (0 : Rat) ≤ w * b.harm := by\n    first\n      | exact Rat.mul_nonneg hw0 hb0\n      | grind\n  rcases keep_bound b hb hFb with h1 | ⟨h2, h3⟩\n  · first\n      | grind\n      | linarith\n      | nlinarith [hprod, hw1, h1, hw0]\n  · rw [h2, h3]\n    all_goals first\n      | exact Rat.le_refl _\n      | grind\n```",
+   "usage": {
+    "input_tokens": 6,
+    "output_tokens": 94162,
+    "cache_creation_input_tokens": 20565,
+    "cache_read_input_tokens": 2079,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.049673015,
+   "verdict": "line 35:9: error: unknown tactic\nline 17:42: error: unsolved goals\ncase inr\na : Arm\nha : a ∈ table\nhid : a.id = \"A127\"\nhF : (a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) = true\nhg : a.gain = 211 / 100\nhh : a.harm = 100 / 121\nb : Arm\nhb : b ∈ table\nhFb :\n  (fun a => a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug)\n      b =\n    true\nw : Rat\nhw0 : 0 ≤ w\nhw1 : w ≤ 1 / 10\nhb0 : 0 ≤ b.harm\nhprod : 0 ≤ w * b.harm\nh2 : b.gain = 211 / 100\nh3 : b.harm = 100 / 121\n⊢ b.gain - w * b.harm ≤ 211 / 100 - w * (100 / 121)\n'Organum.LoopTests.RC02.Haiku.certified' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]\n",
+   "free": false,
+   "answer": "A127"
+  },
+  {
+   "text": "```answer\nA127\n```\n\n```lean\n/-- every kept arm has gain at most 193/100, or is the arm A127 (gain 211/100, harm 100/121). Checked over the whole table. -/\ntheorem keep_bound : ∀ b ∈ table, (b.counts && b.noMoreHarm && b.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains b.drug) = true → b.gain ≤ 193/100 ∨ (b.gain = 211/100 ∧ b.harm = 100/121) := by\n  decide +kernel\n\n/-- the arm A127 has gain 211/100 and harm 100/121. Checked over the whole table. -/\ntheorem arm127_fixed : ∀ x ∈ table, x.id = \"A127\" → x.gain = 211/100 ∧ x.harm = 100/121 := by\n  decide +kernel\n\n/-- no arm has a negative share of serious events. Checked over the whole table. -/\ntheorem harm_nonneg : ∀ x ∈ table, (0 : Rat) ≤ x.harm := by\n  decide +kernel\n\n/-- the weight term w * (100/121) is at most 1/10 when 0 ≤ w ≤ 1/10. -/\ntheorem weight_small (w : Rat) (hw1 : w ≤ 1/10) (hw0 : 0 ≤ w) : w * (100/121 : Rat) ≤ 1/10 := by\n  first\n    | grind\n    | exact (Rat.mul_le_mul_of_nonneg_right hw1 (by decide)).trans (by decide)\n\ntheorem claim : Solves Q (some \"A127\") := by\n  have hex : ∃ a ∈ table, a.id = \"A127\" ∧ (a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) = true := by\n    decide +kernel\n  obtain ⟨a, ha, hid, hF⟩ := hex\n  obtain ⟨hg, hh⟩ := arm127_fixed a ha hid\n  show Q \"A127\"\n  unfold Q\n  refine ⟨a, ha, hid, hF, ?_⟩\n  intro b hb hFb w hw0 hw1\n  have hb0 : (0 : Rat) ≤ b.harm := harm_nonneg b hb\n  have hprod : (0 : Rat) ≤ w * b.harm := by\n    first\n      | exact Rat.mul_nonneg hw0 hb0\n      | grind\n  have hq : w * (100/121 : Rat) ≤ 1/10 := weight_small w hw1 hw0\n  rw [hg, hh]\n  rcases keep_bound b hb hFb with h1 | ⟨h2, h3⟩\n  · grind\n  · rw [h2, h3]\n    all_goals first\n      | exact Rat.le_refl _\n      | simp\n      | grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 19316,
+    "cache_creation_input_tokens": 8107,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.010678505000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

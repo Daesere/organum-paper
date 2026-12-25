@@ -1,0 +1,41 @@
+{
+ "id": "SC01",
+ "model": "claude-haiku-5-5",
+ "replies": [
+  {
+   "text": "```answer\nA127\n```\n```lean\n/-- some arm in the records has the id A127. -/\ntheorem exists_arm : ∃ a ∈ table, a.id = \"A127\" := by\n  have h : table.any (fun x => x.id == \"A127\") = true := by decide +kernel\n  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h\n  exact ⟨a, ha, beq_iff_eq.mp hp⟩\n\n/-- the arm A127 has gain 211/100 and harm 100/121 (1 serious event of 121 patients). -/\ntheorem a127_facts : ∀ x ∈ table, x.id = \"A127\" → x.gain = 211/100 ∧ x.harm = 100/121 := by\n  decide +kernel\n\n/-- the arm A127 meets the conditions of the question. -/\ntheorem qual_a127 : ∀ x ∈ table, x.id = \"A127\" →\n    (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) x = true := by\n  decide +kernel\n\n/-- every arm meeting the conditions has gain at most 211/100, and gain minus a fifth of its harm at most that of A127 (211/100 - 1/5 * 100/121). -/\ntheorem bounds : ∀ x ∈ table,\n    (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) x = true →\n    x.gain ≤ 211/100 ∧ x.gain - 1/5 * x.harm ≤ 211/100 - 1/5 * (100/121) := by\n  decide +kernel\n\n/-- linear interpolation: a quantity that is nonnegative at w = 0 and at w = 1/5 is nonnegative for all w in [0, 1/5]. -/\ntheorem interp (C0 C1 w : Rat) (h0 : 0 ≤ C0) (hD : 0 ≤ C0 + 1/5 * C1)\n    (hw0 : 0 ≤ w) (hw1 : w ≤ 1/5) : 0 ≤ C0 + w * C1 := by\n  nlinarith [h0, hD, hw0, hw1]\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  obtain ⟨a, ha, hid⟩ := exists_arm\n  obtain ⟨hg, hh⟩ := a127_facts a ha hid\n  refine ⟨a, ha, hid, qual_a127 a ha hid, ?_⟩\n  intro b hb hqb w hw0 hw1\n  obtain ⟨hB0, hB1⟩ := bounds b hb hqb\n  rw [hg, hh]\n  have h0 : 0 ≤ 211/100 - b.gain := by linarith\n  have hD : 0 ≤ (211/100 - b.gain) + 1/5 * (b.harm - 100/121) := by linarith\n  linarith [interp (211/100 - b.gain) (b.harm - 100/121) w h0 hD hw0 hw1]\n```",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 62079,
+    "cache_creation_input_tokens": 13680,
+    "cache_read_input_tokens": 1386,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.032763759999999996,
+   "verdict": "line 29:3: error: unknown tactic\nline 28:55: error: unsolved goals\nC0 C1 w : Rat\nh0 : 0 ≤ C0\nhD : 0 ≤ C0 + 1 / 5 * C1\nhw0 : 0 ≤ w\nhw1 : w ≤ 1 / 5\n⊢ 0 ≤ C0 + w * C1\nline 39:40: error: unknown tactic\nline 39:36: error: unsolved goals\na : Arm\nha : a ∈ table\nhid : a.id = \"A127\"\nhg : a.gain = 211 / 100\nhh : a.harm = 100 / 121\nb : Arm\nhb : b ∈ table\nhqb :\n  (fun a =>\n        a.counts && a.placebo && decide (1 / 2 ≤ a.gain) &&\n          ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug)\n      b =\n    true\nw : Rat\nhw0 : 0 ≤ w\nhw1 : w ≤ 1 / 5\nhB0 : b.gain ≤ 211 / 100\nhB1 : b.gain - 1 / 5 * b.harm ≤ 211 / 100 - 1 / 5 * (100 / 121)\n⊢ 0 ≤ 211 / 100 - b.gain\nline 31:42: error: unsolved goals\na : Arm\nha : a ∈ table\nhid : a.id = \"A127\"\nhg : a.gain = 211 / 100\nhh : a.harm = 100 / 121\nb : Arm\nhb : b ∈ table\nhqb :\n  (fun a =>\n        a.counts && a.placebo && decide (1 / 2 ≤ a.gain) &&\n          ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug)\n      b =\n    true\nw : Rat\nhw0 : 0 ≤ w\nhw1 : w ≤ 1 / 5\nhB0 : b.gain ≤ 211 / 100\nhB1 : b.gain - 1 / 5 * b.harm ≤ 211 / 100 - 1 / 5 * (100 / 121)\nh0 : 0 ≤ 211 / 100 - b.gain\n⊢ b.gain - w * b.harm ≤ 211 / 100 - w * (100 / 121)\n'Organum.LoopTests.SC01.Haiku.certified' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]\n",
+   "free": false,
+   "answer": "A127"
+  },
+  {
+   "text": "```answer\nA127\n```\n```lean\n/-- some arm in the records has the id A127. -/\ntheorem exists_arm : ∃ a ∈ table, a.id = \"A127\" := by\n  have h : table.any (fun x => x.id == \"A127\") = true := by decide +kernel\n  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h\n  exact ⟨a, ha, beq_iff_eq.mp hp⟩\n\n/-- the arm A127 has gain 211/100 and harm 100/121 (1 serious event of 121 patients). -/\ntheorem a127_facts : ∀ x ∈ table, x.id = \"A127\" → x.gain = 211/100 ∧ x.harm = 100/121 := by\n  decide +kernel\n\n/-- the arm A127 meets the conditions of the question. -/\ntheorem qual_a127 : ∀ x ∈ table, x.id = \"A127\" →\n    (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) x = true := by\n  decide +kernel\n\n/-- every arm meeting the conditions has gain at most 211/100, and gain minus a fifth of its harm at most that of A127. -/\ntheorem bounds : ∀ x ∈ table,\n    (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) x = true →\n    x.gain ≤ 211/100 ∧ x.gain - 1/5 * x.harm ≤ 211/100 - 1/5 * (100/121) := by\n  decide +kernel\n\n/-- linear interpolation: a quantity nonnegative at w = 0 and at w = 1/5 is nonnegative for all w in [0, 1/5], via the convex combination (1 - 5w) * C0 + 5w * (C0 + C1/5). -/\ntheorem interp (C0 C1 w : Rat) (h0 : 0 ≤ C0) (hD : 0 ≤ C0 + 1/5 * C1)\n    (hw0 : 0 ≤ w) (hw1 : w ≤ 1/5) : 0 ≤ C0 + w * C1 := by\n  have hu : 0 ≤ 1 - 5 * w := by\n    first\n    | grind\n    | exact Rat.sub_nonneg.mpr (by grind)\n  have hA : 0 ≤ (1 - 5 * w) * C0 := by\n    first\n    | exact Rat.mul_nonneg hu h0\n    | exact mul_nonneg hu h0\n    | grind\n  have hw5 : 0 ≤ 5 * w := by\n    first\n    | grind\n    | exact Rat.mul_nonneg (by grind) hw0\n  have hB : 0 ≤ (5 * w) * (C0 + 1/5 * C1) := by\n    first\n    | exact Rat.mul_nonneg hw5 hD\n    | exact mul_nonneg hw5 hD\n    | grind\n  have hid : C0 + w * C1 = (1 - 5 * w) * C0 + (5 * w) * (C0 + 1/5 * C1) := by\n    grind\n  rw [hid]\n  first\n  | exact Rat.add_nonneg hA hB\n  | exact add_nonneg hA hB\n  | grind\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  obtain ⟨a, ha, hid⟩ := exists_arm\n  obtain ⟨hg, hh⟩ := a127_facts a ha hid\n  refine ⟨a, ha, hid, qual_a127 a ha hid, ?_⟩\n  intro b hb hqb w hw0 hw1\n  obtain ⟨hB0, hB1⟩ := bounds b hb hqb\n  rw [hg, hh]\n  have h0 : 0 ≤ 211/100 - b.gain := by\n    first\n    | grind\n    | exact Rat.sub_nonneg.mpr hB0\n  have hD : 0 ≤ (211/100 - b.gain) + 1/5 * (b.harm - 100/121) := by\n    grind\n  have key := interp (211/100 - b.gain) (b.harm - 100/121) w h0 hD hw0 hw1\n  have e : (211/100 - w*(100/121)) - (b.gain - w*b.harm)\n      = (211/100 - b.gain) + w*(b.harm - 100/121) := by\n    grind\n  have hfin : 0 ≤ (211/100 - w*(100/121)) - (b.gain - w*b.harm) := by\n    rw [e]\n    exact key\n  first\n  | exact Rat.sub_nonneg.mp hfin\n  | exact sub_nonneg.mp hfin\n  | grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 14910,
+    "cache_creation_input_tokens": 8836,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.00856663,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

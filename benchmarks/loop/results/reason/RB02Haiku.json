@@ -1,0 +1,41 @@
+{
+ "id": "RB02",
+ "model": "claude-haiku-5-5",
+ "replies": [
+  {
+   "text": "```answer\nlinagliptin\n```\n\n```lean\n/-- an arm counted for drug e has drug e. -/\ntheorem arm_drug (P : Arm → Bool) (e : String) (a : Arm) (h : a ∈ arms P e) : a.drug = e := by\n  unfold arms at h\n  have hf := (List.mem_filter.mp h).2\n  simp only [Bool.and_eq_true, beq_iff_eq] at hf\n  exact hf.1.1\n\n/-- an arm counted for drug e is a row of the table. -/\ntheorem arm_table (P : Arm → Bool) (e : String) (a : Arm) (h : a ∈ arms P e) : a ∈ table := by\n  unfold arms at h\n  exact (List.mem_filter.mp h).1\n\n/-- a drug with at least 3 trials under P is a drug name in the table. -/\ntheorem drug_mem (P : Arm → Bool) (e : String) (h : 3 ≤ trials P e) :\n    e ∈ table.map (fun a => a.drug) := by\n  by_contra hn\n  have hnil : arms P e = [] := by\n    cases hl : arms P e with\n    | nil => rfl\n    | cons a rest =>\n      have ha : a ∈ arms P e := by\n        rw [hl]\n        simp\n      have hd : a.drug = e := arm_drug P e a ha\n      exact absurd (List.mem_map.mpr ⟨a, arm_table P e a ha, hd⟩) hn\n  have h0 : trials P e = 0 := by\n    unfold trials\n    rw [hnil]\n    rfl\n  omega\n\n/-- linagliptin meets the question: at least 3 trials, and its pooled share of serious events\nis no larger than that of any other drug (other than tirzepatide) with at least 3 trials. -/\ntheorem claim : Solves Q (some \"linagliptin\") := by\n  show Q \"linagliptin\"\n  refine ⟨by decide, by decide +kernel, ?_⟩\n  intro e hne hEe\n  have hmem := drug_mem (fun a => a.noMoreHarm && a.atLeast 100) e hEe\n  have key : ∀ d ∈ table.map (fun a => a.drug),\n      d ≠ \"tirzepatide\" →\n      3 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) d →\n      harmed (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" *\n          atRisk (fun a => a.noMoreHarm && a.atLeast 100) d ≤\n        harmed (fun a => a.noMoreHarm && a.atLeast 100) d *\n          atRisk (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" := by\n    decide +kernel\n  exact key e hmem hne hEe\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 17749,
+    "cache_creation_input_tokens": 6750,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.009725380000000002,
+   "verdict": "line 20:3: error: unknown tactic\nline 19:39: error: unsolved goals\nP : Arm → Bool\ne : String\nh : 3 ≤ trials P e\n⊢ e ∈ List.map (fun a => a.drug) table\n'Organum.LoopTests.RB02.Haiku.certified' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]\n",
+   "free": false,
+   "answer": "linagliptin"
+  },
+  {
+   "text": "```answer\nlinagliptin\n```\n\n```lean\n/-- an arm counted for drug e has drug e. -/\ntheorem arm_drug (P : Arm → Bool) (e : String) (a : Arm) (h : a ∈ arms P e) : a.drug = e := by\n  unfold arms at h\n  have hf := (List.mem_filter.mp h).2\n  simp only [Bool.and_eq_true, beq_iff_eq] at hf\n  exact hf.1.1\n\n/-- an arm counted for drug e is a row of the table. -/\ntheorem arm_table (P : Arm → Bool) (e : String) (a : Arm) (h : a ∈ arms P e) : a ∈ table := by\n  unfold arms at h\n  exact (List.mem_filter.mp h).1\n\n/-- a drug with at least 3 trials under P has a counted arm, so it is a drug name in the table. -/\ntheorem drug_mem (P : Arm → Bool) (e : String) (h : 3 ≤ trials P e) :\n    e ∈ table.map (fun a => a.drug) := by\n  have hne : arms P e ≠ [] := by\n    intro hnil\n    unfold trials at h\n    rw [hnil] at h\n    exact absurd h (by decide)\n  obtain ⟨a, ha⟩ : ∃ a, a ∈ arms P e := by\n    cases hl : arms P e with\n    | nil => exact absurd hl hne\n    | cons b rest => exact ⟨b, by simp [hl]⟩\n  exact List.mem_map.mpr ⟨a, arm_table P e a ha, arm_drug P e a ha⟩\n\n/-- linagliptin meets the question: at least 3 trials, and its pooled share of serious events\nis no larger than that of any other drug (other than tirzepatide) with at least 3 trials. -/\ntheorem claim : Solves Q (some \"linagliptin\") := by\n  show Q \"linagliptin\"\n  unfold Q\n  refine ⟨by decide, by decide +kernel, ?_⟩\n  intro e hne hEe\n  have hmem := drug_mem (fun a => a.noMoreHarm && a.atLeast 100) e hEe\n  have key : ∀ d ∈ table.map (fun a => a.drug),\n      d ≠ \"tirzepatide\" →\n      3 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) d →\n      harmed (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" *\n          atRisk (fun a => a.noMoreHarm && a.atLeast 100) d ≤\n        harmed (fun a => a.noMoreHarm && a.atLeast 100) d *\n          atRisk (fun a => a.noMoreHarm && a.atLeast 100) \"linagliptin\" := by\n    decide +kernel\n  exact key e hmem hne hEe\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 10259,
+    "cache_creation_input_tokens": 7918,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.006126379999999999,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "linagliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "linagliptin"
+}

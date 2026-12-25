@@ -1,0 +1,25 @@
+{
+ "id": "RC01",
+ "model": "claude-haiku-5-5",
+ "replies": [
+  {
+   "text": "```answer\nA127\n```\n\n```lean\n/-- Two-endpoint lemma: if the other arm's gain is at most this arm's gain, and its gain minus a tenth of its harm is at most this arm's gain minus a tenth of its harm, then for every w in [0, 1/10] its score gain - w * harm is at most this arm's score. The score is linear in w, so it is a convex combination of the two endpoint values. -/\ntheorem endpoint_le (gb ga hb ha w : Rat) (h0 : gb ≤ ga)\n    (h1 : gb - 1/10 * hb ≤ ga - 1/10 * ha) (hw0 : 0 ≤ w) (hw1 : w ≤ 1/10) :\n    gb - w * hb ≤ ga - w * ha := by\n  have hA : 0 ≤ (1 - 10 * w) * (ga - gb) := by\n    first\n    | exact Rat.mul_nonneg (by grind) (by grind)\n    | grind\n  have hB : 0 ≤ (10 * w) * ((ga - 1/10 * ha) - (gb - 1/10 * hb)) := by\n    first\n    | exact Rat.mul_nonneg (by grind) (by grind)\n    | grind\n  grind\n\n/-- Check by computation: every counted, non-excluded arm b is at most the arm A127 at both endpoints w = 0 and w = 1/10. -/\ntheorem endpoints_A127 : ∀ a' ∈ table, a'.id = \"A127\" →\n    (a'.counts && true && ![\"alogliptin\", \"empagliflozin\", \"semaglutide\"].contains a'.drug) = true →\n    ∀ b ∈ table, (b.counts && true && ![\"alogliptin\", \"empagliflozin\", \"semaglutide\"].contains b.drug) = true →\n      b.gain ≤ a'.gain ∧ b.gain - 1/10 * b.harm ≤ a'.gain - 1/10 * a'.harm := by\n  decide +kernel\n\n/-- A127 meets the question: it is a counted, non-excluded arm, and it dominates every other such arm for all weights in [0, 1/10]. -/\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  unfold Q\n  have hex : table.any (fun a => decide (a.id = \"A127\") &&\n      (a.counts && true && ![\"alogliptin\", \"empagliflozin\", \"semaglutide\"].contains a.drug)) = true := by\n    decide +kernel\n  obtain ⟨x, hxmem, hx⟩ := List.any_eq_true.mp hex\n  have hx' : (decide (x.id = \"A127\") &&\n      (x.counts && true && ![\"alogliptin\", \"empagliflozin\", \"semaglutide\"].contains x.drug)) = true := hx\n  rw [Bool.and_eq_true] at hx'\n  have hid : x.id = \"A127\" := of_decide_eq_true hx'.1\n  have hE : (x.counts && true && ![\"alogliptin\", \"empagliflozin\", \"semaglutide\"].contains x.drug) = true :=\n    hx'.2\n  have hC := endpoints_A127 x hxmem hid hE\n  refine ⟨x, hxmem, hid, hE, ?_⟩\n  intro b hb hEb w hw0 hw1\n  obtain ⟨h0, h1⟩ := hC b hb hEb\n  exact endpoint_le b.gain x.gain b.harm x.harm w h0 h1 hw0 hw1\n```\n\nThe answer is A127, the canagliflozin-free arm from the tirzepatide trial NCT03954834 with a gain of 2.11 points, the largest gain among the counted, non-excluded arms. Its serious-event share is 1 of 121, about 0.83%. The next-largest gain is 1.93, so A127's score is highest at w = 0 and, at w = 0.1, still above every other arm's score (about 2.03 against at most 1.93). Because each score is linear in w, dominance at both ends of [0, 0.1] gives dominance on the whole interval. I have not run this in Lean, so the proof is unchecked.",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 27303,
+    "cache_creation_input_tokens": 6715,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.014498005,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

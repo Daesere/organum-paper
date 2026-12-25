@@ -1,0 +1,25 @@
+{
+ "id": "SC02",
+ "model": "claude-haiku-5-5",
+ "replies": [
+  {
+   "text": "```answer\nNONE\n```\n```lean\n/-- Every arm that passes the filter is beaten, at weight 0 or at weight 1/20, by some arm that passes the filter. -/\ntheorem filter_beaten :\n    ∀ a ∈ table,\n      (a.counts && !a.placebo && decide (1/2 ≤ a.gain) && ![\"linagliptin\", \"semaglutide\", \"tirzepatide\"].contains a.drug) = true →\n      ((∃ b ∈ table, (b.counts && !b.placebo && decide (1/2 ≤ b.gain) && ![\"linagliptin\", \"semaglutide\", \"tirzepatide\"].contains b.drug) = true ∧\n          ¬ (b.gain - 0 * b.harm ≤ a.gain - 0 * a.harm)) ∨\n       (∃ b ∈ table, (b.counts && !b.placebo && decide (1/2 ≤ b.gain) && ![\"linagliptin\", \"semaglutide\", \"tirzepatide\"].contains b.drug) = true ∧\n          ¬ (b.gain - (1/20) * b.harm ≤ a.gain - (1/20) * a.harm))) := by\n  decide +kernel\n\n/-- No name meets the question: the qualifying arms are beaten at weight 0 or at weight 1/20 by another qualifying arm. -/\ntheorem claim : Solves Q none := by\n  show ∀ d : String, ¬ Q d\n  intro d hQ\n  unfold Q at hQ\n  obtain ⟨a, ha, _, hqa, hall⟩ := hQ\n  rcases filter_beaten a ha hqa with ⟨b, hb, hqb, hne⟩ | ⟨b, hb, hqb, hne⟩\n  · exact hne (hall b hb hqb 0 (by decide +kernel) (by decide +kernel))\n  · exact hne (hall b hb hqb (1/20) (by decide +kernel) (by decide +kernel))\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 16670,
+    "cache_creation_input_tokens": 6804,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.009192630000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "NONE"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "NONE"
+}

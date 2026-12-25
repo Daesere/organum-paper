@@ -1,0 +1,25 @@
+{
+ "id": "SB01",
+ "model": "claude-haiku-5-5",
+ "replies": [
+  {
+   "text": "```answer\ntirzepatide\n```\n\n```lean\n/-- an arm of `arms P e` is a record of the table whose drug is `e`. -/\ntheorem lt_arm_facts (P : Arm → Bool) (e : String) (a : Arm) (h : a ∈ arms P e) :\n    a ∈ table ∧ a.drug = e := by\n  unfold arms at h\n  have h2 := List.mem_filter.mp h\n  refine ⟨h2.1, ?_⟩\n  have h3 := h2.2\n  simp only [Bool.and_eq_true, beq_iff_eq] at h3\n  first | exact h3.1.1 | exact h3.1\n\n/-- a drug in at least two trials has at least one arm. -/\ntheorem lt_two_arm (P : Arm → Bool) (e : String) (h : 2 ≤ trials P e) :\n    ∃ a, a ∈ arms P e := by\n  cases hA : arms P e with\n  | nil =>\n    exfalso\n    have h0 : trials P e = 0 := by\n      unfold trials\n      rw [hA]\n      all_goals first | rfl | decide | simp\n    omega\n  | cons a rest => exact ⟨a, by simp [hA]⟩\n\n/-- every record's drug is one of the fifteen drug names in the table. -/\ntheorem lt_table_drugs : ∀ a ∈ table, a.drug ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- a drug with at least two qualifying trials is one of the fifteen names. -/\ntheorem lt_names (e : String)\n    (h : 2 ≤ trials (fun a => a.placebo && a.atLeast 100) e) :\n    e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  obtain ⟨a, ha⟩ := lt_two_arm _ e h\n  have hf := lt_arm_facts _ e a ha\n  have hl := lt_table_drugs a hf.1\n  rw [hf.2] at hl\n  exact hl\n\n/-- over the fifteen names, tirzepatide's share is no larger than any other qualifying drug's share (alogliptin excluded). -/\ntheorem lt_ratio : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"alogliptin\" →\n    2 ≤ trials (fun a => a.placebo && a.atLeast 100) e →\n    harmed (fun a => a.placebo && a.atLeast 100) \"tirzepatide\" * atRisk (fun a => a.placebo && a.atLeast 100) e ≤\n      harmed (fun a => a.placebo && a.atLeast 100) e * atRisk (fun a => a.placebo && a.atLeast 100) \"tirzepatide\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"tirzepatide\") := by\n  show Q \"tirzepatide\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h2\n  exact lt_ratio e (lt_names e h2) hne h2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 24241,
+    "cache_creation_input_tokens": 6715,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.012967005,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "tirzepatide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "tirzepatide"
+}

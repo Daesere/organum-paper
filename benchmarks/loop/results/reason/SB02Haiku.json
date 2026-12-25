@@ -1,0 +1,25 @@
+{
+ "id": "SB02",
+ "model": "claude-haiku-5-5",
+ "replies": [
+  {
+   "text": "```answer\norforglipron\n```\n\n```lean\n/-- a drug with at least two such trials has a row of the records for that drug. -/\ntheorem orf_row_of_trials (P : Arm → Bool) (d : String) (h : 2 ≤ trials P d) :\n    ∃ a, a ∈ table ∧ a.drug = d := by\n  unfold trials at h\n  cases hl : arms P d with\n  | nil =>\n    rw [hl] at h\n    exact absurd h (by decide)\n  | cons x xs =>\n    have hx : x ∈ arms P d := by simp [hl]\n    unfold arms at hx\n    have hf := List.mem_filter.mp hx\n    refine ⟨x, hf.1, ?_⟩\n    have h2 := hf.2\n    simp only [Bool.and_eq_true, beq_iff_eq] at h2\n    exact h2.1.1\n\n/-- every other drug with two such trials meets the inequality against orforglipron. -/\ntheorem orf_check : ∀ e ∈ table.map (fun a => a.drug), e ≠ \"alogliptin\" →\n    2 ≤ trials (fun a => a.noMoreHarm) e →\n    harmed (fun a => a.noMoreHarm) \"orforglipron\" * atRisk (fun a => a.noMoreHarm) e ≤\n      harmed (fun a => a.noMoreHarm) e * atRisk (fun a => a.noMoreHarm) \"orforglipron\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  show Q \"orforglipron\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h2\n  obtain ⟨a, ha, hd⟩ := orf_row_of_trials (fun a => a.noMoreHarm) e h2\n  exact orf_check e (List.mem_map.mpr ⟨a, ha, hd⟩) hne h2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 21729,
+    "cache_creation_input_tokens": 6679,
+    "cache_read_input_tokens": 693,
+    "served_model": [
+     "claude-haiku-5-5"
+    ]
+   },
+   "usd": 0.011706505,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}
