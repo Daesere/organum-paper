@@ -1,0 +1,618 @@
+{
+ "seed": 5724386641654717252,
+ "challenges": [
+  {
+   "id": "TA01",
+   "rule": [
+    "A",
+    [
+     "gainHalf"
+    ],
+    3,
+    [
+     4,
+     "1/2"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where HbA1c fell at least 0.5 points more than in the comparison arm. Find a drug with such arms in at least 3 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c.",
+   "lean": "3 ≤ trials (fun a => decide (1/2 ≤ a.gain)) n ∧ 100 * harmed (fun a => decide (1/2 ≤ a.gain)) n < 4 * atRisk (fun a => decide (1/2 ≤ a.gain)) n ∧ 1/2 ≤ meanGain (fun a => decide (1/2 ≤ a.gain)) n",
+   "right": [
+    "dulaglutide"
+   ],
+   "compared": 5
+  },
+  {
+   "id": "TA02",
+   "rule": [
+    "A",
+    [
+     "noMoreHarm"
+    ],
+    2,
+    [
+     3,
+     "3/4"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 3% of patients, and whose mean gain over those arms is at least 0.75 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => a.noMoreHarm) n ∧ 100 * harmed (fun a => a.noMoreHarm) n < 3 * atRisk (fun a => a.noMoreHarm) n ∧ 3/4 ≤ meanGain (fun a => a.noMoreHarm) n",
+   "right": [],
+   "compared": 9
+  },
+  {
+   "id": "TA03",
+   "rule": [
+    "A",
+    [
+     "noMoreHarm",
+     "active"
+    ],
+    2,
+    [
+     4,
+     "1/2"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and the comparison was another treatment, not a placebo. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) n ∧ 100 * harmed (fun a => a.noMoreHarm && !a.placebo) n < 4 * atRisk (fun a => a.noMoreHarm && !a.placebo) n ∧ 1/2 ≤ meanGain (fun a => a.noMoreHarm && !a.placebo) n",
+   "right": [],
+   "compared": 4
+  },
+  {
+   "id": "TA04",
+   "rule": [
+    "A",
+    [
+     "placebo",
+     "hundred"
+    ],
+    2,
+    [
+     6,
+     "1/2"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was a placebo and at least 100 patients were at risk. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 6% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => a.placebo && a.atLeast 100) n ∧ 100 * harmed (fun a => a.placebo && a.atLeast 100) n < 6 * atRisk (fun a => a.placebo && a.atLeast 100) n ∧ 1/2 ≤ meanGain (fun a => a.placebo && a.atLeast 100) n",
+   "right": [
+    "orforglipron",
+    "tirzepatide"
+   ],
+   "compared": 6
+  },
+  {
+   "id": "TA05",
+   "rule": [
+    "A",
+    [],
+    2,
+    [
+     3,
+     "1/2"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 3% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => true) n ∧ 100 * harmed (fun a => true) n < 3 * atRisk (fun a => true) n ∧ 1/2 ≤ meanGain (fun a => true) n",
+   "right": [
+    "alogliptin"
+   ],
+   "compared": 11
+  },
+  {
+   "id": "TA06",
+   "rule": [
+    "A",
+    [
+     "noMoreHarm",
+     "hundred"
+    ],
+    3,
+    [
+     4,
+     "2/5"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and at least 100 patients were at risk. Find a drug with such arms in at least 3 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.4 points of HbA1c.",
+   "lean": "3 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) n ∧ 100 * harmed (fun a => a.noMoreHarm && a.atLeast 100) n < 4 * atRisk (fun a => a.noMoreHarm && a.atLeast 100) n ∧ 2/5 ≤ meanGain (fun a => a.noMoreHarm && a.atLeast 100) n",
+   "right": [
+    "linagliptin"
+   ],
+   "compared": 5
+  },
+  {
+   "id": "TA07",
+   "rule": [
+    "A",
+    [
+     "placebo"
+    ],
+    2,
+    [
+     4,
+     "2/5"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was a placebo. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.4 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => a.placebo) n ∧ 100 * harmed (fun a => a.placebo) n < 4 * atRisk (fun a => a.placebo) n ∧ 2/5 ≤ meanGain (fun a => a.placebo) n",
+   "right": [
+    "alogliptin"
+   ],
+   "compared": 10
+  },
+  {
+   "id": "TA08",
+   "rule": [
+    "A",
+    [
+     "gainHalf",
+     "hundred"
+    ],
+    2,
+    [
+     4,
+     "3/4"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where HbA1c fell at least 0.5 points more than in the comparison arm and at least 100 patients were at risk. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.75 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => decide (1/2 ≤ a.gain) && a.atLeast 100) n ∧ 100 * harmed (fun a => decide (1/2 ≤ a.gain) && a.atLeast 100) n < 4 * atRisk (fun a => decide (1/2 ≤ a.gain) && a.atLeast 100) n ∧ 3/4 ≤ meanGain (fun a => decide (1/2 ≤ a.gain) && a.atLeast 100) n",
+   "right": [
+    "dulaglutide"
+   ],
+   "compared": 7
+  },
+  {
+   "id": "TA09",
+   "rule": [
+    "A",
+    [
+     "noMoreHarm",
+     "gainHalf"
+    ],
+    2,
+    [
+     5,
+     "1"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and HbA1c fell at least 0.5 points more than in the comparison arm. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 5% of patients, and whose mean gain over those arms is at least 1 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n ∧ 100 * harmed (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n < 5 * atRisk (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n ∧ 1 ≤ meanGain (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n",
+   "right": [
+    "dulaglutide",
+    "orforglipron"
+   ],
+   "compared": 6
+  },
+  {
+   "id": "TA10",
+   "rule": [
+    "A",
+    [
+     "noMoreHarm"
+    ],
+    2,
+    [
+     3,
+     "1/2"
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 3% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c.",
+   "lean": "2 ≤ trials (fun a => a.noMoreHarm) n ∧ 100 * harmed (fun a => a.noMoreHarm) n < 3 * atRisk (fun a => a.noMoreHarm) n ∧ 1/2 ≤ meanGain (fun a => a.noMoreHarm) n",
+   "right": [
+    "alogliptin"
+   ],
+   "compared": 9
+  },
+  {
+   "id": "TB01",
+   "rule": [
+    "B",
+    [
+     "placebo"
+    ],
+    2,
+    "insulin icodec"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was a placebo. Leave out insulin icodec. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"insulin icodec\" ∧ 2 ≤ trials (fun a => a.placebo) n ∧\n  ∀ e : String, e ≠ \"insulin icodec\" → 2 ≤ trials (fun a => a.placebo) e →\n    harmed (fun a => a.placebo) n * atRisk (fun a => a.placebo) e ≤ harmed (fun a => a.placebo) e * atRisk (fun a => a.placebo) n",
+   "right": [
+    "alogliptin"
+   ],
+   "compared": 10
+  },
+  {
+   "id": "TB02",
+   "rule": [
+    "B",
+    [
+     "active",
+     "gainHalf"
+    ],
+    2,
+    "insulin degludec/insulin aspart"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo and HbA1c fell at least 0.5 points more than in the comparison arm. Leave out insulin degludec/insulin aspart. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"insulin degludec/insulin aspart\" ∧ 2 ≤ trials (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n ∧\n  ∀ e : String, e ≠ \"insulin degludec/insulin aspart\" → 2 ≤ trials (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e →\n    harmed (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n * atRisk (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e ≤ harmed (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e * atRisk (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n",
+   "right": [
+    "orforglipron"
+   ],
+   "compared": 3
+  },
+  {
+   "id": "TB03",
+   "rule": [
+    "B",
+    [
+     "placebo",
+     "gainHalf"
+    ],
+    2,
+    "orforglipron"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was a placebo and HbA1c fell at least 0.5 points more than in the comparison arm. Leave out orforglipron. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"orforglipron\" ∧ 2 ≤ trials (fun a => a.placebo && decide (1/2 ≤ a.gain)) n ∧\n  ∀ e : String, e ≠ \"orforglipron\" → 2 ≤ trials (fun a => a.placebo && decide (1/2 ≤ a.gain)) e →\n    harmed (fun a => a.placebo && decide (1/2 ≤ a.gain)) n * atRisk (fun a => a.placebo && decide (1/2 ≤ a.gain)) e ≤ harmed (fun a => a.placebo && decide (1/2 ≤ a.gain)) e * atRisk (fun a => a.placebo && decide (1/2 ≤ a.gain)) n",
+   "right": [
+    "alogliptin"
+   ],
+   "compared": 8
+  },
+  {
+   "id": "TB04",
+   "rule": [
+    "B",
+    [
+     "noMoreHarm",
+     "hundred"
+    ],
+    2,
+    "semaglutide"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and at least 100 patients were at risk. Leave out semaglutide. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"semaglutide\" ∧ 2 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) n ∧\n  ∀ e : String, e ≠ \"semaglutide\" → 2 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) e →\n    harmed (fun a => a.noMoreHarm && a.atLeast 100) n * atRisk (fun a => a.noMoreHarm && a.atLeast 100) e ≤ harmed (fun a => a.noMoreHarm && a.atLeast 100) e * atRisk (fun a => a.noMoreHarm && a.atLeast 100) n",
+   "right": [
+    "linagliptin"
+   ],
+   "compared": 6
+  },
+  {
+   "id": "TB05",
+   "rule": [
+    "B",
+    [
+     "placebo",
+     "hundred"
+    ],
+    2,
+    "semaglutide"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was a placebo and at least 100 patients were at risk. Leave out semaglutide. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"semaglutide\" ∧ 2 ≤ trials (fun a => a.placebo && a.atLeast 100) n ∧\n  ∀ e : String, e ≠ \"semaglutide\" → 2 ≤ trials (fun a => a.placebo && a.atLeast 100) e →\n    harmed (fun a => a.placebo && a.atLeast 100) n * atRisk (fun a => a.placebo && a.atLeast 100) e ≤ harmed (fun a => a.placebo && a.atLeast 100) e * atRisk (fun a => a.placebo && a.atLeast 100) n",
+   "right": [
+    "tirzepatide"
+   ],
+   "compared": 5
+  },
+  {
+   "id": "TB06",
+   "rule": [
+    "B",
+    [
+     "active"
+    ],
+    3,
+    "sitagliptin"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo. Leave out sitagliptin. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"sitagliptin\" ∧ 3 ≤ trials (fun a => !a.placebo) n ∧\n  ∀ e : String, e ≠ \"sitagliptin\" → 3 ≤ trials (fun a => !a.placebo) e →\n    harmed (fun a => !a.placebo) n * atRisk (fun a => !a.placebo) e ≤ harmed (fun a => !a.placebo) e * atRisk (fun a => !a.placebo) n",
+   "right": [
+    "dulaglutide"
+   ],
+   "compared": 4
+  },
+  {
+   "id": "TB07",
+   "rule": [
+    "B",
+    [
+     "active",
+     "hundred"
+    ],
+    3,
+    "insulin degludec/insulin aspart"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo and at least 100 patients were at risk. Leave out insulin degludec/insulin aspart. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"insulin degludec/insulin aspart\" ∧ 3 ≤ trials (fun a => !a.placebo && a.atLeast 100) n ∧\n  ∀ e : String, e ≠ \"insulin degludec/insulin aspart\" → 3 ≤ trials (fun a => !a.placebo && a.atLeast 100) e →\n    harmed (fun a => !a.placebo && a.atLeast 100) n * atRisk (fun a => !a.placebo && a.atLeast 100) e ≤ harmed (fun a => !a.placebo && a.atLeast 100) e * atRisk (fun a => !a.placebo && a.atLeast 100) n",
+   "right": [
+    "dulaglutide"
+   ],
+   "compared": 4
+  },
+  {
+   "id": "TB08",
+   "rule": [
+    "B",
+    [
+     "noMoreHarm",
+     "gainHalf"
+    ],
+    3,
+    null
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and HbA1c fell at least 0.5 points more than in the comparison arm. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "3 ≤ trials (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n ∧\n  ∀ e : String, 3 ≤ trials (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) e →\n    harmed (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n * atRisk (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) e ≤ harmed (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) e * atRisk (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n",
+   "right": [
+    "orforglipron"
+   ],
+   "compared": 4
+  },
+  {
+   "id": "TB09",
+   "rule": [
+    "B",
+    [
+     "hundred"
+    ],
+    3,
+    "insulin degludec"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where at least 100 patients were at risk. Leave out insulin degludec. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"insulin degludec\" ∧ 3 ≤ trials (fun a => a.atLeast 100) n ∧\n  ∀ e : String, e ≠ \"insulin degludec\" → 3 ≤ trials (fun a => a.atLeast 100) e →\n    harmed (fun a => a.atLeast 100) n * atRisk (fun a => a.atLeast 100) e ≤ harmed (fun a => a.atLeast 100) e * atRisk (fun a => a.atLeast 100) n",
+   "right": [
+    "orforglipron"
+   ],
+   "compared": 8
+  },
+  {
+   "id": "TB10",
+   "rule": [
+    "B",
+    [
+     "active"
+    ],
+    3,
+    "dulaglutide"
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo. Leave out dulaglutide. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.",
+   "lean": "n ≠ \"dulaglutide\" ∧ 3 ≤ trials (fun a => !a.placebo) n ∧\n  ∀ e : String, e ≠ \"dulaglutide\" → 3 ≤ trials (fun a => !a.placebo) e →\n    harmed (fun a => !a.placebo) n * atRisk (fun a => !a.placebo) e ≤ harmed (fun a => !a.placebo) e * atRisk (fun a => !a.placebo) n",
+   "right": [
+    "tirzepatide"
+   ],
+   "compared": 3
+  },
+  {
+   "id": "TC01",
+   "rule": [
+    "C",
+    [
+     "placebo",
+     "gainHalf"
+    ],
+    1,
+    [
+     "1/20",
+     [
+      "dulaglutide",
+      "sitagliptin",
+      "tirzepatide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was a placebo and HbA1c fell at least 0.5 points more than in the comparison arm. The patient has already tried dulaglutide, sitagliptin and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.05.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/20 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A067"
+   ],
+   "compared": 33
+  },
+  {
+   "id": "TC02",
+   "rule": [
+    "C",
+    [],
+    1,
+    [
+     "1/10",
+     [
+      "linagliptin",
+      "sitagliptin",
+      "tirzepatide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events. The patient has already tried linagliptin, sitagliptin and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.1.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && true && ![\"linagliptin\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && true && ![\"linagliptin\", \"sitagliptin\", \"tirzepatide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/10 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [],
+   "compared": 51
+  },
+  {
+   "id": "TC03",
+   "rule": [
+    "C",
+    [
+     "noMoreHarm",
+     "hundred"
+    ],
+    1,
+    [
+     "1/5",
+     [
+      "empagliflozin",
+      "orforglipron",
+      "semaglutide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and at least 100 patients were at risk. The patient has already tried empagliflozin, orforglipron and semaglutide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.2.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && a.noMoreHarm && a.atLeast 100 && ![\"empagliflozin\", \"orforglipron\", \"semaglutide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && a.noMoreHarm && a.atLeast 100 && ![\"empagliflozin\", \"orforglipron\", \"semaglutide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/5 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A127"
+   ],
+   "compared": 25
+  },
+  {
+   "id": "TC04",
+   "rule": [
+    "C",
+    [
+     "gainHalf"
+    ],
+    1,
+    [
+     "1/20",
+     [
+      "dulaglutide",
+      "semaglutide",
+      "tirzepatide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where HbA1c fell at least 0.5 points more than in the comparison arm. The patient has already tried dulaglutide, semaglutide and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.05.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"semaglutide\", \"tirzepatide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"dulaglutide\", \"semaglutide\", \"tirzepatide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/20 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A067"
+   ],
+   "compared": 36
+  },
+  {
+   "id": "TC05",
+   "rule": [
+    "C",
+    [
+     "gainHalf",
+     "hundred"
+    ],
+    1,
+    [
+     "1/5",
+     [
+      "semaglutide",
+      "sotagliflozin",
+      "tirzepatide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where HbA1c fell at least 0.5 points more than in the comparison arm and at least 100 patients were at risk. The patient has already tried semaglutide, sotagliflozin and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.2.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && a.atLeast 100 && ![\"semaglutide\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && a.atLeast 100 && ![\"semaglutide\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/5 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A028"
+   ],
+   "compared": 24
+  },
+  {
+   "id": "TC06",
+   "rule": [
+    "C",
+    [
+     "active",
+     "gainHalf"
+    ],
+    1,
+    [
+     "1/10",
+     [
+      "linagliptin",
+      "sotagliflozin",
+      "tirzepatide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo and HbA1c fell at least 0.5 points more than in the comparison arm. The patient has already tried linagliptin, sotagliflozin and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.1.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && !a.placebo && decide (1/2 ≤ a.gain) && ![\"linagliptin\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && !a.placebo && decide (1/2 ≤ a.gain) && ![\"linagliptin\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/10 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [],
+   "compared": 8
+  },
+  {
+   "id": "TC07",
+   "rule": [
+    "C",
+    [
+     "noMoreHarm"
+    ],
+    1,
+    [
+     "1/10",
+     [
+      "alogliptin",
+      "linagliptin",
+      "sitagliptin"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm. The patient has already tried alogliptin, linagliptin and sitagliptin, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.1.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && a.noMoreHarm && ![\"alogliptin\", \"linagliptin\", \"sitagliptin\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && a.noMoreHarm && ![\"alogliptin\", \"linagliptin\", \"sitagliptin\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/10 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A127"
+   ],
+   "compared": 32
+  },
+  {
+   "id": "TC08",
+   "rule": [
+    "C",
+    [
+     "gainHalf"
+    ],
+    1,
+    [
+     "1/10",
+     [
+      "insulin icodec",
+      "semaglutide",
+      "sitagliptin"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where HbA1c fell at least 0.5 points more than in the comparison arm. The patient has already tried insulin icodec, semaglutide and sitagliptin, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.1.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"insulin icodec\", \"semaglutide\", \"sitagliptin\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && ![\"insulin icodec\", \"semaglutide\", \"sitagliptin\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/10 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A127"
+   ],
+   "compared": 53
+  },
+  {
+   "id": "TC09",
+   "rule": [
+    "C",
+    [
+     "noMoreHarm"
+    ],
+    1,
+    [
+     "1/20",
+     [
+      "empagliflozin",
+      "orforglipron",
+      "tirzepatide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm. The patient has already tried empagliflozin, orforglipron and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.05.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && a.noMoreHarm && ![\"empagliflozin\", \"orforglipron\", \"tirzepatide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && a.noMoreHarm && ![\"empagliflozin\", \"orforglipron\", \"tirzepatide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/20 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A028"
+   ],
+   "compared": 29
+  },
+  {
+   "id": "TC10",
+   "rule": [
+    "C",
+    [],
+    1,
+    [
+     "1/20",
+     [
+      "insulin icodec",
+      "semaglutide",
+      "tirzepatide"
+     ]
+    ]
+   ],
+   "english": "Count only arms shown to do better than their comparison arm, with known serious events. The patient has already tried insulin icodec, semaglutide and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.05.",
+   "lean": "∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && true && ![\"insulin icodec\", \"semaglutide\", \"tirzepatide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && true && ![\"insulin icodec\", \"semaglutide\", \"tirzepatide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/20 → b.gain - w * b.harm ≤ a.gain - w * a.harm",
+   "right": [
+    "A028"
+   ],
+   "compared": 55
+  }
+ ]
+}
