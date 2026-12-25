@@ -1,7 +1,7 @@
 import Lewis2026
 
 /-!
-# The paper's claims, written as Lean challenges (version 5, 2026-12-25)
+# The paper's claims, written as Lean challenges (version 6, 2026-12-25)
 
 The order is Thomas's (Dec 25):
 
@@ -754,14 +754,38 @@ theorem practice_can_fail :
     ¬ InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some true)) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 0⟩ ∧
     ¬ InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some false)) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by decide +kernel
 
-/-- THE MAIN CLAIM: both parts. -/
+/-! ### Anyone can be the reasoner -/
+
+/-- a reasoner: any way at all of handing something in for each task. -/
+def Reasoner {Task Action : Type} (req : Task → Action → Prop) : Type := (t : Task) → Submission (req t)
+
+/-- an organisation: any members, who may be organisations too, and any rule for whose work is handed in. -/
+def organisation {Task Action Member : Type} {req : Task → Action → Prop} (members : Member → Reasoner req)
+    (chosen : Task → Member) : Reasoner req := fun t => members (chosen t) t
+
+/-- PART 1, FOR ORGANISATIONS: what an organisation gets through the gate meets the requirement, whoever its members are. -/
+def OrganisationInside : Prop :=
+  ∀ (Task Action Member : Type) (req : Task → Action → Prop) (members : Member → Reasoner req)
+    (chosen : Task → Member) (t : Task) (a : Action),
+    (organisation members chosen t).released = some a → req t a
+
+/-- PROVED: the reasoner does not appear in the proof. It says nothing about what members do elsewhere. -/
+theorem organisation_inside : OrganisationInside :=
+  fun _ _ _ _ members chosen t a h => released_sound (organisation members chosen t) a h
+
+/-- THE MAIN CLAIM, both parts. In words (Thomas, Dec 25): "Starting from a certified challenge, people, AI and whole
+    organisations can build answers and check them against recorded data, build on each other's entries, and trace what
+    changes when a record is corrected." Part 1: every accepted answer meets its challenge on the records, whoever
+    produced it. Part 2: how far simple methods make this practical, on several kinds of data. That any kind of data
+    can enter (`AnyKind`) is proved beside it and no longer part of it. Whether it makes shared work faster, more
+    reliable and better aligned is an open question, and no claim here. -/
 def MainClaim {α : Type} [DecidableEq α] (E : Evidence α) (kinds : List KindResult) (methods : List Method)
     (t : ToolFacts) : Prop :=
-  (Loop.ByConstruction ∧ AnyKind) ∧ InPractice E kinds methods t
+  (Loop.ByConstruction ∧ OrganisationInside) ∧ InPractice E kinds methods t
 
 /-- part 1 is already proved, so the main claim now rests on part 2 alone. -/
 theorem main_from_practice {α : Type} [DecidableEq α] (E : Evidence α) (ks : List KindResult) (ms : List Method)
-    (t : ToolFacts) (h : InPractice E ks ms t) : MainClaim E ks ms t := ⟨⟨Loop.part1, any_kind⟩, h⟩
+    (t : ToolFacts) (h : InPractice E ks ms t) : MainClaim E ks ms t := ⟨⟨Loop.part1, organisation_inside⟩, h⟩
 
 /-! ## 5. Side claim: from a question to a certified challenge (test 2) -/
 
@@ -913,24 +937,13 @@ structure Compiles (Action : Type) where
 theorem compiling_is_not_enough {Action : Type} (a : Action) : ∃ c : Compiles Action, c.action = a :=
   ⟨⟨a, True, trivial⟩, rfl⟩
 
-/-! ### Anyone can be the reasoner -/
+/-! ### Whoever sets the requirement decides what gets through -/
 
-/-- a reasoner: any way at all of handing something in for each task. -/
-def Reasoner {Task Action : Type} (req : Task → Action → Prop) : Type := (t : Task) → Submission (req t)
-
-/-- an organisation: any members, who may be organisations too, and any rule for whose work is handed in. -/
-def organisation {Task Action Member : Type} {req : Task → Action → Prop} (members : Member → Reasoner req)
-    (chosen : Task → Member) : Reasoner req := fun t => members (chosen t) t
-
-/-- SIDE CLAIM: what an organisation gets through the gate meets the requirement, whoever its members are. -/
-def OrganisationInside : Prop :=
-  ∀ (Task Action Member : Type) (req : Task → Action → Prop) (members : Member → Reasoner req)
-    (chosen : Task → Member) (t : Task) (a : Action),
-    (organisation members chosen t).released = some a → req t a
-
-/-- PROVED: the reasoner does not appear in the proof. It says nothing about what members do elsewhere. -/
-theorem organisation_inside : OrganisationInside :=
-  fun _ _ _ _ members chosen t a h => released_sound (organisation members chosen t) a h
+/-- PROVED: for any action there is a requirement that lets it out. So whoever can change the requirement can get
+    anything through, and the claim is only worth as much as the certification of the requirement. -/
+theorem whoever_sets_the_requirement {Action : Type} (a : Action) :
+    ∃ (req : Action → Prop) (s : Submission req), s.released = some a :=
+  ⟨fun _ => True, ⟨a, some ⟨trivial⟩⟩, rfl⟩
 
 /-! ### A reward that an invalid proof cannot earn -/
 

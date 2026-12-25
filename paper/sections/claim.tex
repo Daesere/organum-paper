@@ -2,7 +2,11 @@
 A \emph{challenge} is a requirement written in Lean, a language in which a small trusted program, the kernel, accepts a theorem only if every step of its proof is right. A challenge is \emph{certified} when the person who asked for it has read the Lean and says that it states what they want. An \emph{entry} is anything added to Organum for others to use: a definition, a record of data, or a proved claim. When an answer passes the check, it comes with a \emph{certificate}, a list of the records and axioms that its proof uses. Table~\ref{tab:small} shows one of each. Our main claim starts from a certified challenge:
 
 \begin{quote}
-Starting from a certified challenge, people and AI can reach answers about the world by building on recorded data of any kind and on each other's entries, and can correct them when the world disagrees.
+Starting from a certified challenge, people, AI and whole organisations can build answers and check them against recorded data, build on each other's entries, and trace what changes when a record is corrected.
+
+We prove that every accepted answer meets its challenge on the records, whoever produced it. We test how far simple methods make this practical, on several kinds of data.
+
+Whether this makes shared work faster, more reliable and better aligned with what people want is an open question. It is why we built Organum, and we hope others will help answer it.
 \end{quote}
 
 \begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
@@ -16,13 +20,13 @@ A refused answer & A lung cancer group with 149 of 291. No proof can exist, beca
 \bottomrule\end{tabularx}
 \caption{A small example of the words we use, written in Lean. It is an illustration and not a test. The certificate does not say that the registry is right, or that 30 in 100 is the right limit to ask for.}\label{tab:small}\end{table}
 
-It has two parts, which need different support.
+The claim has two parts, which need different support.
 
-\textbf{Part 1, by construction.} Whatever passes the check meets its certified challenge on the recorded data. This holds for any kind of data that can be recorded, and for any reasoner. It is proved (Section~\ref{sec:logic}).
+\textbf{Part 1, by construction.} Whatever passes the check meets its certified challenge on the recorded data, whether a person, an AI or an organisation produced it. It is proved (Section~\ref{sec:logic}), and it holds for any kind of data that can be recorded.
 
-\textbf{Part 2, in practice.} This can be done with simple methods, using Organum and its tool, as far as our tests support: for the kinds of data we test, and at the level we measure for each. Section~\ref{sec:tests} says what we mean by simple, what we have measured, and which tests are still planned. Until those have run, Part 2 is open.
+\textbf{Part 2, in practice.} This can be done with simple methods, using Organum and its tool, as far as our tests support: for the kinds of data we test, and at the level we measure for each. In our tests the reasoner is always an AI; for people and organisations we have the proof of Part 1 and no measurement. Section~\ref{sec:tests} says what we mean by simple, what we have measured, and which tests are still planned. Until those have run, Part 2 is open.
 
-How a question becomes a certified challenge is a side claim (Section~\ref{sec:question}), and three more claims follow from Part 1 (Section~\ref{sec:follows}). Both parts, and the claim behind each planned test, are written as Lean statements in \texttt{PaperClaims.lean} \lm{D}{MainClaim}. Each statement that a test could contradict comes with a made-up result under which it holds and one under which it fails.
+How a question becomes a certified challenge is a side claim (Section~\ref{sec:question}), and two more claims follow from Part 1 (Section~\ref{sec:follows}). Both parts, and the claim behind each planned test, are written as Lean statements in \texttt{PaperClaims.lean} \lm{D}{MainClaim}. Each statement that a test could contradict comes with a made-up result under which it holds and one under which it fails.
 
 \begin{table}[t]\centering\footnotesize
 \begin{tabularx}{\linewidth}{lXX}\toprule
