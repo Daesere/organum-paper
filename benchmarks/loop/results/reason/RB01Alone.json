@@ -1,0 +1,25 @@
+{
+ "id": "RB01",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "Linagliptin has the lowest share, 191 of 3096 patients. Its closest rival is sitagliptin, with 47 of 753.\n\n**Arms that count.** An arm counts if it did better on its posted interval and its serious events are known. Its comparison arm must be a placebo, and it must have at least 100 patients at risk.\n\n| Drug | Trials with such arms | Serious events / patients at risk |\n|---|---|---|\n| alogliptin | 1 | — |\n| orforglipron | 2 | — |\n| tirzepatide | 2 | — |\n| canagliflozin, empagliflozin | 0 (every qualifying-interval arm is under 100 patients) | — |\n| linagliptin | 9 | 191 / 3096 ≈ 6.17% |\n| sitagliptin | 3 | 47 / 753 ≈ 6.24% |\n| sotagliflozin | 4 | 89 / 963 ≈ 9.2% |\n| semaglutide | 4 | 80 / 782 ≈ 10.2% |\n\nThe remaining drugs have no counting arms with a placebo comparison, and dulaglutide is left out by the question. Only linagliptin, sitagliptin, sotagliflozin and semaglutide reach 3 trials. Comparing exactly, linagliptin beats sitagliptin because 191 × 753 = 143823 is less than 47 × 3096 = 145512.\n\n**How the proof works.**\n1. `drug_cover` checks that every record's drug is in a fixed list of the 15 drug names.\n2. `drug_mem` shows that any drug with a counting arm must be in that list. If a drug has no such arm, its trial count is 0 and it cannot reach 3.\n3. `drugs_ok` checks the comparison against linagliptin for each listed drug that reaches 3 trials.\n\n```answer\nlinagliptin\n```\n```lean\n/-- every record's drug is one of the listed drugs -/\ntheorem drug_cover : ∀ a ∈ table, a.drug ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- a drug with some counting arm is one of the listed drugs -/\ntheorem drug_mem (e : String) (h : trials (fun a => a.placebo && a.atLeast 100) e ≠ 0) :\n    e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  cases hA : arms (fun a => a.placebo && a.atLeast 100) e with\n  | nil => simp [trials, hA] at h\n  | cons a l =>\n    have hm : a ∈ arms (fun a => a.placebo && a.atLeast 100) e := by simp [hA]\n    simp only [arms, List.mem_filter, Bool.and_eq_true, beq_iff_eq] at hm\n    obtain ⟨hmem, ⟨hd, _⟩, _⟩ := hm\n    rw [← hd]\n    exact drug_cover a hmem\n\n/-- for each listed drug, linagliptin's share is no larger -/\ntheorem drugs_ok : ∀ d ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    d ≠ \"dulaglutide\" → 3 ≤ trials (fun a => a.placebo && a.atLeast 100) d →\n    harmed (fun a => a.placebo && a.atLeast 100) \"linagliptin\" * atRisk (fun a => a.placebo && a.atLeast 100) d ≤ harmed (fun a => a.placebo && a.atLeast 100) d * atRisk (fun a => a.placebo && a.atLeast 100) \"linagliptin\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"linagliptin\") := by\n  show Q \"linagliptin\"\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h3\n  have hmem := drug_mem e (by omega)\n  exact drugs_ok e hmem hne h3\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 4479,
+    "cache_creation_input_tokens": 7386,
+    "cache_read_input_tokens": 0,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.12651800000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "linagliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "linagliptin"
+}

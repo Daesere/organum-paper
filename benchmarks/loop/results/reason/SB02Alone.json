@@ -1,0 +1,25 @@
+{
+ "id": "SB02",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is orforglipron, with 23 serious-event patients out of 678 (about 3.4%).\n\n**Approach.** For each drug other than alogliptin, I kept the arms that meet all four conditions:\n- the posted interval shows the arm did better (`better = some true`);\n- its own serious-event count and patient count are known;\n- all four counts are known, including the comparison arm's;\n- serious events were no more frequent than in the comparison arm (s·m ≤ c·n).\n\n| Drug | Qualifying arms | Trials | Harmed / at risk | Share |\n|---|---|---|---|---|\n| orforglipron | A067, A071, A078, A079 | 2 | 23 / 678 | ≈ 0.0339 (lowest) |\n| linagliptin | A056, A058, A059, A061, A063, A066 | 6 | 68 / 1639 | ≈ 0.0415 |\n| tirzepatide | 9 arms | 6 | 86 / 1656 | ≈ 0.0519 |\n| dulaglutide | 5 arms | 4 | 110 / 1855 | ≈ 0.0593 |\n| semaglutide | 6 arms | 6 | 159 / 2042 | ≈ 0.0779 |\n| canagliflozin | 3 arms | 2 | 21 / 244 | ≈ 0.0861 |\n| sotagliflozin | 3 arms | 3 | 86 / 821 | ≈ 0.1047 |\n| insulin icodec | 2 arms | 2 | 109 / 1034 | ≈ 0.1054 |\n\nSitagliptin has qualifying arms in only one trial, so it is left out. Empagliflozin and the remaining drugs have no qualifying arms.\n\n**Proof outline.** The claim says the condition holds for every name, which cannot be checked directly. The helper lemma shows that any drug with a qualifying arm must appear in `table`. That reduces the claim to the drugs in the records, which `decide +kernel` can check one by one.\n\n```answer\norforglipron\n```\n```lean\n/-- a drug with at least one trial of arms meeting P appears among the drugs of the table. -/\ntheorem mem_of_trials (P : Arm → Bool) (e : String) (h : trials P e ≠ 0) :\n    e ∈ table.map (·.drug) := by\n  revert h\n  unfold trials\n  cases hl : arms P e with\n  | nil => intro h; exact (h rfl).elim\n  | cons a l =>\n    intro _\n    have ha : a ∈ arms P e := by rw [hl]; exact List.mem_cons_self ..\n    unfold arms at ha\n    rw [List.mem_filter] at ha\n    have h3 := ha.2\n    have hd : a.drug = e := by\n      cases hb : (a.drug == e) with\n      | true => exact beq_iff_eq.mp hb\n      | false => simp [hb] at h3\n    exact List.mem_map.mpr ⟨a, ha.1, hd⟩\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  unfold Solves Q\n  refine ⟨by decide, by decide +kernel, ?_⟩\n  intro e he h2\n  have hm := mem_of_trials (fun a => a.noMoreHarm) e (by omega)\n  have key : ∀ x ∈ table.map (·.drug), x ≠ \"alogliptin\" →\n      2 ≤ trials (fun a => a.noMoreHarm) x →\n      harmed (fun a => a.noMoreHarm) \"orforglipron\" * atRisk (fun a => a.noMoreHarm) x ≤\n        harmed (fun a => a.noMoreHarm) x * atRisk (fun a => a.noMoreHarm) \"orforglipron\" := by\n    decide +kernel\n  exact key e hm he h2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6011,
+    "cache_creation_input_tokens": 7321,
+    "cache_read_input_tokens": 0,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.156833,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}

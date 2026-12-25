@@ -1,0 +1,25 @@
+{
+ "id": "SC01",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "**Answer: A127**, the tirzepatide arm in NCT03954834.\n\n**Which arms qualify.** An arm qualifies when all of these hold:\n- the interval shows it did better;\n- its serious events and patients are known;\n- the comparison arm got a placebo;\n- the gain is at least 0.5;\n- the drug is not canagliflozin, dulaglutide or empagliflozin.\n\n**Why A127 wins.** A127 has a gain of 2.11 and a harm of 100/121, about 0.83%.\n- **Largest gain.** 2.11 is the largest gain of any qualifying arm. The next is A126 at 1.93.\n- **Best score at w = 1/5.** A127 scores 2.11 − (1/5)(100/121), about 1.945. No other qualifying arm reaches that.\n\n**How the proof covers every weight.** The score difference is linear in `w`. So it is enough that the other arm's gain is no larger, and that it also scores no higher at `w = 1/5`.\n- If the other arm's harm is at least A127's, the first condition settles it for every `w`.\n- If its harm is lower, the second condition settles it for every `w` up to 1/5.\n\nThe helper `lin` proves this. `decide +kernel` checks both conditions against every record of the table.\n\nI could not run Lean here. The proof assumes that `Rat.mul_nonneg` and `grind`'s arithmetic on rationals are available in core Lean, but I could not check that.\n\n```answer\nA127\n```\n```lean\n/-- if b's gain is no larger than a's and b also scores no higher at weight 1/5, then b scores no higher at every weight in [0, 1/5] -/\ntheorem lin (ga ha gb hb w : Rat) (h0 : gb ≤ ga)\n    (h1 : gb - 1/5*hb ≤ ga - 1/5*ha) (hw0 : 0 ≤ w) (hw1 : w ≤ 1/5) :\n    gb - w*hb ≤ ga - w*ha := by\n  by_cases h : ha ≤ hb\n  · have e : 0 ≤ hb - ha := by grind\n    have p : 0 ≤ w * (hb - ha) := by\n      first\n        | exact Rat.mul_nonneg hw0 e\n        | grind\n    grind\n  · have e : 0 ≤ ha - hb := by grind\n    have f : 0 ≤ 1/5 - w := by grind\n    have p : 0 ≤ (1/5 - w) * (ha - hb) := by\n      first\n        | exact Rat.mul_nonneg f e\n        | grind\n    grind\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  have h : ∃ a ∈ table, a.id = \"A127\" ∧\n      (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) a ∧\n      ∀ b ∈ table, (fun a : Arm => a.counts && a.placebo && decide (1/2 ≤ a.gain) && ![\"canagliflozin\", \"dulaglutide\", \"empagliflozin\"].contains a.drug) b →\n        (b.gain ≤ a.gain ∧ b.gain - 1/5*b.harm ≤ a.gain - 1/5*a.harm) := by\n    decide +kernel\n  obtain ⟨a, ha, hid, hp, hall⟩ := h\n  exact ⟨a, ha, hid, hp, fun b hb hpb w hw0 hw1 =>\n    lin _ _ _ _ _ (hall b hb hpb).1 (hall b hb hpb).2 hw0 hw1⟩\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 7103,
+    "cache_creation_input_tokens": 6777,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.17608620000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

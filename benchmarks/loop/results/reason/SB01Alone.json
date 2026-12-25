@@ -1,0 +1,25 @@
+{
+ "id": "SB01",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is **tirzepatide**. I worked the numbers out by hand from the records. The Lean proof checks them with `decide +kernel`, but I could not run it here.\n\n**Which arms count.** An arm counts if its comparison is a placebo, its interval shows it did better, its serious events are known, and at least 100 patients were at risk.\n\n| Drug | Counting arms | Trials | Serious events / patients | Share |\n|---|---|---|---|---|\n| tirzepatide | A126–A128, A131–A132 | 2 | 30 / 602 | ≈ 0.0498 |\n| orforglipron | A069–A071, A074–A076 | 2 | 45 / 825 | ≈ 0.0545 |\n| linagliptin | A057–A060, A062–A066 | 9 | 191 / 3096 | ≈ 0.0617 |\n| sitagliptin | A094, A095, A097, A102 | 3 | 47 / 753 | ≈ 0.0624 |\n| sotagliflozin | A104, A105, A108, A109 | 4 | 89 / 963 | ≈ 0.0924 |\n| semaglutide | A089–A092 | 4 | 80 / 782 | ≈ 0.102 |\n\n- Dulaglutide has a counting arm in only one trial.\n- Alogliptin is left out by the question.\n- No other drug has any counting arm.\n\n**How the proof works.**\n1. The helper lemma shows that any drug with counting arms in at least 2 trials appears among the drug names of the counted placebo arms with at least 100 patients. That turns \"for every name\" into a check over a fixed, finite list.\n2. `decide +kernel` then checks the comparison for every name on that list.\n\n```answer\ntirzepatide\n```\n```lean\n/-- every drug with counted placebo arms (≥100 at risk) in at least two trials appears among the drugs of the counted placebo arms of the table. -/\ntheorem mem_drug (e : String)\n    (h : 2 ≤ trials (fun a => a.placebo && a.atLeast 100) e) :\n    e ∈ (table.filter (fun a => a.counts && (a.placebo && a.atLeast 100))).map (·.drug) := by\n  unfold trials at h\n  match hA : arms (fun a => a.placebo && a.atLeast 100) e, h with\n  | [], h => exact absurd h (by decide)\n  | a :: t, _ =>\n    have ha : a ∈ arms (fun a => a.placebo && a.atLeast 100) e := by\n      rw [hA]; exact List.Mem.head _\n    unfold arms at ha\n    simp only [List.mem_filter, Bool.and_eq_true, beq_iff_eq] at ha\n    obtain ⟨hmem, ⟨hd, hc⟩, hp⟩ := ha\n    rw [List.mem_map]\n    exact ⟨a, List.mem_filter.mpr ⟨hmem, by simp [hc, hp]⟩, hd⟩\n\ntheorem claim : Solves Q (some \"tirzepatide\") := by\n  show Q \"tirzepatide\"\n  refine ⟨by decide, by decide +kernel, ?_⟩\n  intro e he h2\n  have key : ∀ x ∈ (table.filter (fun a => a.counts && (a.placebo && a.atLeast 100))).map (·.drug),\n      x ≠ \"alogliptin\" → 2 ≤ trials (fun a => a.placebo && a.atLeast 100) x →\n      harmed (fun a => a.placebo && a.atLeast 100) \"tirzepatide\" * atRisk (fun a => a.placebo && a.atLeast 100) x\n        ≤ harmed (fun a => a.placebo && a.atLeast 100) x * atRisk (fun a => a.placebo && a.atLeast 100) \"tirzepatide\" := by\n    decide +kernel\n  exact key e (mem_drug e h2) he h2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6263,
+    "cache_creation_input_tokens": 7355,
+    "cache_read_input_tokens": 0,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.16204300000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "tirzepatide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "tirzepatide"
+}
