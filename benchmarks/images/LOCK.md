@@ -1,6 +1,6 @@
 # Images in Organum: a demonstration on MNIST
 
-Status: READY TO LOCK
+Status: LOCKED by Thomas Lewis, 2026-12-25T05:25Z
 
 Code: `images.py` (calls, Lean files, checks), `train.py` and `model.json` (the small classifier), `run.sh`.
 Lean: `Images/Words.lean`; the other files in `Images/` are written after the readings.
