@@ -160,7 +160,7 @@ def already_spent():
 def call(c, model, system, content):
     """One reply. Trouble is tried three times, then stops the run. The most a call can cost is set aside first, so the
     budget holds with four calls at once."""
-    most = usd(model, {"cache_creation_input_tokens": 60000, "output_tokens": 32000})
+    most = usd(model, {"cache_creation_input_tokens": 60000, "output_tokens": 128000})        # the program itself asks up to four times 32,000
     with purse:
         money["spent"] = already_spent() if money["spent"] is None else money["spent"]
         if money["spent"] + money["held"] + most > BUDGET:

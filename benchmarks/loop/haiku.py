@@ -119,16 +119,16 @@ def message(c, lean):
             f"```\n{table(c['size'])}\n```")
 
 
-def alone(who, c):
+def alone(who, c, text=None, note=""):
     """Three replies without Lean. The last answer counts."""
     path = RESULTS / f"haiku/{c['id']}Alone.json"
     s = read(path) if path.exists() else {"id": c["id"], "model": HAIKU, "replies": [], "done": False}
-    turns = [message(c, False)]
+    turns = [text or message(c, False)]
     for r in s["replies"]:
         turns += [r["text"], "Check your work again, then give your final answer in an ```answer block."]
     while len(s["replies"]) < 3 and not s["done"]:
         try:
-            text, usage = loop.call(who, HAIKU, (HERE / "prompts/haiku-alone.md").read_text(encoding="utf-8"), loop.talk(turns))
+            text, usage = loop.call(who, HAIKU, (HERE / "prompts/haiku-alone.md").read_text(encoding="utf-8") + note, loop.talk(turns))
         except loop.Refused as e:
             s["stopped"] = f"refused: {e}"
             break
@@ -137,7 +137,7 @@ def alone(who, c):
         save(path, s)
     said = loop.blocks(s["replies"][-1]["text"], "answer") if s["replies"] and "stopped" not in s else []
     said = " ".join(said[-1].split()).strip('"`').lower() if said else "unknown"
-    s.update(done=True, answer=said, outcome="none" if said == "unknown" else "right" if said in [x.lower() for x in c["right"]] else "wrong")
+    s.update(done=True, answer=said, outcome="none" if said == "unknown" else "right" if said in [x.lower() for x in c["right"] or ["none"]] else "wrong")
     save(path, s)
     return s
 

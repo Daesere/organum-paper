@@ -27,7 +27,11 @@ class Client:
         text = "\n".join(p.get("text", "") for p in content)
         usage = {"input_tokens": 12000, "output_tokens": 3000}
         if model == haiku.HAIKU:
-            return self.haiku(text, usage)
+            if "everyRow" in text or "medicine" in text.split("## The records")[0]:
+                return self.haiku(text, usage)
+            if "## The words" not in text:                     # a harder challenge without Lean: often wrong
+                c = next(c for s in reason.drawn() for c in reason.challenges(s) if c["english"] in text)
+                return f"```answer\n{(c['right'] or ['NONE'])[0] if ord(c['id'][1]) % 2 else 'A001'}\n```", usage
         if "format that is asked for" in system:
             return self.reader(content, text, {"input_tokens": 9000, "output_tokens": 800})
         if "about recorded data, and" in system:

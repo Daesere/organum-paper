@@ -141,8 +141,8 @@ def refute(c, said):
     kind, conds, k, p = c["rule"]
     P = "(fun a => " + (" && ".join(COND[x][1] for x in conds) or "true") + ")"
     if said is None:                                            # someone does meet it
-        y = c["right"][0]
-        return f"by\n  have right : Solves Q (some {json.dumps(y)}) := {proof(c)}\n  exact fun h => h {json.dumps(y)} right"
+        y, inner = c["right"][0], proof(c).replace("\n", "\n  ")
+        return f"by\n  have right : Solves Q (some {json.dumps(y)}) := {inner}\n  exact fun h => h {json.dumps(y)} right"
     if kind == "A":
         return "by simp only [Solves, Q]; decide +kernel"
     s = json.dumps(said)
