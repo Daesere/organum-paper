@@ -35,6 +35,7 @@ run)
   grep -q '"ended"' results/run/log.jsonl || python3 run.py go
   python3 kinds.py enter test
   if haiku; then python3 haiku.py run; fi
+  if [ -f results/harder.json ]; then python3 harder.py run; fi
   python3 lock.py check
   echo "The models' part is done. Next: start.sh person" ;;
 person)
@@ -57,6 +58,7 @@ finish)
   python3 run.py score
   python3 kinds.py score
   if haiku; then python3 haiku.py score; fi
+  if [ -f results/harder.json ]; then python3 harder.py score; fi
   python3 results.py main ;;
 *) sed -n '2,7p' "$0"; exit 1 ;;
 esac

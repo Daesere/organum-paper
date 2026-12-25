@@ -14,7 +14,7 @@ LEAN = "Row Words Lemmas Questions RowAll All RowRun RunWords KindsWords Scored 
 
 
 def files():
-    fs = [*HERE.glob("*.py"), *HERE.glob("prompts/*"), *HERE.glob("drawn/*"), *HERE.glob("sources/*"), HERE.parent.parent / "PaperClaims.lean",
+    fs = [*HERE.glob("*.py"), *HERE.glob("prompts/*"), *HERE.glob("drawn/*"), *HERE.glob("sources/*"), *(HERE / f"results/{n}.json" for n in ("tries", "haiku-practice", "harder")), HERE.parent.parent / "PaperClaims.lean",
           *(PROJECT / f"LoopTests/{n}.lean" for n in LEAN), *(PROJECT / f for f in ("data/arms.csv", "data/all.csv", "lean-toolchain", "lake-manifest.json", "lakefile.toml"))]
     return {str(f.relative_to(HERE.parent.parent)): loop.sha(f) for f in sorted(fs) if f.exists()}
 

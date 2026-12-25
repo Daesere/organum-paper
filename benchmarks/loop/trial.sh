@@ -17,6 +17,7 @@ if [ "$1" = fail ]; then
   echo '{"chosen": null}' > results/haiku-practice.json     # no size of table qualified
 else
   echo '{"chosen": 300}' > results/haiku-practice.json
+  echo '{"compare": true, "entries": true}' > results/harder.json
 fi
 step() { echo "== $1 $(date +%T)"; }
 step draw;    $start draw
