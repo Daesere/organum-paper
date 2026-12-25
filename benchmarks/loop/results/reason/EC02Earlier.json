@@ -1,0 +1,25 @@
+{
+ "id": "EC02",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "Answer: A127 (tirzepatide, NCT03954834). I could not run Lean here, so the proof below has not been checked.\n\nThe arms that qualify are those with `better = yes`, known events and patients, a placebo comparison, and a drug other than alogliptin, canagliflozin or sotagliflozin. Among them, A127 has the largest gain (2.11) and a low serious-event rate (1/121, about 0.83%). Every other qualifying arm has a gain of at most 2. Since the penalty w·harm is at most 0.05 × 100/121 < 0.05 for A127 and never negative for any arm, A127's score stays above 2 and beats every other arm for all w in [0, 1/20].\n\n```answer\nA127\n```\n```lean\n/-- Every arm satisfying the filter is A127 or has gain at most 2. -/\ntheorem gainbound : ∀ b ∈ table,\n    (b.counts && b.placebo && ![\"alogliptin\", \"canagliflozin\", \"sotagliflozin\"].contains b.drug) = true →\n    b.id = \"A127\" ∨ b.gain ≤ 2 := by\n  have h : table.all (fun b => decide\n      ((b.counts && b.placebo && ![\"alogliptin\", \"canagliflozin\", \"sotagliflozin\"].contains b.drug) = true →\n        b.id = \"A127\" ∨ b.gain ≤ 2)) = true := by decide +kernel\n  intro b hb hc\n  exact of_decide_eq_true (List.all_eq_true.mp h b hb) hc\n\n/-- Any arm with id A127 has gain 2.11, 1 event and 121 patients. -/\ntheorem idlemma : ∀ b ∈ table, b.id = \"A127\" →\n    b.gain = 211/100 ∧ b.events = some 1 ∧ b.patients = some 121 := by\n  have h : table.all (fun b => decide (b.id = \"A127\" →\n      b.gain = 211/100 ∧ b.events = some 1 ∧ b.patients = some 121)) = true := by decide +kernel\n  intro b hb hi\n  exact of_decide_eq_true (List.all_eq_true.mp h b hb) hi\n\n/-- The serious-event percentage of every arm is nonnegative. -/\ntheorem harmnn : ∀ b ∈ table, 0 ≤ b.harm := by\n  have h : table.all (fun b => decide (0 ≤ b.harm)) = true := by decide +kernel\n  intro b hb\n  exact of_decide_eq_true (List.all_eq_true.mp h b hb)\n\n/-- The record A127 exists with its data. -/\ntheorem exA : ∃ a ∈ table, a.id = \"A127\" ∧ a.gain = 211/100 ∧ a.events = some 1 ∧\n    a.patients = some 121 ∧ a.counts = true ∧ a.placebo = true ∧ a.drug = \"tirzepatide\" := by\n  have h : table.any (fun a => decide (a.id = \"A127\" ∧ a.gain = 211/100 ∧ a.events = some 1 ∧\n    a.patients = some 121 ∧ a.counts = true ∧ a.placebo = true ∧ a.drug = \"tirzepatide\")) = true := by\n    decide +kernel\n  rw [List.any_eq_true] at h\n  obtain ⟨a, ha, h⟩ := h\n  exact ⟨a, ha, of_decide_eq_true h⟩\n\n/-- Percentage of serious events for an arm with 1 event out of 121 patients. -/\ntheorem harm_121 (a : Arm) (e : a.events = some 1) (p : a.patients = some 121) :\n    a.harm = 100/121 := by\n  unfold Organum.LoopTests.Arm.harm\n  rw [e, p] <;> decide +kernel\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  unfold Q\n  obtain ⟨a, ha, hid, hg, he, hpa, hc, hpl, hd⟩ := exA\n  have hah : a.harm = 100/121 := harm_121 a he hpa\n  refine ⟨a, ha, hid, ?_, ?_⟩\n  · show (a.counts && a.placebo && ![\"alogliptin\", \"canagliflozin\", \"sotagliflozin\"].contains a.drug) = true\n    rw [hc, hpl, hd] <;> decide +kernel\n  · intro b hb hcb w hw0 hw1\n    rcases gainbound b hb hcb with hid' | hg2\n    · obtain ⟨g, e, p⟩ := idlemma b hb hid'\n      have hbh : b.harm = 100/121 := harm_121 b e p\n      have e1 : b.gain - w * b.harm = a.gain - w * a.harm := by\n        rw [g, hbh, hg, hah]\n      rw [e1] <;> first | exact Rat.le_refl | grind\n    · have hh := harmnn b hb\n      have h1 : 0 ≤ w * b.harm := Rat.mul_nonneg hw0 hh\n      rw [hg, hah]\n      first\n        | grind\n        | (have h2 := Rat.mul_le_mul_of_nonneg_right hw1 (show (0:Rat) ≤ 100/121 by decide)\n           grind)\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 9382,
+    "cache_creation_input_tokens": 6721,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.11070340000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

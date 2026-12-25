@@ -1,0 +1,25 @@
+{
+ "id": "TB03",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is alogliptin: it has the lowest share of patients with serious events, 8/357 ≈ 2.2%. I have not run the proof, so it has not been checked by Lean.\n\n**Arms that count.** An arm counts if its comparison was a placebo, its interval shows it did better, its own serious events are known, and its HbA1c gain is at least 0.5. Orforglipron is left out.\n\n| Drug | Qualifying arms | Trials | Serious events / patients | Share |\n|---|---|---|---|---|\n| alogliptin | A001, A002, A010 | 2 | 8 / 357 | ≈ 2.2% |\n| dulaglutide | A028, A032, A033 | 2 | 19 / 435 | ≈ 4.4% |\n| tirzepatide | A126, A127, A128, A131, A132, A135 | 2 | 36 / 653 | ≈ 5.5% |\n| linagliptin | A057–A064, A066 | 9 | 188 / 3051 | ≈ 6.2% |\n| sitagliptin | A094, A097 | 2 | 32 / 427 | ≈ 7.5% |\n| sotagliflozin | A104, A105 | 2 | 35 / 396 | ≈ 8.8% |\n| semaglutide | A089, A090, A092 | 3 | 55 / 598 | ≈ 9.2% |\n| empagliflozin | A036–A039 | 2 | 34 / 322 | ≈ 10.6% |\n\nCanagliflozin has qualifying arms in only one trial. Teneligliptin has no posted intervals, so none of its arms count.\n\n**How the proof works.**\n1. Any name with at least two such trials has at least one counting arm in `table`.\n2. That arm's drug is one of the 15 drug names in the records, which `drugs_in` checks.\n3. `key` checks the comparison for each of those 15 names by computation.\n\n```answer\nalogliptin\n```\n```lean\n/-- every drug named in the records is one of these fifteen names -/\ntheorem drugs_in : ∀ x ∈ table, x.drug ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- for each drug name in the records, alogliptin's share is no higher -/\ntheorem key : ∀ d ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    d ≠ \"orforglipron\" → 2 ≤ trials (fun a => a.placebo && decide (1/2 ≤ a.gain)) d →\n    harmed (fun a => a.placebo && decide (1/2 ≤ a.gain)) \"alogliptin\" * atRisk (fun a => a.placebo && decide (1/2 ≤ a.gain)) d ≤ harmed (fun a => a.placebo && decide (1/2 ≤ a.gain)) d * atRisk (fun a => a.placebo && decide (1/2 ≤ a.gain)) \"alogliptin\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"alogliptin\") := by\n  show Q \"alogliptin\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h2\n  cases hA : arms (fun a => a.placebo && decide (1/2 ≤ a.gain)) e with\n  | nil =>\n    rw [trials, hA] at h2\n    exact absurd h2 (by decide +kernel)\n  | cons a t =>\n    have ha : a ∈ arms (fun a => a.placebo && decide (1/2 ≤ a.gain)) e := by\n      rw [hA]; simp\n    unfold arms at ha\n    rw [List.mem_filter] at ha\n    obtain ⟨hat, hp⟩ := ha\n    have hd : a.drug = e := by\n      simp only [Bool.and_eq_true, beq_iff_eq] at hp\n      exact hp.1.1\n    subst hd\n    exact key a.drug (drugs_in a hat) he h2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8312,
+    "cache_creation_input_tokens": 6749,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.20012620000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "alogliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "alogliptin"
+}

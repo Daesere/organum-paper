@@ -1,0 +1,25 @@
+{
+ "id": "TB03",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "Answer: alogliptin, with the lowest share at 8/357 ≈ 2.2%.\n\n**Which arms count.** An arm counts when it was better = yes, its own serious events and patients at risk are known, the comparison was a placebo, and the gain is at least 0.5.\n\n| drug | trials | serious events / patients | share |\n|---|---|---|---|\n| alogliptin (A001, A002, A010) | 2 | 8/357 | ≈ 0.022 |\n| dulaglutide | 2 | 19/435 | ≈ 0.044 |\n| tirzepatide | 3 | 36/653 | ≈ 0.055 |\n| linagliptin | 10 | 188/3051 | ≈ 0.062 |\n| sitagliptin | 2 | 32/427 | ≈ 0.075 |\n| sotagliflozin | 2 | 35/396 | ≈ 0.088 |\n| semaglutide | 3 | 55/598 | ≈ 0.092 |\n| empagliflozin | 2 | 34/322 | ≈ 0.106 |\n\n- Canagliflozin has qualifying arms in only one trial, so it is out.\n- Teneligliptin and the insulins have no qualifying arms.\n- Orforglipron is left out by the question.\n\n**How the proof works.**\n- If a name is not a drug in `table`, its trial count is 0, so it cannot meet the 2-trial condition.\n- If it is one of the 15 drugs, each case is computed directly with the trial-count assumption kept in the goal.\n- The orforglipron case is closed by the exclusion if the computation does not settle it.\n\n```answer\nalogliptin\n```\n```lean\ntheorem claim : Solves Q (some \"alogliptin\") := by\n  show Q \"alogliptin\"\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h2\n  by_cases hm : e ∈ List.map (fun x => x.drug) table\n  · have hl := EB01.Earlier.drug_mem e hm\n    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hl\n    rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl\n    all_goals first\n      | (revert h2; decide +kernel)\n      | exact absurd rfl he\n  · rw [EB03.Earlier.trials_zero_of_not_mem _ e hm] at h2\n    exact absurd h2 (by decide)\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3590,
+    "cache_creation_input_tokens": 13318,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.13854700000000003,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "alogliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "alogliptin"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "TC07",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A127, the tirzepatide arm of NCT03954834. I have not compiled the proof below. Its parts that rely on `grind` working over `Rat`, and on `Rat.mul_nonneg` existing in core, are the least certain.\n\n**Why A127**\n- It qualifies. Its interval shows it did better, and its serious events are known: 1 of 121 patients, harm = 100/121 ≈ 0.83%. That is no more frequent than the comparison arm's 3 of 115, since 1·115 ≤ 3·121. Its drug, tirzepatide, is not excluded.\n- Its gain of 2.11 is the highest of any arm in the table. Every other qualifying arm has a gain of at most 2; the closest is A126 at 1.93.\n- For any w from 0 to 0.1, A127 scores at least 2.11 − 0.1·(100/121) ≈ 2.027.\n- Any other qualifying arm scores at most its own gain, which is at most 2, because w ≥ 0 and harm ≥ 0. So A127 is never beaten.\n\n**How the proof works**\n- `a127` checks by `decide +kernel` that A127 is in `table`, meets the condition, and has gain 211/100 and harm 100/121.\n- `rest` checks by `decide +kernel` that every qualifying row either has exactly A127's gain and harm, or has gain ≤ 2 and harm ≥ 0.\n- `claim` takes these two facts and handles each weight w with `grind`, using w·harm ≥ 0 in the second case.\n\n```answer\nA127\n```\n```lean\n/-- A127 is in the table, qualifies, and has gain 2.11 and harm 100/121. -/\ntheorem a127 : ∃ a ∈ table, a.id = \"A127\" ∧\n    (fun a : Arm => a.counts && a.noMoreHarm && ![\"alogliptin\", \"linagliptin\", \"sitagliptin\"].contains a.drug) a = true ∧\n    a.gain = 211/100 ∧ a.harm = 100/121 := by\n  decide +kernel\n\n/-- Every qualifying arm either has A127's gain and harm, or gain at most 2 with nonnegative harm. -/\ntheorem rest : ∀ b ∈ table,\n    (fun a : Arm => a.counts && a.noMoreHarm && ![\"alogliptin\", \"linagliptin\", \"sitagliptin\"].contains a.drug) b = true →\n    (b.gain = 211/100 ∧ b.harm = 100/121) ∨ (b.gain ≤ 2 ∧ 0 ≤ b.harm) := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  unfold Q\n  obtain ⟨a, ha, hid, hp, hg, hh⟩ := a127\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w hw0 hw1\n  rcases rest b hb hpb with ⟨hbg, hbh⟩ | ⟨hbg, hbh⟩\n  · first\n      | grind\n      | (rw [hg, hh, hbg, hbh]; done)\n      | (rw [hg, hh, hbg, hbh]; exact Rat.le_refl _)\n  · have hm : 0 ≤ w * b.harm := by\n      first\n        | exact Rat.mul_nonneg hw0 hbh\n        | grind\n    rw [hg, hh]\n    grind\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8053,
+    "cache_creation_input_tokens": 6727,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.19483620000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

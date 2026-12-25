@@ -1,0 +1,25 @@
+{
+ "id": "TB01",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "```answer\nalogliptin\n```\n```lean\n/-- If a name is not the drug of any arm in a list, filtering that list for the drug's counting arms gives nothing. -/\ntheorem filter_nil (l : List Arm) (e : String) (P : Arm → Bool) :\n    e ∉ l.map (·.drug) → l.filter (fun a => a.drug == e && a.counts && P a) = [] := by\n  induction l with\n  | nil => intro _; rfl\n  | cons x xs ih =>\n    intro h\n    have h1 : e ≠ x.drug := fun h' => h (by simp [h'])\n    have h2 : e ∉ xs.map (·.drug) := fun h' => h (List.mem_cons_of_mem _ h')\n    have hx : (x.drug == e) = false := by\n      cases hb : (x.drug == e) with\n      | false => rfl\n      | true => exact absurd (eq_of_beq hb).symm h1\n    simpa [List.filter_cons, hx] using ih h2\n\n/-- For every drug named in the table, alogliptin's share of serious events is no higher. -/\ntheorem table_ok : ∀ a ∈ table, a.drug ≠ \"insulin icodec\" →\n    2 ≤ trials (fun a => a.placebo) a.drug →\n    harmed (fun a => a.placebo) \"alogliptin\" * atRisk (fun a => a.placebo) a.drug ≤\n      harmed (fun a => a.placebo) a.drug * atRisk (fun a => a.placebo) \"alogliptin\" := by\n  decide +kernel\n\n/-- A drug with no arms has no trials. -/\ntheorem empty_trials : ¬ (2 ≤ (((([] : List Arm)).map (·.trial)).eraseDups.length)) := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"alogliptin\") := by\n  refine ⟨by decide, by decide +kernel, ?_⟩\n  intro e he ht\n  by_cases hm : e ∈ table.map (·.drug)\n  · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hm\n    exact table_ok a ha he ht\n  · have hnil : arms (fun a => a.placebo) e = [] := by\n      unfold arms\n      exact filter_nil table e _ hm\n    unfold trials at ht\n    rw [hnil] at ht\n    exact absurd ht empty_trials\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 8526,
+    "cache_creation_input_tokens": 6626,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.2037912,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "alogliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "alogliptin"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "TA10",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is alogliptin. Lean has not checked the proof below; it relies on `decide +kernel` evaluating the table.\n\n**Arms that count.** An arm counts if its interval shows it did better (`better = yes`), its own serious events and patients are known, and `noMoreHarm` holds, meaning s·m ≤ c·n. For alogliptin:\n\n| Arm | Trial | Check s·m ≤ c·n | Counts? |\n|---|---|---|---|\n| A001 | NCT00286455 | 5·64 = 320 ≤ 2·133 = 266 is false | no |\n| A002 | NCT00286455 | 1·64 = 64 ≤ 2·132 = 264 | yes |\n| A003–A009 | — | `better` is empty | no |\n| A010 | NCT01289119 | 2·92 = 184 ≤ 2·92 = 184 | yes |\n| A011 | NCT02856113 | `better` is no | no |\n\n**The three conditions.**\n- **Trials:** A002 and A010 are in two different trials, so the count is 2, which meets 2 ≤ 2.\n- **Serious events:** harmed = 1 + 2 = 3 and atRisk = 132 + 92 = 224. The test is 100·3 = 300 < 3·224 = 672, which holds.\n- **Mean gain:** (0.57 + 0.57) / 2 = 0.57, which is at least 1/2.\n\n```answer\nalogliptin\n```\n```lean\ntheorem claim : Solves Q (some \"alogliptin\") := by\n  show Q \"alogliptin\"\n  unfold Q\n  refine ⟨?_, ?_, ?_⟩ <;> decide +kernel\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1438,
+    "cache_creation_input_tokens": 6599,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.061896200000000005,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "alogliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "alogliptin"
+}

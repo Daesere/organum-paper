@@ -1,0 +1,25 @@
+{
+ "id": "EB02",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "Orforglipron has the lowest share. The proof is not checked: I could not run Lean.\n\nCounting arms with `better = some true`, known serious events, and `s*m ≤ c*n`, the drugs with arms in at least 3 trials are:\n\n| Drug | Trials | Harmed / at risk | Share |\n|---|---|---|---|\n| orforglipron | 3 | 23/678 | ≈ 3.39% |\n| linagliptin | 6 | 68/1639 | ≈ 4.15% |\n| dulaglutide | 4 | 110/1855 | ≈ 5.93% |\n| semaglutide | 5 | 159/2042 | ≈ 7.79% |\n| sotagliflozin | 3 | 86/821 | ≈ 10.5% |\n\nAlogliptin, canagliflozin and insulin icodec each have only 2 such trials. Sitagliptin has 1, and empagliflozin has none. Insulin degludec and teneligliptin have no arms with a known `better`. Tirzepatide is excluded.\n\nThe proof reduces \"for every name\" to the 15 drug names in the table. Any name with at least 3 trials must be a drug of some record. Then `decide +kernel` checks each of those names.\n\n```answer\norforglipron\n```\n```lean\n/-- Every arm in `arms P d` is a record of the table whose drug is d. -/\ntheorem mem_arms {P d a} (h : a ∈ arms P d) : a ∈ table ∧ a.drug = d := by\n  unfold arms at h\n  rw [List.mem_filter] at h\n  obtain ⟨h1, h2⟩ := h\n  refine ⟨h1, ?_⟩\n  simp only [Bool.and_eq_true, beq_iff_eq] at h2\n  exact h2.1.1\n\n/-- If a drug has arms in at least 3 trials, some record of the table has that drug. -/\ntheorem exists_of_trials {P e} (h3 : 3 ≤ trials P e) : ∃ a ∈ table, a.drug = e := by\n  rcases h : arms P e with _ | ⟨a, t⟩\n  · simp [trials, h] at h3\n  · have hm : a ∈ arms P e := by rw [h]; simp\n    exact ⟨a, (mem_arms hm).1, (mem_arms hm).2⟩\n\n/-- Every drug occurring in the table is one of the fifteen listed names. -/\ntheorem drug_mem : ∀ a ∈ table, a.drug ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\",\n    \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\",\n    \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n    \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- The comparison of orforglipron with each listed drug. -/\ntheorem check : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\",\n    \"empagliflozin\", \"insulin degludec\", \"insulin degludec/insulin aspart\",\n    \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n    \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"tirzepatide\" → 3 ≤ trials (fun a => a.noMoreHarm) e →\n    harmed (fun a => a.noMoreHarm) \"orforglipron\" * atRisk (fun a => a.noMoreHarm) e\n      ≤ harmed (fun a => a.noMoreHarm) e * atRisk (fun a => a.noMoreHarm) \"orforglipron\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  show Q \"orforglipron\"\n  refine ⟨by decide, by decide +kernel, ?_⟩\n  intro e he h3\n  obtain ⟨a, ha, hae⟩ := exists_of_trials h3\n  have hh := drug_mem a ha\n  rw [hae] at hh\n  exact check e hh he h3\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6779,
+    "cache_creation_input_tokens": 6661,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.08452340000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}

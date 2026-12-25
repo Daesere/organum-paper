@@ -1,0 +1,25 @@
+{
+ "id": "EB01",
+ "model": "claude-sonnet-5-5",
+ "replies": [
+  {
+   "text": "Alogliptin has the lowest share: 8 patients with serious events out of 357 at risk, about 2.2%. These are the counted arms of every drug that has them in at least 2 different trials:\n\n| Drug | Counted trials | Share of patients with serious events |\n|---|---|---|\n| alogliptin | 2 | 8/357 ≈ 2.2% |\n| canagliflozin | 2 | 25/500 = 5.0% |\n| orforglipron | at least 2 | 104/2074 ≈ 5.0% |\n| dulaglutide | at least 2 | 147/2696 ≈ 5.5% |\n| tirzepatide | at least 2 | 188/3245 ≈ 5.8% |\n| sitagliptin | 3 | 47/753 ≈ 6.2% |\n| linagliptin | at least 2 | 218/3276 ≈ 6.7% |\n| semaglutide | at least 2 | 222/2661 ≈ 8.3% |\n| sotagliflozin | at least 2 | 89/963 ≈ 9.2% |\n| insulin icodec | 3 | 131/1296 ≈ 10.1% |\n| empagliflozin | 2 | 34/322 ≈ 10.6% |\n\nThe remaining drugs, with fewer than 2 qualifying trials, are excluded.\n\nThe proof reduces \"for every name e\" to a finite check:\n- A name that is not a drug in `table` has no counted arms, so `trials` is 0 and it is excluded.\n- A name that is a drug in `table` must be one of the listed drugs, and `decide +kernel` checks the inequality for each of them.\n\nI could not run Lean, so the proof is untested.\n\n```answer\nalogliptin\n```\n```lean\n/-- A name that is not the drug of any row has no counted arms, hence `trials` is 0. -/\ntheorem trials_zero (e : String) (h : e ∉ table.map (·.drug)) :\n    trials (fun a => true) e = 0 := by\n  have h0 : arms (fun a => true) e = [] := by\n    unfold arms\n    rw [List.filter_eq_nil_iff]\n    intro a ha hp\n    have hp' : (a.drug == e && a.counts && true) = true := by\n      simpa using hp\n    apply h\n    refine List.mem_map.2 ⟨a, ha, ?_⟩\n    have h1 : (a.drug == e) = true := by\n      revert hp'\n      cases (a.drug == e) <;> simp\n    exact eq_of_beq h1\n  unfold trials\n  rw [h0]\n  rfl\n\n/-- Every drug occurring in the table is one of the listed drug names. -/\ntheorem drug_mem : ∀ e ∈ table.map (·.drug),\n    e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n      \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\",\n      \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\",\n      \"teneligliptin\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- For each listed drug (not teneligliptin) with at least 2 trials, alogliptin's share is no larger. -/\ntheorem bounded : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n      \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\",\n      \"linagliptin\", \"orforglipron\", \"semaglutide\", \"sitagliptin\", \"sotagliflozin\",\n      \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"teneligliptin\" → 2 ≤ trials (fun a => true) e →\n    harmed (fun a => true) \"alogliptin\" * atRisk (fun a => true) e ≤\n      harmed (fun a => true) e * atRisk (fun a => true) \"alogliptin\" := by\n  decide +kernel\n\n/-- Alogliptin has the lowest share among all drugs other than teneligliptin with at least 2 trials. -/\ntheorem alogliptin_min (e : String) (hne : e ≠ \"teneligliptin\")\n    (h2 : 2 ≤ trials (fun a => true) e) :\n    harmed (fun a => true) \"alogliptin\" * atRisk (fun a => true) e ≤\n      harmed (fun a => true) e * atRisk (fun a => true) \"alogliptin\" := by\n  by_cases hm : e ∈ table.map (·.drug)\n  · exact bounded e (drug_mem e hm) hne h2\n  · rw [trials_zero e hm] at h2\n    omega\n\ntheorem claim : Solves Q (some \"alogliptin\") := by\n  show Q \"alogliptin\"\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h2\n  exact alogliptin_min e hne h2\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6812,
+    "cache_creation_input_tokens": 6594,
+    "cache_read_input_tokens": 769,
+    "served_model": [
+     "claude-sonnet-5-5"
+    ]
+   },
+   "usd": 0.08468590000000001,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "alogliptin"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "alogliptin"
+}

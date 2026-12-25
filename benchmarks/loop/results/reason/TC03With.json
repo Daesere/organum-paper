@@ -1,0 +1,25 @@
+{
+ "id": "TC03",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A127, the tirzepatide arm of NCT03954834, with gain 2.11 and serious events in 1 of 121 patients.\n\n```answer\nA127\n```\n\n**Why it wins.**\n- **Highest gain.** Among the arms that count, A127 has the highest gain, 2.11 points. Its serious-event share is 100/121 ≈ 0.83%.\n- **Arms with a higher harm share.** Any other counting arm whose harm share is at least that high can only score at or below A127, for every w ≥ 0.\n- **Arms with a lower harm share.** The only one is A002 (alogliptin, 1 event in 132 patients). Its gain is 0.57, which is at most 2.11 − (100/121)/5 ≈ 1.94. So it falls below A127 for every w up to 0.2.\n\n**How the proof is built.**\n- `key5` is the algebra step. It covers two cases:\n  - an arm with gain at most G and harm at least H;\n  - an arm with gain at most G − H/5 and harm at least 0.\n- `cover5` checks every row of `table` with `decide +kernel`. Each arm that meets the filter falls into one of those two cases.\n- `arm127` checks A127's own values.\n\nI could not run Lean here, so the proof is unchecked. The `grind` steps for the algebra are the main uncertainty.\n\n```lean\n/-- the algebra step: an arm with no more gain and no less harm, or with gain at most G - H/5, scores at most G - w*H for every w from 0 to 1/5. -/\ntheorem key5 (g h G H w : Rat) (hw0 : 0 ≤ w) (hw1 : w ≤ 1/5) (hH : 0 ≤ H)\n    (hc : (g ≤ G ∧ H ≤ h) ∨ (g ≤ G - H/5 ∧ 0 ≤ h)) : g - w*h ≤ G - w*H := by\n  rcases hc with ⟨h1, h2⟩ | ⟨h1, h2⟩\n  · have := EC01.Earlier.mulnn w (h - H) hw0 (by grind)\n    grind\n  · have := EC01.Earlier.mulnn w h hw0 h2\n    have := EC01.Earlier.mulnn (1/5 - w) H (by grind) hH\n    grind\n\n/-- every arm that meets the filter falls into one of the two cases of key5, with A127's gain and harm. -/\ntheorem cover5 : ∀ b ∈ table,\n    (b.counts && b.noMoreHarm && b.atLeast 100 && ![\"empagliflozin\", \"orforglipron\", \"semaglutide\"].contains b.drug) = true →\n    (b.gain ≤ 211/100 ∧ 100/121 ≤ b.harm) ∨ (b.gain ≤ 211/100 - 100/121/5 ∧ 0 ≤ b.harm) := by\n  decide +kernel\n\n/-- arm A127 is in the table, meets the filter, and has gain 2.11 and harm 100/121. -/\ntheorem arm127 : ∃ a ∈ table, a.id = \"A127\" ∧\n    (a.counts && a.noMoreHarm && a.atLeast 100 && ![\"empagliflozin\", \"orforglipron\", \"semaglutide\"].contains a.drug) = true ∧\n    a.gain = 211/100 ∧ a.harm = 100/121 := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A127\") := by\n  show Q \"A127\"\n  unfold Q\n  obtain ⟨a, ha, hid, hp, hg, hh⟩ := arm127\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hbp w hw0 hw1\n  rw [hg, hh]\n  exact key5 b.gain b.harm _ _ w hw0 hw1 (by decide +kernel) (cover5 b hb hbp)\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6066,
+    "cache_creation_input_tokens": 13327,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.188112,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A127"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A127"
+}

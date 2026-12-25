@@ -1,0 +1,25 @@
+{
+ "id": "TC06",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "No arm beats every other qualifying arm for all weights from 0 to 0.1, so the answer is NONE.\n\n**Qualifying arms.** These arms have a non-placebo comparison, a \"better\" result, known serious events, a gain of at least 0.5, and a drug that is not excluded:\n\n| Arm | Drug | Gain | Serious events | Harm (%) |\n|---|---|---|---|---|\n| A030 | dulaglutide | 0.56 | 6/244 | ≈2.46 |\n| A072 | orforglipron | 0.80 | 21/424 | ≈4.95 |\n| A077 | orforglipron | 0.98 | 14/241 | ≈5.81 |\n| A078 | orforglipron | 0.56 | 8/240 | ≈3.33 |\n| A079 | orforglipron | 0.97 | 10/241 | ≈4.15 |\n| A081 | semaglutide | 0.81 | 17/360 | ≈4.72 |\n| A084 | semaglutide | 0.50 | 44/465 | ≈9.46 |\n| A093 | semaglutide | 0.60 | 17/289 | ≈5.88 |\n\n**Why no arm wins.**\n- At w = 0 the best arm is A077 (0.98), so every other arm loses at w = 0.\n- At w = 1/10, A077 scores about 0.399, while A079 scores about 0.555. So A077 loses at w = 1/10.\n\nThe proof first checks, by computation over the whole table, that every qualifying arm is beaten by some qualifying arm at w = 0 or at w = 1/10. It then uses that to contradict any claimed winner.\n\n```answer\nNONE\n```\n```lean\n/-- every qualifying arm is strictly beaten by some qualifying arm, either at weight 0 or at weight 1/10 -/\ntheorem beaten : ∀ a ∈ table,\n    (fun a : Arm => a.counts && !a.placebo && decide (1/2 ≤ a.gain) && ![\"linagliptin\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) a = true →\n    ∃ b ∈ table,\n      (fun a : Arm => a.counts && !a.placebo && decide (1/2 ≤ a.gain) && ![\"linagliptin\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) b = true ∧\n      (¬ (b.gain - 0 * b.harm ≤ a.gain - 0 * a.harm) ∨\n       ¬ (b.gain - 1/10 * b.harm ≤ a.gain - 1/10 * a.harm)) := by\n  decide +kernel\n\ntheorem claim : Solves Q none := by\n  intro d h\n  obtain ⟨a, ha, _, hp, hall⟩ := h\n  obtain ⟨b, hb, hpb, h0 | h1⟩ := beaten a ha hp\n  · exact h0 (hall b hb hpb 0 (by decide +kernel) (by decide +kernel))\n  · exact h1 (hall b hb hpb (1/10) (by decide +kernel) (by decide +kernel))\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3398,
+    "cache_creation_input_tokens": 6797,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.1020862,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "NONE"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "NONE"
+}

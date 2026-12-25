@@ -1,0 +1,25 @@
+{
+ "id": "TB02",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "```answer\norforglipron\n```\n```lean\n/-- for every drug in the records other than the excluded one that has qualifying arms in at least 2 trials, orforglipron's share of serious events is no higher -/\ntheorem check_all : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"insulin degludec/insulin aspart\" →\n    2 ≤ trials (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e →\n    harmed (fun a => !a.placebo && decide (1/2 ≤ a.gain)) \"orforglipron\" * atRisk (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e ≤ harmed (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e * atRisk (fun a => !a.placebo && decide (1/2 ≤ a.gain)) \"orforglipron\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he h2\n  by_cases hm : e ∈ List.map (fun x => x.drug) table\n  · exact check_all e (EB01.Earlier.drug_mem e hm) he h2\n  · have h0 := EB03.Earlier.trials_zero_of_not_mem (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e hm\n    rw [h0] at h2\n    exact absurd h2 (by decide)\n```\n\nThe qualifying arms (not placebo, shown better, serious events known, gain at least 0.5) give these totals:\n\n| Drug | Trials | Serious events | Patients | Share |\n|---|---|---|---|---|\n| orforglipron | 2 | 53 | 1146 | ≈ 4.6% |\n| tirzepatide | 4 | 152 | 2592 | ≈ 5.9% |\n| semaglutide | 3 | 78 | 1114 | ≈ 7.0% |\n\n- Dulaglutide has qualifying arms in only one trial.\n- The other drugs have none.\n\nSo orforglipron has the lowest share. I could not run Lean here, so the proof has not been checked.\n\nThe proof has two cases:\n- **Drug in the records:** the lemma `check_all` checks every drug in the records with `decide +kernel`. The earlier entry `EB01.Earlier.drug_mem` places such a drug in that list.\n- **Drug not in the records:** `EB03.Earlier.trials_zero_of_not_mem` gives zero trials, which contradicts \"at least 2\".",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 2888,
+    "cache_creation_input_tokens": 13364,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.124737,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}

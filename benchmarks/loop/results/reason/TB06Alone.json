@@ -1,0 +1,25 @@
+{
+ "id": "TB06",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "Dulaglutide has the lowest share of patients with serious events: 128 of 2261, about 5.66%. The Lean proof below has not been run.\n\n**Which arms count.** An arm counts if it was not compared with a placebo, its posted interval shows it did better, and its own serious events and patients are known.\n\n| Drug | Trials | Counting arms | Serious events / patients | Share |\n|---|---|---|---|---|\n| dulaglutide | 3 | A026, A027, A029, A030, A034, A035 | 128 / 2261 | ≈ 5.66% |\n| tirzepatide | 4 | A121–A125, A129, A130, A133, A134 | 152 / 2592 | ≈ 5.86% |\n| semaglutide | 4 | A081, A084, A086, A087, A093 | 142 / 1879 | ≈ 7.56% |\n| insulin icodec | 3 | A051, A052, A053 | 131 / 1296 | ≈ 10.1% |\n\n**Left out.**\n- Orforglipron has such arms in only 2 trials.\n- No other drug except sitagliptin has a counting arm.\n- Semaglutide arm A080 does not count because its serious events are unknown.\n\n**Closest comparison.** For dulaglutide against tirzepatide, 128 × 2592 = 331776, which is at most 152 × 2261 = 343672.\n\n**How the proof works.**\n1. The first helper shows that any name with at least one counting trial is the drug of some row in `table`.\n2. The second helper checks the condition, by computation, for the drug of every row.\n\n```answer\ndulaglutide\n```\n```lean\n/-- a name with at least one counting trial is the drug of some row of the table. -/\ntheorem mem_of_trials (P : Arm → Bool) (e : String) (h : 0 < trials P e) :\n    e ∈ table.map (·.drug) := by\n  unfold trials at h\n  cases hA : arms P e with\n  | nil => rw [hA] at h; exact absurd h (by decide +kernel)\n  | cons a t =>\n    have ha : a ∈ arms P e := by rw [hA]; exact List.Mem.head _\n    unfold arms at ha\n    rw [List.mem_filter] at ha\n    have h2 := ha.2\n    rw [Bool.and_eq_true, Bool.and_eq_true, beq_iff_eq] at h2\n    exact List.mem_map.mpr ⟨a, ha.1, h2.1.1⟩\n\n/-- for every drug in the table, the comparison with dulaglutide holds, or the drug is excluded. -/\ntheorem check : (table.map (·.drug)).all (fun e => e == \"sitagliptin\" || decide (trials (fun a => !a.placebo) e < 3) || decide (harmed (fun a => !a.placebo) \"dulaglutide\" * atRisk (fun a => !a.placebo) e ≤ harmed (fun a => !a.placebo) e * atRisk (fun a => !a.placebo) \"dulaglutide\")) = true := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"dulaglutide\") := by\n  unfold Solves Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h3\n  have hm := mem_of_trials (fun a => !a.placebo) e (by omega)\n  have := List.all_eq_true.mp check e hm\n  simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at this\n  rcases this with (h | h) | h\n  · exact absurd h hne\n  · omega\n  · exact h\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 6050,
+    "cache_creation_input_tokens": 6648,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.1543812,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "dulaglutide"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "dulaglutide"
+}

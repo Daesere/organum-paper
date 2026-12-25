@@ -1,0 +1,124 @@
+{
+ "log": [
+  {
+   "id": "EA01",
+   "kept": false,
+   "settles": {
+    "EA01.Earlier.orfor_trials": [
+     "TA06"
+    ]
+   }
+  },
+  {
+   "id": "EA02",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EA03",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EA04",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EA05",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EB01",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EB02",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EB03",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EB04",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EB05",
+   "kept": true,
+   "settles": {}
+  },
+  {
+   "id": "EC01",
+   "kept": true,
+   "settles": {}
+  }
+ ],
+ "kept": [
+  "EA02",
+  "EA03",
+  "EA04",
+  "EA05",
+  "EB01",
+  "EB02",
+  "EB03",
+  "EB04",
+  "EB05",
+  "EC01"
+ ],
+ "modules": [
+  "LoopTests.Answers.EA02Earlier",
+  "LoopTests.Answers.EA03Earlier",
+  "LoopTests.Answers.EA04Earlier",
+  "LoopTests.Answers.EA05Earlier",
+  "LoopTests.Answers.EB01Earlier",
+  "LoopTests.Answers.EB02Earlier",
+  "LoopTests.Answers.EB03Earlier",
+  "LoopTests.Answers.EB04Earlier",
+  "LoopTests.Answers.EB05Earlier",
+  "LoopTests.Answers.EC01Earlier"
+ ],
+ "names": [
+  "EA02.Earlier.claim",
+  "EA03.Earlier.claim",
+  "EA04.Earlier.claim",
+  "EA05.Earlier.arms_nil",
+  "EA05.Earlier.trials_nil",
+  "EA05.Earlier.all_drugs",
+  "EA05.Earlier.claim",
+  "EB01.Earlier.trials_zero",
+  "EB01.Earlier.drug_mem",
+  "EB01.Earlier.bounded",
+  "EB01.Earlier.alogliptin_min",
+  "EB01.Earlier.claim",
+  "EB02.Earlier.mem_arms",
+  "EB02.Earlier.exists_of_trials",
+  "EB02.Earlier.drug_mem",
+  "EB02.Earlier.check",
+  "EB02.Earlier.claim",
+  "EB03.Earlier.filter_drug_nil",
+  "EB03.Earlier.trials_zero_of_not_mem",
+  "EB03.Earlier.key_check",
+  "EB03.Earlier.claim",
+  "EB04.Earlier.arms_nil",
+  "EB04.Earlier.trials_nil",
+  "EB04.Earlier.all_drugs",
+  "EB04.Earlier.claim",
+  "EB05.Earlier.filter_nil_of",
+  "EB05.Earlier.arms_nil",
+  "EB05.Earlier.trials_zero",
+  "EB05.Earlier.claim",
+  "EC01.Earlier.mulnn",
+  "EC01.Earlier.key",
+  "EC01.Earlier.cover",
+  "EC01.Earlier.a127",
+  "EC01.Earlier.claim"
+ ],
+ "shown": "/-- Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was not a placebo (it was another medicine, or another dose of the same one) and HbA1c fell at least 0.5 points more than in the comparison arm. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 6% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c. -/\ndef EA02.Q (n : String) : Prop :=\n  2 ≤ trials (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n ∧ 100 * harmed (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n < 6 * atRisk (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n ∧ 1/2 ≤ meanGain (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm. Find a drug with such arms in at least 3 different trials, whose serious events over those arms together are under 5% of patients, and whose mean gain over those arms is at least 0.4 points of HbA1c. -/\ndef EA03.Q (n : String) : Prop :=\n  3 ≤ trials (fun a => a.noMoreHarm) n ∧ 100 * harmed (fun a => a.noMoreHarm) n < 5 * atRisk (fun a => a.noMoreHarm) n ∧ 2/5 ≤ meanGain (fun a => a.noMoreHarm) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and HbA1c fell at least 0.5 points more than in the comparison arm. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.75 points of HbA1c. -/\ndef EA04.Q (n : String) : Prop :=\n  2 ≤ trials (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n ∧ 100 * harmed (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n < 4 * atRisk (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n ∧ 3/4 ≤ meanGain (fun a => a.noMoreHarm && decide (1/2 ≤ a.gain)) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was not a placebo (it was another medicine, or another dose of the same one) and at least 100 patients were at risk. Find a drug with such arms in at least 3 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.4 points of HbA1c. -/\ndef EA05.Q (n : String) : Prop :=\n  3 ≤ trials (fun a => !a.placebo && a.atLeast 100) n ∧ 100 * harmed (fun a => !a.placebo && a.atLeast 100) n < 4 * atRisk (fun a => !a.placebo && a.atLeast 100) n ∧ 2/5 ≤ meanGain (fun a => !a.placebo && a.atLeast 100) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events. Leave out teneligliptin. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together. -/\ndef EB01.Q (n : String) : Prop :=\n  n ≠ \"teneligliptin\" ∧ 2 ≤ trials (fun a => true) n ∧\n  ∀ e : String, e ≠ \"teneligliptin\" → 2 ≤ trials (fun a => true) e →\n    harmed (fun a => true) n * atRisk (fun a => true) e ≤ harmed (fun a => true) e * atRisk (fun a => true) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm. Leave out tirzepatide. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together. -/\ndef EB02.Q (n : String) : Prop :=\n  n ≠ \"tirzepatide\" ∧ 3 ≤ trials (fun a => a.noMoreHarm) n ∧\n  ∀ e : String, e ≠ \"tirzepatide\" → 3 ≤ trials (fun a => a.noMoreHarm) e →\n    harmed (fun a => a.noMoreHarm) n * atRisk (fun a => a.noMoreHarm) e ≤ harmed (fun a => a.noMoreHarm) e * atRisk (fun a => a.noMoreHarm) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and the comparison was not a placebo (it was another medicine, or another dose of the same one). Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together. -/\ndef EB03.Q (n : String) : Prop :=\n  2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) n ∧\n  ∀ e : String, 2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) e →\n    harmed (fun a => a.noMoreHarm && !a.placebo) n * atRisk (fun a => a.noMoreHarm && !a.placebo) e ≤ harmed (fun a => a.noMoreHarm && !a.placebo) e * atRisk (fun a => a.noMoreHarm && !a.placebo) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and at least 100 patients were at risk. Leave out insulin efsitora alfa. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together. -/\ndef EB04.Q (n : String) : Prop :=\n  n ≠ \"insulin efsitora alfa\" ∧ 2 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) n ∧\n  ∀ e : String, e ≠ \"insulin efsitora alfa\" → 2 ≤ trials (fun a => a.noMoreHarm && a.atLeast 100) e →\n    harmed (fun a => a.noMoreHarm && a.atLeast 100) n * atRisk (fun a => a.noMoreHarm && a.atLeast 100) e ≤ harmed (fun a => a.noMoreHarm && a.atLeast 100) e * atRisk (fun a => a.noMoreHarm && a.atLeast 100) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm. Leave out teneligliptin. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together. -/\ndef EB05.Q (n : String) : Prop :=\n  n ≠ \"teneligliptin\" ∧ 2 ≤ trials (fun a => a.noMoreHarm) n ∧\n  ∀ e : String, e ≠ \"teneligliptin\" → 2 ≤ trials (fun a => a.noMoreHarm) e →\n    harmed (fun a => a.noMoreHarm) n * atRisk (fun a => a.noMoreHarm) e ≤ harmed (fun a => a.noMoreHarm) e * atRisk (fun a => a.noMoreHarm) n\n\n/-- Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and the comparison was a placebo. The patient has already tried alogliptin, canagliflozin and semaglutide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.05. -/\ndef EC01.Q (n : String) : Prop :=\n  ∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"canagliflozin\", \"semaglutide\"].contains a.drug) a ∧\n  ∀ b ∈ table, (fun a : Arm => a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"canagliflozin\", \"semaglutide\"].contains a.drug) b →\n    ∀ w : Rat, 0 ≤ w → w ≤ 1/20 → b.gain - w * b.harm ≤ a.gain - w * a.harm\n\nEA02.Earlier.claim : Solves EA02.Q (some \"orforglipron\")\nEA03.Earlier.claim : Solves EA03.Q (some \"linagliptin\")\nEA04.Earlier.claim : Solves EA04.Q (some \"dulaglutide\")\nEA05.Earlier.arms_nil : ∀ (P : Arm → Bool) (d : String), ¬d ∈ List.map (fun x => x.drug) table → arms P d = []\nEA05.Earlier.trials_nil : ∀ (P : Arm → Bool) (d : String), ¬d ∈ List.map (fun x => x.drug) table → trials P d = 0\nEA05.Earlier.all_drugs : ∀ (d : String),\n  d ∈ List.map (fun x => x.drug) table →\n    ¬(3 ≤ trials (fun a => !a.placebo && Arm.atLeast 100 a) d ∧\n        100 * harmed (fun a => !a.placebo && Arm.atLeast 100 a) d <\n            4 * atRisk (fun a => !a.placebo && Arm.atLeast 100 a) d ∧\n          2 / 5 ≤ meanGain (fun a => !a.placebo && Arm.atLeast 100 a) d)\nEA05.Earlier.claim : Solves EA05.Q none\nEB01.Earlier.trials_zero : ∀ (e : String), ¬e ∈ List.map (fun x => x.drug) table → trials (fun a => true) e = 0\nEB01.Earlier.drug_mem : ∀ (e : String),\n  e ∈ List.map (fun x => x.drug) table →\n    e ∈\n      [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"]\nEB01.Earlier.bounded : ∀ (e : String),\n  e ∈\n      [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] →\n    e ≠ \"teneligliptin\" →\n      2 ≤ trials (fun a => true) e →\n        harmed (fun a => true) \"alogliptin\" * atRisk (fun a => true) e ≤\n          harmed (fun a => true) e * atRisk (fun a => true) \"alogliptin\"\nEB01.Earlier.alogliptin_min : ∀ (e : String),\n  e ≠ \"teneligliptin\" →\n    2 ≤ trials (fun a => true) e →\n      harmed (fun a => true) \"alogliptin\" * atRisk (fun a => true) e ≤\n        harmed (fun a => true) e * atRisk (fun a => true) \"alogliptin\"\nEB01.Earlier.claim : Solves EB01.Q (some \"alogliptin\")\n@EB02.Earlier.mem_arms : ∀ {P : Arm → Bool} {d : String} {a : Arm}, a ∈ arms P d → a ∈ table ∧ a.drug = d\n@EB02.Earlier.exists_of_trials : ∀ {P : Arm → Bool} {e : String}, 3 ≤ trials P e → ∃ a, a ∈ table ∧ a.drug = e\nEB02.Earlier.drug_mem : ∀ (a : Arm),\n  a ∈ table →\n    a.drug ∈\n      [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"]\nEB02.Earlier.check : ∀ (e : String),\n  e ∈\n      [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"] →\n    e ≠ \"tirzepatide\" →\n      3 ≤ trials (fun a => a.noMoreHarm) e →\n        harmed (fun a => a.noMoreHarm) \"orforglipron\" * atRisk (fun a => a.noMoreHarm) e ≤\n          harmed (fun a => a.noMoreHarm) e * atRisk (fun a => a.noMoreHarm) \"orforglipron\"\nEB02.Earlier.claim : Solves EB02.Q (some \"orforglipron\")\nEB03.Earlier.filter_drug_nil : ∀ (l : List Arm) (d : String) (P : Arm → Bool),\n  ¬d ∈ List.map (fun x => x.drug) l → List.filter (fun a => a.drug == d && a.counts && P a) l = []\nEB03.Earlier.trials_zero_of_not_mem : ∀ (P : Arm → Bool) (d : String),\n  ¬d ∈ List.map (fun x => x.drug) table → trials P d = 0\nEB03.Earlier.key_check : ∀ (e : String),\n  e ∈ List.map (fun x => x.drug) table →\n    2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) e →\n      harmed (fun a => a.noMoreHarm && !a.placebo) \"tirzepatide\" * atRisk (fun a => a.noMoreHarm && !a.placebo) e ≤\n        harmed (fun a => a.noMoreHarm && !a.placebo) e * atRisk (fun a => a.noMoreHarm && !a.placebo) \"tirzepatide\"\nEB03.Earlier.claim : Solves EB03.Q (some \"tirzepatide\")\nEB04.Earlier.arms_nil : ∀ (P : Arm → Bool) (e : String), ¬e ∈ List.map (fun x => x.drug) table → arms P e = []\nEB04.Earlier.trials_nil : ∀ (P : Arm → Bool) (e : String), ¬e ∈ List.map (fun x => x.drug) table → trials P e = 0\nEB04.Earlier.all_drugs : ∀ (e : String),\n  e ∈ List.map (fun x => x.drug) table →\n    e ≠ \"insulin efsitora alfa\" →\n      2 ≤ trials (fun a => a.noMoreHarm && Arm.atLeast 100 a) e →\n        harmed (fun a => a.noMoreHarm && Arm.atLeast 100 a) \"linagliptin\" *\n            atRisk (fun a => a.noMoreHarm && Arm.atLeast 100 a) e ≤\n          harmed (fun a => a.noMoreHarm && Arm.atLeast 100 a) e *\n            atRisk (fun a => a.noMoreHarm && Arm.atLeast 100 a) \"linagliptin\"\nEB04.Earlier.claim : Solves EB04.Q (some \"linagliptin\")\nEB05.Earlier.filter_nil_of : ∀ (P : Arm → Bool) (d : String) (L : List Arm),\n  ¬d ∈ List.map (fun x => x.drug) L → List.filter (fun a => a.drug == d && a.counts && P a) L = []\nEB05.Earlier.arms_nil : ∀ (P : Arm → Bool) (d : String), ¬d ∈ List.map (fun x => x.drug) table → arms P d = []\nEB05.Earlier.trials_zero : ∀ (P : Arm → Bool) (d : String), ¬d ∈ List.map (fun x => x.drug) table → trials P d = 0\nEB05.Earlier.claim : Solves EB05.Q (some \"alogliptin\")\nEC01.Earlier.mulnn : ∀ (x y : Rat), 0 ≤ x → 0 ≤ y → 0 ≤ x * y\nEC01.Earlier.key : ∀ (g h G H w : Rat),\n  0 ≤ w → w ≤ 1 / 20 → 0 ≤ H → g ≤ G ∧ H ≤ h ∨ g ≤ G - H / 20 ∧ h = 0 → g - w * h ≤ G - w * H\nEC01.Earlier.cover : ∀ (b : Arm),\n  b ∈ table →\n    (b.counts && b.noMoreHarm && b.placebo && ![\"alogliptin\", \"canagliflozin\", \"semaglutide\"].contains b.drug) = true →\n      b.gain ≤ 211 / 100 ∧ 100 / 121 ≤ b.harm ∨ b.gain ≤ 211 / 100 - 100 / 121 / 20 ∧ b.harm = 0\nEC01.Earlier.a127 : ∃ a,\n  a ∈ table ∧\n    a.id = \"A127\" ∧\n      (a.counts && a.noMoreHarm && a.placebo && ![\"alogliptin\", \"canagliflozin\", \"semaglutide\"].contains a.drug) =\n          true ∧\n        a.gain = 211 / 100 ∧ a.harm = 100 / 121\nEC01.Earlier.claim : Solves EC01.Q (some \"A127\")\n"
+}

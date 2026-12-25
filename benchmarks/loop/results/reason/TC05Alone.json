@@ -1,0 +1,25 @@
+{
+ "id": "TC05",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is A028 (dulaglutide, trial NCT01558271). I worked out the eligible arms by hand and could not run the Lean proof, so it is unchecked. Two names it relies on, `Rat.mul_nonneg` and `grind` doing linear arithmetic over `Rat`, are the parts I am least sure of.\n\n**Eligible arms.** An arm qualifies if it shows better results, has known serious-event counts, gains at least 0.5 points, has at least 100 patients, and is not semaglutide, sotagliflozin or tirzepatide. That leaves alogliptin A001–A002, dulaglutide A028 and A030, linagliptin A057–A060, A062–A064 and A066, orforglipron A069–A072 and A074–A079, and sitagliptin A094 and A097.\n\n**Why A028 wins.**\n- A028 has the largest gain, 1.57, and its serious-event share is 9/280 ≈ 3.21%.\n- Each score is a straight line in w, so it is enough to check both ends of the range.\n- At w = 0, A028's score is just its gain, the largest.\n- At w = 1/5, A028 scores about 0.927. The closest rivals score less: A071 about 1.3 − 0.568 = 0.732, and A069 about 1.44 − 1.02 = 0.42.\n\n**How the proof works.**\n- `table_check` checks the table directly with `decide +kernel`. It confirms that A028 is in the table, meets the condition, and beats every eligible arm at both w = 0 and w = 1/5.\n- `lin` then extends this to every w between 0 and 1/5. It splits on which arm has the larger serious-event share and uses one product inequality in each case.\n\n```answer\nA028\n```\n```lean\n/-- linear interpolation: if an inequality between two affine functions of w holds at w = 0 and w = 1/5, it holds on [0, 1/5]. -/\ntheorem lin (g h x y w : Rat) (hG : g ≤ h) (hH : g - 1/5 * x ≤ h - 1/5 * y)\n    (hw0 : 0 ≤ w) (hw1 : w ≤ 1/5) : g - w * x ≤ h - w * y := by\n  by_cases hxy : y ≤ x\n  · have h1 : 0 ≤ x - y := by grind\n    have h2 := Rat.mul_nonneg hw0 h1\n    grind\n  · have h1 : 0 ≤ y - x := by grind\n    have h3 : 0 ≤ 1/5 - w := by grind\n    have h2 := Rat.mul_nonneg h3 h1\n    grind\n\n/-- A028 qualifies and beats every qualifying arm at w = 0 and w = 1/5. -/\ntheorem table_check : ∃ a ∈ table, a.id = \"A028\" ∧\n    (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && a.atLeast 100 && ![\"semaglutide\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) a ∧\n    ∀ b ∈ table, (fun a : Arm => a.counts && decide (1/2 ≤ a.gain) && a.atLeast 100 && ![\"semaglutide\", \"sotagliflozin\", \"tirzepatide\"].contains a.drug) b →\n      (b.gain ≤ a.gain ∧ b.gain - 1/5 * b.harm ≤ a.gain - 1/5 * a.harm) := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"A028\") := by\n  show Q \"A028\"\n  unfold Q\n  obtain ⟨a, ha, hid, hp, hall⟩ := table_check\n  refine ⟨a, ha, hid, hp, ?_⟩\n  intro b hb hpb w hw0 hw1\n  obtain ⟨hG, hH⟩ := hall b hb hpb\n  exact lin b.gain a.gain b.harm a.harm w hG hH hw0 hw1\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 7349,
+    "cache_creation_input_tokens": 6786,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.18105120000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "A028"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "A028"
+}

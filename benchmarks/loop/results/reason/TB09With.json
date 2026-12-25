@@ -1,0 +1,25 @@
+{
+ "id": "TB09",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "The answer is orforglipron, at 98 of 1971 patients (≈4.97%).\n\n**Which arms count.** An arm counts if it is shown better, its serious-event counts are known, and at least 100 patients were at risk. Insulin degludec is left out. These drugs have such arms in at least 3 trials:\n\n| Drug | Trials | Serious events / at risk | Share |\n|---|---|---|---|\n| orforglipron | 4 | 98 / 1971 | ≈ 4.97% |\n| dulaglutide | 4 | 137 / 2541 | ≈ 5.39% |\n| tirzepatide | 7 | 182 / 3194 | ≈ 5.70% |\n| linagliptin | 9 | 191 / 3096 | ≈ 6.17% |\n| sitagliptin | 3 | 47 / 753 | ≈ 6.24% |\n| semaglutide | 6 | 222 / 2661 | ≈ 8.34% |\n| sotagliflozin | 4 | 89 / 963 | ≈ 9.24% |\n| insulin icodec | 3 | 131 / 1296 | ≈ 10.1% |\n\nNo other drug reaches 3 trials, so orforglipron has the lowest share.\n\n**How the proof works.**\n1. The helper `check` compares orforglipron with every drug in the list of 15 drug names. Lean computes this with `decide +kernel`.\n2. Any drug with at least 3 such trials must appear in the records. The earlier entry `EB02.Earlier.exists_of_trials` gives an arm of that drug in `table`.\n3. `EB02.Earlier.drug_mem` then places that drug in the list of 15, so `check` covers it.\n\n```answer\norforglipron\n```\n```lean\n/-- for every drug of the records: orforglipron's share of serious events is no higher than that of any other qualifying drug (insulin degludec excluded). -/\ntheorem check : ∀ e ∈ [\"alogliptin\", \"canagliflozin\", \"dulaglutide\", \"empagliflozin\", \"insulin degludec\",\n        \"insulin degludec/insulin aspart\", \"insulin efsitora alfa\", \"insulin icodec\", \"linagliptin\", \"orforglipron\",\n        \"semaglutide\", \"sitagliptin\", \"sotagliflozin\", \"teneligliptin\", \"tirzepatide\"],\n    e ≠ \"insulin degludec\" → 3 ≤ trials (fun a => a.atLeast 100) e →\n      harmed (fun a => a.atLeast 100) \"orforglipron\" * atRisk (fun a => a.atLeast 100) e ≤\n        harmed (fun a => a.atLeast 100) e * atRisk (fun a => a.atLeast 100) \"orforglipron\" := by\n  decide +kernel\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e hne h\n  obtain ⟨a, ha, hd⟩ := EB02.Earlier.exists_of_trials h\n  have hm := EB02.Earlier.drug_mem a ha\n  rw [hd] at hm\n  exact check e hm hne h\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3489,
+    "cache_creation_input_tokens": 13213,
+    "cache_read_input_tokens": 745,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.136002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}

@@ -1,0 +1,25 @@
+{
+ "id": "TB02",
+ "model": "claude-opus-5-5",
+ "replies": [
+  {
+   "text": "Orforglipron has the lowest share of serious events, 53 of 1146 patients (about 4.6%).\n\n```answer\norforglipron\n```\n\n**Which arms count.** An arm counts if all of these hold:\n- the comparison was not a placebo;\n- the posted interval shows it did better;\n- its own serious events and patients at risk are known;\n- its HbA1c gain over the comparison is at least 0.5.\n\n**Which drugs have such arms in at least 2 trials.**\n- **Dulaglutide** has one such arm (A030), so it has only 1 trial and is excluded.\n- **Orforglipron** has arms A072, A077, A078 and A079 in 2 trials: 53 events over 1146 patients (about 4.6%).\n- **Semaglutide** has arms A081, A084 and A093 in 3 trials: 78 events over 1114 patients (about 7.0%). A080 is left out because its events are unknown.\n- **Tirzepatide** has arms A121–A125, A129, A130, A133 and A134 in 4 trials: 152 events over 2592 patients (about 5.9%).\n- No other drug has a qualifying arm.\n\n**How the proof works.**\n1. One computed check shows that every qualifying arm belongs to one of four drugs: dulaglutide, orforglipron, semaglutide or tirzepatide.\n2. Any other name therefore has no qualifying arms, so it has 0 trials and cannot be a rival.\n3. Each of the four drugs is then settled by computation. Dulaglutide fails the 2-trial condition, and the other three satisfy the share comparison against orforglipron.\n\n```lean\n/-- every counting arm meeting the condition belongs to one of four drugs -/\ntheorem drugs_of : ∀ a ∈ table, (a.counts && (!a.placebo && decide (1/2 ≤ a.gain))) = true →\n    a.drug ∈ [\"dulaglutide\", \"orforglipron\", \"semaglutide\", \"tirzepatide\"] := by\n  decide +kernel\n\n/-- a drug outside the four has no such arms -/\ntheorem arms_nil (e : String)\n    (h : e ∉ [\"dulaglutide\", \"orforglipron\", \"semaglutide\", \"tirzepatide\"]) :\n    arms (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e = [] := by\n  unfold arms\n  rw [List.filter_eq_nil_iff]\n  intro a ha hp\n  have hp : (a.drug == e && a.counts && (!a.placebo && decide (1/2 ≤ a.gain))) = true := hp\n  have h1 : (a.drug == e) = true := by\n    cases h' : (a.drug == e)\n    · rw [h'] at hp\n      simp at hp\n    · rfl\n  rw [h1, Bool.true_and] at hp\n  have hm := drugs_of a ha hp\n  have hd : a.drug = e := beq_iff_eq.mp h1\n  apply h\n  rw [← hd]\n  exact hm\n\n/-- a drug outside the four has such arms in no trial -/\ntheorem trials_zero (e : String)\n    (h : e ∉ [\"dulaglutide\", \"orforglipron\", \"semaglutide\", \"tirzepatide\"]) :\n    trials (fun a => !a.placebo && decide (1/2 ≤ a.gain)) e = 0 := by\n  unfold trials\n  rw [arms_nil e h]\n  rfl\n\ntheorem claim : Solves Q (some \"orforglipron\") := by\n  show Q \"orforglipron\"\n  unfold Q\n  refine ⟨by decide +kernel, by decide +kernel, ?_⟩\n  intro e he ht\n  by_cases hm : e ∈ [\"dulaglutide\", \"orforglipron\", \"semaglutide\", \"tirzepatide\"]\n  · simp at hm\n    rcases hm with rfl | rfl | rfl | rfl <;>\n      first\n      | decide +kernel\n      | exact absurd ht (by decide +kernel)\n  · rw [trials_zero e hm] at ht\n    exact absurd ht (by decide)\n```",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 7183,
+    "cache_creation_input_tokens": 6799,
+    "cache_read_input_tokens": 666,
+    "served_model": [
+     "claude-opus-5-5"
+    ]
+   },
+   "usd": 0.17779620000000002,
+   "verdict": "accepted",
+   "free": false,
+   "answer": "orforglipron"
+  }
+ ],
+ "done": true,
+ "accepted": true,
+ "answer": "orforglipron"
+}
