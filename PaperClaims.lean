@@ -1,7 +1,7 @@
 import Lewis2026
 
 /-!
-# The paper's claims, written as Lean challenges (version 4, 2026-12-25)
+# The paper's claims, written as Lean challenges (version 5, 2026-12-25)
 
 The order is Thomas's (Dec 25):
 
@@ -290,29 +290,34 @@ theorem tool_can_fail : ¬ ToolCarriesTests ⟨"v0.2.0", "0.0.1", 40, 39⟩ := b
 
 ### Test 1. Record input -/
 
-/-- one record compared with its source, field by field (true = the field matches). -/
+/-- one record compared with its source, field by field: it matches, it differs, or nobody could tell (`none`). -/
 structure Checked where
   record : String
-  fields : List (String × Bool)
+  fields : List (String × Option Bool)
   deriving Repr, DecidableEq
 
 /-- a record is wrong when any field differs from the source. -/
-def Checked.wrong (c : Checked) : Bool := c.fields.any (fun f => !f.2)
+def Checked.wrong (c : Checked) : Bool := c.fields.any (fun f => f.2 == some false)
+/-- no field differs, but one could not be told. -/
+def Checked.unclear (c : Checked) : Bool := !c.wrong && c.fields.any (fun f => f.2 == none)
 
-/-- 1a, sample: 100 draws from the table's records, every named field checked. The draws are made with
-    replacement, because that is what `exact_confidence` is about. -/
+/-- 1a, sample: every record that the reasoning test and the full run use, once each and in the table's order, with
+    every named field checked. It is not a random sample, so it says nothing about the rest of the table. -/
 def Fits1a (table fieldNames : List String) (d : List Checked) : Prop :=
-  d.length = 100 ∧ ∀ c ∈ d, c.record ∈ table ∧ c.fields.map (·.1) = fieldNames
+  table.Nodup ∧ d.map (·.record) = table ∧ ∀ c ∈ d, c.fields.map (·.1) = fieldNames
 
-/-- 1a, LEVEL: k of the checked records are wrong. -/
-def Level1a (d : List Checked) (k : Nat) : Prop := d.countP (·.wrong) = k
+instance (t f : List String) (d : List Checked) : Decidable (Fits1a t f d) := by unfold Fits1a; infer_instance
 
-/-- what the sample says of the whole table: at most num/den of its records are wrong (95% interval). -/
+/-- 1a, LEVEL: of the checked records, `wrong` are wrong and `unclear` could not be told. -/
+def Level1a (d : List Checked) (wrong unclear : Nat) : Prop :=
+  d.countP (·.wrong) = wrong ∧ d.countP (·.unclear) = unclear
+
+/-- for a sample drawn at random with replacement (1e): at most num/den of the whole is wrong (95% interval). -/
 def ErrorAtMost (n wrong num den : Nat) : Prop := ExactLowerAbove n (n - wrong) (den - num) den
 
 instance (n w a b : Nat) : Decidable (ErrorAtMost n w a b) := by unfold ErrorAtMost; infer_instance
 
-/-- with 0 wrong of 100 the table's error rate is at most 3.63%; 3.62% would be too low. -/
+/-- with 0 wrong of 100 the error rate is at most 3.63%; 3.62% would be too low. -/
 theorem none_wrong_of_100 : ErrorAtMost 100 0 363 10000 ∧ ¬ ErrorAtMost 100 0 362 10000 := by
   decide +kernel
 
@@ -326,63 +331,59 @@ structure Verdict where
 /-- 1b, LEVEL, written after the result: k claims passed both judges. -/
 def Level1b (d : List Verdict) (k : Nat) : Prop := d.countP (fun v => v.gate && v.headline) = k
 
-/-- 1c to 1e, one item with a known answer, and what was entered. -/
+/-- one item with a known answer, and what was entered; `none` = the reader said it could not tell. -/
 structure Item where
   id      : String
   truth   : String
-  entered : String
+  entered : Option String
   deriving Repr, DecidableEq
 
-/-- 1c (images, written after the result), 1d (sound, 50 items), 1e (a person, 100 items), LEVEL:
-    k items were entered wrongly. -/
-def LevelItems (d : List Item) (k : Nat) : Prop := d.countP (fun i => i.entered != i.truth) = k
+/-- entered, and not what the item shows. -/
+def Item.wrong (i : Item) : Bool := i.entered.any (· != i.truth)
 
-/-- how one kind of data fared: items entered, items entered wrongly, and the method that entered them. -/
-structure KindResult where
-  kind   : String
-  items  : Nat
-  wrong  : Nat
-  method : Method
-  deriving Repr, DecidableEq
-
-/-- the kinds of data the main claim speaks for in practice. Translating the claims of papers into Lean is not among
-    them: it is another task, reported beside them, and its reader is not simple. -/
-def kindsNamed : List String := ["registry tables", "images", "sound", "typed by a person"]
-
-/-- 1, CAN FAIL: every named kind was tried with a simple method, and some of it came in right. How much came in
-    right is a level, reported beside it; there is no pass mark. -/
-def KindsEnter (d : List KindResult) : Prop :=
-  ∀ k ∈ kindsNamed, ∃ r ∈ d, r.kind = k ∧ r.wrong < r.items ∧ Simple r.method
-
-instance (d : List KindResult) : Decidable (KindsEnter d) := by unfold KindsEnter; infer_instance
-
-private def madeUpMethod : Method := ⟨"made up", ["a model"], false, 400, 3, some 250, 200, 1⟩
-private def madeUpKinds (soundWrong : Nat) (m := madeUpMethod) : List KindResult :=
-  kindsNamed.map (fun k => ⟨k, 50, if k = "sound" then soundWrong else 5, m⟩)
-
-theorem kinds_can_hold : KindsEnter (madeUpKinds 20) := by decide +kernel
-/-- it fails when nothing of one kind came in right, when a kind was not tried, and when the method is not simple. -/
-theorem kinds_can_fail : ¬ KindsEnter (madeUpKinds 50) ∧ ¬ KindsEnter ((madeUpKinds 20).drop 1) ∧
-    ¬ KindsEnter (madeUpKinds 20 fig1Reader) := by decide +kernel
+/-- 1c (digits, written after the result), 1d (the kinds of data, below) and 1e (a person, 100 items), LEVEL:
+    how many items were entered wrongly, and how many as unknown. -/
+def LevelItems (d : List Item) (wrong unknown : Nat) : Prop :=
+  d.countP (·.wrong) = wrong ∧ d.countP (fun i => i.entered == none) = unknown
 
 /-! ### Test 3. Reasoning -/
 
 /-- one attempt at a challenge. `accepted`: the kernel accepted a proof written by the model. -/
 structure Attempt where
   accepted : Bool
-  /-- earlier entries the accepted proof uses, as its certificate lists them. -/
+  /-- earlier entries the accepted proof uses, read from the compiled proof and not from the model's words. -/
   used     : List String
   tries    : Nat
   cents    : Nat
-  /-- the records the accepted proof rests on, as its certificate lists them, compared with their sources. -/
+  /-- the records of the chosen answer, compared with their sources, or all the challenge's records when the
+      answer is that nothing qualifies. The certificate cannot say this: it lists the whole table. -/
   records  : List Checked := []
+  /-- whether the proved answer still meets the challenge once every record says what its source says;
+      `none` = it depends on a value nobody could read. -/
+  stillHolds : Option Bool := none
   deriving Repr, DecidableEq
 
-/-- the answer was proved, and every record behind it matches its source. -/
-def Attempt.right (a : Attempt) : Bool :=
-  a.accepted && !a.records.isEmpty && !a.records.any (·.wrong)
-/-- the answer was proved, but on a wrong record. -/
-def Attempt.onWrong (a : Attempt) : Bool := a.accepted && a.records.any (·.wrong)
+/-- RIGHT TO ITS SOURCES: proved, and it still holds on the records as their sources give them. -/
+def Attempt.right (a : Attempt) : Bool := a.accepted && a.stillHolds == some true
+/-- REFUTED: proved, but false once the wrong records are corrected. -/
+def Attempt.refuted (a : Attempt) : Bool := a.accepted && a.stillHolds == some false
+/-- UNSETTLED: proved, but it depends on a value nobody could read. -/
+def Attempt.unsettled (a : Attempt) : Bool := a.accepted && a.stillHolds == none
+/-- the strict count, reported beside it: right, and every record of the answer was checked and matches. -/
+def Attempt.strict (a : Attempt) : Bool :=
+  a.right && !a.records.isEmpty && !a.records.any (fun c => c.wrong || c.unclear)
+
+/-- WHAT TIES AN OUTCOME TO LEAN. `onRecords` and `onChecked` are the challenge itself for this answer, on the
+    records as entered and as their sources give them. Every scored attempt comes with a proof of this, so a script
+    that writes "right" for a wrong answer cannot supply it. -/
+def Attempt.Backed (a : Attempt) (onRecords onChecked : Prop) : Prop :=
+  a.accepted = true → onRecords ∧ (a.stillHolds = some true → onChecked) ∧ (a.stillHolds = some false → ¬ onChecked)
+
+/-- PROVED: a right answer that is backed does meet its challenge, on the records and on the sources. -/
+theorem right_is_proved (a : Attempt) (onRecords onChecked : Prop) (h : a.Backed onRecords onChecked)
+    (hr : a.right = true) : onRecords ∧ onChecked := by
+  simp only [Attempt.right, Bool.and_eq_true, beq_iff_eq] at hr
+  exact ⟨(h hr.1).1, (h hr.1).2.1 hr.2⟩
 
 /-- one challenge, tried with the earlier entries and without them. -/
 structure Pair where
@@ -412,7 +413,8 @@ instance (d : List Pair) : Decidable (AISolves d) := by unfold AISolves; infer_i
 def Pair.gained (p : Pair) : Bool := p.withE.accepted && !p.withE.used.isEmpty && !p.without.accepted
 def Pair.lost (p : Pair) : Bool := p.without.accepted && !p.withE.accepted
 
-/-- 3, CAN FAIL, main comparison: earlier entries help the AI solve more challenges. -/
+/-- 3, SIDE CLAIM, CAN FAIL: earlier entries help the AI solve more challenges. It was part of the main claim until
+    2026-12-25 and was taken out before any result, which makes the main claim easier to meet. -/
 def EntriesHelp (d : List Pair) : Prop := MoreThanChance (d.countP (·.gained)) (d.countP (·.lost))
 
 instance (d : List Pair) : Decidable (EntriesHelp d) := by unfold EntriesHelp; infer_instance
@@ -425,11 +427,17 @@ def EntriesCheaper (d : List Pair) : Prop :=
 
 instance (d : List Pair) : Decidable (EntriesCheaper d) := by unfold EntriesCheaper; infer_instance
 
-private def okRecord : Checked := ⟨"r1", [("harm", true)]⟩
-private def badRecord : Checked := ⟨"r0", [("harm", false)]⟩
-private def yes (used : List String) (c : Nat) (records := [okRecord]) : Attempt := ⟨true, used, 1, c, records⟩
-private def no : Attempt := ⟨false, [], 3, 250, []⟩
+private def okRecord : Checked := ⟨"r1", [("harm", some true)]⟩
+private def badRecord : Checked := ⟨"r0", [("harm", some false)]⟩
+private def yes (used : List String) (c : Nat) (records := [okRecord]) (holds := some true) : Attempt :=
+  ⟨true, used, 1, c, records, holds⟩
+private def no : Attempt := ⟨false, [], 3, 250, [], none⟩
 private def pairs (n : Nat) (a b : Attempt) : List Pair := (List.range n).map (fun i => ⟨s!"c{i}", a, b⟩)
+
+/-- the outcomes differ from the strict count: an answer can be right although one of its records was wrong. -/
+theorem outcomes_differ : (yes [] 90 [badRecord]).right ∧ ¬ (yes [] 90 [badRecord]).strict ∧
+    (yes [] 90 [badRecord] (some false)).refuted ∧ (yes [] 90 [okRecord] none).unsettled ∧ ¬ no.right := by
+  decide +kernel
 
 theorem solves_can_hold : AISolves (pairs 1 no (yes [] 90)) := by decide +kernel
 theorem solves_can_fail : ¬ AISolves (pairs 30 no no) := by decide +kernel
@@ -463,6 +471,46 @@ theorem stronger_can_hold :
 theorem stronger_can_fail :
     ¬ StrongerSolvesMore ((List.range 8).map (fun i => ⟨s!"c{i}", yes [] 90, yes [] 90⟩)) := by
   decide +kernel
+
+/-! ### Test 1d. Kinds of data, through to an answer -/
+
+/-- how one kind of data fared: the items entered, the method that entered them, and the challenges whose
+    answers rest on those records. -/
+structure KindResult where
+  kind     : String
+  items    : List Item
+  method   : Method
+  attempts : List Attempt
+  deriving Repr, DecidableEq
+
+/-- the kinds of data the main claim speaks for in practice. Trial tables have their own test, values typed by a
+    person are a level only, and translating a paper's claim into Lean is another task. -/
+def kindsNamed : List String := ["planet table", "paper text", "images", "sound"]
+
+/-- 1d, sample: each named kind once, at least 100 items entered, and 4 challenges. -/
+def FitsKinds (d : List KindResult) : Prop :=
+  d.map (·.kind) = kindsNamed ∧ ∀ r ∈ d, 100 ≤ r.items.length ∧ r.attempts.length = 4
+
+/-- 1d, CAN FAIL, part of the main claim: for every named kind, entered by a simple method, some challenge ended in a
+    proved answer that is right to its source. The error counts are levels, reported beside it. -/
+def EachKindAnswers (d : List KindResult) : Prop :=
+  FitsKinds d ∧ ∀ r ∈ d, Simple r.method ∧ r.attempts.any (·.right) = true
+
+instance (d : List KindResult) : Decidable (FitsKinds d) := by unfold FitsKinds; infer_instance
+instance (d : List KindResult) : Decidable (EachKindAnswers d) := by unfold EachKindAnswers; infer_instance
+
+private def madeUpMethod : Method := ⟨"made up", ["a model"], false, 400, 3, some 250, 200, 1⟩
+/-- made up: every kind has one right answer of 4, except that sound's outcome is `sound`. -/
+private def madeUpKinds (sound : Option Bool) (m := madeUpMethod) : List KindResult :=
+  kindsNamed.map (fun k => ⟨k, List.replicate 100 ⟨"i", "3", some "3"⟩, m,
+    [yes [] 90 [okRecord] (if k = "sound" then sound else some true), no, no, no]⟩)
+
+theorem kinds_can_hold : EachKindAnswers (madeUpKinds (some true)) := by decide +kernel
+/-- it fails when the only proved answer on sound is refuted by the source, or unsettled, when a kind is missing, and
+    when a reader is not simple. -/
+theorem kinds_can_fail : ¬ EachKindAnswers (madeUpKinds (some false)) ∧ ¬ EachKindAnswers (madeUpKinds none) ∧
+    ¬ EachKindAnswers ((madeUpKinds (some true)).drop 1) ∧
+    ¬ EachKindAnswers (madeUpKinds (some true) fig1Reader) := by decide +kernel
 
 /-! ### Test 4. Integration -/
 
@@ -509,8 +557,8 @@ def LoopCompletes : Prop := (handoffs r).all (·.2) = true ∧ r.handHelp = []
 
 instance : Decidable (LoopCompletes r) := by unfold LoopCompletes; infer_instance
 
-/-- the later result really overturned the answer, so a correction was needed. Reported beside
-    `LoopCompletes`: if the later result agrees, the run shows no correction. -/
+/-- the later result really overturned the answer, so a correction was needed. The planned case is drawn from those
+    where this happens, so the run shows how a correction is handled and not how often one is needed. -/
 def CorrectionExercised : Prop := r.req (r.fetched ++ r.later) r.answer = false
 
 instance : Decidable (CorrectionExercised r) := by unfold CorrectionExercised; infer_instance
@@ -557,32 +605,42 @@ structure Evidence (α : Type) where
     sources. It is counted directly, on the same challenges, so no rates are multiplied or added. -/
 def endToEnd (d : List Pair) : Nat := d.countP (·.withE.right)
 
-/-- PROVED: every challenge is counted once: right to the sources, on a wrong record, or not solved. -/
-theorem numbers_add_up (d : List Pair) (h : ∀ p ∈ d, p.withE.accepted = true → p.withE.records ≠ []) :
-    endToEnd d + d.countP (·.withE.onWrong) + d.countP (fun p => !p.withE.accepted) = d.length := by
+/-- the strict count beside it: right, and no wrong or unclear record behind the answer. -/
+def endToEndStrict (d : List Pair) : Nat := d.countP (·.withE.strict)
+
+/-- PROVED: every challenge is counted once: right to the sources, refuted by them, unsettled, or not solved. -/
+theorem numbers_add_up (d : List Pair) :
+    endToEnd d + d.countP (·.withE.refuted) + d.countP (·.withE.unsettled) +
+      d.countP (fun p => !p.withE.accepted) = d.length := by
   unfold endToEnd
   induction d with
   | nil => rfl
   | cons p d ih =>
-    have hd := ih (fun q hq => h q (List.mem_cons_of_mem _ hq))
-    have hp := h p (List.mem_cons_self ..)
-    have key : (if p.withE.right = true then 1 else 0) + (if p.withE.onWrong = true then 1 else 0) +
-        (if (!p.withE.accepted) = true then 1 else 0) = 1 := by
-      unfold Attempt.right Attempt.onWrong
-      cases ha : p.withE.accepted
+    have key : (if p.withE.right = true then 1 else 0) + (if p.withE.refuted = true then 1 else 0) +
+        (if p.withE.unsettled = true then 1 else 0) + (if (!p.withE.accepted) = true then 1 else 0) = 1 := by
+      unfold Attempt.right Attempt.refuted Attempt.unsettled
+      cases p.withE.accepted
       · simp
-      · have hne : p.withE.records.isEmpty = false := by
-          simpa [List.isEmpty_iff] using hp ha
-        cases hw : p.withE.records.any (·.wrong) <;> simp [hne]
+      · rcases p.withE.stillHolds with _ | b
+        · simp
+        · cases b <;> simp
     simp only [List.countP_cons, List.length_cons]
     omega
 
+/-- PROVED: the strict count is never above the single number. -/
+theorem strict_le (d : List Pair) : endToEndStrict d ≤ endToEnd d := by
+  unfold endToEndStrict endToEnd
+  apply List.countP_mono_left
+  intro p _ h
+  simp only [Attempt.strict, Bool.and_eq_true] at h
+  exact h.1.1
+
 /-- WHY THE TABLE'S ERROR RATE CANNOT STAND IN FOR IT: here 1 record in 100 is wrong, all 30 challenges are
-    solved, and none is right to the sources, because every answer rests on that record. -/
+    solved, and none is right to the sources, because that record decides every answer. -/
 theorem table_rate_says_little_about_answers :
-    let table : List Checked := badRecord :: (List.range 99).map (fun i => ⟨s!"r{i + 1}", [("harm", true)]⟩)
-    let d := pairs 30 (yes ["e1"] 90 [badRecord]) no
-    Level1a table 1 ∧ table.length = 100 ∧ Levels3 d 30 0 ∧ endToEnd d = 0 := by
+    let table : List Checked := badRecord :: (List.range 99).map (fun i => ⟨s!"r{i + 1}", [("harm", some true)]⟩)
+    let d := pairs 30 (yes ["e1"] 90 [badRecord] (some false)) no
+    Level1a table 1 0 ∧ table.length = 100 ∧ Levels3 d 30 0 ∧ endToEnd d = 0 := by
   simp only [Level1a, Levels3]; decide +kernel
 
 /-- THE SERIES OF NUMBERS: records wrong of those checked; solved with entries; solved without; right to the
@@ -592,6 +650,7 @@ def series {α : Type} [DecidableEq α] (table : List Checked) (E : Evidence α)
     ("solved with entries", E.pairs.countP (·.withE.accepted), E.pairs.length),
     ("solved without", E.pairs.countP (·.without.accepted), E.pairs.length),
     ("right to the sources", endToEnd E.pairs, E.pairs.length),
+    ("right, and on right records only", endToEndStrict E.pairs, E.pairs.length),
     ("handoffs passed", (handoffs E.run).countP (·.2), (handoffs E.run).length) ]
 
 /-- CAN FAIL: some challenge ended in an answer that is right to its sources. -/
@@ -600,37 +659,46 @@ def SomeAnswerRight (d : List Pair) : Prop := 0 < endToEnd d
 instance (d : List Pair) : Decidable (SomeAnswerRight d) := by unfold SomeAnswerRight; infer_instance
 
 theorem right_can_hold : SomeAnswerRight (pairs 1 (yes [] 90) no) := by decide +kernel
-theorem right_can_fail : ¬ SomeAnswerRight (pairs 30 (yes [] 90 [badRecord]) no) := by decide +kernel
+theorem right_can_fail : ¬ SomeAnswerRight (pairs 30 (yes [] 90 [badRecord] (some false)) no) := by decide +kernel
 
-/-- CAN FAIL: what the tests must show for the main claim to stand on the tested tasks. Some answer is right to
-    its sources, the AI solves some challenge alone, earlier entries help it, and one run completes the loop. -/
+/-- CAN FAIL: what the reasoning test and the full run must show for the main claim to stand on the tested tasks. Some
+    answer is right to its sources, the AI solves some challenge alone, and one run completes the loop, in which an
+    earlier entry is reused. Whether entries HELP is a claim of its own (`EntriesHelp`). -/
 def TestsSupportMain {α : Type} [DecidableEq α] (E : Evidence α) : Prop :=
-  SomeAnswerRight E.pairs ∧ AISolves E.pairs ∧ EntriesHelp E.pairs ∧ LoopCompletes E.run
+  SomeAnswerRight E.pairs ∧ AISolves E.pairs ∧ LoopCompletes E.run
 
 instance {α : Type} [DecidableEq α] (E : Evidence α) : Decidable (TestsSupportMain E) := by
   unfold TestsSupportMain; infer_instance
 
-/-- the four claims together are exactly this one. -/
+/-- the three claims together are exactly this one. -/
 theorem support_from_parts {α : Type} [DecidableEq α] (E : Evidence α) (c1 : SomeAnswerRight E.pairs)
-    (c2 : AISolves E.pairs) (c3 : EntriesHelp E.pairs) (c4 : LoopCompletes E.run) : TestsSupportMain E :=
-  ⟨c1, c2, c3, c4⟩
+    (c2 : AISolves E.pairs) (c3 : LoopCompletes E.run) : TestsSupportMain E := ⟨c1, c2, c3⟩
 
-private def goodEvidence (n : Nat) (records := [okRecord]) (after := false) : Evidence Nat :=
-  { pairs := pairs n (yes ["e1"] 90 records) no ++ [⟨"d", yes [] 90 records, yes [] 90⟩],
-    run := exampleRun [25] after [] }
+/-- PROVED: a completed run reused an earlier entry, so the main claim still needs one. -/
+theorem completed_run_reuses {α : Type} [DecidableEq α] (r : Run α) (h : LoopCompletes r) :
+    ∃ u ∈ r.used, u ∈ r.entriesBefore := by
+  have h1 := h.1
+  simp only [handoffs, List.all_cons, Bool.and_eq_true] at h1
+  simpa using h1.2.2.2.2.1
 
-theorem support_can_hold : TestsSupportMain (goodEvidence 8) := by decide +kernel
-/-- it fails when entries help too rarely, when every answer rests on a wrong record, and when the loop keeps an
+private def goodEvidence (a b : Attempt) (after := false) : Evidence Nat :=
+  { pairs := pairs 30 a b, run := exampleRun [25] after [] }
+
+theorem support_can_hold : TestsSupportMain (goodEvidence (yes ["e1"] 90) (yes [] 90)) := by decide +kernel
+/-- it fails when the AI solves nothing alone, when every answer is refuted by its sources, and when the loop keeps an
     answer that the later result refutes. -/
-theorem support_can_fail : ¬ TestsSupportMain (goodEvidence 5) ∧
-    ¬ TestsSupportMain (goodEvidence 8 [badRecord]) ∧ ¬ TestsSupportMain (goodEvidence 8 [okRecord] true) := by
-  decide +kernel
+theorem support_can_fail : ¬ TestsSupportMain (goodEvidence (yes ["e1"] 90) no) ∧
+    ¬ TestsSupportMain (goodEvidence (yes [] 90 [badRecord] (some false)) (yes [] 90)) ∧
+    ¬ TestsSupportMain (goodEvidence (yes [] 90) (yes [] 90) true) := by decide +kernel
+/-- WHAT TAKING `EntriesHelp` OUT CHANGES: here entries do not help, and the main claim is still supported. -/
+theorem support_without_help : TestsSupportMain (goodEvidence (yes [] 90) (yes [] 90)) ∧
+    ¬ EntriesHelp (goodEvidence (yes [] 90) (yes [] 90)).pairs := by decide +kernel
 
-/-- PART 2 OF THE MAIN CLAIM: it can be done in practice. The tests support it, every named kind of data can come in,
-    every method they used is simple, and the tool carried their entries. -/
+/-- PART 2 OF THE MAIN CLAIM: it can be done in practice. The tests support it, every named kind of data led to
+    a right answer, every method they used is simple, and the tool carried their entries. -/
 def InPractice {α : Type} [DecidableEq α] (E : Evidence α) (kinds : List KindResult) (methods : List Method)
     (t : ToolFacts) : Prop :=
-  TestsSupportMain E ∧ KindsEnter kinds ∧ (methods ≠ [] ∧ ∀ m ∈ methods, Simple m) ∧ ToolCarriesTests t
+  TestsSupportMain E ∧ EachKindAnswers kinds ∧ (methods ≠ [] ∧ ∀ m ∈ methods, Simple m) ∧ ToolCarriesTests t
 
 instance {α : Type} [DecidableEq α] (E : Evidence α) (ks : List KindResult) (ms : List Method) (t : ToolFacts) :
     Decidable (InPractice E ks ms t) := by unfold InPractice; infer_instance
@@ -640,14 +708,14 @@ def spentAndSolved (d : List Pair) : Nat × Nat :=
   ((d.map (·.withE.cents)).sum, d.countP (·.withE.accepted))
 
 theorem practice_can_hold :
-    InPractice (goodEvidence 8) (madeUpKinds 20) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by
+    InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some true)) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by
   decide +kernel
 /-- good results do not support part 2 if they were reached with a method that is not simple, if entries were made
-    without the tool, or if one kind of data never came in right. -/
+    without the tool, or if one kind of data never led to a right answer. -/
 theorem practice_can_fail :
-    ¬ InPractice (goodEvidence 8) (madeUpKinds 20) [fig1Reader] ⟨"v0.2.0", "0.0.1", 40, 40⟩ ∧
-    ¬ InPractice (goodEvidence 8) (madeUpKinds 20) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 0⟩ ∧
-    ¬ InPractice (goodEvidence 8) (madeUpKinds 50) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by decide +kernel
+    ¬ InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some true)) [fig1Reader] ⟨"v0.2.0", "0.0.1", 40, 40⟩ ∧
+    ¬ InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some true)) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 0⟩ ∧
+    ¬ InPractice (goodEvidence (yes ["e1"] 90) (yes [] 90)) (madeUpKinds (some false)) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by decide +kernel
 
 /-- THE MAIN CLAIM: both parts. -/
 def MainClaim {α : Type} [DecidableEq α] (E : Evidence α) (kinds : List KindResult) (methods : List Method)
