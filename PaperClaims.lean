@@ -1,11 +1,14 @@
 import Lewis2026
 
 /-!
-# The paper's claims, written as Lean challenges (draft, version 2, 2026-12-25)
+# The paper's claims, written as Lean challenges (draft, version 3, 2026-12-25)
 
 The order is Thomas's (Dec 25):
 
     main claim  →  the loop of the chart  →  the tests  →  numbers  →  back up to the main claim  →  implications
+
+The main claim has two parts. PART 1 is true by construction and proved here (`part1`). PART 2 says it can be done
+in practice, with simple methods, as far as the tests support (`InPractice`); no result is in yet.
 
 The main claim starts from a CERTIFIED challenge. Getting from a question to that challenge is a side claim.
 `organum.toml` lists every claim: its role, the claim it supports, what each step down leaves out, why the step
@@ -39,7 +42,7 @@ instance (w l : Nat) : Decidable (MoreThanChance w l) := by unfold MoreThanChanc
 theorem chance_examples : MoreThanChance 8 1 ∧ ¬ MoreThanChance 7 1 ∧ ¬ MoreThanChance 0 0 := by
   decide +kernel
 
-/-! ## 1. The main claim, over the loop
+/-! ## 1. Part 1: true by construction, over the loop
 
 In words (a proposal; the paper's sentence is Thomas's to write): starting from a certified challenge, people
 and AI can reach answers that hold in the world, by building on recorded data and on each other's entries, and
@@ -68,7 +71,7 @@ variable {Task Action : Type} (L : Loop Task Action)
 def approved (t : Task) : Option Action :=
   (dispatch (L.onRecords t) (L.proposed t) (L.proof t)).map (·.action)
 
-/-- THE MAIN CLAIM on a set of tasks: something gets done, and everything done meets its certified
+/-- what the whole main claim comes to on a set of tasks: something gets done, and everything done meets its certified
     requirement in the world. -/
 def Main (tasks : List Task) : Prop :=
   (∃ t ∈ tasks, ∃ a, L.done t = some a) ∧ ∀ t ∈ tasks, ∀ a, L.done t = some a → L.inWorld t a
@@ -91,6 +94,28 @@ theorem approved_sound (t : Task) (a : Action) (h : L.approved t = some a) : L.o
     have h1 := (dispatch_faithful _ _ _ ca hd).1
     have h2 := dispatch_sound _ _ _ ca hd
     rw [← h, h1]; exact h2
+
+/-- PART 1 OF THE MAIN CLAIM: in any loop, whatever passes the check meets its certified challenge on its records. -/
+def ByConstruction : Prop :=
+  ∀ (Task Action : Type) (L : Loop Task Action) (t : Task) (a : Action),
+    L.approved t = some a → L.onRecords t a
+
+/-- PROVED for every loop, so no test is needed. -/
+theorem part1 : ByConstruction := fun _ _ L t a h => L.approved_sound t a h
+
+/-- what part 1 does NOT say: that an answer will be found. This loop never approves anything. -/
+theorem part1_promises_no_answer :
+    ∃ L : Loop Unit Unit, ∀ t, L.approved t = none :=
+  ⟨{ onRecords := fun _ _ => False, onSources := fun _ _ => False, inWorld := fun _ _ => False,
+     asRequested := fun _ _ => False, wanted := fun _ _ => False, proposed := fun _ => (),
+     proof := fun _ => none, done := fun _ => none }, fun _ => rfl⟩
+
+/-- nor that the records are right: here an approved answer is false of its source. -/
+theorem part1_trusts_the_records :
+    ∃ L : Loop Unit Unit, L.approved () = some () ∧ ¬ L.onSources () () :=
+  ⟨{ onRecords := fun _ _ => True, onSources := fun _ _ => False, inWorld := fun _ _ => False,
+     asRequested := fun _ _ => False, wanted := fun _ _ => False, proposed := fun _ => (),
+     proof := fun _ => some ⟨trivial⟩, done := fun _ => none }, rfl, id⟩
 
 /-- PROVED: under the two assumptions, right records are enough. -/
 theorem trust (t : Task) (h1 : L.ActsOn t) (h2 : L.RecordsMatch t) (h3 : L.SourcesRight t)
@@ -140,7 +165,103 @@ theorem side_claim_extends_main (tasks : List Task) (hm : L.Main tasks)
   fun t ht a h => h5 t ht a (h4 t ht a (hm.2 t ht a h))
 end Loop
 
-/-! ## 2. The tests
+/-! ## 2. Part 2: what a simple method is
+
+The limits are a proposal by Claude, for Thomas to set, and they were written knowing the facts of the methods
+already used. They are round numbers for a method one person could read in an hour and build in a few days, and
+they were not moved after the check below. Fix them before the new tests run. -/
+
+/-- the facts of one method, as it ran. -/
+structure Method where
+  name   : String
+  /-- models it uses, scoring left out. -/
+  models : List String
+  /-- a model was trained or fine-tuned for it. -/
+  trained : Bool
+  /-- words of written instructions. -/
+  words  : Nat
+  /-- tries per item. -/
+  tries  : Nat
+  /-- a limit on model spending fixed in advance, in cents, per attempt or for the run; `none` = no limit. -/
+  limit  : Option Nat
+  /-- lines of our own code, scoring left out. -/
+  code   : Nat
+  /-- times it was revised after looking at its results. -/
+  rounds : Nat
+  deriving Repr, DecidableEq
+
+/-- each condition by name, so a method that is not simple shows why. -/
+def simpleChecks (m : Method) : List (String × Bool) :=
+  [ ("at most one model",             decide (m.models.length ≤ 1)),
+    ("no training",                   !m.trained),
+    ("at most 1,000 words of instructions", decide (m.words ≤ 1000)),
+    ("at most 3 tries",               decide (m.tries ≤ 3)),
+    ("a spending limit, if it uses a model", m.models.isEmpty || m.limit.isSome),
+    ("at most 500 lines of code",     decide (m.code ≤ 500)),
+    ("at most 3 rounds of revision",  decide (m.rounds ≤ 3)) ]
+
+/-- a method is simple when it meets every condition. -/
+def Simple (m : Method) : Prop := (simpleChecks m).all (·.2) = true
+
+instance (m : Method) : Decidable (Simple m) := by unfold Simple; infer_instance
+
+/-- the conditions a method does not meet. -/
+def notMet (m : Method) : List String := ((simpleChecks m).filter (fun c => !c.2)).map (·.1)
+
+/-- Fig. 1(a) reader, from benchmarks/frozen.json and the reader's files at its lock: rules.md, full.md and
+    lookup.md; read.py, llm.py, fetch.py and freeze.py; development runs 1 to 6. -/
+def fig1Reader : Method :=
+  { name := "Fig. 1(a) reader", models := ["claude-opus-5-5", "claude-sonnet-5-5"], trained := false, words := 1214,
+    tries := 3, limit := none, code := 1243, rounds := 6 }
+
+/-- the registry program: fetch_safety.py, tables.py, families.py, and ae_groups.py, the one correction made after its
+    rows were compared with the source. -/
+def registryProgram : Method :=
+  { name := "registry program", models := [], trained := false, words := 0, tries := 1, limit := none,
+    code := 473, rounds := 1 }
+
+/-- the image test's two model readers: images.py, one question an image, $10 a model. -/
+def imageModel (model : String) : Method :=
+  { name := "image reader", models := [model], trained := false, words := 24, tries := 1, limit := some 1000,
+    code := 396, rounds := 0 }
+
+/-- the image test's linear classifier: train.py and images.py, trained on 55,000 training images. -/
+def imageClassifier : Method :=
+  { name := "linear classifier in Lean", models := [], trained := true, words := 0, tries := 1, limit := none,
+    code := 434, rounds := 0 }
+
+theorem registry_is_simple : Simple registryProgram := by decide +kernel
+theorem image_models_are_simple :
+    Simple (imageModel "claude-haiku-5-5") ∧ Simple (imageModel "claude-opus-5-5") := by decide +kernel
+/-- THE FIG. 1 READER IS NOT SIMPLE by this definition: it misses five of the seven conditions. -/
+theorem reader_is_not_simple : ¬ Simple fig1Reader ∧ notMet fig1Reader =
+    ["at most one model", "at most 1,000 words of instructions", "a spending limit, if it uses a model",
+     "at most 500 lines of code", "at most 3 rounds of revision"] := by decide +kernel
+/-- the classifier misses one: it was trained. -/
+theorem classifier_is_not_simple : ¬ Simple imageClassifier ∧ notMet imageClassifier = ["no training"] := by
+  decide +kernel
+
+/-! ### The tool -/
+
+/-- facts about Organum and its tool that a record can hold. -/
+structure ToolFacts where
+  organum : String
+  tool    : String
+  /-- entries of the reasoning test and the full run. -/
+  entries : Nat
+  /-- of those, recorded and checked with the tool. -/
+  withTool : Nat
+  deriving Repr, DecidableEq
+
+/-- CAN FAIL: every entry of the new tests was recorded and checked with the tool. -/
+def ToolCarriesTests (t : ToolFacts) : Prop := 0 < t.entries ∧ t.withTool = t.entries
+
+instance (t : ToolFacts) : Decidable (ToolCarriesTests t) := by unfold ToolCarriesTests; infer_instance
+
+theorem tool_can_hold : ToolCarriesTests ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by decide +kernel
+theorem tool_can_fail : ¬ ToolCarriesTests ⟨"v0.2.0", "0.0.1", 40, 39⟩ := by decide +kernel
+
+/-! ## 3. The tests
 
 ### Test 1. Record input -/
 
@@ -372,7 +493,7 @@ theorem correction_settles (l : List Bool) :
   | nil => rfl
   | cons b l ih => cases b <;> simp at * <;> omega
 
-/-! ## 3. Back up: the numbers, and the claim they decide -/
+/-! ## 4. Back up: the numbers, and the claim they decide -/
 
 /-- all the results the main claim rests on. -/
 structure Evidence (α : Type) where
@@ -452,7 +573,35 @@ theorem support_can_fail : ¬ TestsSupportMain (goodEvidence 5) ∧
     ¬ TestsSupportMain (goodEvidence 8 [badRecord]) ∧ ¬ TestsSupportMain (goodEvidence 8 [okRecord] true) := by
   decide +kernel
 
-/-! ## 4. Side claim: from a question to a certified challenge (test 2) -/
+/-- PART 2 OF THE MAIN CLAIM: it can be done in practice. The tests support it, every method they used is simple, and
+    the tool carried their entries. -/
+def InPractice {α : Type} [DecidableEq α] (E : Evidence α) (methods : List Method) (t : ToolFacts) : Prop :=
+  TestsSupportMain E ∧ (methods ≠ [] ∧ ∀ m ∈ methods, Simple m) ∧ ToolCarriesTests t
+
+instance {α : Type} [DecidableEq α] (E : Evidence α) (ms : List Method) (t : ToolFacts) :
+    Decidable (InPractice E ms t) := by unfold InPractice; infer_instance
+
+/-- what it cost: cents spent on all attempts with entries, solved or not, and the challenges solved. -/
+def spentAndSolved (d : List Pair) : Nat × Nat :=
+  ((d.map (·.withE.cents)).sum, d.countP (·.withE.accepted))
+
+private def madeUpMethod : Method := ⟨"made up", ["a model"], false, 400, 3, some 250, 200, 1⟩
+
+theorem practice_can_hold : InPractice (goodEvidence 8) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by
+  decide +kernel
+/-- good results reached with a method that is not simple do not support part 2, nor do entries made without the tool. -/
+theorem practice_can_fail : ¬ InPractice (goodEvidence 8) [fig1Reader] ⟨"v0.2.0", "0.0.1", 40, 40⟩ ∧
+    ¬ InPractice (goodEvidence 8) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 0⟩ := by decide +kernel
+
+/-- THE MAIN CLAIM: both parts. -/
+def MainClaim {α : Type} [DecidableEq α] (E : Evidence α) (methods : List Method) (t : ToolFacts) : Prop :=
+  Loop.ByConstruction ∧ InPractice E methods t
+
+/-- part 1 is already proved, so the main claim now rests on part 2 alone. -/
+theorem main_from_practice {α : Type} [DecidableEq α] (E : Evidence α) (ms : List Method) (t : ToolFacts)
+    (h : InPractice E ms t) : MainClaim E ms t := ⟨Loop.part1, h⟩
+
+/-! ## 5. Side claim: from a question to a certified challenge (test 2) -/
 
 inductive Origin where
   | adversary | good
