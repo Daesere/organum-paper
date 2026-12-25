@@ -4,8 +4,11 @@ A trial of two tests on questions that will never be counted. It sets the number
 
 ## Setup
 
-1. Work in a new folder of its own, at the tag `loop-rehearsal-ready`:
-   `git fetch origin tag loop-rehearsal-ready && git worktree add ../loop-rehearsal loop-rehearsal-ready`
+1. Work in a new folder of its own, at the commit named in `loop-tests/READY` on the branch `claude/project-thread-yye3qu` (the branch itself keeps moving):
+   ```
+   git fetch origin claude/project-thread-yye3qu
+   git worktree add --detach ../loop-rehearsal "$(git show FETCH_HEAD:loop-tests/READY)"
+   ```
 2. `lake` must work (it fetches Lean 4.37.0-rc2 by itself), and Python must be 3.10 or newer. No Python package is needed.
 3. The pinned `claude` 2.1.353 is expected at `/home/thoma/organum-data/claude-2.1.353/claude`. If it is elsewhere, set `READER_CLAUDE` to its path.
 4. No API key is used. The command removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` for itself, so the subscription is used.
