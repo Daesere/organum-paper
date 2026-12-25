@@ -1,7 +1,7 @@
 import Lewis2026
 
 /-!
-# The paper's claims, written as Lean challenges (version 3, 2026-12-25)
+# The paper's claims, written as Lean challenges (version 4, 2026-12-25)
 
 The order is Thomas's (Dec 25):
 
@@ -45,8 +45,29 @@ theorem chance_examples : MoreThanChance 8 1 ∧ ¬ MoreThanChance 7 1 ∧ ¬ Mo
 /-! ## 1. Part 1: true by construction, over the loop
 
 In words, as the paper states it: starting from a certified challenge, people
-and AI can reach answers that hold in the world, by building on recorded data and on each other's entries, and
+and AI can reach answers about the world by building on recorded data of any kind and on each other's entries, and
 can correct them when the world disagrees. -/
+
+/-- what a reasoner hands in: an answer or action and, if it has one, a proof that it meets the requirement. -/
+structure Submission {Action : Type} (req : Action → Prop) where
+  action : Action
+  proof  : Option (PLift (req action))
+
+/-- what the gate lets out of it. -/
+def Submission.released {Action : Type} {req : Action → Prop} (s : Submission req) : Option Action :=
+  (dispatch req s.action s.proof).map (·.action)
+
+/-- PROVED: whatever the gate lets out meets the requirement. -/
+theorem released_sound {Action : Type} {req : Action → Prop} (s : Submission req) (a : Action)
+    (h : s.released = some a) : req a := by
+  unfold Submission.released at h
+  cases hd : dispatch req s.action s.proof with
+  | none => simp [hd] at h
+  | some ca =>
+    simp only [hd, Option.map_some, Option.some.injEq] at h
+    have h1 := (dispatch_faithful _ _ _ ca hd).1
+    have h2 := dispatch_sound _ _ _ ca hd
+    rw [← h, h1]; exact h2
 
 /-- a task from the certified requirement to what was done, and the wish behind it. -/
 structure Loop (Task Action : Type) where
@@ -85,15 +106,8 @@ def RecordsMatch (t : Task) : Prop := ∀ a, L.approved t = some a → L.onRecor
 def SourcesRight (t : Task) : Prop := ∀ a, L.onSources t a → L.inWorld t a
 
 /-- PROVED, no test needed: whatever the gate approves meets the requirement on the records. -/
-theorem approved_sound (t : Task) (a : Action) (h : L.approved t = some a) : L.onRecords t a := by
-  unfold approved at h
-  cases hd : dispatch (L.onRecords t) (L.proposed t) (L.proof t) with
-  | none => simp [hd] at h
-  | some ca =>
-    simp only [hd, Option.map_some, Option.some.injEq] at h
-    have h1 := (dispatch_faithful _ _ _ ca hd).1
-    have h2 := dispatch_sound _ _ _ ca hd
-    rw [← h, h1]; exact h2
+theorem approved_sound (t : Task) (a : Action) (h : L.approved t = some a) : L.onRecords t a :=
+  released_sound ⟨L.proposed t, L.proof t⟩ a h
 
 /-- PART 1 OF THE MAIN CLAIM: in any loop, whatever passes the check meets its certified challenge on its records. -/
 def ByConstruction : Prop :=
@@ -164,6 +178,17 @@ theorem side_claim_extends_main (tasks : List Task) (hm : L.Main tasks)
     ∀ t ∈ tasks, ∀ a, L.done t = some a → L.wanted t a :=
   fun t ht a h => h5 t ht a (h4 t ht a (hm.2 t ht a h))
 end Loop
+
+/-- PART 1, FOR ANY KIND OF DATA: a value of any type can be a record with its origin, and one challenge can rest on
+    records of different kinds. Whatever passes the check still meets the challenge on those records. -/
+def AnyKind : Prop :=
+  (∀ (α : Type) (value : α) (origin : Intake), ∃ r : Record α, r.value = value ∧ r.intake = origin) ∧
+  ∀ (Action : Type) (records : List ((α : Type) × Record α)) (req : List ((α : Type) × Record α) → Action → Prop)
+    (s : Submission (req records)) (a : Action), s.released = some a → req records a
+
+/-- PROVED by design, so no test is needed. It says nothing about how well a kind of data can be read. -/
+theorem any_kind : AnyKind :=
+  ⟨fun _ value origin => ⟨⟨value, origin⟩, rfl, rfl⟩, fun _ _ _ s a h => released_sound s a h⟩
 
 /-! ## 2. Part 2: what a simple method is
 
@@ -311,6 +336,34 @@ structure Item where
 /-- 1c (images, written after the result), 1d (sound, 50 items), 1e (a person, 100 items), LEVEL:
     k items were entered wrongly. -/
 def LevelItems (d : List Item) (k : Nat) : Prop := d.countP (fun i => i.entered != i.truth) = k
+
+/-- how one kind of data fared: items entered, items entered wrongly, and the method that entered them. -/
+structure KindResult where
+  kind   : String
+  items  : Nat
+  wrong  : Nat
+  method : Method
+  deriving Repr, DecidableEq
+
+/-- the kinds of data the main claim speaks for in practice. Text read by an AI is not among them: its reader is
+    not simple. -/
+def kindsNamed : List String := ["registry tables", "images", "sound", "typed by a person"]
+
+/-- 1, CAN FAIL: every named kind was tried with a simple method, and some of it came in right. How much came in
+    right is a level, reported beside it; there is no pass mark. -/
+def KindsEnter (d : List KindResult) : Prop :=
+  ∀ k ∈ kindsNamed, ∃ r ∈ d, r.kind = k ∧ r.wrong < r.items ∧ Simple r.method
+
+instance (d : List KindResult) : Decidable (KindsEnter d) := by unfold KindsEnter; infer_instance
+
+private def madeUpMethod : Method := ⟨"made up", ["a model"], false, 400, 3, some 250, 200, 1⟩
+private def madeUpKinds (soundWrong : Nat) (m := madeUpMethod) : List KindResult :=
+  kindsNamed.map (fun k => ⟨k, 50, if k = "sound" then soundWrong else 5, m⟩)
+
+theorem kinds_can_hold : KindsEnter (madeUpKinds 20) := by decide +kernel
+/-- it fails when nothing of one kind came in right, when a kind was not tried, and when the method is not simple. -/
+theorem kinds_can_fail : ¬ KindsEnter (madeUpKinds 50) ∧ ¬ KindsEnter ((madeUpKinds 20).drop 1) ∧
+    ¬ KindsEnter (madeUpKinds 20 fig1Reader) := by decide +kernel
 
 /-! ### Test 3. Reasoning -/
 
@@ -573,33 +626,37 @@ theorem support_can_fail : ¬ TestsSupportMain (goodEvidence 5) ∧
     ¬ TestsSupportMain (goodEvidence 8 [badRecord]) ∧ ¬ TestsSupportMain (goodEvidence 8 [okRecord] true) := by
   decide +kernel
 
-/-- PART 2 OF THE MAIN CLAIM: it can be done in practice. The tests support it, every method they used is simple, and
-    the tool carried their entries. -/
-def InPractice {α : Type} [DecidableEq α] (E : Evidence α) (methods : List Method) (t : ToolFacts) : Prop :=
-  TestsSupportMain E ∧ (methods ≠ [] ∧ ∀ m ∈ methods, Simple m) ∧ ToolCarriesTests t
+/-- PART 2 OF THE MAIN CLAIM: it can be done in practice. The tests support it, every named kind of data can come in,
+    every method they used is simple, and the tool carried their entries. -/
+def InPractice {α : Type} [DecidableEq α] (E : Evidence α) (kinds : List KindResult) (methods : List Method)
+    (t : ToolFacts) : Prop :=
+  TestsSupportMain E ∧ KindsEnter kinds ∧ (methods ≠ [] ∧ ∀ m ∈ methods, Simple m) ∧ ToolCarriesTests t
 
-instance {α : Type} [DecidableEq α] (E : Evidence α) (ms : List Method) (t : ToolFacts) :
-    Decidable (InPractice E ms t) := by unfold InPractice; infer_instance
+instance {α : Type} [DecidableEq α] (E : Evidence α) (ks : List KindResult) (ms : List Method) (t : ToolFacts) :
+    Decidable (InPractice E ks ms t) := by unfold InPractice; infer_instance
 
 /-- what it cost: cents spent on all attempts with entries, solved or not, and the challenges solved. -/
 def spentAndSolved (d : List Pair) : Nat × Nat :=
   ((d.map (·.withE.cents)).sum, d.countP (·.withE.accepted))
 
-private def madeUpMethod : Method := ⟨"made up", ["a model"], false, 400, 3, some 250, 200, 1⟩
-
-theorem practice_can_hold : InPractice (goodEvidence 8) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by
+theorem practice_can_hold :
+    InPractice (goodEvidence 8) (madeUpKinds 20) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by
   decide +kernel
-/-- good results reached with a method that is not simple do not support part 2, nor do entries made without the tool. -/
-theorem practice_can_fail : ¬ InPractice (goodEvidence 8) [fig1Reader] ⟨"v0.2.0", "0.0.1", 40, 40⟩ ∧
-    ¬ InPractice (goodEvidence 8) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 0⟩ := by decide +kernel
+/-- good results do not support part 2 if they were reached with a method that is not simple, if entries were made
+    without the tool, or if one kind of data never came in right. -/
+theorem practice_can_fail :
+    ¬ InPractice (goodEvidence 8) (madeUpKinds 20) [fig1Reader] ⟨"v0.2.0", "0.0.1", 40, 40⟩ ∧
+    ¬ InPractice (goodEvidence 8) (madeUpKinds 20) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 0⟩ ∧
+    ¬ InPractice (goodEvidence 8) (madeUpKinds 50) [madeUpMethod] ⟨"v0.2.0", "0.0.1", 40, 40⟩ := by decide +kernel
 
 /-- THE MAIN CLAIM: both parts. -/
-def MainClaim {α : Type} [DecidableEq α] (E : Evidence α) (methods : List Method) (t : ToolFacts) : Prop :=
-  Loop.ByConstruction ∧ InPractice E methods t
+def MainClaim {α : Type} [DecidableEq α] (E : Evidence α) (kinds : List KindResult) (methods : List Method)
+    (t : ToolFacts) : Prop :=
+  (Loop.ByConstruction ∧ AnyKind) ∧ InPractice E kinds methods t
 
 /-- part 1 is already proved, so the main claim now rests on part 2 alone. -/
-theorem main_from_practice {α : Type} [DecidableEq α] (E : Evidence α) (ms : List Method) (t : ToolFacts)
-    (h : InPractice E ms t) : MainClaim E ms t := ⟨Loop.part1, h⟩
+theorem main_from_practice {α : Type} [DecidableEq α] (E : Evidence α) (ks : List KindResult) (ms : List Method)
+    (t : ToolFacts) (h : InPractice E ks ms t) : MainClaim E ks ms t := ⟨⟨Loop.part1, any_kind⟩, h⟩
 
 /-! ## 5. Side claim: from a question to a certified challenge (test 2) -/
 
@@ -691,5 +748,129 @@ theorem side_claim_costs_at_most (d : List Pair) (broken : Pair → Bool) :
   | cons p d ih =>
     simp only [List.countP_cons]
     cases p.withE.right <;> cases broken p <;> simp <;> omega
+
+/-! ## 6. What follows from part 1
+
+Three claims that branch out from the main one. The first two and the first half of the third are proved, so they need
+no test. They promise that the certified requirement is met on the records, and never that it asks for the
+right thing. -/
+
+/-! ### An AI that can only do what is proved -/
+
+/-- an agent at work. A state is everything that happened so far, so the requirement can speak of the past.
+    An action is anything with an effect: a tool call, a message, a payment. -/
+structure Agent (State Action : Type) where
+  /-- the certified requirement on the next action. -/
+  req     : State → Action → Prop
+  /-- what the AI hands in; any function at all. -/
+  submits : (s : State) → Submission (req s)
+  /-- everything that is really carried out, by whatever way. -/
+  carried : State → List Action
+  /-- what the world and the records look like afterwards. -/
+  next    : State → State
+
+namespace Agent
+variable {State Action : Type} (A : Agent State Action)
+
+/-- THE CONDITION, a fact about how the system is built: nothing is carried out unless the gate let it out. -/
+def OnlyThroughGate : Prop := ∀ s, ∀ a ∈ A.carried s, (A.submits s).released = some a
+
+/-- the state after n steps. -/
+def after (start : State) : Nat → State
+  | 0 => start
+  | n + 1 => A.next (after start n)
+end Agent
+
+/-- SIDE CLAIM: if everything goes through the gate, then at every step, whatever the AI is, all that is carried out
+    meets the certified requirement. -/
+def OnlyProvedActs : Prop :=
+  ∀ (State Action : Type) (A : Agent State Action), A.OnlyThroughGate →
+    ∀ (start : State) (n : Nat), ∀ a ∈ A.carried (A.after start n), A.req (A.after start n) a
+
+/-- PROVED for every agent, so no test is needed. -/
+theorem only_proved_acts : OnlyProvedActs :=
+  fun _ _ A h start n a ha => released_sound (A.submits (A.after start n)) a (h _ a ha)
+
+/-- WITHOUT THE CONDITION IT FAILS: this AI hands in a proved action, and a tool call goes around the gate. -/
+theorem one_way_around_is_enough :
+    ∃ A : Agent Unit Nat, (A.submits ()).released = some 0 ∧ ∃ a ∈ A.carried (), ¬ A.req () a :=
+  ⟨{ req := fun _ a => a = 0, submits := fun _ => ⟨0, some ⟨rfl⟩⟩, carried := fun _ => [0, 1], next := id },
+    rfl, 1, by simp, by simp⟩
+
+/-- an action handed in with a proof of ANY statement, as Lean that merely compiles. -/
+structure Compiles (Action : Type) where
+  action : Action
+  states : Prop
+  proof  : states
+
+/-- COMPILING IS NOT ENOUGH: for any action at all there is Lean that compiles beside it. The gate must ask
+    for a proof of the certified requirement itself. -/
+theorem compiling_is_not_enough {Action : Type} (a : Action) : ∃ c : Compiles Action, c.action = a :=
+  ⟨⟨a, True, trivial⟩, rfl⟩
+
+/-! ### Anyone can be the reasoner -/
+
+/-- a reasoner: any way at all of handing something in for each task. -/
+def Reasoner {Task Action : Type} (req : Task → Action → Prop) : Type := (t : Task) → Submission (req t)
+
+/-- an organisation: any members, who may be organisations too, and any rule for whose work is handed in. -/
+def organisation {Task Action Member : Type} {req : Task → Action → Prop} (members : Member → Reasoner req)
+    (chosen : Task → Member) : Reasoner req := fun t => members (chosen t) t
+
+/-- SIDE CLAIM: what an organisation gets through the gate meets the requirement, whoever its members are. -/
+def OrganisationInside : Prop :=
+  ∀ (Task Action Member : Type) (req : Task → Action → Prop) (members : Member → Reasoner req)
+    (chosen : Task → Member) (t : Task) (a : Action),
+    (organisation members chosen t).released = some a → req t a
+
+/-- PROVED: the reasoner does not appear in the proof. It says nothing about what members do elsewhere. -/
+theorem organisation_inside : OrganisationInside :=
+  fun _ _ _ _ members chosen t a h => released_sound (organisation members chosen t) a h
+
+/-! ### A reward that a wrong proof cannot earn -/
+
+/-- the reward: 1 if the gate let the answer out, 0 if not. -/
+def reward {Action : Type} {req : Action → Prop} (s : Submission req) : Nat :=
+  if s.released.isSome then 1 else 0
+
+/-- SIDE CLAIM: only an answer that meets the requirement earns the reward. -/
+def RewardNeedsProof : Prop :=
+  ∀ (Action : Type) (req : Action → Prop) (s : Submission req), reward s = 1 → req s.action
+
+/-- PROVED, for a gate that does what its design says. -/
+theorem reward_needs_proof : RewardNeedsProof := by
+  intro Action req s h
+  cases hp : s.proof with
+  | some p => exact p.down
+  | none => simp [reward, Submission.released, dispatch, hp] at h
+
+/-- WHAT IT DOES NOT SAY: that the rewarded answer is what we wanted. Here the requirement is looser than the wish. -/
+theorem reward_can_miss_the_point :
+    ∃ (req wanted : Nat → Prop) (s : Submission req), reward s = 1 ∧ ¬ wanted s.action :=
+  ⟨fun _ => True, fun a => a = 1, ⟨0, some ⟨trivial⟩⟩, rfl, by simp⟩
+
+/-- one challenge kept out of training, tried by the same model before and after it. -/
+structure Trained where
+  id     : String
+  before : Bool
+  after  : Bool
+  deriving Repr, DecidableEq
+
+/-- training test, sample: different challenges, none of them used in training. -/
+def FitsTraining (usedInTraining : List String) (d : List Trained) : Prop :=
+  (d.map (·.id)).Nodup ∧ ∀ c ∈ d, c.id ∉ usedInTraining
+
+/-- SIDE CLAIM, CAN FAIL, PLANNED: training on this reward makes a model solve more challenges it has not seen. The
+    test is still being designed, with something to compare it with, so this statement may change. It does not count
+    for part 2: our definition of simple excludes training. -/
+def TrainingHelps (d : List Trained) : Prop :=
+  MoreThanChance (d.countP (fun c => c.after && !c.before)) (d.countP (fun c => c.before && !c.after))
+
+instance (d : List Trained) : Decidable (TrainingHelps d) := by unfold TrainingHelps; infer_instance
+
+theorem training_can_hold : TrainingHelps ((List.range 8).map (fun i => ⟨s!"c{i}", false, true⟩)) := by
+  decide +kernel
+theorem training_can_fail : ¬ TrainingHelps ((List.range 8).map (fun i => ⟨s!"c{i}", true, true⟩)) := by
+  decide +kernel
 
 end Organum.PaperClaims

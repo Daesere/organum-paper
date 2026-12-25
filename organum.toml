@@ -10,13 +10,19 @@ lean = ["Lewis2026", "Results", "PaperClaims"]
 [[claims]]
 name = "MainClaim"
 role = "main"
-leaves_out = "how a question becomes a certified challenge (side claim); many contributors at once; people and organisations as the reasoner; a library that grows for years"
+leaves_out = "how a question becomes a certified challenge (side claim); many contributors at once; people as the reasoner; a library that grows for years"
 
 [[claims]]
 name = "Loop.ByConstruction"
 supports = "MainClaim"
 leaves_out = "that an answer will be found (part1_promises_no_answer); that the records are right (part1_trusts_the_records)"
 test = "none needed: proved for every loop by Loop.part1"
+
+[[claims]]
+name = "AnyKind"
+supports = "MainClaim"
+leaves_out = "how well a kind of data can be read (KindsEnter and the levels)"
+test = "none needed: proved by any_kind"
 
 [[claims]]
 name = "InPractice"
@@ -39,6 +45,12 @@ test = "the entries of tests 3 and 4, and how many were recorded and checked wit
 name = "TestsSupportMain"
 supports = "InPractice"
 leaves_out = "other fields; better techniques; video and hard images; real actions (a later result is replayed); removing any part except the shared library"
+
+[[claims]]
+name = "KindsEnter"
+supports = "InPractice"
+leaves_out = "video, figures and natural speech; text read by an AI, whose reader is not simple; answers that rest on each kind"
+test = "tests 1a (registry tables), 1c (images, done before this claim was written), 1d (sound) and 1e (a person)"
 
 # 3. The tests
 
@@ -128,13 +140,37 @@ sample = "Fits2"
 test = "test 2"
 reports = true
 
-# 5. Implications, for future work: no planned test supports them
+# 5. What follows from part 1
 
 [[claims]]
-name = "LimitAIActions"
-role = "future"
-words = "An AI's actions could be limited to those proved to meet a certified requirement."
-because = "needs enforcement in a real system, and certified requirements for real decisions"
+name = "OnlyProvedActs"
+role = "side"
+because = "part 1, applied at every step to an agent with no way around the gate"
+leaves_out = "that a real system has no way around the gate (OnlyThroughGate); that the requirement asks for the right thing; harm from doing nothing"
+test = "none needed: proved for every agent by only_proved_acts"
+
+[[claims]]
+name = "OrganisationInside"
+role = "side"
+because = "part 1 does not depend on who reasons"
+leaves_out = "what members do outside the gate; proofs about private work"
+test = "none needed: proved by organisation_inside"
+
+[[claims]]
+name = "RewardNeedsProof"
+role = "side"
+because = "the reward is given only for what the gate lets out"
+leaves_out = "that training on it helps (TrainingHelps); that the requirement asks for the right thing (reward_can_miss_the_point); holes in the gate's code"
+test = "none needed: proved by reward_needs_proof"
+
+[[claims]]
+name = "TrainingHelps"
+role = "side"
+because = "a first look at whether the reward is useful; it does not count for part 2, since simple methods exclude training"
+sample = "FitsTraining"
+test = "a small training run, still being designed"
+
+# 6. Implications, for future work: no planned test supports them
 
 [[claims]]
 name = "FasterResearch"
@@ -153,15 +189,3 @@ name = "EasyToImprove"
 role = "future"
 words = "Better techniques would raise these numbers without much difficulty."
 because = "needs the same test with a better technique or model; StrongerSolvesMore would be a first one and is not in the plan"
-
-[[claims]]
-name = "TrainOnChallenges"
-role = "future"
-words = "Models could be trained on challenges."
-because = "needs a training run"
-
-[[claims]]
-name = "OrganisationInside"
-role = "future"
-words = "An organisation could itself work inside the loop."
-because = "needs a loop whose reasoner is another loop"
