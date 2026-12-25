@@ -1,5 +1,5 @@
 \section{The loop}\label{sec:loop}
-We reduce the main claim to the loop in Figure~\ref{fig:loop}. A person certifies a challenge. Someone reasons about it, using the records and entries that already exist. If data is missing, they ask for it, and it comes in through the same record input as everything else. Lean checks the proof. A refused answer goes back; an accepted one is released with a \emph{certificate}, which lists every record the proof uses by name. What then happens in the world comes back as a new record, and may show that an earlier one was wrong. Every accepted answer is also an entry that later work can use.
+We reduce the main claim to the loop in Figure~\ref{fig:loop}. A person certifies a challenge. Someone reasons about it, using the records and entries that already exist. If data is missing, they ask for it, and it comes in through the same record input as everything else. Lean checks the proof. A refused answer goes back; an accepted one is released with its certificate, which lists every record the proof uses by name. What then happens in the world comes back as a new record, and may show that an earlier one was wrong. Every accepted answer is also an entry that later work can use.
 
 The check does not depend on who reasons. A person, a program, an AI or a whole organisation gets the same guarantee, because only the proof is checked. A reasoner may itself be a loop of this kind.
 
@@ -7,6 +7,18 @@ The check does not depend on who reasons. A person, a program, an AI or a whole 
 \includegraphics[width=0.8\linewidth]{figures/organum-loop.pdf}
 \caption{The loop. The main claim covers everything from the specification on. ``Question'', ``the world'' and ``acts on'' are where our three assumptions sit (Section~\ref{sec:logic}).}\label{fig:loop}
 \end{figure}
+
+\textbf{What is Organum, and what is a script.} The loop is not one program today. Table~\ref{tab:where} says where each piece lives. In particular, \emph{no claim is withdrawn automatically}: a certificate shows that a record was retracted, and someone then has to run the proofs again.
+
+\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Where} & \textbf{What} \\ \midrule
+Lean's kernel & checks every proof \\
+Organum & defines records with their origin, certificates and retractions; its scripts write each certificate from what the kernel reports, and check new entries \\
+This paper's scripts & read the registry, run the gate, label records as outdated, and prove decisions again after a correction \\
+Not built, or switched off & withdrawing a claim automatically, naming the replacement of a retracted record, fetching and keeping sources, sending entries to the shared library \\
+\bottomrule\end{tabularx}
+\caption{Where each piece of the loop lives today.}\label{tab:where}\end{table}
 
 \textbf{One real error, followed around the loop.} This happened in our own data. We put the example together afterwards from a saved answer, and we wrote the request ourselves, so it illustrates the loop and does not test it.
 \begin{enumerate}
