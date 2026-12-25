@@ -82,7 +82,7 @@ end Organum.LoopTests
 2 ≤ trials (fun a => a.noMoreHarm) n ∧ 100 * harmed (fun a => a.noMoreHarm) n < 3 * atRisk (fun a => a.noMoreHarm) n ∧ 3/4 ≤ meanGain (fun a => a.noMoreHarm) n
 ```
 
-**TA03.** Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and the comparison was another treatment, not a placebo. Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c.
+**TA03.** Count only arms shown to do better than their comparison arm, with known serious events, where serious events were no more frequent than in the comparison arm and the comparison was not a placebo (it was another medicine, or another dose of the same one). Find a drug with such arms in at least 2 different trials, whose serious events over those arms together are under 4% of patients, and whose mean gain over those arms is at least 0.5 points of HbA1c.
 
 ```lean
 2 ≤ trials (fun a => a.noMoreHarm && !a.placebo) n ∧ 100 * harmed (fun a => a.noMoreHarm && !a.placebo) n < 4 * atRisk (fun a => a.noMoreHarm && !a.placebo) n ∧ 1/2 ≤ meanGain (fun a => a.noMoreHarm && !a.placebo) n
@@ -138,7 +138,7 @@ n ≠ "insulin icodec" ∧ 2 ≤ trials (fun a => a.placebo) n ∧
     harmed (fun a => a.placebo) n * atRisk (fun a => a.placebo) e ≤ harmed (fun a => a.placebo) e * atRisk (fun a => a.placebo) n
 ```
 
-**TB02.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo and HbA1c fell at least 0.5 points more than in the comparison arm. Leave out insulin degludec/insulin aspart. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together.
+**TB02.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was not a placebo (it was another medicine, or another dose of the same one) and HbA1c fell at least 0.5 points more than in the comparison arm. Leave out insulin degludec/insulin aspart. Among all drugs with such arms in at least 2 different trials, find the one with the lowest share of patients with serious events over those arms together.
 
 ```lean
 n ≠ "insulin degludec/insulin aspart" ∧ 2 ≤ trials (fun a => !a.placebo && decide (1/2 ≤ a.gain)) n ∧
@@ -170,7 +170,7 @@ n ≠ "semaglutide" ∧ 2 ≤ trials (fun a => a.placebo && a.atLeast 100) n ∧
     harmed (fun a => a.placebo && a.atLeast 100) n * atRisk (fun a => a.placebo && a.atLeast 100) e ≤ harmed (fun a => a.placebo && a.atLeast 100) e * atRisk (fun a => a.placebo && a.atLeast 100) n
 ```
 
-**TB06.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo. Leave out sitagliptin. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.
+**TB06.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was not a placebo (it was another medicine, or another dose of the same one). Leave out sitagliptin. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.
 
 ```lean
 n ≠ "sitagliptin" ∧ 3 ≤ trials (fun a => !a.placebo) n ∧
@@ -178,7 +178,7 @@ n ≠ "sitagliptin" ∧ 3 ≤ trials (fun a => !a.placebo) n ∧
     harmed (fun a => !a.placebo) n * atRisk (fun a => !a.placebo) e ≤ harmed (fun a => !a.placebo) e * atRisk (fun a => !a.placebo) n
 ```
 
-**TB07.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo and at least 100 patients were at risk. Leave out insulin degludec/insulin aspart. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.
+**TB07.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was not a placebo (it was another medicine, or another dose of the same one) and at least 100 patients were at risk. Leave out insulin degludec/insulin aspart. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.
 
 ```lean
 n ≠ "insulin degludec/insulin aspart" ∧ 3 ≤ trials (fun a => !a.placebo && a.atLeast 100) n ∧
@@ -202,7 +202,7 @@ n ≠ "insulin degludec" ∧ 3 ≤ trials (fun a => a.atLeast 100) n ∧
     harmed (fun a => a.atLeast 100) n * atRisk (fun a => a.atLeast 100) e ≤ harmed (fun a => a.atLeast 100) e * atRisk (fun a => a.atLeast 100) n
 ```
 
-**TB10.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo. Leave out dulaglutide. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.
+**TB10.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was not a placebo (it was another medicine, or another dose of the same one). Leave out dulaglutide. Among all drugs with such arms in at least 3 different trials, find the one with the lowest share of patients with serious events over those arms together.
 
 ```lean
 n ≠ "dulaglutide" ∧ 3 ≤ trials (fun a => !a.placebo) n ∧
@@ -250,7 +250,7 @@ n ≠ "dulaglutide" ∧ 3 ≤ trials (fun a => !a.placebo) n ∧
     ∀ w : Rat, 0 ≤ w → w ≤ 1/5 → b.gain - w * b.harm ≤ a.gain - w * a.harm
 ```
 
-**TC06.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was another treatment, not a placebo and HbA1c fell at least 0.5 points more than in the comparison arm. The patient has already tried linagliptin, sotagliflozin and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.1.
+**TC06.** Count only arms shown to do better than their comparison arm, with known serious events, where the comparison was not a placebo (it was another medicine, or another dose of the same one) and HbA1c fell at least 0.5 points more than in the comparison arm. The patient has already tried linagliptin, sotagliflozin and tirzepatide, so leave those out. Score an arm by its gain minus w times its percentage of patients with serious events. Find the arm (by its id) whose score is at least that of every other such arm, for every weight w from 0 to 0.1.
 
 ```lean
 ∃ a ∈ table, a.id = n ∧ (fun a : Arm => a.counts && !a.placebo && decide (1/2 ≤ a.gain) && !["linagliptin", "sotagliflozin", "tirzepatide"].contains a.drug) a ∧
