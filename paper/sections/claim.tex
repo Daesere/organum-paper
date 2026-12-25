@@ -1,9 +1,20 @@
 \section{The main claim}\label{sec:claim}
-A \emph{challenge} is a requirement written in Lean, a language in which a small trusted program, the kernel, accepts a theorem only if every step of its proof is right. A challenge is \emph{certified} when the person who asked for it has read the Lean and says that it states what they want. An \emph{entry} is anything added to Organum for others to use: a definition, a record of data, or a proved claim. When an answer passes the check, it comes with a \emph{certificate}, a list of the records and axioms that its proof uses. Our main claim starts from a certified challenge:
+A \emph{challenge} is a requirement written in Lean, a language in which a small trusted program, the kernel, accepts a theorem only if every step of its proof is right. A challenge is \emph{certified} when the person who asked for it has read the Lean and says that it states what they want. An \emph{entry} is anything added to Organum for others to use: a definition, a record of data, or a proved claim. When an answer passes the check, it comes with a \emph{certificate}, a list of the records and axioms that its proof uses. Table~\ref{tab:small} shows one of each. Our main claim starts from a certified challenge:
 
 \begin{quote}
 Starting from a certified challenge, people and AI can reach answers about the world by building on recorded data of any kind and on each other's entries, and can correct them when the world disagrees.
 \end{quote}
+
+\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Word} & \textbf{Example} \\ \midrule
+Record & ``In trial NCT01419197, 102 of the 403 patients given a breast cancer drug had a serious adverse event'', with where it was fetched and a fingerprint of the source file \lm{D}{smallBreast} \\
+Challenge & ``Name a recorded group of at least 100 patients in which fewer than 30 in 100 had a serious adverse event'' \lm{D}{SmallChallenge} \\
+Answer and proof & That breast cancer group. Lean checks that 403 is at least 100, and that $102 \times 100 = 10{,}200$ is less than $30 \times 403 = 12{,}090$ \lm{P}{small\_answer} \\
+Certificate & ``This rests on one record, the breast cancer group of NCT01419197, and on no axioms'' \\
+A refused answer & A lung cancer group with 149 of 291. No proof can exist, because 14,900 is not less than 8,730 \lm{P}{small\_answer\_refused} \\
+\bottomrule\end{tabularx}
+\caption{A small example of the words we use, written in Lean. It is an illustration and not a test. The certificate does not say that the registry is right, or that 30 in 100 is the right limit to ask for.}\label{tab:small}\end{table}
 
 It has two parts, which need different support.
 

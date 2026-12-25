@@ -1,16 +1,17 @@
 \section{What follows from Part 1}\label{sec:follows}
 Three more claims follow from the part that is proved. All of them promise that the \emph{certified challenge} is met on the records. None promises that it asks for the right thing.
 
-\textbf{An AI can only do what is proved.} Suppose that everything an AI does has to go through the gate: every tool call, every message, every payment. Then, at every step and whatever the AI is, everything that is carried out meets the certified requirement \lm{P}{only\_proved\_acts}. This needs no test, but it needs three conditions:
+\textbf{An AI can only do what is proved.} Suppose that everything an AI does has to go through the gate: every tool call, every message, every payment. Then, at every step and whatever the AI is, everything that is carried out meets the certified requirement \lm{P}{only\_proved\_acts}. This needs no test, but it needs four conditions:
 \begin{itemize}
 \item \emph{There is no way around the gate.} One tool call that skips it is enough to break the claim \lm{P}{one\_way\_around\_is\_enough}. Here ``acts on'' stops being an assumption about the world and becomes a rule for how the system is built.
 \item \emph{The gate asks for a proof of the certified requirement.} It is not enough that the Lean compiles, because some Lean that compiles can be handed in with any action at all \lm{P}{compiling\_is\_not\_enough}.
+\item \emph{The action carried out is exactly the one that was proved.} If a payment of 10 is proved and a payment of 100 is made, the proof says nothing about it.
 \item \emph{What the AI hands in is checked in isolation.} Lean can run code while it compiles a file, so compiling is itself something the AI does.
 \end{itemize}
 We have not built such a system. The claim also says nothing about harm from doing nothing.
 
 \textbf{Whole organisations can be the reasoner.} Part 1 does not depend on who reasons. So an organisation can take the place of the AI, with any members and any rule for whose work is handed in, and its members can be organisations too \lm{P}{organisation\_inside}. What gets through the gate meets the challenge. What the members do elsewhere is not covered.
 
-\textbf{A wrong proof cannot earn the reward.} Give a model a reward of 1 when the gate accepts its answer, and 0 otherwise. Then only an answer that meets the challenge earns it \lm{P}{reward\_needs\_proof}, as long as the gate has no hole. Proof checkers already serve as rewards in mathematics \cite{deepseekprover2025}; here the challenge would be about recorded data. The reward can still miss the point, if the challenge is looser than what we want \lm{P}{reward\_can\_miss\_the\_point}.
+\textbf{An invalid proof cannot earn the reward.} Give a model a reward of 1 when the gate accepts its answer, and 0 otherwise. Then only an answer that meets the challenge earns it \lm{P}{reward\_needs\_proof}, as long as the gate has no hole. Proof checkers already serve as rewards in mathematics \cite{deepseekprover2025}; here the challenge would be about recorded data. The reward can still miss the point, if the challenge is looser than what we want \lm{P}{reward\_can\_miss\_the\_point}.
 
 \emph{Planned: a small training test.} Whether training on this reward helps is open. We plan a small run that asks whether a model solves more challenges that it was not trained on \lm{D}{TrainingHelps}, next to something it can be compared with. Its design is not finished. It will not count for Part 2, because our definition of simple excludes training.

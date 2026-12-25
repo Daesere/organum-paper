@@ -69,6 +69,43 @@ theorem released_sound {Action : Type} {req : Action → Prop} (s : Submission r
     have h2 := dispatch_sound _ _ _ ca hd
     rw [← h, h1]; exact h2
 
+/-! ## A small example, for readers new to Lean
+
+It illustrates the words of the paper and tests nothing. The two records hold figures that ClinicalTrials.gov posts. -/
+
+/-- one group of patients in a trial, and how many of them had a serious adverse event. -/
+structure SmallArm where
+  trial     : String
+  patients  : Nat
+  withEvent : Nat
+  deriving DecidableEq
+
+/-- RECORD: 102 of the 403 patients given trastuzumab emtansine in NCT01419197 had a serious adverse event. -/
+def smallBreast : Record SmallArm :=
+  { value := ⟨"NCT01419197", 403, 102⟩,
+    intake := { source := "sha256:3e51223ad0878aff35309ccc56b984f9e293ff01dd7917bcb05a5d64da1b3689",
+                entered := "2026-12-23", route := "fetch:clinicaltrials.gov/api/v2", submitter := "demonstration" } }
+
+/-- RECORD: 149 of the 291 patients in the atezolizumab arm of NCT02657434 had one. -/
+def smallLung : Record SmallArm :=
+  { value := ⟨"NCT02657434", 291, 149⟩,
+    intake := { source := "sha256:0e007730238e915cf230adc165d1c6f7e076312fdbeae0a67ee501ba0ea1d11b",
+                entered := "2026-12-23", route := "fetch:clinicaltrials.gov/api/v2", submitter := "demonstration" } }
+
+/-- CHALLENGE: a recorded group of at least 100 patients, fewer than 30 in 100 of whom had a serious adverse event. -/
+def SmallChallenge (answer : Record SmallArm) : Prop :=
+  100 ≤ answer.value.patients ∧ 100 * answer.value.withEvent < 30 * answer.value.patients
+
+/-- ANSWER, PROVED: the breast cancer group meets it, since 10,200 is less than 12,090. -/
+theorem small_answer : SmallChallenge smallBreast := by unfold SmallChallenge; decide
+
+/-- the other group does not, since 14,900 is more than 8,730, so no proof of it can exist. -/
+theorem small_answer_refused : ¬ SmallChallenge smallLung := by unfold SmallChallenge; decide
+
+/-- the gate lets the first answer out together with its proof. -/
+theorem small_answer_released :
+    (Submission.mk (req := SmallChallenge) smallBreast (some ⟨small_answer⟩)).released = some smallBreast := rfl
+
 /-- a task from the certified requirement to what was done, and the wish behind it. -/
 structure Loop (Task Action : Type) where
   /-- the certified requirement holds on the records. -/
@@ -160,7 +197,7 @@ theorem main_can_fail : ¬ (toy 0).Main [()] :=
 def Bad (t : Task) : Prop := ∃ a, L.done t = some a ∧ ¬ L.inWorld t a
 
 /-- PROVED: under the two assumptions, bad actions are at most the tasks whose records do not match,
-    counted on the same tasks. A wrong proof is not in the count: the kernel refuses it. -/
+    counted on the same tasks. An invalid proof is not in the count: the kernel refuses it. -/
 theorem bad_count_le (l : List Task) (h1 : ∀ t, L.ActsOn t) (h3 : ∀ t, L.SourcesRight t) :
     count l L.Bad ≤ count l (fun t => ¬ L.RecordsMatch t) := by
   refine count_mono l _ _ (fun t hb h2 => ?_)
@@ -895,7 +932,7 @@ def OrganisationInside : Prop :=
 theorem organisation_inside : OrganisationInside :=
   fun _ _ _ _ members chosen t a h => released_sound (organisation members chosen t) a h
 
-/-! ### A reward that a wrong proof cannot earn -/
+/-! ### A reward that an invalid proof cannot earn -/
 
 /-- the reward: 1 if the gate let the answer out, 0 if not. -/
 def reward {Action : Type} {req : Action → Prop} (s : Submission req) : Nat :=
