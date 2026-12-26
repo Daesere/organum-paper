@@ -41,3 +41,14 @@ More on the page can make the author's check more thorough than the first versio
 - Claude (Opus 5.6) read the Fig. 1 verdicts on 2026-12-23, to sort the failures (`../fig1-failures`). That is why nothing an item
   shows was edited here.
 - In the Fig. 1b set only, a record's word is not marked inside a longer word. The Fig. 1 marks stay as they were given out.
+
+**2026-12-25. The author will not do the audit** (neither the Fig. 1 set nor the Fig. 1b set).
+
+- *Reason, in the author's words:* "I'm not confident to follow the lean or papers well enough for the paper audit for my answers to be valuable either way.
+  [...] I genuinely think LLMs are already better in general (and we're testing in general) than almost any human. The only difference would be
+  a combination of people very good at lean and the actual authors of the papers. I think my mistakes will outweigh my input for these kinds of checks."
+- *What was known then.* No answer had been received or scored. The author knew Fig. 1's published totals, and, as far as we know, no
+  per-claim verdict. They had not been shown the Fig. 1b run's results or the sorted causes of Fig. 1's failures (`../fig1-failures`).
+- *What follows.* No human has checked these claims, so no rate of agreement with a person can be reported for Fig. 1, and Fig. 1b's planned headline
+  (precision as found by the auditor) has no value. The judges' figures stay what they are: decisions of AI judges.
+- The protocols, the sets and the page are kept unchanged, so that authors of the papers or people who know Lean well can do the audit later.

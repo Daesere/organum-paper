@@ -1,5 +1,7 @@
 # Author audit of Fig. 1
 
+**Not done.** On 2026-12-25 the author decided not to do it (`changes.md` gives the reason). The set is kept for someone else.
+
 A post hoc check of 45 of the 114 frozen claims by the paper's author. `protocol.md` fixes it and was committed before the
 sample was drawn. **Auditor: do not open `../runs/fig1/` or run `score.py` until every answer is in.** They show the judges' verdicts.
 

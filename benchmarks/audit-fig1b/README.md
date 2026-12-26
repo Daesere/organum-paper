@@ -1,5 +1,8 @@
 # Fig. 1b audit
 
+**Not done.** On 2026-12-25, before any answer was received, the author decided not to do it (`../audit-fig1/changes.md`, last entry, gives the
+reason). `protocol.md` is unchanged, and the set is kept for someone else.
+
 The blind audit of accepted claims from the Fig. 1b run (`protocol.md`, fixed in `../frozen-1b.json` before the run).
 **Auditor: do not open the run folder, `report.md` or `score.py`'s output until every answer is in.** They show the
 pipeline's decisions.
