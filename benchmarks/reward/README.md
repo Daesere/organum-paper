@@ -6,7 +6,7 @@ training. This is AlphaProof's loop at a small scale, without its tree search.
 Design with one complete example: https://claude.ai/artifact/R3NZN4PSYg9R6q3bbgLqbi
 
 **State (2026-12-25).** The check said STOP: 7 of 100 challenges settled, 10 needed. Thomas decided to try a training anyway, as
-an exploratory run.
+an exploratory run. It learned, but only one fixed answer (`RESULT-1.md`). A second one closes that loophole.
 
 | File | What it does |
 | --- | --- |
@@ -16,6 +16,8 @@ an exploratory run.
 | `train.py` | one training, or one round of tries |
 | `check.py` | the short check before the lock: does the untrained model settle anything, and how long does a step take |
 | `first.py`, `FIRST-RUN.md` | a first, exploratory training on `first-challenges/`, and what was written down before it |
+| `second.py`, `SECOND-RUN.md`, `prompt-change.md` | a second one on `second-challenges/`, where no fixed answer earns much |
+| `RESULT-1.md` | the result of the first |
 | `real.py` | the real run; refuses to start if a file differs from `lock.json` |
 | `score.py`, `fixed.py`, `solve.py` | the scoring, the fixed submissions, and the strongest true claims (only after the test) |
 | `make_notebook.py` | packs code and challenges into one Kaggle notebook |

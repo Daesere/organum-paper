@@ -19,7 +19,24 @@ def best_claim(c):
     return min(ks) if ks else ("never", None)
 
 
+def change(c):
+    """For the pairs with a trade-off: the smallest weight, in tenths, from which R01 does no more harm."""
+    a, b = c["arms"]
+    return -(-10 * (a[0] - b[0]) // (b[1] - a[1]))
+
+
+def best_constant(C):
+    """The best average reward of any fixed claim "Between lo hi", over all lo and hi, and that claim. Only ends next to a
+    change can be best: raising lo to just below the next change, or lowering hi to the last one, keeps the same claims true."""
+    K = [change(c) for c in C]
+    V = sorted(set(K))
+    return max((sum(lo < k <= hi for k in K) * (lo + 1) / hi / len(K), lo, hi) for hi in V for lo in [v - 1 for v in V if v <= hi])
+
+
 def proof(c):
+    if c["kind"] == "change":
+        k = change(c)
+        return f"Between {k - 1} {k} := by\n  constructor\n  · simp [harm]\n  · intro w hw\n    simp only [harm]\n    omega\n```"
     k, i = best_claim(c)
     A = c["arms"]
     t = [f'⟨"R{j:02d}", {a[0]}, {a[1]}⟩' for j, a in enumerate(A, 1)]

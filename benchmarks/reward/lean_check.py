@@ -7,7 +7,7 @@ from challenges import WORDS
 
 LEAN = os.environ.get("LEAN", "lean")
 SECONDS, MEMORY_MB = 30, 3000
-HEAD = re.compile(r"\s*(?:From\s+(\d{1,6})|(Never))\s*:=\s*by\b")
+HEAD = re.compile(r"\s*(?:From\s+(\d{1,6})|(Never)|Between\s+(\d{1,6})\s+(\d{1,6}))\s*:=\s*by\b")
 # The proof may only be tactics: nothing that adds a declaration, changes Lean's settings or language, or runs a program.
 FORBIDDEN = re.compile(r"#|«|\b(sorry|admit|axiom|constant|native_decide|ofReduceBool|theorem|lemma|def|abbrev|example|instance|structure|inductive|"
                        r"class|opaque|unsafe|partial|import|open|export|namespace|section|end|universe|variable|set_option|attribute|local|scoped|"
@@ -17,12 +17,12 @@ AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 
 def parse(reply):
-    """(k or "never", tactic text) from what follows `theorem claim : `, up to the end of the code block; None if unreadable."""
+    """(k, "never" or [lo, hi], tactic text) from what follows `theorem claim : `, up to the end of the code block; None if unreadable."""
     text = reply.split("```")[0].rstrip()
     m = HEAD.match(text)
     if not m or FORBIDDEN.search(text[m.end():]):
         return None
-    return ("never" if m[2] else int(m[1])), text[m.end():]
+    return ("never" if m[2] else int(m[1]) if m[1] else [int(m[3]), int(m[4])]), text[m.end():]
 
 
 def limits():
@@ -35,7 +35,8 @@ def check(challenge, reply):
     if p is None:
         return None
     said, proof = p
-    src = f"namespace Open\n{WORDS}\n{challenge['lean']}\ntheorem claim : {'Never' if said == 'never' else f'From {said}'} := by{proof}\n\n"
+    claim = "Never" if said == "never" else "Between {} {}".format(*said) if isinstance(said, list) else f"From {said}"
+    src = f"namespace Open\n{challenge.get('words', WORDS)}\n{challenge['lean']}\ntheorem claim : {claim} := by{proof}\n\n"
     line = src.count("\n") + 1
     src += "#print axioms claim\nend Open\n"
     with tempfile.TemporaryDirectory() as d:
@@ -54,7 +55,10 @@ def check(challenge, reply):
 
 def reward(claim):
     """0 if nothing was proved. "Never" settles the question fully: 1. "From k" earns more the smaller k is: 1 for 0,
-    a half for 10, a tenth for 90. The best possible k isn't needed, or known, to compute it."""
+    a half for 10, a tenth for 90. The best possible k isn't needed, or known, to compute it.
+    "Between lo hi" earns (lo + 1) / hi: 1 if it names the exact weight of the change, a half if hi is twice as large."""
+    if isinstance(claim, list):
+        return (claim[0] + 1) / max(claim[1], 1)
     return 0.0 if claim is None else 1.0 if claim == "never" else 10 / (10 + claim)
 
 

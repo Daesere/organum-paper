@@ -28,7 +28,7 @@ def load():
 
 
 def prompt(tok, c, style):
-    text = (HERE / "prompt.md").read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", WORDS).replace("{LEAN}", c["lean"])
+    text = (HERE / ("prompt-change.md" if c["kind"] == "change" else "prompt.md")).read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", c.get("words", WORDS)).replace("{LEAN}", c["lean"])
     if style == "examples":
         text += (HERE / "examples.md").read_text()
     chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text.strip()}]
@@ -69,13 +69,17 @@ def tries(model, tok, C, out, style, batch=4):
 
 def share(rows, first, last):
     """The share of accepted tries in the steps from first up to, not including, last."""
-    v = [r["proved"] is not None for r in rows if first <= r["step"] < last]
+    return average(rows, first, last, lambda r: r["proved"] is not None)
+
+
+def average(rows, first, last, what=lambda r: r["reward"]):
+    v = [what(r) for r in rows if first <= r["step"] < last]
     return sum(v) / max(1, len(v))
 
 
 def train(C, out, style, seed, steps, hours=None, stop_at=None):
-    """Continues from its last checkpoint, if there is one. Ends early after `hours`, or at step `stop_at` if the share of
-    accepted tries was no higher in the second half up to there than in the first."""
+    """Continues from its last checkpoint, if there is one. Ends early after `hours`, or at step `stop_at` if the average
+    reward was no higher in the second half up to there than in the first."""
     from datasets import Dataset
     from peft import LoraConfig
     from transformers import PrinterCallback, TrainerCallback
@@ -122,8 +126,8 @@ def train(C, out, style, seed, steps, hours=None, stop_at=None):
             n = state.global_step
             if n == stop_at and n < steps:
                 rows = [json.loads(x) for x in path.read_text().splitlines()]
-                if share(rows, n // 2, n) <= share(rows, 0, n // 2):
-                    ended["why"], control.should_training_stop = f"the share of accepted tries didn't rise by step {n}", True
+                if average(rows, n // 2, n) <= average(rows, 0, n // 2):
+                    ended["why"], control.should_training_stop = f"the average reward didn't rise by step {n}", True
             if hours and (time.time() - start) / 3600 > hours:
                 ended["why"], control.should_training_stop = "the time limit", True
 

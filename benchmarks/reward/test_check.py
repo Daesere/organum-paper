@@ -25,4 +25,16 @@ for x in cheats:
     assert check(false, x) is None, x
 assert parse("From 3 := by omega\n```\nanything after the block")[0] == 3
 assert [reward(x) for x in (None, "never", 0, 10, 90)] == [0, 1, 1, .5, .1]
+
+# the claims with two open ends: the exact change is accepted and earns 1, one step beside it on either side is refused
+from challenges import draw_change
+from solve import best_constant, change
+D = draw_change("train", 8, "tests")
+beside = lambda c, d: proof(c).replace(f"Between {change(c) - 1} {change(c)}", f"Between {change(c) - 1 + d} {change(c) + d}")
+assert [reward(x) for x in check_all([(c, proof(c)) for c in D])] == [1.0] * 8
+assert check_all([(c, beside(c, 1)) for c in D] + [(c, beside(c, -1)) for c in D if change(c) > 1]) == [None] * (8 + sum(change(c) > 1 for c in D))
+assert check(D[0], "Between 0 5 := by\n  constructor\n  · sorry\n  · sorry\n```") is None
+E = draw_change("test", 60, "tests")
+K = [change(c) for c in E]
+assert abs(best_constant(E)[0] - max(sum(lo < k <= hi for k in K) * (lo + 1) / hi / 60 for hi in range(1, max(K) + 1) for lo in range(hi))) < 1e-12
 print("all tests passed;", len(cheats), "cheats refused")
