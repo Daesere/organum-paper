@@ -32,3 +32,15 @@
 - **Effect on the result.** None. The cap is not part of the locked setup (`frozen-1b.json` does not hold it, and
   `read.py --real` checked the rest of the setup on the restart); no saved reply or verdict was asked again or changed.
   The planned OpenRouter spend was $54 to $70; the run cost more than planned.
+
+## 3. The blind human audit dropped; precision of accepted claims not measured (Dec 26, 2026)
+
+- **What happened.** Before opening any result, Thomas decided not to do the audit (`audit-fig1b/protocol.md`).
+  He judged that his answers, as a non-expert in most of these fields and in Lean, would add more error than signal;
+  the people fit to check such claims are the papers' authors together with Lean experts. Logged in PR 30.
+- **Effect.** The registered headline, precision of accepted claims with its Clopper-Pearson interval, has no value and
+  is not replaced by anything else. Coverage (accepted over scored claims), the outcome lines and the secondary
+  both-judges pass rate are reported as registered. The audit set and page are kept for a later auditor who has not
+  seen the run.
+- **Order.** The decision came before the results were opened; the run was scored only afterwards
+  (`benchmarks/fig1b-result.md`).
