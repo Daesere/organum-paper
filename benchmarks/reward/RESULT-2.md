@@ -35,5 +35,5 @@ prompt's example. After training 2, 1,594 of 1,600 are `Between 75 125`.
 
 ## Decision
 
-Thomas, 2026-12-26: the training runs don't go in the paper. "We failed at RL but that doesn't mean no setup works." No further
-training runs are planned. This folder keeps the record of all of them, with the failed check.
+Thomas, 2026-12-26: the training runs don't go in the paper. "We failed at RL but that doesn't mean no setup works." Later that
+day Thomas chose to look a bit further (`SETUPS.md`). This folder keeps the record of all of them, with the failed check.

@@ -22,17 +22,33 @@ SYSTEM = "You are an expert in mathematics and proving theorems in Lean 4."     
 START = "```lean4\ntheorem claim :"                                             # the reply starts here, so no long thinking first
 
 
+# Styles that let the model work out its numbers before it names them. "worked" also shows how, in the example.
+WORK_START = "Working:"
+WORKING = """Working: at weight 0, R01 is worse by 10 * (50 - 20) = 300. Each step of the weight makes up 9 - 4 = 5. 300 / 5 = 60. So R01 is still worse at 59, and no worse from 60 up.
+"""
+
+
 def load():
     kw = {"dtype": torch.float16, "device_map": {"": 0}} if GPU else {"dtype": torch.float32}
     return AutoTokenizer.from_pretrained(MODEL), AutoModelForCausalLM.from_pretrained(MODEL, **kw).eval()
 
 
 def prompt(tok, c, style):
+    if style in ("work", "worked"):
+        text = (HERE / "prompt-work.md").read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", c["words"]).replace("{LEAN}", c["lean"])
+        chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text.replace("{WORKING}", WORKING if style == "worked" else "").strip()}]
+        # Qwen3 would otherwise think at length first; Kimina's template doesn't know the switch, and ignores it.
+        return tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True, enable_thinking=False) + WORK_START
     text = (HERE / ("prompt-change.md" if c["kind"] == "change" else "prompt.md")).read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", c.get("words", WORDS)).replace("{LEAN}", c["lean"])
     if style == "examples":
         text += (HERE / "examples.md").read_text()
     chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text.strip()}]
     return tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True) + START
+
+
+def submitted(reply, style):
+    """What Lean gets: all of it, or in the styles with working, what follows the last `theorem claim :`."""
+    return reply.rpartition("theorem claim :")[2] if style in ("work", "worked") and "theorem claim :" in reply else reply
 
 
 def settle(C, replies):
@@ -62,7 +78,7 @@ def tries(model, tok, C, out, style, batch=4):
         replies = tok.batch_decode(y[:, x["input_ids"].shape[1]:], skip_special_tokens=True)
         owner = [c for c in part for _ in range(S["tries"])]
         rows += [{"id": c["id"], "kind": c["kind"], "proved": g, "reward": p, "reply": r}
-                 for c, r, (g, p) in zip(owner, replies, settle(owner, replies))]
+                 for c, r, (g, p) in zip(owner, replies, settle(owner, [submitted(r, style) for r in replies]))]
         print(f"{Path(out).stem}: {i + len(part)}/{len(C)} challenges tried", flush=True)
     save(rows, out)
 
@@ -95,7 +111,7 @@ def train(C, out, style, seed, steps, hours=None, stop_at=None):
 
     def pay(completions, id, trainer_state, **_):
         t, owner = time.time(), [by_id[i] for i in id]
-        got = settle(owner, completions)
+        got = settle(owner, [submitted(r, style) for r in completions])
         for c, r, (g, p) in zip(owner, completions, got):
             log.write(json.dumps({"step": trainer_state.global_step, "id": c["id"], "kind": c["kind"], "proved": g, "reward": p,
                                   "reply": r}, ensure_ascii=False) + "\n")

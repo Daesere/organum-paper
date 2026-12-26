@@ -1,4 +1,4 @@
-# Training on open challenges (closed, never locked)
+# Training on open challenges (exploratory, never locked)
 
 Can a model be trained on challenges whose answer nobody has worked out? A small open model writes a claim about trial
 records and its proof, Lean checks it, and a stronger proved claim earns more. The model is compared with itself before
@@ -7,7 +7,8 @@ Design with one complete example: https://claude.ai/artifact/R3NZN4PSYg9R6q3bbgL
 
 **State (2026-12-25).** The check said STOP: 7 of 100 challenges settled, 10 needed. Thomas decided to try a training anyway, as
 an exploratory run. It learned, but only one fixed answer (`RESULT-1.md`). A
-second one, where no fixed answer earns much, also earned more than before training, but less than the best fixed answer (`RESULT-2.md`). **Closed on 2026-12-26:** not in the paper, and no further runs planned.
+second one, where no fixed answer earns much, also earned more than before training, but less than the best fixed answer (`RESULT-2.md`). These two stay
+out of the paper. Reopened on 2026-12-26 to look for a setup that can use the table (`SETUPS.md`).
 
 | File | What it does |
 | --- | --- |
@@ -20,6 +21,7 @@ second one, where no fixed answer earns much, also earned more than before train
 | `second.py`, `SECOND-RUN.md`, `prompt-change.md` | a second one on `second-challenges/`, where no fixed answer earns much |
 | `RESULT-1.md`, `RESULT-2.md`, `PAPER-TEXT.md` | the results, and a summary that the paper doesn't use |
 | `posthoc.py`, `second-tries/` | after the fact: do a model's numbers fit their own table better than another one? |
+| `setups.py`, `SETUPS.md`, `prompt-work.md` | which setup can use the table at all, without training, on `practice-1/`; the log of every setup |
 | `real.py` | the real run; refuses to start if a file differs from `lock.json` |
 | `score.py`, `fixed.py`, `solve.py` | the scoring, the fixed submissions, and the strongest true claims (only after the test) |
 | `make_notebook.py` | packs code and challenges into one Kaggle notebook |
