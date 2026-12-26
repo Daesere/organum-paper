@@ -29,3 +29,7 @@ If a step says that a file changed since the lock, stop. Nothing may be edited a
 ## Checks that call no model
 
 Run these in a copy of the repository: `python3 attacks.py` and `python3 rules.py` in `benchmarks/loop` (what a reply can't do, and how each kind of reply is counted). `./trial.sh pass` and `./trial.sh fail` make their own copy and run everything with made-up replies.
+
+## Your part without a server
+
+`loop-tests/page/build.py OUT.html` puts both parts of `start.sh person` in one HTML file that works without internet, on any computer. `python3 loop-tests/page/take.py EXPORT.json` turns the exported answers into the files that `start.sh finish` reads. In a fresh clone, run `lake build` in `benchmarks/loop/project` before `finish`.
