@@ -6,3 +6,6 @@
 
 The second pass was made by the same model with its first answers still in context, so it is weaker than the fresh second look that `rules.md` asks for.
 The agreement share it gives is an upper bound.
+
+**In Lean.** The labels are records in `Results/Raw/Causes.lean`, written by `scripts/records.py` from `results.json`. The counts of
+`results.md`, and the share of claims whose paper gives a test, are theorems in `Results/Causes.lean`.

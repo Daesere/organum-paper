@@ -10,6 +10,7 @@
 | `Locked`, `LockedInside` | Fig. 2, the 185 locked trials, the retest and the carried model |
 | `PartB`, `Cutoff` | Fig. 2, the 460 trials and the split at the cutoff |
 | `Arms`, `Gate` | Fig. 3 and Fig. 4. `_locked` is the rule fixed before the run; `_later` is the rule chosen after the results. |
+| `Labels`, `Causes` | why 86 of Fig. 1's 114 answers failed, and the share of claims whose paper gives a test, with its range. The labels are one model's judgment, made after the run and checked by no person. |
 | `Again` | the Haiku repeat (cx-v3) on the corrected records, by both rules: 345 main tasks and all 358 |
 | `Judged` | how Fig. 1 is scored. The rulings are added by `scripts/fig1.py --publish` once the author's blind audit is complete. |
 
