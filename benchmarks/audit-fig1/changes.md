@@ -44,9 +44,8 @@ More on the page can make the author's check more thorough than the first versio
 
 **2026-12-25. The author will not do the audit** (neither the Fig. 1 set nor the Fig. 1b set).
 
-- *Reason, in the author's words:* "I'm not confident to follow the lean or papers well enough for the paper audit for my answers to be valuable either way.
-  [...] I genuinely think LLMs are already better in general (and we're testing in general) than almost any human. The only difference would be
-  a combination of people very good at lean and the actual authors of the papers. I think my mistakes will outweigh my input for these kinds of checks."
+- *Reason.* The author does not follow the Lean and the papers' fields closely enough for the answers to be worth much, and expects their own
+  mistakes to outweigh what they would add to the judges. In their view this check needs people who know Lean very well, or the papers' authors.
 - *What was known then.* No answer had been received or scored. The author knew Fig. 1's published totals, and, as far as we know, no
   per-claim verdict. They had not been shown the Fig. 1b run's results or the sorted causes of Fig. 1's failures (`../fig1-failures`).
 - *What follows.* No human has checked these claims, so no rate of agreement with a person can be reported for Fig. 1, and Fig. 1b's planned headline
