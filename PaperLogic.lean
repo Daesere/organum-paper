@@ -82,6 +82,15 @@ theorem no_help_can_show (d : List Pair) (n : d.length = 30) (h : 25 ≤ d.count
   have hl : d.countP (·.lost) ≤ d.length := List.countP_le_length
   exact six_wins_needed _ (List.mem_range.mpr (by omega)) _ (List.mem_range.mpr (by omega))
 
+/-! ## What can be stated -/
+
+/-- ANY TEST THAT A PROGRAM CAN RUN ON RECORDS IS A STATEMENT IN LEAN, which can be decided on every set of records.
+    So a claim that comes with such a test can be stated. This holds almost by definition, and it does not say that a
+    test means what the sentence means. -/
+theorem test_can_be_stated {Records : Type} (test : Records → Bool) :
+    ∃ statement : Records → Prop, Nonempty (DecidablePred statement) ∧ ∀ r, statement r ↔ test r = true :=
+  ⟨fun r => test r = true, ⟨fun _ => inferInstance⟩, fun _ => Iff.rfl⟩
+
 /-! ## Where a failure lands -/
 
 /-- a reviewed requirement that still doesn't say what was meant: no miscoverage, no escape, and yet a violation. So

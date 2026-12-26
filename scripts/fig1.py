@@ -103,6 +103,7 @@ ARXIV_THEOREMS = [
     ("arxiv_with_theorem", "of those, claims with a theorem: the accepted claims.", f"{ALL}.countP (fun c => c.both && !c.notStated) = 36"),
     ("arxiv_accepted_share", "their share of all frozen claims.", f'Prints (({ALL}.countP (fun c => c.both && !c.notStated) : Rat) / {ALL}.length) "0.199"'),
     ("arxiv_not_stated_passed", "of those, claims that the read answered \"not stated\".", f"{ALL}.countP (fun c => c.both && c.notStated) = 6"),
+    ("arxiv_failed", "claims that did not pass both.", f"{ALL}.countP (!·.both) = 139"),
     ("arxiv_not_stated", "claims answered \"not stated\".", f"{ALL}.countP (·.notStated) = 17"),
     ("arxiv_compiled", "files that compiled.", "judgedArxiv.value.countP (·.compiled) = 99"),
     ("arxiv_mean_score", "the mean paper score.", 'Prints (meanScore (·.both) judgedArxiv.value) "0.235"'),

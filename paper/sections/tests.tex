@@ -60,13 +60,35 @@ A lost proof is not the same as a wrong final answer. In 64 of the 118 decisions
 
 The claim starts from a certified challenge, so it does not depend on this score. But everything built on Organum does. A proved answer to the wrong question is still wrong. In AI alignment this is called outer alignment: asking for the right thing.
 
-\textbf{Claims of papers.} One AI reader turned 59 papers, drawn at random from open-access science, into Lean. For each claim it had to give a theorem, or answer ``not stated'' if the paper gives no precise test for what the claim says. Two judge models both passed 28 of its 114 answers \lm{C}{claims\_both}. Only 12 of these are theorems \lm{C}{passed\_with\_theorem}; the other 16 are ``not stated'' \lm{C}{passed\_not\_stated}. This is harder than entering a value, because the meaning of a whole sentence has to be kept. It is the level of one method, which is not simple by our definition \lm{P}{reader\_is\_not\_simple}, and not a limit on what can be stated.
+\textbf{Claims of papers.} One AI reader turned the claims of 59 papers, drawn at random from open-access science, into Lean. We then ran the same method on 100 recent arXiv papers from three fields. For each claim the reader had to give a theorem, or answer ``not stated'' if the paper gives no precise test for what the claim says. An answer passes only if two judge models both accept it. Table~\ref{tab:reading} gives both runs. In the first, 28 of 114 answers passed \lm{C}{claims\_both}, but only 12 of these are theorems \lm{C}{passed\_with\_theorem}; the other 16 are ``not stated'' \lm{C}{passed\_not\_stated}.
 
-We sorted the claims afterwards, with one model, by rules written beforehand and with no human check. Of the 86 failures, 72 came from our reader, and for 14 the cause is unclear. Of all 114 claims, 52 have a precise test in their paper, 34 have one for part of the claim, and 28 have none, which is a limit of the claim and not of Lean.
+\begin{table}[ht]\centering\footnotesize
+\renewcommand{\arraystretch}{1.08}\begin{tabular}{lrr}\toprule
+ & \textbf{Open-access papers} & \textbf{arXiv papers} \\ \midrule
+Papers, claims & 59, 114 & 100, 181 \\
+Passed, with a theorem & 12 & 36 \\
+Passed, answered ``not stated'' & 16 & 6 \\
+Failed & 86 & 139 \\
+Mean score of a paper (95\% range) & 0.246 (0.069 to 0.423) & 0.235 (0.099 to 0.371) \\ \midrule
+\multicolumn{3}{l}{\emph{Main cause of each failure}} \\
+A record is wrong or missing & 35 & not sorted \\
+The theorem leaves out part of the claim & 30 & \\
+The theorem says something else, or more & 8 & \\
+The whole claim is wrongly called ``not stated'' & 5 & \\
+A word in it is wrongly called ``not stated'' & 4 & \\
+The file did not compile & 4 & \\ \midrule
+\multicolumn{3}{l}{\emph{Does the paper give a precise test for the claim?}} \\
+For the whole claim & 52 & not sorted \\
+For part of it & 34 & \\
+No & 28 & \\
+\bottomrule\end{tabular}
+\caption{Two runs of reading papers. Lean counts every number here from the saved results (\texttt{Results/Meaning.lean}, \texttt{MeaningArxiv.lean} and \texttt{Causes.lean}). The lower two parts rest on the labels of one model, made after the first run by rules written beforehand and checked by no person. That 28 answers passed and 28 claims have no test is chance: only 14 claims are in both groups.}\label{tab:reading}\end{table}
 
-The same method on 100 recent arXiv papers from three fields came out at the same level: 42 of 181 answers passed both judges \lm{C}{arxiv\_both}, 36 of them theorems \lm{C}{arxiv\_with\_theorem} and 6 ``not stated''. The mean score of a paper is 0.235 \lm{C}{arxiv\_mean\_score}, against 0.246 in the first run. The two samples differ in fields, source format and choice of claims, so this repeats the level and does not compare them. The judges disagree on most of these claims, one passing 0.905 and the other 0.245, so the score mostly reflects the stricter one.
+\textbf{How much of science could be stated in Lean?} One part of this is logic. A claim that some possible record could confirm or refute has a test, and any test that a program can run on records is a statement in Lean \lm{P}{test\_can\_be\_stated}. This says nothing about whether the test means what the sentence means. The other part is measured: how many claims come with such a test? In the average paper, 0.441 of the claims have a precise test for the whole claim \lm{C}{share\_whole} (95\% range 0.264 to 0.617), and 0.754 have one for at least part \lm{C}{share\_some} (0.577 to 0.931). This holds for claims in the abstracts of English open-access papers in OpenAlex whose text we could fetch, and 59 of 148 could not be fetched. The range covers the luck of the draw and not mistakes in the labels. The labelling model is of the same family as the reader.
 
-No person has judged any of these answers. The author had planned and prepared blind audits of both runs, and dropped them before any audit answer was scored. The author is not expert enough in the papers' fields or in Lean for that judgement to add to the models'. The right judges are the papers' own authors together with people who know Lean well, so this check is open.
+\textbf{What failed.} A better reader could have avoided 72 of the 86 failures \lm{C}{failed\_fixable}; for the other 14 this is unclear. So the low score is mostly the level of our one method, which is not simple by our definition \lm{P}{reader\_is\_not\_simple}, and not a limit of Lean. The arXiv run came out at the same level. Its papers differ in field, format and choice of claims, so it repeats the level and is not a comparison. The two judges disagree on most of its claims, one passing 0.905 and the other 0.245, so its score mostly reflects the stricter one.
+
+\textbf{No person has judged these answers.} The author had prepared blind audits of both runs, and dropped them before any audit answer was scored, being not expert enough in the papers' fields or in Lean for that judgement to add to the models'. The right judges are the papers' own authors together with people who know Lean well, so this check is open.
 
 \textbf{Three mistakes of our own.} They show how a Lean statement can differ from what its author meant, and Lean noticed none of them.
 \begin{itemize}

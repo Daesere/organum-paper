@@ -28,6 +28,9 @@ theorem arxiv_accepted_share : Prints (((judgedArxiv.value.flatMap (·.claims)).
 /-- of those, claims that the read answered "not stated". -/
 theorem arxiv_not_stated_passed : (judgedArxiv.value.flatMap (·.claims)).countP (fun c => c.both && c.notStated) = 6 := by decide +kernel
 
+/-- claims that did not pass both. -/
+theorem arxiv_failed : (judgedArxiv.value.flatMap (·.claims)).countP (!·.both) = 139 := by decide +kernel
+
 /-- claims answered "not stated". -/
 theorem arxiv_not_stated : (judgedArxiv.value.flatMap (·.claims)).countP (·.notStated) = 17 := by decide +kernel
 
