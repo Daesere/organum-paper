@@ -1,13 +1,12 @@
-"""Fig. 1's numbers from the judges' rulings, checked in Lean without showing any ruling.
+"""Fig. 1's numbers from the judges' rulings: writes Results/Raw/Judged.lean and Results/Meaning.lean.
 
-    python3 scripts/fig1.py                 check: writes the rulings to a private scratch folder, builds the
-                                            theorems there, prints only how many hold, deletes the folder
-    python3 scripts/fig1.py --publish       writes Results/Raw/Judged.lean and Results/Meaning.lean
+    python3 scripts/fig1.py            write them
+    python3 scripts/fig1.py --check    fail if a file on disk differs from what the saved run gives
 
---publish shows every ruling, so it is for after the author's blind audit only: it asks for the exported audit
-answers (--audit FILE) and stops if any of the 45 is missing. A failed check names the theorem and nothing else.
+Until 26 December 2026 this only checked the theorems in a private folder, because an author audit was to be blind.
+The author then dropped that audit and opened the results (benchmarks/audit-fig1/changes.md).
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile
+import json, sys
 from pathlib import Path
 
 from records import B, ROOT, balanced, intake, module, sha
@@ -16,7 +15,6 @@ sys.path.insert(0, str(B / "reader"))
 import bound, judge  # noqa: E402
 
 RUN = B / "runs/fig1"
-AUDIT_ITEMS = 45
 KIND = {True: "some true", False: "some false", None: "none"}
 
 
@@ -58,6 +56,8 @@ THEOREMS = [  # name, what it says, statement; the values are the paper's
     ("papers_scored", "papers scored.", "judged.value.length = 59"),
     ("claims_frozen", "frozen claims.", "(judged.value.flatMap (·.claims)).length = 114"),
     ("claims_both", "claims both judges passed.", "(judged.value.flatMap (·.claims)).countP (·.both) = 28"),
+    ("passed_with_theorem", "of those, claims with a theorem.", "(judged.value.flatMap (·.claims)).countP (fun c => c.both && !c.notStated) = 12"),
+    ("passed_not_stated", "of those, claims that the read answered \"not stated\".", "(judged.value.flatMap (·.claims)).countP (fun c => c.both && c.notStated) = 16"),
     ("claims_not_stated", "claims answered \"not stated\".", "(judged.value.flatMap (·.claims)).countP (·.notStated) = 29"),
     ("not_stated_share", "their share, in percent.",
      'Prints (100 * ((judged.value.flatMap (·.claims)).countP (·.notStated) : Rat) / (judged.value.flatMap (·.claims)).length) "25"'),
@@ -89,48 +89,17 @@ def theorems():
     return module("Results.Meaning", "The numbers of Fig. 1, from the judges' rulings.", body.rstrip(), ("Results.Raw.Judged",)).replace("records.py", "fig1.py")
 
 
-def check():
-    env = {**os.environ}
-    subprocess.run(["lake", "build", "Results.Judged"], cwd=ROOT, check=True, capture_output=True)
-    path = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
-    # the project's own Lean: in the scratch folder, elan would not know which version to run
-    prefix = subprocess.run(["lean", "--print-prefix"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
-    lean = str(Path(prefix) / "bin/lean")
-    with tempfile.TemporaryDirectory() as t:          # mode 700, removed at the end
-        t = Path(t)
-        (t / "Results/Raw").mkdir(parents=True)
-        for f in (ROOT / ".lake/build/lib/lean/Results").glob("*.olean*"):      # one folder must hold all of Results
-            shutil.copy(f, t / "Results")
-        env["LEAN_PATH"] = f"{t}:{path}"
-        (t / "Results/Raw/Judged.lean").write_text(raw())
-        (t / "Results/Meaning.lean").write_text(theorems())
-        r = subprocess.run([lean, "Results/Raw/Judged.lean", "-o", "Results/Raw/Judged.olean"], cwd=t, env=env, capture_output=True, text=True)
-        if r.returncode:
-            sys.exit("the rulings file did not compile (message withheld)")
-        r = subprocess.run([lean, "Results/Meaning.lean"], cwd=t, env=env, capture_output=True, text=True)
-        lines = theorems().split("\n")
-        bad = set()
-        for n in re.findall(r"Meaning\.lean:(\d+):\d+: error", r.stdout):
-            bad.add(next((l.split()[1] for l in reversed(lines[:int(n)]) if l.startswith("theorem ")), "the file itself"))
-        total = sum(l.startswith("theorem ") for l in lines)
-        print(f"{total - len(bad)} of {total} theorems hold" + (f"; not: {', '.join(sorted(bad))}" if bad else ""))
-        return not bad and not r.returncode
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--publish", action="store_true")
-    ap.add_argument("--audit", help="the exported audit answers")
-    a = ap.parse_args()
-    if not a.publish:
-        sys.exit(0 if check() else 1)
-    done = [k for k, v in json.loads(Path(a.audit).read_text())["answers"].items() if v.get("verdict")] if a.audit else []
-    if len(done) < AUDIT_ITEMS:
-        sys.exit(f"the blind audit is not finished ({len(done)} of {AUDIT_ITEMS} answers): nothing written")
-    (ROOT / "Results/Raw/Judged.lean").write_text(raw())
-    (ROOT / "Results/Meaning.lean").write_text(theorems())
-    print("Results/Raw/Judged.lean and Results/Meaning.lean written")
+def main(check):
+    files = {"Results/Raw/Judged.lean": raw(), "Results/Meaning.lean": theorems()}
+    if check:
+        bad = [n for n, t in files.items() if not (ROOT / n).exists() or (ROOT / n).read_text() != t]
+        if bad:
+            sys.exit("not what the saved run gives: " + ", ".join(bad))
+    else:
+        for n, t in files.items():
+            (ROOT / n).write_text(t)
+    print("the judges' rulings", "match the saved run" if check else "written")
 
 
 if __name__ == "__main__":
-    main()
+    main("--check" in sys.argv)

@@ -13,7 +13,7 @@
 | `Arms`, `Gate` | Fig. 3 and Fig. 4. `_locked` is the rule fixed before the run; `_later` is the rule chosen after the results. |
 | `Again` | the Haiku repeat (cx-v3) on the corrected records, by both rules: 345 main tasks and all 358 |
 | `Counted`, `Counts` | the counts of the main text: registry records found wrong, digits read right (from `Images/`), tricks against the gate, the overseer test, and the decisions behind the worked example |
-| `Judged` | how Fig. 1 is scored. The rulings are added by `scripts/fig1.py --publish` once the author's blind audit is complete. |
+| `Judged`, `Meaning` | Fig. 1: the judges' rulings and what they add up to. Written by `scripts/fig1.py` from the saved run. |
 
 `scripts/numbers.txt` lists the paper's sentences with each proved number replaced by its theorem, and
 CI checks them against the paper. Its `@` lines tie a chart's data file in the same way.

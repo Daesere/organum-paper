@@ -22,5 +22,5 @@ jobs:
       - run: |
           lake env lean --run scripts/Numbers.lean $(ls Results/*.lean | sed 's/.lean//;s#/#.#') > numbers.tsv
           python3 scripts/check_numbers.py numbers.tsv
-      # Fig. 1's theorems against the saved rulings: prints how many hold and no ruling.
-      - run: python3 scripts/fig1.py
+      # The judges' rulings of Fig. 1 in Lean are what the saved run gives.
+      - run: python3 scripts/fig1.py --check
