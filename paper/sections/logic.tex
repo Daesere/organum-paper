@@ -1,5 +1,5 @@
 \section{What follows by logic}\label{sec:logic}
-Everything in this section is proved, assumed or argued, and none of it rests on a test. A mark such as \lm{P}{part1} stands behind each statement that is proved. We start from the check, follow what it gives for reuse and corrections, and then say what more is needed before an answer is right in the world.
+Everything in this section is proved, assumed or argued, and none of it rests on a test. A mark such as \lm{P}{part1} stands behind each statement that is proved.
 
 \subsection{An accepted answer meets its challenge}\label{sec:part1}
 Take any gate that releases an answer only together with a proof that it meets the challenge. Then for every task $t$ and every answer $a$:
@@ -15,7 +15,7 @@ In words: \emph{if} the gate, given task $t$, lets out the answer $a$, \emph{the
 \textbf{Two things don't follow.} A gate can satisfy this and never accept anything \lm{P}{part1\_promises\_no\_answer}, and an accepted answer can be false of its source \lm{P}{part1\_trusts\_the\_records}. These are why Section~\ref{sec:tests} exists.
 
 \subsection{Reuse and corrections}\label{sec:correct}
-\textbf{Accepted answers can be built on.} Whatever follows from an accepted answer holds, and nobody has to check that answer again \lm{P}{accepted\_can\_be\_built\_on}. A claim built from two others rests on the records of both \lm{P}{built\_claim\_rests\_on\_both}, so nothing is lost along the way.
+\textbf{Accepted answers can be built on.} As long as its records stand, whatever follows from an accepted answer holds on them too, and its proof does not have to be checked again \lm{P}{accepted\_can\_be\_built\_on}. A claim that joins two others rests on the records named by both \lm{P}{built\_claim\_rests\_on\_both}, so if each names all its records, so does the claim built on them.
 
 \textbf{A correction reaches only what names it.} If a claim depends only on the records on its certificate, and none of those is changed, it still holds, whatever happened to the rest of the library \lm{P}{correction\_reaches\_only\_named}. So after a correction only the claims that name a corrected record have to be looked at again. If Lean can compute their requirement, each of these either holds on the corrected records or is false on them \lm{P}{settled\_always}. The condition matters. A figure typed into a proof is not on the certificate, and a correction then misses the claim \lm{P}{typed\_figure\_is\_missed}. This is what we found in our own gate test (Section~\ref{sec:corrections}).
 
@@ -31,7 +31,7 @@ An accepted answer is right in the world if three more things hold \lm{P}{trust}
 Under the two assumptions, the number of actions that turn out wrong in the world is at most the number of accepted answers that are wrong on their sources \lm{P}{bad\_count\_le}. This is why that number is the one we measure. ``Wrong'' here means that the \emph{certified challenge} is not met. A challenge that asks for the wrong thing is a separate matter. If it says what the request meant \lm{D}{SpecMatches}, and the request asks for what people want \lm{D}{QuestionRight}, then the guarantee carries over to what people want \lm{P}{side\_claim\_extends\_main}. Both are \emph{assumed}: ``question'' in the figure.
 
 \subsection{An AI can only do what is proved}\label{sec:acts}
-Suppose that everything an AI does has to go through the gate: every tool call, every message, every payment. Then, at every step and whatever the AI is, everything that is carried out meets the certified requirement \lm{P}{only\_proved\_acts}. We have not built such a system. It would need four things:
+If everything that an AI carries out has first been released by the gate, every tool call, message and payment, then at every step and whatever the AI is, each of these actions meets its certified requirement \lm{P}{only\_proved\_acts}. We have not built such a system. The ``if'' needs four things:
 \begin{itemize}
 \item \emph{No way around the gate.} One tool call that skips it is enough to break the claim \lm{P}{one\_way\_around\_is\_enough}.
 \item \emph{A proof of the certified requirement.} It is not enough that the Lean compiles, because some Lean that compiles can be handed in with any action at all \lm{P}{compiling\_is\_not\_enough}.

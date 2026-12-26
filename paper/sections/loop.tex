@@ -1,5 +1,5 @@
 \section{The loop}\label{sec:loop}
-We reduce the claim to the loop in Figure~\ref{fig:loop}. A person certifies a challenge. Someone reasons about it, using the records and entries that already exist. If data is missing, they ask for it, and it comes in through the same record input as everything else. Lean checks the proof. A refused answer goes back; an accepted one is released with its certificate, and becomes an entry that later work can use. What then happens in the world comes back as a new record, and may show that an earlier one was wrong. The certificates then show which answers rest on it.
+We reduce the claim to the loop in Figure~\ref{fig:loop}. A person certifies a challenge. Someone reasons about it, using the records and entries that already exist. If data is missing, they ask for it, and it comes in through the same record input as everything else. Lean checks the proof. A refused answer goes back; an accepted one is released with its certificate, and becomes an entry that later work can use. What then happens in the world comes back as a new record, and may show that an earlier one was wrong. The certificates then show which answers name it.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.8\linewidth]{figures/organum-loop-challenges.pdf}
@@ -13,19 +13,20 @@ We reduce the claim to the loop in Figure~\ref{fig:loop}. A person certifies a c
 \textbf{Part} & \textbf{What has to hold} & \textbf{How it is settled} \\ \midrule
 Challenge & It says what the request meant & \emph{assumed} \lm{D}{SpecMatches}; \chip{4} measures a related skill \\
  & The request asks for what people want & \emph{assumed} \lm{D}{QuestionRight} \\ \addlinespace
-Records & Any kind of data can come in & \textbf{proved} \lm{P}{any\_kind} \\
- & A record says what its source says & \textcolor{ch1}{\textbf{measured}} \chip{1} \lm{D}{RecordsMatch} \\
+Records & Any kind of data can be a record & \textbf{proved} \lm{P}{any\_kind} \\
+ & A record says what its source says & \textcolor{ch1}{\textbf{measured}} \chip{1} \lm{D}{RecordsMatch}, partly pending \\
  & The source is right about the case at hand & \emph{assumed} \lm{D}{SourcesRight} \\ \addlinespace
-Reasoning & Anyone may do it, whole organisations included & \textbf{proved} \lm{P}{organisation\_inside} \\
- & Someone finds an answer and its proof & \textcolor{ch2}{\textbf{measured}} \chip{2} \lm{D}{AISolves} \\ \addlinespace
+Reasoning & The check holds whoever does it, organisations included & \textbf{proved} \lm{P}{organisation\_inside} \\
+ & Someone finds an answer and its proof & \textcolor{ch2}{\textbf{to be measured}} \chip{2} \lm{D}{AISolves}, pending \\ \addlinespace
 Check & An accepted answer meets its challenge on the records & \textbf{proved} \lm{P}{part1} \\ \addlinespace
 Release & Only the accepted answer is carried out & \emph{assumed} \lm{D}{ActsOn} \\ \addlinespace
 Reuse & An accepted answer can be built on without checking it again & \textbf{proved} \lm{P}{accepted\_can\_be\_built\_on} \\ \addlinespace
 Correction & It can only reach claims that name a corrected record & \textbf{proved} \lm{P}{correction\_reaches\_only\_named} \\
- & In practice, those claims are found and settled & \textcolor{ch3}{\textbf{measured}} \chip{3} \\ \addlinespace
-Whole loop & The steps work together, with no repair by hand & \textbf{measured} by one full run \lm{D}{LoopCompletes} \\
+ & Each of those can be settled, if Lean can compute its requirement & \textbf{proved} \lm{P}{settled\_always} \\
+ & In practice, none that loses its proof is missed & \textcolor{ch3}{\textbf{measured}} \chip{3} \\ \addlinespace
+Whole loop & The steps work together, with no repair by hand & \textbf{to be measured} by one full run \lm{D}{LoopCompletes}, pending \\
 \bottomrule\end{tabularx}
-\caption{What each part of the loop needs, and what settles it. ``Measured'' says how the row is settled, not that it came out well: Section~\ref{sec:tests} gives the scores and says which are still pending.}\label{tab:needs}\end{table}
+\caption{What each part of the loop needs, and what settles it. ``Measured'' does not say that it came out well: Section~\ref{sec:tests} gives the scores. A mark [D] beside ``assumed'' or ``measured'' names the Lean definition that says exactly what is assumed or measured. It is not a proof.}\label{tab:needs}\end{table}
 
 \textbf{One real error, followed around the loop.} This happened in our own data. We put the example together afterwards from a saved answer, and we wrote the request ourselves, so it illustrates the loop and does not test it.
 \begin{enumerate}
@@ -38,6 +39,6 @@ Whole loop & The steps work together, with no repair by hand & \textbf{measured}
 \item \emph{Consequence.} The certificates show that 45 accepted decisions rest on the old record. With the new one, 44 are proved again and this one is refuted \lm{C}{example\_decisions}. The breast cancer drug had been left out because its recorded constipation was under 10\%. It now meets that condition \lm{C}{example\_reason}, and its 25\% is lower than 51\%.
 \end{enumerate}
 
-\textbf{What exists today.} The loop is not one program. \emph{Lean's kernel} checks every proof. \emph{Organum} defines records with their origin, certificates and retractions, and its scripts write each certificate from what the kernel reports. \emph{Scripts written for this paper} read the registry, run the gate, and prove decisions again after a correction. Not built, or switched off, are withdrawing a claim automatically, fetching and keeping sources on a server, and sending entries to the shared library.
+\textbf{What exists today.} The loop is not one program. \emph{Lean's kernel} checks every proof. \emph{Organum}, in this paper, is the software: Lean definitions of records with their origin, certificates and retractions, and scripts that write each certificate from what the kernel reports. \emph{Organum's tool} is a small program that adds entries with it. The \emph{shared library} is where entries are meant to be collected. \emph{Scripts written for this paper} read the registry, run the gate, and prove decisions again after a correction. Not built, or switched off, are withdrawing a claim automatically, fetching and keeping sources on a server, and sending entries to the shared library.
 
 \textbf{Why these parts together.} The loop joins recorded data, proofs, corrections, checks, AI, a shared library and challenges. Each covers a gap that the others leave. Without records, proofs say nothing about the world. Without proofs, nobody can rely on what strangers or an AI add. Without corrections, errors pile up. Without a library, everyone starts from zero, without AI it grows slowly, and without challenges an AI has no clear goal to work towards. This is an argument and not a proof, and no test of ours removes the parts one by one.

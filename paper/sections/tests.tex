@@ -1,14 +1,14 @@
 \section{The tests}\label{sec:tests}
 Logic does not say how often a record is right, whether an answer is found, or how much work a correction is. These need results, and Table~\ref{tab:four} gives ours.
 
-We treat each as an \emph{open challenge}. A certified challenge asks one exact thing. An open challenge is larger: it fixes a task and how it is scored, anyone can bring a method, and no best one has to exist. We bring one method for each, and its score is a starting point with no pass mark. Most of these scores are older than the challenges. We ran the tests first and read their results as starting scores afterwards. Pending results were planned with the challenge in mind.
+We treat each as an \emph{open challenge}. A certified challenge asks one exact thing. An open challenge is larger: it fixes a task and how it is scored, anyone can bring a method, and no best one has to exist. We bring one method for each, and its score is a starting point with no pass mark. Most of the finished tests were run before we set these challenges; the pending ones were planned with them.
 
 \begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}X}\toprule
 \textbf{Open challenge} & \textbf{Score today} \\ \midrule
 \chip{1} \textbf{Records.} Enter a record that says what its source says & trial registry: at most 650 of 722 \lm{C}{registry\_at\_most}; digits: 298 of 300 \lm{C}{digits\_opus}; text, blood images and sound: \emph{pending} \\
-\chip{2} \textbf{Answers.} Answer a certified challenge with a proof, and be right to the sources & \emph{pending}: 30 challenges, and 16 on other kinds of data \\
-\chip{3} \textbf{Corrections.} Find every answer that a corrected record affects, and settle it & all 118 that lost their proof were found \lm{C}{lost\_and\_named}, once answers named their records \\
+\chip{2} \textbf{Answers.} Answer a certified challenge with a proof that still holds once every record says what its source says & \emph{pending}: 30 challenges, and 16 on other kinds of data \\
+\chip{3} \textbf{Corrections.} Find every answer that a corrected record affects, and settle it & all 118 that lost their proof were on the certificates' list of 327 \lm{C}{lost\_and\_named}, once answers named their records \\
 \chip{4} \textbf{Meaning.} Say in Lean what a sentence means & claims of papers: 28 of 114 answers passed two judge models, of which 12 are theorems and 16 say that the paper gives no precise test; no person has judged them \\
 \midrule
 \textbf{One full run} through \chip{1}, \chip{2} and \chip{3} & \emph{pending} \\
@@ -17,7 +17,7 @@ We treat each as an \emph{open challenge}. A certified challenge asks one exact 
 
 \textbf{What ``pending'' means.} On 25 December 2026 the author certified and locked the tests of the loop, and the models did their part. We have not opened any of their results. The author first compares every record behind the 30 challenges with its source, without seeing our values or the models' answers. The 16 challenges on other kinds of data are asked after that. Appendix~\ref{app:setup} gives the set-up, the rehearsals, and one rule that was changed after the lock.
 
-\textbf{What ``simple'' means.} Our methods are meant to be simple enough to copy in a few days. We fixed seven limits, such as one model, no training and at most 1,000 words of instructions \lm{D}{Simple}. Appendix~\ref{app:setup} lists them, and which of our methods meet them. We set them after our first methods existed.
+\textbf{What ``simple'' means.} A simple method is one that others could copy in a few days. We fixed seven limits, such as one model, no training and at most 1,000 words of instructions \lm{D}{Simple}, after our first methods existed. The registry program and the readers of images meet them. The classifier of digits and the reader of papers do not (Appendix~\ref{app:setup}), so they are not part of the solution in Part 2.
 
 \chsub{1}{Records}\label{sec:records}
 \emph{The task: given a source, enter a record that says what the source says. The score is how many records match it.}
@@ -42,23 +42,23 @@ We treat each as an \emph{open challenge}. A certified challenge asks one exact 
 \textbf{Two comparisons that the claim does not need.} \emph{Do earlier entries help?} The two attempts at each challenge measure this, but if Opus solves 25 or more without them, no help can show \lm{P}{no\_help\_can\_show}, and the rehearsal points that way. In our first plan the main claim depended on this. We took it out before any result, which makes the claim easier to meet. \emph{Does a model do better through Organum than alone?} We have no result, because Haiku alone gave no wrong answer on 42 practice questions, which left too little to improve.
 
 \chsub{3}{Corrections}\label{sec:corrections}
-\emph{The task: when records are corrected, find every answer that is affected, and prove it again or show that it no longer holds. The score is how many of the answers that lose their proof were found.}
+\emph{The task: when records are corrected, find every answer that is affected, and prove it again or show that it no longer holds. The score is how many of the answers that lose their proof the certificates had listed.}
 
-\textbf{What we did.} That gate test had accepted 342 decisions \lm{C}{gate\_accepted}. Each decision is an answer with a proof for every step that led to it. Figures had been typed into those proofs, so their certificates named no records, and no correction could have found them. We therefore proved all 342 again from named records. Then we corrected the 58 wrong records that the test had used \lm{C}{arms\_corrected}. The certificates listed 327 of the decisions as resting on a corrected record \lm{C}{affected}. Of those, 209 were proved again \lm{C}{hold} and 118 lost their proof \lm{C}{lost} (Figure~\ref{fig:correction}). We had predicted that fewer than a quarter would. The 15 others were untouched \lm{C}{not\_named}, as they must be.
+\textbf{What we did.} That gate test had accepted 342 decisions \lm{C}{gate\_accepted}. Each decision is an answer with a proof for every step that led to it. Figures had been typed into those proofs, so their certificates named no records, and no correction could have found them. We therefore proved all 342 again from named records. Then we corrected the 58 wrong records that the test had used \lm{C}{arms\_corrected}. The certificates listed 327 of the decisions as resting on a corrected record \lm{C}{affected}. They do not say which of these fail. For that our scripts proved each again: 209 hold \lm{C}{hold} and 118 lost their proof \lm{C}{lost} (Figure~\ref{fig:correction}). We had predicted that fewer than a quarter would. The 15 others were untouched \lm{C}{not\_named}, as they must be.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.85\linewidth]{figures/fig-correction.pdf}
-\caption{What a correction reaches: the 342 decisions the gate accepted, proved again from named records, how many rest on a corrected record, and how many of those are proved again or lose their proof. The certificates found the affected decisions; scripts around Organum proved them again, and nothing was withdrawn automatically.}\label{fig:correction}
+\caption{What a correction reaches: the 342 decisions the gate accepted, proved again from named records, how many rest on a corrected record, and how many of those are proved again or lose their proof. The certificates listed the affected decisions; scripts around Organum proved them again, and nothing was withdrawn automatically.}\label{fig:correction}
 \end{figure}
 
 A lost proof is not the same as a wrong final answer. In 64 of the 118 decisions the final answer is no longer right \lm{C}{lost\_wrong}. In the other 54 it still is, but an earlier step that it rested on is false \lm{C}{lost\_still\_right}.
 
-\textbf{What this shows.} That an affected answer \emph{can} be settled follows from logic here, because Lean can compute these requirements (Section~\ref{sec:correct}). What the test adds is that naming the records was enough to find them all, and that settling them took no new call to a model. We knew which records were wrong; Organum does not find that out. All the decisions are of a few kinds that our own code generates, so proving them again is easy.
+\textbf{What this shows.} That an affected answer \emph{can} be settled follows from logic here, because Lean can compute these requirements (Section~\ref{sec:correct}). What the test adds is that once the records were named, no lost proof was missed, and that settling the 327 took no new call to a model. We knew which records were wrong; Organum does not find that out. All the decisions are of a few kinds that our own code generates, so proving them again is easy.
 
 \chsub{4}{Meaning}\label{sec:meaning}
 \emph{The task: given a sentence, write Lean that says what it means.}
 
-The claim starts from a certified challenge, so it does not depend on this score. But everything built on Organum does. A proved answer to the wrong question is still wrong. In AI alignment this is called outer alignment: asking for the right thing.
+The claim starts from a certified challenge, so this score neither supports it nor counts against it. But everything built on Organum does. A proved answer to the wrong question is still wrong. In AI alignment this is called outer alignment: asking for the right thing.
 
 \textbf{Claims of papers.} One AI reader turned the claims of 59 papers, drawn at random from open-access science, into Lean. We then ran the same method on 100 recent arXiv papers from three fields. For each claim the reader had to give a theorem, or answer ``not stated'' if the paper gives no precise test for what the claim says. An answer passes only if two judge models both accept it. Table~\ref{tab:reading} gives both runs. In the first, 28 of 114 answers passed \lm{C}{claims\_both}, but only 12 of these are theorems \lm{C}{passed\_with\_theorem}; the other 16 are ``not stated'' \lm{C}{passed\_not\_stated}.
 
@@ -102,7 +102,7 @@ No & 28 & \\
 \subsection{One full run}\label{sec:fullrun}
 \emph{Do the steps work together?} The first three challenges each score one part of the loop. This run goes around it once, in one piece, so it works or it breaks. One certified challenge has to go through seven steps without help \lm{D}{LoopCompletes}: it is certified before the reasoning starts, the first records turn out not to be enough, a separate program fetches everything that the challenge's rule allows \chip{1}, an answer is proved, the proof uses an earlier entry, the answer is released \chip{2}, and a later result, held back until then, is taken in \chip{3}.
 
-\textbf{Pending.} We will report which steps worked. The case is arranged so that the loop has something to do: the first records are not enough, the prompt tells the model to use an earlier entry, and the case was drawn from those in which the later result changes the answer. So the run can show that the loop closes, and not how often it does or how often a correction is needed. The later result is a replay that the model may already know, so this is no prediction. Organum's own tool, which carries the entries of these tests, stores a whole table as one record. So a certificate here names the table and not the rows that an answer uses. One wrong row then flags every answer from that table.
+\textbf{Pending.} We will report which steps worked. The case is arranged so that the loop has something to do: the first records are not enough, the prompt tells the model to use an earlier entry, and the case was drawn from those in which the later result changes the answer. So the run can show that the loop closes, and not how often it does or how often a correction is needed. The later result is a replay that the model may already know, so this is no prediction. Organum's tool, which carries the entries of these tests, stores a whole table as one record, so here one wrong row flags every answer from that table.
 
 \subsection{When we can say that a solution exists}\label{sec:exists}
 Part 2 does not fail because a score is low. But before we can say ``here is a solution that works'', some things must have happened \lm{D}{InPractice}:
@@ -110,8 +110,8 @@ Part 2 does not fail because a score is low. But before we can say ``here is a s
 \item at least one of the 30 answers is right to its sources, and the AI solved at least one challenge without earlier entries;
 \item each of the four other kinds of data led to at least one right answer;
 \item the full run closed without repair by hand;
-\item the methods are simple, and Organum's own tool carried the entries.
+\item the methods are simple, and Organum's tool carried the entries.
 \end{itemize}
 We fixed this list before any of these tests ran. It is a low bar on purpose, and the scores say how far beyond it we are. If something on it does not happen, we will say which part is still missing. The list does not ask that a correction took place \lm{P}{loop\_without\_correction}, although the claim speaks of corrections, so we will report that beside it \lm{D}{CorrectionExercised}.
 
-\textbf{What we can say today.} Part 1 holds. For Part 2 we have parts of a solution. A simple program reads a registry with errors that can be found and corrected, and images can be records \chip{1}. After a correction, the decisions that rest on it can be found and settled \chip{3}. Whether an AI answers certified challenges, on five kinds of data, and whether the loop closes, is pending \chip{2}.
+\textbf{What we can say today.} Part 1 is proved, for the design. The list above is not yet met: for Part 2 we have parts of a solution. A simple program reads a registry with errors that can be found and corrected, and images can be records \chip{1}. After a correction, the decisions that name it can be listed and settled \chip{3}. Whether an AI answers certified challenges, on five kinds of data, and whether the loop closes, is pending \chip{2}.
