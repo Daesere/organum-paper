@@ -9,14 +9,16 @@ decide(): accepts a submitted file only if one of its theorems proves the challe
   5. Its axioms are within Lean's three.
   6. Only with current=True: no record it rests on is retracted. Whoever deploys the gate chooses this.
 """
-import json, os, re, signal, subprocess, sys, time
+import json, os, re, resource, signal, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 
-TIMEOUT = 300                                      # seconds for one process
+TIMEOUT = 300                                      # seconds of processor time for one process: a busy machine cannot use it up
+WALL = 3600                                        # seconds on the clock; reaching this is the machine's fault, not the file's
+FREE = int(os.environ.get("GATE_FREE_MB", "0"))    # wait for this much free memory before starting a process
 MEMORY = int(os.environ.get("GATE_MB", "8192"))    # for Lean building one file: its own limit, reported as an error
 # What check.py's text rules miss (found 23 Dec 2026; see results/family.json): a command later on a line, the
 # other ways to declare notation, reading a local file, an import that does not start its line.
@@ -80,11 +82,27 @@ def strict(text):
 MACHINE = re.compile(r"Resource temporarily unavailable|failed to create thread|No space left|Too many open files")
 
 
+def free_mb():
+    return int(re.search(r"MemAvailable:\s*(\d+)", Path("/proc/meminfo").read_text())[1]) // 1024
+
+
+def wait_for_memory():
+    for _ in range(120):
+        if free_mb() >= FREE:
+            return
+        time.sleep(10)
+    raise RuntimeError(f"less than {FREE} MB of memory was free for 20 minutes")
+
+
 def sh(ws, *a, **env):
     for wait in (2, 10, 30, None):
+        wait_for_memory()
         try:
-            r = subprocess.run(a, cwd=ws, capture_output=True, text=True, env={**os.environ, **env}, timeout=TIMEOUT)
+            r = subprocess.run(a, cwd=ws, capture_output=True, text=True, env={**os.environ, **env}, timeout=WALL,
+                               preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_CPU, (TIMEOUT, TIMEOUT + 10)))
         except subprocess.TimeoutExpired:
+            raise RuntimeError(f"a check took over {WALL} s on the clock")
+        if r.returncode in (-signal.SIGXCPU, 128 + signal.SIGXCPU):
             return subprocess.CompletedProcess(a, 124, "", "error: stopped after the time limit")
         killed = r.returncode in (-signal.SIGKILL, 128 + signal.SIGKILL)       # by the system, for memory
         if r.returncode == 0 or not (killed or MACHINE.search(r.stdout + r.stderr)):
