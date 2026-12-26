@@ -33,3 +33,23 @@ development papers, as the page's guide says. Each HTML file holds everything (t
 `build.py` uses the Fig. 1 audit's `item()`, so each item shows the same things on the same page. The page works
 offline; answers are exported as `{"answers": {"<paper>:<pos>": {"verdict": ...}}}` and scored with
 `python3 score.py --run ~/organum-data/reader/fig1b answers.json`.
+
+## Blind export (as run, Dec 24)
+
+The page is built elsewhere from an export that holds no outcome; the machine with the run only builds the set:
+
+```
+python3 run_status.py --run RUN --log RUN.log --supervisor SUPERVISOR.log   # the run, without verdicts
+python3 build.py --run RUN --lock FROZEN-1B --out set && python3 pdfs.py --run RUN --set set
+python3 export.py --run RUN --set set --out export --lock-commit L --claims-commit C
+git checkout -b fig1b-audit-set && git add -f benchmarks/audit-fig1b/export && git commit && git push -u origin fig1b-audit-set
+python3 check_page.py fig1-audit.html --set set --run RUN                   # on the built page: pass or fail only
+```
+
+- `.gitignore` ignores `*.pdf`, so the export needs `git add -f`, or the PDFs are silently left out; and
+  `git rm` of a pushed export leaves its PDFs behind (remove the folder before the next `export.py`).
+- **`fig1b-audit-set` (and `fig1b-audit-set-dev`) hold the papers' PDFs: never merge them, and delete both
+  branches before the repository goes public.**
+- Never report `build.py`'s or `export.py`'s item counts to the auditor: fewer than 33 items hints at how many
+  claims were accepted.
+- Score only after the auditor's answers are committed; `score.py` and `report.py` read the verdicts.
