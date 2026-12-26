@@ -158,6 +158,46 @@ theorem test_can_be_stated {Records : Type} (test : Records → Bool) :
     ∃ statement : Records → Prop, Nonempty (DecidablePred statement) ∧ ∀ r, statement r ↔ test r = true :=
   ⟨fun r => test r = true, ⟨fun _ => inferInstance⟩, fun _ => Iff.rfl⟩
 
+/-! ## Two gates: what goes into an AI, and what comes out
+
+A design, not built. An organisation stands between the public and an AI. The public's rules say which requests may reach
+the AI; how the public agrees on them is left open. -/
+
+/-- the organisation's decision on one request. Passing it on needs a proof that it follows every rule. Refusing it
+    names one rule, with a proof that the request breaks it. -/
+inductive Decision {Request : Type} (rules : List (Request → Prop)) (r : Request) where
+  | passedOn (follows : ∀ rule ∈ rules, rule r)
+  | refused (rule : Request → Prop) (named : rule ∈ rules) (broken : ¬ rule r)
+
+/-- an AI behind both gates. The gate on what comes out is `Agent`'s, and an action can be anything with an effect, a
+    request for more data included. -/
+structure TwoGates (State Request Action : Type) extends PaperClaims.Agent State Action where
+  /-- the public's rules, which can speak of everything recorded so far. -/
+  rules   : State → List (Request → Prop)
+  decided : (s : State) → (r : Request) → Option (Decision (rules s) r)
+  /-- every request that really reaches the AI, by whatever way, the organisation's own included. -/
+  used    : State → List Request
+
+/-- THE CONDITION on the way in, a fact about how the system is built: nothing reaches the AI that was not passed on. -/
+def TwoGates.OnlyThroughFirst {State Request Action : Type} (G : TwoGates State Request Action) : Prop :=
+  ∀ s, ∀ r ∈ G.used s, ∃ h, G.decided s r = some (.passedOn h)
+
+/-- IF NOTHING GOES AROUND EITHER GATE, then at every step every use of the AI follows the public's rules, and all that
+    is carried out meets its certified requirement, whatever the AI is and whoever runs it. It does not say that a rule
+    is a good one, that a recorded judgement ("this is not harmful") is right, or that the records are. -/
+theorem two_gates {State Request Action : Type} (G : TwoGates State Request Action) (first : G.OnlyThroughFirst)
+    (second : G.OnlyThroughGate) (start : State) (n : Nat) :
+    (∀ r ∈ G.used (G.after start n), ∀ rule ∈ G.rules (G.after start n), rule r) ∧
+      ∀ a ∈ G.carried (G.after start n), G.req (G.after start n) a :=
+  ⟨fun r hr => (first _ r hr).elim fun h _ => h, only_proved_acts _ _ G.toAgent second start n⟩
+
+/-- A REQUEST THAT FOLLOWS EVERY RULE CANNOT BE REFUSED. It can still be left without a decision. -/
+theorem no_refusal_without_a_broken_rule {Request : Type} {rules : List (Request → Prop)} {r : Request}
+    (follows : ∀ rule ∈ rules, rule r) (d : Decision rules r) : ∃ h, d = .passedOn h := by
+  cases d with
+  | passedOn h => exact ⟨h, rfl⟩
+  | refused rule named broken => exact absurd (follows rule named) broken
+
 /-! ## Where a failure lands -/
 
 /-- a reviewed requirement that still doesn't say what was meant: no miscoverage, no escape, and yet a violation. So
