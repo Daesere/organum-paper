@@ -41,4 +41,15 @@ Whole loop & The steps work together, with no repair by hand & \textbf{to be mea
 
 \textbf{What exists today.} The loop is not one program. \emph{Lean's kernel} checks every proof. \emph{Organum}, in this paper, is the software: Lean definitions of records with their origin, certificates and retractions, and scripts that write each certificate from what the kernel reports. \emph{Organum's tool} is a small program that adds entries with it. The \emph{shared library} is where entries are meant to be collected. \emph{Scripts written for this paper} read the registry, run the gate, and prove decisions again after a correction. Not built, or switched off, are withdrawing a claim automatically, fetching and keeping sources on a server, and sending entries to the shared library.
 
-\textbf{Why these parts together.} The loop joins recorded data, proofs, corrections, checks, AI, a shared library and challenges. Each covers a gap that the others leave. Without records, proofs say nothing about the world. Without proofs, nobody can rely on what strangers or an AI add. Without corrections, errors pile up. Without a library, everyone starts from zero, without AI it grows slowly, and without challenges an AI has no clear goal to work towards. This is an argument and not a proof, and no test of ours removes the parts one by one.
+\textbf{Why these parts together.} For three parts, logic shows what is lost without them (Table~\ref{tab:without}).
+
+\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Without} & \textbf{What goes wrong} \\ \midrule
+a check on the records & A rule that looks only at who sent an answer, and at the answer, lets a wrong one in \lm{P}{without\_a\_check} \\
+the source of each record & A wrong record looks the same as a right one \lm{P}{without\_sources} \\
+certificates & After a correction, nothing in an answer says whether it is affected, so all have to be looked at again \lm{P}{without\_certificates} \\
+\bottomrule\end{tabularx}
+\caption{What is lost without a part. A proof is one kind of check: a program that tests the requirement would do where one exists.}\label{tab:without}\end{table}
+
+Together, they change what people have to check. Take a list of records that match their sources, and a list of challenges that say what was meant. Then every proved answer that names only those records and answers only those challenges is right on its sources, however many answers there are and whoever gave them \lm{P}{check\_once}. So the work of checking grows with the records and the challenges, and not with the answers or with how often they are reused. The list cannot be shortened: a record that could change an answer has to be checked \lm{P}{no\_record\_can\_be\_skipped}. And without proofs, every answer has to be checked as well, even when all records are right \lm{P}{without\_proofs\_each\_answer}. The library, AI and open challenges are there for scale and speed. Logic does not settle whether they help, and we have not measured it.

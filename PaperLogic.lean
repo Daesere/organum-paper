@@ -54,6 +54,73 @@ theorem settled_always {Records Answer : Type} (req : Records → Answer → Pro
   | nil => rfl
   | cons a l ih => simp only [List.countP_cons, List.length_cons]; by_cases h : req corrected a <;> simp [h] at ih ⊢ <;> omega
 
+/-! ## Why the parts are put together
+
+What is lost without a part, and what the parts give together. A part is "missing" here when a decision has to be made
+without seeing what that part records. The shared library, AI and open challenges are about scale and speed, and nothing
+below says that they are needed. -/
+
+/-- WITHOUT A CHECK AGAINST THE RECORDS, A WRONG ANSWER CAN GET IN. A rule that looks only at who sent an answer and at
+    the answer accepts it on every set of records, also on one where it does not meet the requirement. (A check does not
+    have to be a proof when a program can test the requirement; a proof also covers those that it cannot.) -/
+theorem without_a_check {Who Answer Records : Type} (req : Records → Answer → Prop) (trust : Who → Answer → Bool)
+    (who : Who) (a : Answer) (trusted : trust who a = true) (canFail : ∃ r, ¬ req r a) :
+    ∃ r, trust who a = true ∧ ¬ req r a :=
+  let ⟨r, h⟩ := canFail; ⟨r, trusted, h⟩
+
+/-- WITHOUT ITS SOURCE, A WRONG RECORD LOOKS LIKE A RIGHT ONE: no test of the value alone says whether it is what the
+    source says. With the source beside it, comparing the two does. -/
+theorem without_sources :
+    (¬ ∃ test : Nat → Bool, ∀ source value : Nat, test value = true ↔ value = source) ∧
+      ∃ test : Nat → Nat → Bool, ∀ source value : Nat, test source value = true ↔ value = source := by
+  refine ⟨fun ⟨test, h⟩ => ?_, fun s v => decide (v = s), fun s v => by simp⟩
+  have h1 := (h 0 0).mpr rfl
+  exact absurd ((h 1 0).mp h1) (by decide)
+
+/-- WITHOUT CERTIFICATES, A CORRECTION CANNOT TELL WHICH ANSWERS TO LOOK AT AGAIN: no test of the answer alone says
+    whether it rests on the corrected record, so all have to be looked at. With the names beside it, a look at them does. -/
+theorem without_certificates :
+    (¬ ∃ test : Nat → Bool, ∀ (answer corrected : Nat) (names : List Nat), test answer = true ↔ corrected ∈ names) ∧
+      ∃ test : List Nat → Nat → Bool, ∀ (corrected : Nat) (names : List Nat), test names corrected = true ↔ corrected ∈ names := by
+  refine ⟨fun ⟨test, h⟩ => ?_, fun names c => names.contains c, fun c names => by simp⟩
+  have h1 := (h 0 0 [0]).mpr (by simp)
+  exact absurd ((h 0 0 []).mp h1) (by simp)
+
+/-- answers in a library: which challenge each one answers, and which records its certificate names. -/
+structure Answered (Challenge Answer Name : Type) where
+  asks   : Challenge
+  answer : Answer
+  names  : List Name
+
+/-- PEOPLE CHECK THE RECORDS AND THE CHALLENGES, AND NOT THE ANSWERS. Take one list of records that say what their
+    sources say, and one list of challenges that say what was meant. Then EVERY proved answer that uses only those is
+    right on the sources, in the sense that was meant, however many answers there are and whoever gave them.
+    `req` is the challenge as written in Lean and `meant` is what it was meant to say. -/
+theorem check_once {Challenge Answer Name Value : Type} (req meant : Challenge → Answer → (Name → Value) → Prop)
+    (recorded source : Name → Value) (records : List Name) (challenges : List Challenge)
+    (recordsRight : ∀ n ∈ records, recorded n = source n)
+    (challengesRight : ∀ c ∈ challenges, ∀ a v, req c a v ↔ meant c a v)
+    (answers : List (Answered Challenge Answer Name))
+    (proved : ∀ e ∈ answers, req e.asks e.answer recorded)
+    (certified : ∀ e ∈ answers, RestsOn (req e.asks e.answer) e.names)
+    (onlyThose : ∀ e ∈ answers, e.asks ∈ challenges ∧ ∀ n ∈ e.names, n ∈ records) :
+    ∀ e ∈ answers, meant e.asks e.answer source := fun e he =>
+  have ⟨hc, hn⟩ := onlyThose e he
+  (challengesRight _ hc _ _).mp ((certified e he recorded source fun n h => recordsRight n (hn n h)).mp (proved e he))
+
+/-- THE LIST CANNOT BE SHORTENED: if an answer would fail with another value of one record, then that record has to be
+    checked. There are sources that agree with every other record and on which the answer is wrong. -/
+theorem no_record_can_be_skipped {Name Value : Type} [DecidableEq Name] (claim : (Name → Value) → Prop)
+    (recorded : Name → Value) (n : Name) (v : Value) (matters : ¬ claim (fun m => if m = n then v else recorded m)) :
+    ∃ source : Name → Value, (∀ m, m ≠ n → recorded m = source m) ∧ ¬ claim source :=
+  ⟨_, fun m h => by simp [h], matters⟩
+
+/-- WITHOUT PROOFS THE WORK GROWS WITH THE ANSWERS: even when every record and every challenge is right, any one of
+    `n` unproved answers can be the only wrong one. So none can be skipped. -/
+theorem without_proofs_each_answer (n i : Nat) (_h : i < n) :
+    ∃ right : Nat → Bool, right i = false ∧ ∀ j, j < n → j ≠ i → right j = true :=
+  ⟨fun j => decide (j ≠ i), by simp, fun j _ hj => by simp [hj]⟩
+
 /-! ## What two of the tests cannot show -/
 
 /-- a gate that asks for the right answer itself accepts no wrong one, so counting them measures nothing. -/
