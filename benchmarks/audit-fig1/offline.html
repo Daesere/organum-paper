@@ -17,6 +17,7 @@ header{border-bottom:1px solid var(--line);padding:7px 14px}
 .bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.sp{flex:1}
 #save{font-size:14px;color:var(--mute)}
 .alarm{background:light-dark(#990f3d,#ffb3c7);color:light-dark(#fff,#30000f);padding:8px 12px;border-radius:6px;margin-top:6px}
+#sets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 nav{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
 nav a{display:grid;place-items:center;width:28px;height:24px;border:1px solid var(--line);border-radius:4px;color:var(--ink);text-decoration:none;font-size:12.5px;position:relative}
 nav a.done{background:var(--teal);border-color:var(--teal);color:var(--on)}
@@ -68,7 +69,7 @@ dialog textarea{width:100%;height:110px;font:13px ui-monospace,Consolas,monospac
 </style></head><body>
 <header><div class="bar"><b id="title"></b><span id="count"></span><span id="save" role="status"></span><span class="sp"></span>
 <a class="btn" href="#guide">Guide</a><button id="b-open"><kbd>u</kbd>Next unanswered</button><button id="b-export">Export answers</button><button id="b-import">Import</button><button id="b-help"><kbd>?</kbd>Keys</button></div>
-<div class="alarm" id="alarm" role="alert" hidden></div><nav id="nav" aria-label="Items"></nav></header>
+<div class="alarm" id="alarm" role="alert" hidden></div><div id="sets" role="group" aria-label="Sets" hidden></div><nav id="nav" aria-label="Items"></nav></header>
 <main id="main"><section id="left" tabindex="-1" aria-label="Item"></section>
 <section id="right" aria-label="The paper" hidden><div id="tools" class="bar"><button id="t-text">Text</button><button id="t-pdf">PDF</button>
 <button id="m-prev" title="Previous marked place">[</button><button id="m-next" title="Next marked place">]</button><span id="m-at" class="mute"></span>
@@ -87,7 +88,7 @@ dialog textarea{width:100%;height:110px;font:13px ui-monospace,Consolas,monospac
 <tr><td><kbd>v</kbd></td><td>I had already seen a verdict on this claim</td></tr>
 <tr><td><kbd>j</kbd><kbd>k</kbd></td><td>Next, previous item (also the right and left arrows)</td></tr>
 <tr><td><kbd>x</kbd></td><td>Mark the item to come back to, and go on</td></tr>
-<tr><td><kbd>u</kbd></td><td>Next unanswered item. The ones marked to come back to are last</td></tr>
+<tr><td><kbd>u</kbd></td><td>Next unanswered item. The ones marked to come back to are last, then the other set</td></tr>
 <tr><td><kbd>]</kbd><kbd>[</kbd></td><td>Next, previous marked place in the paper</td></tr>
 <tr><td><kbd>p</kbd></td><td>Switch between the paper's text and its PDF</td></tr>
 <tr><td><kbd>/</kbd></td><td>Search the paper's text. <kbd>Enter</kbd> goes to the next place, <kbd>Esc</kbd> leaves</td></tr></table>
@@ -96,15 +97,17 @@ dialog textarea{width:100%;height:110px;font:13px ui-monospace,Consolas,monospac
 <p><input type="file" id="i-file" accept=".json,application/json"></p><textarea id="i-text" aria-label="Pasted answers"></textarea><p id="i-say" role="status"></p><button id="i-go">Import</button> <button class="shut">Close</button></dialog>
 <template id="guide">
 <h1>Judge <span class="total"></span> claims, a few at a time</h1>
-<p>For each item, decide whether the Lean file says what the paper says about one claim sentence. Everything is in this file, so no internet is needed. Answers save on this computer as you go. You can stop at any point, and change an answer until the set is scored.</p>
+<div class="about"></div>
+<h2>The question</h2>
+<p>For each item, decide whether the Lean file says what the paper says about one claim sentence. Everything is in this file, so no internet is needed. Answers save on this computer as you go. You can stop at any point, and change an answer until the answers are scored.</p>
 <h2>Before you start</h2>
 <ul><li>Keep this file in one place and under one name. Some browsers tie the saved answers to where the file is.</li>
 <li>Use the same browser each time, not a private window, and don't clear its site data before you have exported.</li>
-<li>Press “Export answers” at the end of each sitting. It downloads one file with every answer, which is also what the scoring reads.</li></ul>
+<li>Press “Export answers” at the end of each sitting. It downloads one file with every answer, which is what the scoring starts from.</li></ul>
 <h2>How to do an item</h2>
 <ol><li>Read the claim, then what each part of the theorem states.</li><li>Check each record: every value, and the passages it came from. The paper is on the right, with those passages marked. Values that a search found in the paper have a button that goes to the place.</li><li>Compare the theorem with the claim. If the plain readings and the Lean differ, go by the Lean.</li><li>Answer. If you are unsure because of the field or the paper, choose “Can't tell”.</li></ol>
 <p>A machine wrote the plain readings and the translations, and the reader being audited chose the passages. The passages can miss what the reader missed, so look in the paper before you accept a “not stated”, or an item with no theorem.</p>
-<p class="foreign">Some papers are not in English (items <span></span>). Under “Text”, each of their pages has a machine translation beside it, and the search covers both. The original decides, so if an answer hangs on the wording of a translation, say so in the note or choose “Can't tell”.</p>
+<p class="foreign">Some papers are not in English (<span></span>). Under “Text”, each of their pages has a machine translation beside it, and the search covers both. The original decides, so if an answer hangs on the wording of a translation, say so in the note or choose “Can't tell”.</p>
 <p>A dash under “Where” only means that a text search did not find those exact characters. It says nothing about whether the value is right.</p>
 <h2>A claim is faithful only if all of these hold</h2>
 <ol><li>Each record says exactly what the paper reports: value, unit, subject, condition, method and source. Nothing is added and nothing is guessed.</li>
@@ -114,32 +117,37 @@ dialog textarea{width:100%;height:110px;font:13px ui-monospace,Consolas,monospac
 <li>If there is no theorem, the paper gives no criterion by which the claim could be stated without changing its meaning.</li></ol>
 <p>This is the standard the judges were given. They also checked every other record in the file; you check the ones this theorem uses.</p>
 <h2>Keep it blind</h2>
-<p>Don't open the run's folder in the repository (<code>benchmarks/runs</code>) until you have finished, because it holds the judges' verdicts. Don't ask a model what it thinks of an item. If you remember a verdict from before, tick the box and answer anyway.</p>
-<h2>Two worked examples</h2><p>Both come from development papers and are not in the set. Their papers are not included here.</p><div class="ex"></div>
+<p>Until you have finished, don't open the run folders (in the repository, <code>benchmarks/runs</code>), a backup of a run, or a run's report, because they hold the judges' verdicts. Don't ask a model what it thinks of an item. If you remember a verdict from before, tick the box and answer anyway.</p>
+<h2>Two worked examples</h2><p>Both come from development papers and are not among the items. Their papers are not included here.</p><div class="ex"></div>
 </template>
 __PDFS__<script type="application/json" id="data">__DATA__</script>
 <script>{
 const $=i=>document.getElementById(i),all=(s,r=document)=>[...r.querySelectorAll(s)],esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const D=JSON.parse($('data').textContent),items=D.items,KEY='organum-audit:'+D.id;
+/* one or more sets of items. Each keeps its own answers, under its own id; D, items, KEY, ans and exported are those of the set in view */
+const A=JSON.parse($('data').textContent),SETS=A.sets.map(d=>({D:d,ans:{},exported:''})),MANY=SETS.length>1;
+let at_set=0,D,items,KEY,ans;const key=S=>'organum-audit:'+S.D.id;
+function use(k){at_set=k;const S=SETS[k];D=S.D;items=D.items;KEY=key(S);ans=S.ans}use(0);
 const REASONS=['a record is wrong','paper value outside a record','theorem stronger','theorem weaker','theorem says something else','a "not stated" is wrong'];
 const SAY=['A record is wrong','A value from the paper is in no record','Theorem stronger than the claim','Theorem weaker than the claim','Theorem says something else','A “not stated” is wrong (a mark, or no theorem)'];
 const OBST=['the field','access to the paper','something else'],OSAY=["I don't know the field well enough",'I can\'t read the paper','Something else (say in the note)'];
-let ans={},cur=0,tab='text',marks=[],at=-1,hits=[],hit=-1,open='',url='',works=true,exported='';
+let cur=0,tab='text',marks=[],at=-1,hits=[],hit=-1,open='',url='',works=true;
 const complete=a=>!!a&&(a.verdict==='faithful'||a.verdict==='not faithful'&&(a.reasons||[]).length>0||a.verdict==='cant tell'&&!!a.obstacle);
 const lean=s=>esc(s).replace(/\/--[\s\S]*?-\//g,m=>`<i>${m}</i>`);
 
 /* saving: one record per claim, the later one wins, read again before every write so that two tabs do not undo each other */
-function stored(){return (JSON.parse(localStorage.getItem(KEY)||'{}')||{}).answers||{}}
-function merge(into,from){let n=0;for(const k in from){const a=from[k];if(!items.some(i=>i.key===k)||!a||typeof a!=='object')continue;if(!into[k]||(a.at||'')>(into[k].at||'')){into[k]=a;n++}}return n}
-function save(){try{const s=stored();merge(ans,s);const t=JSON.stringify({set:D.id,answers:ans,exported});localStorage.setItem(KEY,t);works=localStorage.getItem(KEY)===t}catch{works=false}status()}
-function status(){const n=items.filter(i=>complete(ans[i.key])).length,l=items.filter(i=>ans[i.key]?.later).length;
- $('count').textContent=`${n} of ${items.length} answered`+(l?`, ${l} to come back to`:'');
- const newer=Object.values(ans).filter(a=>(a.at||'')>exported).length;
- $('save').textContent=!works?'':newer?`Saved here. ${newer} change${newer>1?'s':''} not exported yet`:exported?'Saved here and exported':'Answers save on this computer';
+function stored(S){return (JSON.parse(localStorage.getItem(key(S))||'{}')||{}).answers||{}}
+function merge(S,from){let n=0;for(const k in from){const a=from[k],into=S.ans;if(!S.D.items.some(i=>i.key===k)||!a||typeof a!=='object')continue;if(!into[k]||(a.at||'')>(into[k].at||'')){into[k]=a;n++}}return n}
+function save(S=SETS[at_set]){try{merge(S,stored(S));const t=JSON.stringify({set:S.D.id,answers:S.ans,exported:S.exported});localStorage.setItem(key(S),t);works=localStorage.getItem(key(S))===t}catch{works=false}status()}
+const done=S=>S.D.items.filter(i=>complete(S.ans[i.key])).length;
+function status(){const l=items.filter(i=>ans[i.key]?.later).length;
+ $('count').textContent=`${done(SETS[at_set])} of ${items.length} answered`+(MANY?' in this set':'')+(l?`, ${l} to come back to`:'');
+ if(MANY)$('sets').innerHTML=SETS.map((S,k)=>`<button data-set="${k}" class="${k===at_set?'on':''}" aria-pressed="${k===at_set}">${esc(S.D.title)}: ${done(S)} of ${S.D.items.length}</button>`).join('');
+ const newer=SETS.reduce((n,S)=>n+Object.values(S.ans).filter(a=>(a.at||'')>S.exported).length,0);
+ $('save').textContent=!works?'':newer?`Saved here. ${newer} change${newer>1?'s':''} not exported yet`:SETS.some(S=>S.exported)?'Saved here and exported':'Answers save on this computer';
  $('alarm').hidden=works;if(!works)$('alarm').textContent='This browser is not saving your answers. Export them before you close the page, or open this file in another browser.';}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}')||{};merge(ans,s.answers||{});exported=s.exported||''}catch{works=false}
+function load(){for(const S of SETS)try{const s=JSON.parse(localStorage.getItem(key(S))||'{}')||{};merge(S,s.answers||{});S.exported=s.exported||''}catch{works=false}
  try{localStorage.setItem(KEY+':test','1');if(localStorage.getItem(KEY+':test')!=='1')works=false;localStorage.removeItem(KEY+':test')}catch{works=false}}
-addEventListener('storage',e=>{if(e.key===KEY){merge(ans,stored());nav();fill()}});
+addEventListener('storage',e=>{const S=SETS.find(S=>e.key===key(S));if(S){merge(S,stored(S));nav();fill()}});
 
 /* an item */
 const short=(i,s)=>i.records.reduce((t,r,k)=>t.replaceAll(r.name,'R'+(k+1)),s);
@@ -154,7 +162,7 @@ function show(i,head){const P=D.papers[i.paper],doi=/^https?:\/\//.test(i.doi||'
 <h3>Passages it came from</h3>${r.passages.map(k=>passage(i,k)).join('')||'<p class="mute">None quoted.</p>'}<details><summary>Lean of record ${k+1}</summary><pre>${lean(r.src)}</pre></details></div>`;
  return `<h1>${head}</h1><p class="claim">${esc(i.claim)}</p>
 <p><b>${esc(i.title)}</b> <span class="mute">${esc((i.date||'').slice(0,4))}${doi?` &nbsp; <a href="${doi}" target="_blank" rel="noopener">DOI page</a> (needs internet)`:''}</span></p>
-${P?`<p>${i.claim_at?`The claim sentence is in the text: ${go(i.claim_at,where(P,i.claim_at))}`:'<span class="mute">The claim sentence was not found word for word in the text. It may come from the abstract below, which is OpenAlex\'s.</span>'}</p>`:''}
+${P?`<p>${i.claim_at?`The claim sentence is in the text: ${go(i.claim_at,where(P,i.claim_at))}`:`<span class="mute">The claim sentence was not found word for word in the text. ${/^arXiv_/.test(i.paper)?'It comes from the abstract below, which is arXiv\'s. The LaTeX can write the same sentence differently.':'It may come from the abstract below, which is OpenAlex\'s.'}</span>`}</p>`:''}
 <details><summary>Abstract</summary><p>${esc(i.abstract)}</p></details>
 <h2>${i.theorem?'What the theorem states':'No theorem'}</h2><p>${esc(i.account)}</p>
 ${i.theorem?`<h3>Part by part (the theorem says they all hold)</h3><table class="parts"><tr><th></th><th>Plain reading</th><th>Lean</th></tr>${i.parts.map((p,k)=>`<tr><td>${k+1}</td><td>${esc(p.reads)}<br>${p.records.map(n=>`<button class="go" data-rec="${n}">record ${n}</button>`).join('')}</td><td><code>${esc(short(i,p.lean))}</code></td></tr>`).join('')}</table><p class="mute">Machine-written from the Lean alone. Where a reading and the Lean differ, the Lean decides. R1 stands for record 1; its full name is with the Lean of the record.</p><details><summary>The whole theorem</summary><pre>${lean(short(i,i.theorem))}</pre></details>`:`<h2>The reader's reason</h2><blockquote>${esc(i.why_no_theorem)}</blockquote>`}
@@ -192,7 +200,7 @@ function find(q,next){q=q.trim();const P=D.papers[items[cur-1].paper];
  $('f-at').textContent=!q?'':hits.length?`${hit+1} of ${hits.length}`:'not in the text';if(hits.length){turn('text');const [a,b,s]=hits[hit];reveal(a,b,false,s==='e'?'e':'a')}}
 
 /* moving and answering */
-function nav(){$('nav').innerHTML=items.map(i=>{const a=ans[i.key],d=complete(a),l=a?.later;return `<a href="#item-${i.n}" class="${d?'done':''} ${l?'later':''} ${i.n===cur?'now':''}" ${i.n===cur?'aria-current="page"':''} aria-label="Item ${i.n}${d?', answered':''}${l?', to come back to':''}">${i.n}</a>`}).join('');status()}
+function nav(){$('nav').innerHTML=items.map(i=>{const a=ans[i.key],d=complete(a),l=a?.later;return `<a href="#${place(at_set,i.n)}" class="${d?'done':''} ${l?'later':''} ${i.n===cur?'now':''}" ${i.n===cur?'aria-current="page"':''} aria-label="Item ${i.n}${d?', answered':''}${l?', to come back to':''}">${i.n}</a>`}).join('');status()}
 function fill(){if(!cur)return;const a=ans[items[cur-1].key]||{};all('[data-v]').forEach(b=>{b.className=b.dataset.v===a.verdict?'on':'';b.setAttribute('aria-pressed',b.dataset.v===a.verdict)});
  const w=a.verdict==='not faithful'?SAY:a.verdict==='cant tell'?OSAY:null;$('why').hidden=!w;
  if(w)$('why').innerHTML=`<b>${w===SAY?'What is wrong? (one or more)':'What stops you?'}</b>`+w.map((t,k)=>{const on=w===SAY?(a.reasons||[]).includes(REASONS[k]):a.obstacle===OBST[k];return `<button data-r="${k}" class="${on?'on':''}" aria-pressed="${on}"><kbd>${k+1}</kbd>${esc(t)}</button>`}).join('');
@@ -201,22 +209,25 @@ function fill(){if(!cur)return;const a=ans[items[cur-1].key]||{};all('[data-v]')
 function set(x){if(!cur)return;const k=items[cur-1].key;ans[k]={verdict:null,reasons:[],obstacle:null,note:'',seen:false,...ans[k],...x,at:new Date().toISOString()};save();nav();fill()}
 const verdict=v=>{const a=ans[items[cur-1].key]||{};set({verdict:v,reasons:v==='not faithful'?a.reasons||[]:[],obstacle:v==='cant tell'?a.obstacle||null:null,later:false})};
 function reason(k){const a=ans[items[cur-1].key];if(a?.verdict==='not faithful'&&REASONS[k]){const r=a.reasons||[];set({reasons:REASONS.filter((x,j)=>j===k?!r.includes(x):r.includes(x))})}else if(a?.verdict==='cant tell'&&OBST[k])set({obstacle:OBST[k]})}
-const to=n=>location.hash=n>=1&&n<=items.length?'item-'+n:'guide';
+const place=(k,n)=>(k?`s${k+1}-`:'')+'item-'+n,to=n=>location.hash=n>=1&&n<=items.length?place(at_set,n):'guide';
 function later(){const on=!ans[items[cur-1].key]?.later;set({later:on});if(on&&cur<items.length)to(cur+1)}
-function unanswered(){const o=[...items.slice(cur),...items.slice(0,cur)].filter(i=>!complete(ans[i.key]));const x=o.find(i=>!ans[i.key]?.later)||o[0];x?to(x.n):to(0)}
-function route(){const m=/^#item-(\d+)$/.exec(location.hash);cur=m&&items[m[1]-1]?+m[1]:0;$('main').className=!cur?'solo':D.papers[items[cur-1].paper].english?'wide':'';$('right').hidden=$('foot').hidden=!cur;
- if(cur){const i=items[cur-1],P=D.papers[i.paper];try{sessionStorage.setItem(KEY,cur)}catch{}
-  $('left').innerHTML=show(i,`Item ${i.n} of ${items.length}`);hits=[];hit=-1;at=-1;$('find').value='';$('find').dataset.q='';$('f-at').textContent='';$('p-note').textContent=[P.note,P.pdf?'':'The PDF of this paper is not included.'].filter(Boolean).join(' ');$('p-note').hidden=!$('p-note').textContent;
+function unanswered(){for(let d=0;d<SETS.length;d++){const k=(at_set+d)%SETS.length,S=SETS[k],from=d?0:cur,o=[...S.D.items.slice(from),...S.D.items.slice(0,from)].filter(i=>!complete(S.ans[i.key])),x=o.find(i=>!S.ans[i.key]?.later)||o[0];if(x){location.hash=place(k,x.n);return}}to(0)}
+function route(){const m=/^#(?:s(\d+)-)?item-(\d+)$/.exec(location.hash),k=m?+(m[1]||1)-1:at_set;if(SETS[k])use(k);cur=m&&SETS[k]&&items[m[2]-1]?+m[2]:0;$('main').className=!cur?'solo':D.papers[items[cur-1].paper].english?'wide':'';$('right').hidden=$('foot').hidden=!cur;
+ if(cur){const i=items[cur-1],P=D.papers[i.paper];try{sessionStorage.setItem(KEY,cur);sessionStorage.setItem('organum-audit',at_set)}catch{}
+  $('left').innerHTML=show(i,`${MANY?esc(D.title)+', item':'Item'} ${i.n} of ${items.length}`);hits=[];hit=-1;at=-1;$('find').value='';$('find').dataset.q='';$('f-at').textContent='';$('p-note').textContent=[P.note,P.pdf?'':'The PDF of this paper is not included.'].filter(Boolean).join(' ');$('p-note').hidden=!$('p-note').textContent;
   draw();turn(tab);const f=i.records[0]?.passages.map(k=>i.passages[k].at).find(Boolean)||i.claim_at;$('text').scrollTop=0;if(f)reveal(f[0],f[1],true);$('b-prev').disabled=cur===1;$('note').blur();fill()}
- else{const g=$('guide').content.cloneNode(true);g.querySelector('.total').textContent=items.length;const f=items.filter(i=>D.papers[i.paper].english).map(i=>i.n);f.length?g.querySelector('.foreign span').textContent=f.join(', '):g.querySelector('.foreign').remove();g.querySelector('.ex').innerHTML=D.examples.map((e,k)=>show(e,'Example '+(k+1))+`<div class="ans"><b>Answer: ${esc(e.answer)}</b><p>${esc(e.why)}</p></div>`).join('<hr>');$('left').replaceChildren(g)}
+ else{const g=$('guide').content.cloneNode(true);g.querySelector('.total').textContent=SETS.reduce((n,S)=>n+S.D.items.length,0);g.querySelector('.about').innerHTML=(MANY?'<p>There are two sets. They answer different questions and are scored separately. The items work the same way in both, and the buttons at the top switch between them.</p>':'')+SETS.filter(S=>S.D.about).map(S=>`<h3>${esc(S.D.title)}, ${S.D.items.length} claims</h3><p>${esc(S.D.about)}</p>`).join('');const f=SETS.map(S=>[S,S.D.items.filter(i=>S.D.papers[i.paper].english).map(i=>i.n)]).filter(x=>x[1].length);f.length?g.querySelector('.foreign span').textContent=f.map(([S,n])=>(MANY?S.D.title+', ':'')+'items '+n.join(', ')).join('; '):g.querySelector('.foreign').remove();g.querySelector('.ex').innerHTML=A.examples.map((e,k)=>show(e,'Example '+(k+1))+`<div class="ans"><b>Answer: ${esc(e.answer)}</b><p>${esc(e.why)}</p></div>`).join('<hr>');$('left').replaceChildren(g)}
  nav();$('left').scrollTop=0;$('left').focus({preventScroll:true})}
 
 /* export and import */
-function out(){exported=new Date().toISOString();const t=JSON.stringify({set:D.id,exported,answers:Object.fromEntries(items.filter(i=>ans[i.key]).map(i=>[i.key,ans[i.key]]))},null,1),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=`${D.id}-answers-${exported.slice(0,16).replace(/[:T]/g,'-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);save()}
-function take(t){try{const x=JSON.parse(t);if(x.set&&x.set!==D.id)throw'These answers are for another set.';if(!x.answers)throw 0;const n=merge(ans,x.answers);save();nav();fill();$('i-say').textContent=`${n} answer${n===1?'':'s'} brought in.`}catch(e){$('i-say').textContent=typeof e==='string'?e:'This is not a file of answers from this page.'}}
+const exportOf=S=>({set:S.D.id,exported:S.exported,answers:Object.fromEntries(S.D.items.filter(i=>S.ans[i.key]).map(i=>[i.key,S.ans[i.key]]))});
+function out(){const now=new Date().toISOString();SETS.forEach(S=>S.exported=now);const t=JSON.stringify(MANY?{exported:now,sets:SETS.map(exportOf)}:exportOf(SETS[0]),null,1),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=`${MANY?'organum-audits':D.id}-answers-${now.slice(0,16).replace(/[:T]/g,'-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);SETS.forEach(S=>save(S))}
+/* a file of one set or of several. A file that names no set must have this page's keys */
+function take(t){try{const x=JSON.parse(t),files=Array.isArray(x.sets)?x.sets:[x];let n=0,known=0;for(const f of files){if(!f.answers||typeof f.answers!=='object')throw 0;for(const S of SETS)if(!f.set||f.set===S.D.id){known++;n+=merge(S,f.answers);save(S)}}
+ if(!known)throw'These answers are for another set.';nav();fill();$('i-say').textContent=`${n} answer${n===1?'':'s'} brought in.`}catch(e){$('i-say').textContent=typeof e==='string'?e:'This is not a file of answers from this page.'}}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.v)verdict(d.v);else if(d.r)reason(+d.r);else if(d.at)jump(...d.at.split(',').map(Number));else if(d.rec)$('rec-'+d.rec)?.scrollIntoView({block:'start'});
+ if(d.set)location.hash=resume(+d.set);else if(d.v)verdict(d.v);else if(d.r)reason(+d.r);else if(d.at)jump(...d.at.split(',').map(Number));else if(d.rec)$('rec-'+d.rec)?.scrollIntoView({block:'start'});
  else if(d.find){$('find').value=d.find;find(d.find)}else if(b.classList.contains('shut'))b.closest('dialog').close()});
 $('t-text').onclick=()=>turn('text');$('t-pdf').onclick=()=>turn('pdf');$('m-prev').onclick=()=>step(-1);$('m-next').onclick=()=>step(1);
 $('b-open').onclick=unanswered;$('b-export').onclick=out;$('b-help').onclick=()=>$('help').showModal();$('b-import').onclick=()=>{$('i-say').textContent='';$('imp').showModal()};
@@ -229,7 +240,10 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||docum
  const K={u:unanswered,'?':()=>$('help').showModal(),j:()=>to(cur+1),ArrowRight:()=>to(cur+1)},I={f:()=>verdict('faithful'),n:()=>verdict('not faithful'),c:()=>verdict('cant tell'),m:()=>$('note').focus(),v:()=>set({seen:!$('seen').checked}),k:()=>to(cur-1),ArrowLeft:()=>to(cur-1),x:later,p:()=>turn(tab==='text'?'pdf':'text'),'/':()=>{turn('text');$('find').focus();$('find').select()},']':()=>step(1),'[':()=>step(-1)};
  const f=K[e.key]||cur&&(I[e.key]||/^[1-6]$/.test(e.key)&&(()=>reason(e.key-1)));if(f){e.preventDefault();f()}});
 addEventListener('hashchange',route);
-$('title').textContent=D.title;load();
-if(!location.hash){let n=0;try{n=+sessionStorage.getItem(KEY)}catch{}const seen=items.some(i=>ans[i.key]);if(n)history.replaceState(null,'','#item-'+n);else if(seen){const x=items.find(i=>!complete(ans[i.key])&&!ans[i.key]?.later);if(x)history.replaceState(null,'','#item-'+x.n)}}
+/* where a set was left: the item last open in this tab, else its first unanswered item once it is begun, else item 1 when chosen by its button */
+function resume(k){const S=SETS[k];let n=0;try{n=+sessionStorage.getItem(key(S))||0}catch{}const x=S.D.items.find(i=>!complete(S.ans[i.key])&&!S.ans[i.key]?.later);return place(k,n&&S.D.items[n-1]?n:x?x.n:1)}
+$('title').textContent=A.title;$('sets').hidden=!MANY;load();
+if(!location.hash){let k=0,n=0;try{k=+sessionStorage.getItem('organum-audit')||0;n=+sessionStorage.getItem(key(SETS[k]))}catch{k=0}
+ if(!n)k=SETS.findIndex(S=>S.D.items.some(i=>S.ans[i.key])&&done(S)<S.D.items.length);if(k>=0)history.replaceState(null,'','#'+resume(k))}
 route();
 }</script></body></html>

@@ -30,3 +30,24 @@ More on the page can make the author's check more thorough than the first versio
   against the same page of the original (centuries aside, which the originals write in Roman numerals). Nobody who reads the languages has checked any of the four.
 - The passages on the left were translated earlier and separately, so their wording can differ from the full text's.
 - Items, order, questions and answer format are unchanged. Answers saved in or exported from the first file load in this one.
+
+**2026-12-24.** Answers may already have been saved on the author's computer. None has been received.
+
+- *One file for both audits.* The page can now hold the Fig. 1b set (`../audit-fig1b`) beside this one, because the author does both on the
+  same flight. Each set keeps its own id, items, order, answers and scoring. One export holds both, and `split.py` cuts it in two.
+- *The guide* says there are two sets and what each is for (`about.txt`), and asks the author not to open either run, its backup or its report.
+- What the 45 items show is unchanged, which was checked by comparing the data in the new file with the data in the file the author had.
+  Answers saved in or exported from either earlier file load in it.
+- Claude (Opus 5.6) read the Fig. 1 verdicts on 2026-12-23, to sort the failures (`../fig1-failures`). That is why nothing an item
+  shows was edited here.
+- In the Fig. 1b set only, a record's word is not marked inside a longer word. The Fig. 1 marks stay as they were given out.
+
+**2026-12-25. The author will not do the audit** (neither the Fig. 1 set nor the Fig. 1b set).
+
+- *Reason.* The author does not follow the Lean and the papers' fields closely enough for the answers to be worth much, and expects their own
+  mistakes to outweigh what they would add to the judges. In their view this check needs people who know Lean very well, or the papers' authors.
+- *What was known then.* No answer had been received or scored. The author knew Fig. 1's published totals, and, as far as we know, no
+  per-claim verdict. They had not been shown the Fig. 1b run's results or the sorted causes of Fig. 1's failures (`../fig1-failures`).
+- *What follows.* No human has checked these claims, so no rate of agreement with a person can be reported for Fig. 1, and Fig. 1b's planned headline
+  (precision as found by the auditor) has no value. The judges' figures stay what they are: decisions of AI judges.
+- The protocols, the sets and the page are kept unchanged, so that authors of the papers or people who know Lean well can do the audit later.

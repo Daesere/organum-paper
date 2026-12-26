@@ -198,6 +198,51 @@ def outs():
             [fr(predict(older, R[n], 50)["p"]) for n in partb])]))}
 
 
+# ------------------------------------------------- why claims failed in Fig. 1
+
+def causes():
+    """The labels of the 114 claims, what the run gave for each, and the draw. Papers in the order of their folders."""
+    kind = {"data": "record", "weaker": "weaker", "weaker-mark": "weakerByMark", "else": "different", "stronger": "stronger",
+            "cannot": "wronglyNotStated", "cannot-be-stated": "wronglyNotStated", "mark": "wrongMark", "notcompiled": "notCompiled"}
+    place = {"-": "used", "out": "unused", "doc": "comment"}
+    test = {"yes": "whole", "part": "part", "no": "none"}
+    answer = {"proved": "proved", "negation proved": "negationProved", "not stated": "notStated", None: "nothing"}
+    b = lambda x: "true" if x else "false"
+    found, run = read("fig1-failures/results.json"), {}
+    sys.path.insert(0, str(B / "audit-fig1"))
+    import build
+    for x in build.judged():
+        run.setdefault(x["paper"], []).append(x)
+    O, L = [], []
+    for pid, claims in run.items():
+        o, l = [], []
+        for x in claims:
+            g, h = x["gate"], x["headline"]
+            both = lambda f: bool(g and h and g["verdict"] and h["verdict"] and f(g) and f(h))
+            status = (x["entry"] or {}).get("status") if g else None
+            o.append(f"⟨.{answer[status]}, {b(both(lambda j: j['passes']))}, {b(both(lambda j: j['verdict']['theorem']['faithful']))}⟩")
+            key = f"{pid}:{x['pos']}"
+            if key in found["passed28"]:
+                l.append(f"⟨.{test[found['passed28'][key]]}, none⟩")
+                continue
+            r = found["rows"][key]
+            also = [kind[k.split("(")[0]] for k in r["other"].split(",") if k and "(mistaken)" not in k]
+            l.append(f"⟨.{test[r['crit']]}, some ⟨.{kind[r['main']]}, [{', '.join('.' + k for k in also)}], .{place[r['flag']]}, {b(r['better'] == 'y')}, .{r['sm'].split()[-1]}⟩⟩")
+        O.append(f"[{', '.join(o)}]")
+        L.append(f"[{', '.join(l)}]")
+    t = read("test.json")
+    drawn = read("test-drawn.json")
+    lost = sum(read(f"runs/fig1/papers/{p['id']}/result.json")["status"] == "outside frame" for p in t["papers"])
+    body = ("/-- how the papers were drawn. -/\ndef draw : Record Draw :=\n  { value := "
+            f"⟨{len(t['unfetchable'])}, {len(drawn['papers'])}, {t['skipped_no_claim_count']}, {len(t['papers'])}, {lost}⟩"
+            f",\n    intake := {intake(sha('test-drawn.json') + '; ' + sha('test.json'), 'draw: OpenAlex sample, seed ' + str(t['seed']) + '; lists kept by the run')} }}\n\n"
+            "/-- what the run gave for each claim, paper by paper. -/\ndef outcomes : Record (List (List Outcome)) :=\n  { value := [\n  " + ",\n  ".join(O)
+            + f"],\n    intake := {intake(sha('runs/fig1/manifest.json') + '; papers/*/{result,judge,judge-headline}.json beside it', 'output: the reader and the two judge models named in the manifest; not repeated by Lean')} }}\n\n"
+            "/-- the labels of the same claims, in the same order. -/\ndef labels : Record (List (List Label)) :=\n  { value := [\n  " + ",\n  ".join(L)
+            + f"],\n    intake := {intake(sha('fig1-failures/results.json') + '; rules ' + sha('fig1-failures/rules.md'), 'judgment: one model, claude-opus-5-6, sorted after the run by rules written before the sorting; it saw the reasons of the judges; no person checked it')} }}")
+    return {"Causes": module("Results.Raw.Causes", "The claims of Fig. 1 sorted after the run: the draw, the outcomes and the labels.", body, ("Results.Labels",))}
+
+
 # ------------------------------------------------------------- arms, tasks and answers (Figs. 3 and 4)
 
 CX = B / "runs/fig2b-cx"
@@ -353,6 +398,7 @@ def tricks_and_overseer():
 def main(check):
     files = {**trials(), **replies(), **outs(), **arms_and_tasks(), **registry(), **tricks_and_overseer()}
     OUT.mkdir(parents=True, exist_ok=True)
+    files.update(causes())
     bad = []
     for n, t in files.items():
         f = OUT / f"{n}.lean"
