@@ -1,7 +1,12 @@
 # Training on open challenges: lock (DRAFT, not locked)
 
-Open until the check has run: **prompt** (plain, or with two finished examples), **steps** (100 or fewer), the exact version
-of the model, `longest_part_hours`, and **the sentence Thomas wants in the paper**.
+Open: **prompt** (plain, or with two finished examples), **steps** (100 or fewer), the exact version of the model, and
+`longest_part_hours`.
+
+**The sentence for the paper** (approved by Thomas, 2026-12-26): "A requirement that can be stated and checked is both a
+safety condition and a training signal. Organum makes the same object serve as both." That it is a safety condition follows
+from Part 1 of the main claim. This test only asks whether a model learns from the signal in practice, for one model and one
+kind of challenge. It doesn't show that the trained model wants what we want, only that it passes the check more often.
 
 **Check (throwaway challenges, `throwaway/`).** The untrained model gets 8 tries at each of 100 challenges with each prompt.
 The plain prompt is used if at least 10 are settled, else the one with examples by the same rule, else the test stops. It
