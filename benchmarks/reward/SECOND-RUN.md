@@ -35,7 +35,8 @@ Also reported: the exact changes proved, and how many different claims were acce
 
 **It stays exploratory.** The design was changed after seeing the first result, and the paper reports both runs.
 
-**Note, 2026-12-26 02:52 UTC, before any result.** A first attempt in an interactive Kaggle session was at step 22 of 200 about
-1.5 hours after its start, much slower than the first run (100 steps in 1.3 to 1.4 hours). It would have passed Kaggle's 12-hour
-limit, so Thomas was advised to stop it and start the same notebook again from the beginning. Only the step counter was
-reported from it, no rewards. A training may now end at the script's time limit before step 200; it is scored as it is.
+**Note, 2026-12-26 03:03 UTC, before any result.** Thomas started the same notebook twice: with Save & Run All (Kaggle Version 4,
+running at 03:01 UTC), and in an interactive session, probably at about the same time. The interactive copy was stopped at step 22
+of 200, after about 1.5 hours. It is a duplicate, and only its step counter was reported, no rewards. **Version 4 is the run that
+counts.** At that pace, much slower than the first run (100 steps in 1.3 to 1.4 hours), a training may end at the script's time
+limit before step 200. It is scored as it is.
