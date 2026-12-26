@@ -1,4 +1,4 @@
-# Training on open challenges: lock (DRAFT, not locked)
+# Training on open challenges: lock (DRAFT, never locked; closed on 2026-12-26)
 
 Open: **prompt** (plain, or with two finished examples), **steps** (100 or fewer), the exact version of the model, and
 `longest_part_hours`.

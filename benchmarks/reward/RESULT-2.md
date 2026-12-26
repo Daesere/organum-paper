@@ -19,5 +19,21 @@ Copied from the `summary.json` that Thomas sent. 200 test challenges, 8 tries ea
   `Between 35 70` would earn 0.087, and always copying the prompt's example, `Between 40 75`, 0.082. Both are more than it earned.
 - Before training, 67 of the 74 accepted tries are the prompt's example.
 
-Whether training 1's numbers fit their own table better than another one can be checked with `posthoc.py`, once the saved tries
-are here. That check was thought of after the result and can't change it.
+## After the fact: the numbers don't fit their own table
+
+This check was thought of after the result (`posthoc.py`, on the saved tries in `second-tries/`). The 8 tries of each challenge
+are given to another challenge at random, 10,000 times. The claims are judged by arithmetic, whether or not the proof was accepted.
+
+| | On their own table | On another table, average | Shuffles that do as well or better |
+| --- | --- | --- | --- |
+| Before | 0.038 | 0.035 | 12% |
+| Training 1 | 0.081 | 0.086 | 93% |
+| Training 2 | 0.061 | 0.061 | 89% |
+
+So there is no sign that training 1's varied numbers come from the table. Before training, 624 of the 746 readable claims were the
+prompt's example. After training 2, 1,594 of 1,600 are `Between 75 125`.
+
+## Decision
+
+Thomas, 2026-12-26: the training runs don't go in the paper. "We failed at RL but that doesn't mean no setup works." No further
+training runs are planned. This folder keeps the record of all of them, with the failed check.

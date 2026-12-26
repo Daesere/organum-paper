@@ -1,4 +1,6 @@
-# Text on both exploratory trainings, for the paper (proposed)
+# Text on both exploratory trainings, for the paper (NOT used)
+
+Thomas decided on 2026-12-26 that the training runs don't go in the paper. Kept as a short summary.
 
 **Main text.** "In two exploratory runs, a 1.7B open model was trained with Lean's check as its only reward, on challenges about
 trial records whose answers were not worked out beforehand. Both runs raised the average reward of an attempt on new challenges
