@@ -240,7 +240,13 @@ def causes():
             + f"],\n    intake := {intake(sha('runs/fig1/manifest.json') + '; papers/*/{result,judge,judge-headline}.json beside it', 'output: the reader and the two judge models named in the manifest; not repeated by Lean')} }}\n\n"
             "/-- the labels of the same claims, in the same order. -/\ndef labels : Record (List (List Label)) :=\n  { value := [\n  " + ",\n  ".join(L)
             + f"],\n    intake := {intake(sha('fig1-failures/results.json') + '; rules ' + sha('fig1-failures/rules.md'), 'judgment: one model, claude-opus-5-6, sorted after the run by rules written before the sorting; it saw the reasons of the judges; no person checked it')} }}")
-    return {"Causes": module("Results.Raw.Causes", "The claims of Fig. 1 sorted after the run: the draw, the outcomes and the labels.", body, ("Results.Labels",))}
+    limited = {"Lean": "lean", "borderline": "borderline", "no test": "noTest", "not the limit": "notLean"}
+    limit = read("fig1-failures/limits.json")["rows"]
+    rows = ",\n  ".join("[" + ", ".join("." + limited[limit[f"{p}:{x['pos']}"]["answer"]] for x in c) + "]" for p, c in run.items())
+    limits = ("/-- whether Lean was the limit, for the same claims in the same order. -/\ndef limits : Record (List (List Limit)) :=\n  { value := [\n  " + rows
+              + f"],\n    intake := {intake(sha('fig1-failures/limits.json') + '; rules ' + sha('fig1-failures/limit-rules.md'), 'judgment: one model, claude-opus-5-6, asked after the results by rules written before looking; it had made the other labels; no person checked it').replace(DAY, '2026-12-26')} }}")
+    return {"Limits": module("Results.Raw.Limits", "Whether Lean was the limit, for each claim of Fig. 1.", limits, ("Results.Labels",)),
+            "Causes": module("Results.Raw.Causes", "The claims of Fig. 1 sorted after the run: the draw, the outcomes and the labels.", body, ("Results.Labels",))}
 
 
 # ------------------------------------------------------------- arms, tasks and answers (Figs. 3 and 4)

@@ -83,6 +83,19 @@ structure Outcome where
   passed     : Bool
   statement  : Bool
 
+/-- was Lean what kept a claim from being stated? By benchmarks/fig1-failures/limit-rules.md. -/
+inductive Limit where
+  /-- the claim says something that observations would settle, and no statement about records can say it. -/
+  | lean
+  /-- it needs mathematics that Organum v0.2.0 does not have, or it is arguable whether a statement
+      about records says it: a cause, a possibility, what someone meant. -/
+  | borderline
+  /-- neither the sentence nor the paper says what would settle the claim, or its missing part. -/
+  | noTest
+  /-- a statement about records can say all of it. -/
+  | notLean
+  deriving DecidableEq
+
 /-- how the papers were drawn, in the drawn order: those whose full text could not be
     fetched, those fetched, and of the fetched those in which no claim was found, those
     read, and those lost at the read. -/

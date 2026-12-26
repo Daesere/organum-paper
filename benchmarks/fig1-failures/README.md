@@ -9,3 +9,5 @@ The agreement share it gives is an upper bound.
 
 **In Lean.** The labels are records in `Results/Raw/Causes.lean`, written by `scripts/records.py` from `results.json`. The counts of
 `results.md`, and the share of claims whose paper gives a test, are theorems in `Results/Causes.lean`.
+
+**Was Lean ever the limit?** Asked later, by its own rules (`limit-rules.md`): the answer and every borderline claim are in `limits.md`.
