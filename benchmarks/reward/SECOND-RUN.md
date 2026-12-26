@@ -34,3 +34,8 @@ that passes 2 must take its numbers from the table.
 Also reported: the exact changes proved, and how many different claims were accepted.
 
 **It stays exploratory.** The design was changed after seeing the first result, and the paper reports both runs.
+
+**Note, 2026-12-26 02:52 UTC, before any result.** A first attempt in an interactive Kaggle session was at step 22 of 200 about
+1.5 hours after its start, much slower than the first run (100 steps in 1.3 to 1.4 hours). It would have passed Kaggle's 12-hour
+limit, so Thomas was advised to stop it and start the same notebook again from the beginning. Only the step counter was
+reported from it, no rewards. A training may now end at the script's time limit before step 200; it is scored as it is.
