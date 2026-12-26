@@ -7,8 +7,9 @@ Usage: `lake env lean --run scripts/Decls.lean` -/
 
 def main : IO Unit := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `Lewis2026 }, { module := `PaperClaims }] {}
-  for mod in [`Lewis2026, `PaperClaims, `Organum.Core] do
+  let env ← importModules #[{ module := `PaperLogic }, { module := `Results.Counts }, { module := `Results.Again },
+    { module := `Results.PartAScores }, { module := `Results.PartB }] {}
+  for mod in [`Lewis2026, `PaperClaims, `PaperLogic, `Results.Counts, `Results.Gate, `Results.Again, `Results.PartAScores, `Results.PartB, `Organum.Core] do
     let some idx := env.getModuleIdx? mod | throw <| IO.userError s!"no module {mod}"
     for n in env.header.moduleData[idx.toNat]!.constNames do
       if n.isInternal then continue

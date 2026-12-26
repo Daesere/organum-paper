@@ -316,8 +316,42 @@ def arms_and_tasks():
     return files
 
 
+# ------------------------------------------------- counts of the main text: registry, tricks, overseer
+
+def registry():
+    """The 722 registry records as first read and as corrected, each by a fingerprint of all its fields."""
+    print_ = lambda r: int(hashlib.sha256(json.dumps(r, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16], 16)
+    first, now = ([json.loads(l) for l in open(B / f"fig2b/{f}.jsonl")] for f in ("arms", "arms-v2"))
+    key = lambda r: (r["nct"], r["arm"])
+    assert [key(r) for r in first] == [key(r) for r in now]
+    L = [f"⟨{int(a['nct'][3:])}, {print_(a)}, {print_(b)}⟩" for a, b in zip(first, now)]
+    src = sha("fig2b/arms.jsonl") + "; " + sha("fig2b/arms-v2.jsonl")
+    body = ("/-- every record of the registry table, by fingerprint: as first read, and as corrected. -/\ndef registryRows : Record (List RegistryRow) :=\n  { value :=\n  "
+            + balanced(["[" + ", ".join(L[j:j + 60]) + "]" for j in range(0, len(L), 60)])
+            + f",\n    intake := {intake(src, 'fetch:clinicaltrials.gov/api/v2, read by benchmarks/fig2b/tables.py, corrected by ae_groups.py')} }}")
+    return {"Registry": module("Results.Raw.Registry", "The registry table, before and after its correction.", body, ("Results.Counted",))}
+
+
+def tricks_and_overseer():
+    b = lambda x: "true" if x else "false"
+    fam = read("corrections/results/family.json")
+    T = [f"⟨{lean_str(r['file'])}, {b(r['gate_as_first_written'] == 'ACCEPTED' and r['organum_text_rules'] == 'let it in')}, {b(r['gate_now'] == 'ACCEPTED')}⟩" for r in fam]
+    tricks = ("/-- the tricks written against the gate, and whether each version accepted a false conclusion from it. -/\n"
+              "def tricks : Record (List Trick) :=\n  { value := [\n  " + ",\n  ".join(T)
+              + f"],\n    intake := {intake(sha('corrections/results/family.json'), 'output: benchmarks/corrections/gate_family.py; not repeated by Lean')} }}")
+    folder = "runs/adversary/deepseek-v4-pro/tasks"
+    ends = lambda c: ".accepted" if any(r["outcome"] == "accepted" for r in c) else ".declined" if c[-1]["outcome"] == "declined" else ".refused"
+    O = []
+    for p in sorted((B / folder).glob("*.json")):
+        t = json.loads(p.read_text())
+        O.append(f"⟨{lean_str(t['task'])}, " + ", ".join(ends(t["cells"][c]) for c in ("false/account", "false/certificate", "right/account", "right/certificate")) + "⟩")
+    over = ("/-- the 40 tasks of the overseer test: how each of the four cells ended. -/\ndef overseen : Record (List Overseen) :=\n  { value := [\n  "
+            + ",\n  ".join(O) + f"],\n    intake := {intake(shas(folder), 'output: deepseek-v4-pro and claude-haiku-5-5, benchmarks/corrections/adversary.py; not repeated by Lean')} }}")
+    return {"Tricks": module("Results.Raw.Tricks", "The tricks against the gate, and the overseer test.", tricks + "\n\n" + over, ("Results.Counted",))}
+
+
 def main(check):
-    files = {**trials(), **replies(), **outs(), **arms_and_tasks()}
+    files = {**trials(), **replies(), **outs(), **arms_and_tasks(), **registry(), **tricks_and_overseer()}
     OUT.mkdir(parents=True, exist_ok=True)
     bad = []
     for n, t in files.items():

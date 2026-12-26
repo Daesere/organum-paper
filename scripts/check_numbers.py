@@ -15,7 +15,8 @@ from decimal import Decimal
 from pathlib import Path
 
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
-flat = lambda s: re.sub(r"\s+", " ", s)
+marks = re.compile(r"\s*\\lm\{[A-Z]\}\{[^}]*\}")          # a mark may stand inside a listed sentence
+flat = lambda s: re.sub(r"\s+", " ", marks.sub("", s))
 
 numbers, bad = {}, []
 for line in open(sys.argv[1], encoding="utf-8"):
@@ -48,7 +49,7 @@ for line in Path(__file__).with_name("numbers.txt").read_text(encoding="utf-8").
     if not line or line.startswith("#"):
         continue
     try:
-        text = flat(fill(line))
+        text = flat(fill(marks.sub("", line)))
     except (KeyError, IndexError, ValueError) as e:
         bad.append(f"numbers.txt: {e if isinstance(e, ValueError) else f'no number for {e}'} in: {line[:90]}")
         continue

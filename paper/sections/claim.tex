@@ -1,5 +1,18 @@
-\section{The main claim}\label{sec:claim}
-A \emph{challenge} is a requirement written in Lean, a language in which a small trusted program, the kernel, accepts a theorem only if every step of its proof is right. A challenge is \emph{certified} when the person who asked for it has read the Lean and says that it states what they want. An \emph{entry} is anything added to Organum for others to use: a definition, a record of data, or a proved claim. When an answer passes the check, it comes with a \emph{certificate}, a list of the records and axioms that its proof uses. Table~\ref{tab:small} shows one of each. Our main claim starts from a certified challenge:
+\section{The claim}\label{sec:claim}
+We need a few words first. \emph{Lean} is a language for proofs: a small trusted program, its \emph{kernel}, accepts a theorem only if every step of the proof is right. A \emph{record} is a piece of data written in Lean together with where it came from. A \emph{challenge} is a requirement about records, also written in Lean. It is \emph{certified} when the person who asked for it has read the Lean and says that it states what they want. A \emph{gate} is a program that releases an answer only together with a proof, checked by the kernel, that the answer meets the challenge. We call a released answer \emph{accepted}. It comes with a \emph{certificate}, a list of the records and axioms that its proof uses. An \emph{entry} is anything added for others to use: a definition, a record or a proved claim. Table~\ref{tab:small} shows one of each.
+
+\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Word} & \textbf{Example} \\ \midrule
+Record & ``In trial NCT01419197, 102 of the 403 patients given a breast cancer drug had a serious adverse event'', with where it was fetched and a fingerprint of the source file \lm{D}{smallBreast} \\
+Challenge & ``Name a recorded group of at least 100 patients in which fewer than 30 in 100 had a serious adverse event'' \lm{D}{SmallChallenge} \\
+Accepted answer & That breast cancer group. Lean checks that 403 is at least 100, and that $102 \times 100 = 10{,}200$ is less than $30 \times 403 = 12{,}090$ \lm{P}{small\_answer} \\
+Certificate & ``This rests on one record, the breast cancer group of NCT01419197, and on no axioms'' \\
+Refused answer & A lung cancer group with 149 of 291. No proof can exist, because 14,900 is not less than 8,730 \lm{P}{small\_answer\_refused} \\
+\bottomrule\end{tabularx}
+\caption{A small example of the words we use, written in Lean. It is an illustration and not a test. The certificate does not say that the source is right, or that 30 in 100 is the right limit to ask for.}\label{tab:small}\end{table}
+
+Our main claim starts from a certified challenge:
 
 \begin{quote}
 Starting from a certified challenge, people, AI and whole organisations can build answers and check them against recorded data, build on each other's entries, and trace what changes when a record is corrected.
@@ -9,36 +22,10 @@ We prove that every accepted answer meets its challenge on the records, whoever 
 Whether this makes shared work faster, more reliable and better aligned with what people want is an open question. It is why we built Organum, and we hope others will help answer it.
 \end{quote}
 
-\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}X}\toprule
-\textbf{Word} & \textbf{Example} \\ \midrule
-Record & ``In trial NCT01419197, 102 of the 403 patients given a breast cancer drug had a serious adverse event'', with where it was fetched and a fingerprint of the source file \lm{D}{smallBreast} \\
-Challenge & ``Name a recorded group of at least 100 patients in which fewer than 30 in 100 had a serious adverse event'' \lm{D}{SmallChallenge} \\
-Answer and proof & That breast cancer group. Lean checks that 403 is at least 100, and that $102 \times 100 = 10{,}200$ is less than $30 \times 403 = 12{,}090$ \lm{P}{small\_answer} \\
-Certificate & ``This rests on one record, the breast cancer group of NCT01419197, and on no axioms'' \\
-A refused answer & A lung cancer group with 149 of 291. No proof can exist, because 14,900 is not less than 8,730 \lm{P}{small\_answer\_refused} \\
-\bottomrule\end{tabularx}
-\caption{A small example of the words we use, written in Lean. It is an illustration and not a test. The certificate does not say that the registry is right, or that 30 in 100 is the right limit to ask for.}\label{tab:small}\end{table}
-
 The claim has two parts, which need different support.
 
-\textbf{Part 1, by construction.} Whatever passes the check meets its certified challenge on the recorded data, whether a person, an AI or an organisation produced it. It is proved (Section~\ref{sec:logic}), and it holds for any kind of data that can be recorded.
+\textbf{Part 1, by construction.} Whatever the gate accepts meets its certified challenge on the recorded data, whether a person, an AI or an organisation produced it, and for any kind of data that can be recorded. This is settled by logic, and we prove it (Section~\ref{sec:logic}).
 
-\textbf{Part 2, in practice.} Here is one solution, made of simple methods with Organum and its tool, and here are its scores. A low score is not a failure. It is where the next person starts, and we expect that much better solutions are possible. We divide the solution into four \emph{open challenges}: records, answers, corrections and meaning (Section~\ref{sec:challenges}), and one full run joins the first three (Section~\ref{sec:fullrun}). In our tests the reasoner is always an AI; for people and organisations we have the proof of Part 1 and no measurement. Some of the tests have not run yet. Until they have, we show parts of a solution and not the whole.
+\textbf{Part 2, in practice.} Here is one solution, made of simple methods, and here are its scores (Section~\ref{sec:tests}). A low score is not a failure. It is where the next person starts. Some of the tests have been run and not yet opened, so today we show parts of a solution and not the whole.
 
-The claim starts from a challenge that is already certified. How well a question can be turned into one is a side claim, and the fourth challenge is about it. Two more claims follow from Part 1 (Section~\ref{sec:follows}). Both parts, and the claim behind each planned test, are written as Lean statements in \texttt{PaperClaims.lean} \lm{D}{MainClaim}. Each statement that a test could contradict comes with a made-up result under which it holds and one under which it fails.
-
-\begin{table}[t]\centering\footnotesize
-\begin{tabularx}{\linewidth}{lXX}\toprule
-\textbf{Part} & \textbf{What goes wrong without it} & \textbf{State today} \\ \midrule
-Recorded data & proofs say nothing about the world & built; a server that would fetch and keep the sources is only designed \\
-Proofs & the data does not show what follows from it & built, on Lean \\
-Corrections & errors pile up & built: a retraction shows on every claim that uses the record by name; no claim is withdrawn automatically \\
-Checks & nobody can rely on what strangers or AI add & built, first version; we found and fixed a hole in this paper's own gate \\
-AI & the library grows slowly & tried for reading papers, answering requests and predicting \\
-Shared library & everyone starts from zero & public, but it holds only the core file; sending entries to it is switched off \\
-Challenges & AI has no clear goal to work towards & four are described in this paper; every entry so far is ours, and nobody else can send one in yet \\
-\bottomrule\end{tabularx}
-\caption{The seven parts of Organum. They have not yet run together.}\label{tab:parts}\end{table}
-
-\textbf{Why together.} Table~\ref{tab:parts} is an argument and not a proof: each part covers a gap that the others leave. What we can prove is where a failure lands. In a toy decision, breaking one link at a time puts the fault in a different, named place (Appendix~\ref{app:faults}). No test of ours, run or planned, removes the parts one by one, except for the shared library.
+Both parts, and the claim behind each test of the loop, are written as Lean statements \lm{D}{MainClaim}, so what a result means is fixed before the result is known. Each statement that a test could contradict comes with a made-up result under which it holds and one under which it fails.

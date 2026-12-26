@@ -1,0 +1,18 @@
+\section{Where a failure lands}\label{app:faults}
+Section~\ref{sec:world} says when an accepted answer is right in the world. This appendix says where the fault is when an action goes wrong. It is logic about counts of tasks, and we have not measured the terms together on one set of tasks.
+
+Say that an action is a \emph{violation} if it is carried out and fails what was really wanted. Every violation is of at least one of three kinds. The requirement is \emph{unfaithful}: it was met, and it does not say what was wanted. The case was \emph{miscovered}: the records say that the requirement is met, and the world disagrees. Or the action \emph{escaped}: it was carried out although the gate had not accepted it. So on any list of tasks \lm{P}{risk\_bound}:
+\[ \text{violations} \;\le\; \text{unfaithful} + \text{miscovered} + \text{escaped} \]
+If every action goes through the gate \lm{D}{Enforced}, nothing escapes \lm{P}{contained}. If a review leaves no unfaithful requirement at all, the first term is gone as well \lm{P}{risk\_bound\_reviewed}. That a requirement \emph{was} reviewed is not enough, because the reviewer can miss something \lm{P}{review\_alone\_is\_not\_enough}.
+
+Table~\ref{tab:faults} breaks one link of a toy decision at a time. Each break lands in a different place.
+
+\begin{table}[H]\centering\footnotesize\renewcommand{\arraystretch}{1.12}\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.33\linewidth}X}\toprule
+\textbf{Break} & \textbf{Where it lands} & \textbf{What still holds}\\ \midrule
+A wrong record & the record \lm{P}{fault\_polluted} & theorems about the records; claims that rest on it can be traced \\
+Two studies that contradict each other & one of the two records, unknown which \lm{P}{fault\_contradiction} & the theorems about each \\
+A case unlike the recorded ones & miscovered \lm{P}{fault\_miscovered} & the requirement was met on the records \\
+An unfaithful requirement & unfaithful \lm{P}{fault\_unfaithful} & the requirement was met as written \\
+An action that went around the gate & escaped \lm{P}{fault\_escaped} & nothing, since it was never checked \\
+No break & none of the three \lm{P}{fault\_none} & no violation \\
+\bottomrule\end{tabularx}\caption{One break at a time, in a toy decision with made-up records.}\label{tab:faults}\end{table}

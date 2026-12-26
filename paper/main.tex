@@ -1,62 +1,29 @@
 \documentclass[11pt]{article}
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern,microtype}
-\usepackage[margin=1in]{geometry}
-\usepackage{amsmath}
-\usepackage{graphicx}
-\usepackage{float}
-\usepackage{booktabs,tabularx,array}
-\usepackage{xcolor}
-\usepackage{tcolorbox}
-\usepackage[hyphens]{url}
-\usepackage[hidelinks]{hyperref}
-\Urlmuskip=0mu plus 1mu\relax
-\usepackage[numbers,sort&compress]{natbib}
-\bibliographystyle{plainnat}
-% A Lean mark: status (P proved, D definition, A arithmetic on cited values,
-% T target, L limit) and the declaration name in PaperClaims.lean, Lewis2026.lean or Organum's Core.lean
-\newcommand{\lmus}{\textunderscore\allowbreak}
-\newcommand{\lm}[2]{{\small\let\_\lmus\texttt{[#1: #2]}}}
-\emergencystretch=2.5em
-\renewcommand{\cite}[1]{\citep{#1}}
-% One color and number per challenge, the same in the chart, the headings, the cards and the tables
-\definecolor{ch1}{HTML}{1F7A68}\definecolor{ch2}{HTML}{2B66B1}\definecolor{ch3}{HTML}{B85C00}\definecolor{ch4}{HTML}{6A4FBF}
-\newcommand{\chip}[1]{{\setlength{\fboxsep}{2pt}\colorbox{ch#1}{\textcolor{white}{\sffamily\bfseries\footnotesize #1}}}}
-\newcommand{\chsub}[2]{\subsection[Challenge #1: #2]{\texorpdfstring{\chip{#1}\enspace\textcolor{ch#1}{#2}}{Challenge #1: #2}}}
-% The card that opens each challenge: number, what it asks, our entries, score today, stated before the result
-\newcommand{\card}[5]{\begin{tcolorbox}[colback=ch#1!7,colframe=ch#1,boxrule=0.8pt,arc=2pt,left=5pt,right=5pt,top=3pt,bottom=3pt]\footnotesize
-\textbf{It asks:} #2\par\smallskip\textbf{Our entry:} #3\par\smallskip\textbf{Score today:} #4\par\smallskip\textbf{Stated before its result?} #5\end{tcolorbox}}
+\input{preamble}
 % A paragraph that waits for the author's own words. To hide the notes: \renewcommand{\draftnote}[1]{}
 \newcommand{\draftnote}[1]{\par\noindent{\small\itshape [Draft note: #1]}\par}
 % earlier title: Organum: checkable claims over evidence, and a structure for building alignment on them
 \title{Organum: a loop for building checked claims\\ on recorded evidence}
 \author{Thomas Lewis}
-\date{December 2026 \\ \small Draft v3. Planned tests are marked \emph{planned} and have no results; the arXiv reading run and the author audits are pending.}
+\date{December 2026 \\ \small Draft v4. Results marked \emph{pending} have not been opened or not been run.}
 \begin{document}
 \maketitle
 \begin{abstract}
 \input{sections/abstract}
 \end{abstract}
-{\small\noindent Code, data and proofs: \url{https://github.com/Daesere/organum-paper}, built on \url{https://github.com/organum-lean/Organum}. Marks such as \lm{P}{part1} give the status of a statement (P proved, D definition, A arithmetic on cited values) and the name of its declaration in \texttt{PaperClaims.lean}, \texttt{Lewis2026.lean} or Organum's \texttt{Core.lean}.\par}
+{\small\noindent \textbf{Marks.} \lm{P}{part1}: the statement is proved in Lean, as the theorem \texttt{part1}. \lm{C}{digits\_opus}: Lean worked out this number from the saved results; what a model replied is recorded and not proved. \lm{D}{Intake}: a definition in Lean. Anything without a mark is measured, assumed or argued, and the text says which. The names, code and data are at \url{https://github.com/Daesere/organum-paper}, built on \url{https://github.com/organum-lean/Organum}.\par}
 
 \input{sections/opening}
 \input{sections/claim}
-\input{sections/logic}
 \input{sections/loop}
-\input{sections/challenges}
-\input{sections/full-run}
-\input{sections/back-up}
-\input{sections/follows}
+\input{sections/tests}
+\input{sections/logic}
 \input{sections/future}
 \input{sections/related}
 \input{sections/limits}
 \bibliography{references}
 \appendix
-\input{sections/appendix-results}
-\input{sections/appendix-planned}
-\input{sections/appendix-design}
+\input{sections/appendix-registered}
+\input{sections/appendix-setup}
 \input{sections/appendix-related}
-\input{sections/appendix-example}
-\input{sections/appendix-map}
 \end{document}

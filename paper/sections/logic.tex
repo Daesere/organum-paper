@@ -1,24 +1,54 @@
-\section{What is proved}\label{sec:logic}
-\textbf{Records are definitions, not axioms.} In Organum a record is a Lean definition: a value together with where it came from (the source's hash, the date, the route and who submitted it) \lm{D}{Intake}. The hash ties the record to the exact file it came from. It does not show that the value was read correctly. A claim is a theorem about records. This matters because two contradictory records assumed as axioms would prove anything \lm{P}{conflict\_as\_axioms\_explodes}, while two contradictory definitions are only a disagreement that can be seen \lm{P}{conflict\_as\_defs\_is\_false}.
+\section{What follows by logic}\label{sec:logic}
+Everything in this section is proved, assumed or argued, and none of it rests on a test. A mark such as \lm{P}{part1} stands behind each statement that is proved. We start from the check, follow what it gives for reuse and corrections, and then say what more is needed before an answer is right in the world.
 
-\textbf{Part 1.} A gate releases an answer only together with a proof that it meets the challenge. For every such loop, every task $t$ and every answer $a$:
+\subsection{An accepted answer meets its challenge}\label{sec:part1}
+Take any gate that releases an answer only together with a proof that it meets the challenge. Then for every task $t$ and every answer $a$:
 \begin{quote}\small
 \verb|L.approved t = some a  →  L.onRecords t a|\hfill \lm{P}{part1}
 \end{quote}
-In words: \emph{if} the gate, given task $t$, lets out the answer $a$, \emph{then} $a$ meets the challenge of $t$ on the records. \texttt{L} is the loop, \texttt{L.approved t} is what the gate lets out for the task, and \texttt{some a} means that it let out an answer, namely $a$, and not nothing. In Table~\ref{tab:small}, $t$ is the challenge and $a$ is the breast cancer group. The proof is short, and that is the point: nothing about the reasoner appears in it. Two more theorems say what Part 1 does \emph{not} give. A loop can satisfy it and never approve anything \lm{P}{part1\_promises\_no\_answer}, and an approved answer can be false of its source \lm{P}{part1\_trusts\_the\_records}.
+In words: \emph{if} the gate, given task $t$, lets out the answer $a$, \emph{then} $a$ meets the challenge of $t$ on the records. In Table~\ref{tab:small}, $t$ is the challenge and $a$ is the breast cancer group. The proof is short, and that is the point: nothing about who reasoned appears in it. Two things follow, and two do not.
 
-\textbf{Any kind of data.} A value of any type can be a record: a number, a text, the pixels of an image, a sound. One challenge can rest on records of different kinds, and Part 1 holds for it unchanged \lm{P}{any\_kind}. This says that any kind of data \emph{can} come in. How often it comes in right has to be measured for each kind (Section~\ref{sec:records}).
+\textbf{Anyone can be the reasoner.} An organisation can take the place of the AI, with any members and any rule for whose work is handed in, and its members can be organisations too \lm{P}{organisation\_inside}. What gets through the gate still meets the challenge.
 
-\textbf{From the records to the world.} The labels in quotation marks below are places in the chart of the next section (Figure~\ref{fig:loop}). Three more things must hold before an approved answer is right in the world \lm{P}{trust}. The first can be measured, and the other two are assumed:
+\textbf{Any kind of data can come in.} A value of any type can be a record: a number, a text, the pixels of an image, a sound. One challenge can rest on records of different kinds \lm{P}{any\_kind}. How often a kind comes in right has to be measured (Section~\ref{sec:records}).
+
+\textbf{Two things don't follow.} A gate can satisfy this and never accept anything \lm{P}{part1\_promises\_no\_answer}, and an accepted answer can be false of its source \lm{P}{part1\_trusts\_the\_records}. These are why Section~\ref{sec:tests} exists.
+
+\subsection{Reuse and corrections}\label{sec:correct}
+\textbf{Accepted answers can be built on.} Whatever follows from an accepted answer holds, and nobody has to check that answer again \lm{P}{accepted\_can\_be\_built\_on}. A claim built from two others rests on the records of both \lm{P}{built\_claim\_rests\_on\_both}, so nothing is lost along the way.
+
+\textbf{A correction reaches only what names it.} If a claim depends only on the records on its certificate, and none of those is changed, it still holds, whatever happened to the rest of the library \lm{P}{correction\_reaches\_only\_named}. So after a correction only the claims that name a corrected record have to be looked at again. If Lean can compute their requirement, each of these either holds on the corrected records or is false on them \lm{P}{settled\_always}. The condition matters. A figure typed into a proof is not on the certificate, and a correction then misses the claim \lm{P}{typed\_figure\_is\_missed}. This is what we found in our own gate test (Section~\ref{sec:corrections}).
+
+\textbf{Records are definitions and not axioms.} In Organum a record is a Lean definition with its origin beside it: the source's fingerprint, the date, the route and who submitted it \lm{D}{Intake}. This is what lets sources disagree. Two contradictory records assumed as axioms would prove anything \lm{P}{conflict\_as\_axioms\_explodes}, while as definitions they are only a disagreement that can be seen \lm{P}{conflict\_as\_defs\_is\_false}.
+
+\subsection{From the records to the world}\label{sec:world}
+An accepted answer is right in the world if three more things hold \lm{P}{trust}:
 \begin{itemize}
-\item The answer still meets the challenge once every record says what its source says (\emph{measured}) \lm{D}{RecordsMatch}.
-\item Only the approved answer is carried out (\emph{assumed: ``acts on''}) \lm{D}{ActsOn}. Lean proves what is released. That nothing goes around the gate depends on how a system is set up.
-\item The sources are right about the case at hand (\emph{assumed: ``the world''}) \lm{D}{SourcesRight}. More data makes estimates better as long as the world keeps behaving the same way, and no past data proves that it will \lm{P}{future\_not\_determined}.
+\item It still meets the challenge once every record says what its source says \lm{D}{RecordsMatch}. This is \emph{measured}, by the first two challenges.
+\item Only the accepted answer is carried out \lm{D}{ActsOn}. This is \emph{assumed}: ``acts on'' in Figure~\ref{fig:loop}. Lean proves what is released, and not that nothing goes around the gate.
+\item The sources are right about the case at hand \lm{D}{SourcesRight}. This is \emph{assumed}: ``the world'' in the figure. More data makes estimates better as long as the world keeps behaving the same way, and no past data proves that it will \lm{P}{future\_not\_determined}.
 \end{itemize}
-If both assumptions hold, the actions that fail their \emph{certified challenge} in the world are at most the tasks whose approved answer fails on what the sources say \lm{P}{bad\_count\_le}. This says nothing about a challenge that asks for the wrong thing. That is where the third assumption comes in, \emph{``the question''}: that the request asks for what people really want \lm{D}{QuestionRight}.
+Under the two assumptions, the number of actions that turn out wrong in the world is at most the number of accepted answers that are wrong on their sources \lm{P}{bad\_count\_le}. This is why that number is the one we measure. ``Wrong'' here means that the \emph{certified challenge} is not met. A challenge that asks for the wrong thing is a separate matter. If it says what the request meant \lm{D}{SpecMatches}, and the request asks for what people want \lm{D}{QuestionRight}, then the guarantee carries over to what people want \lm{P}{side\_claim\_extends\_main}. Both are \emph{assumed}: ``question'' in the figure.
 
-\textbf{Which claim needs what.} Part 1 needs none of the three assumptions, only that the kernel is sound and that the gate does what its design says. Part 2 needs ``acts on'' and ``the world'' to say anything about the world. The side claim about questions adds ``the question''.
+\subsection{An AI can only do what is proved}\label{sec:acts}
+Suppose that everything an AI does has to go through the gate: every tool call, every message, every payment. Then, at every step and whatever the AI is, everything that is carried out meets the certified requirement \lm{P}{only\_proved\_acts}. We have not built such a system. It would need four things:
+\begin{itemize}
+\item \emph{No way around the gate.} One tool call that skips it is enough to break the claim \lm{P}{one\_way\_around\_is\_enough}.
+\item \emph{A proof of the certified requirement.} It is not enough that the Lean compiles, because some Lean that compiles can be handed in with any action at all \lm{P}{compiling\_is\_not\_enough}.
+\item \emph{The same action.} If a payment of 10 is proved and a payment of 100 is made, the proof says nothing about it.
+\item \emph{Isolation.} Lean can run code while it compiles a file, so compiling is itself something the AI does.
+\end{itemize}
 
-\textbf{Where the logic stops.} It covers the design and not our code. The first version of this paper's own gate accepted a false conclusion from 5 of 22 tricks that we wrote, such as a file that redefined division. The theorem did not protect that program. We fixed the gate, and it now accepts none of them. These 22 tricks are separate from 17 attacks that tried to get a false or misleading claim past Lean and into the library. Lean proved no false statement, but claims that are true and misleading got in, and the 17 attacks had missed the hole that the tricks found (Appendix~\ref{app:fig4a}).
+\textbf{The check does not read the AI's reasoning.} This is a further reason to build such a gate. Some safety methods read a model's chain of thought, the steps it writes down before it answers. This can catch signs of misbehaviour, but the researchers who propose it call it fragile \cite{korbak2025}, and models do not always say what influenced their answer \cite{chen2025cot}. The check here looks only at the action and its proof. So its guarantee is the same when the reasoning is hidden or misleading. It covers only actions that go through the gate, and only what the certified requirement says. It says nothing about harm from doing nothing.
 
-\textbf{What a certificate does not show.} \emph{It does not show what the words of a proof mean.} In an earlier test, 72 of 86 files that argued for a false answer defined words of their own, for example a ``shown to work'' that is always false, and the certificate did not show these definitions (Appendix~\ref{app:overseer}). Numbers typed directly into a proof are not listed on its certificate either, so a certificate lists every \emph{record} a claim uses, and not everything it rests on.
+\textbf{Who holds the requirements.} For any action there is some requirement that lets it through \lm{P}{whoever\_sets\_the\_requirement}. So whoever can change the requirement can get anything through, and a changed one has to be certified again. In an organisation, this should not be the person whose work is checked against it. And an organisation can say only that its checked work meets its requirements, and not that everything it does meets them.
+
+\subsection{The same check can train}\label{sec:train}
+A requirement that can be stated and checked is both a safety condition and a training signal. Organum makes the same object serve as both. At the gate, it blocks answers that fail. In training, it rewards answers that pass: give a model a reward of 1 when the gate accepts its answer and 0 otherwise, and only an answer that meets the challenge earns it \lm{P}{reward\_needs\_proof}. Proof checkers already serve as rewards in mathematics \cite{deepseekprover2025}; here the challenge would be about recorded data.
+
+Two things stay open. \emph{Whether a model learns from it in practice}: if it almost never passes, there is nothing to reward. In our first check, a small untrained model settled 7 of 100 challenges where our own rule asked for 10, so the planned test did not start. \emph{Whether a trained model wants what we want}: it has learned to pass the check, and the reward misses the point if the challenge is looser than what we meant \lm{P}{reward\_can\_miss\_the\_point}. The first of these is a question for a test, and the second is the inner alignment problem.
+
+\subsection{Where the logic stops}\label{sec:stops}
+\textbf{It covers the design and not our code.} The first version of this paper's gate accepted a false conclusion from 5 of 22 tricks that we wrote \lm{C}{tricks\_first}, such as a file that redefined division. The theorem did not protect that program. We fixed it, and it now accepts none of them \lm{C}{tricks\_now}. We wrote all the tricks, so there may be others.
+
+\textbf{It does not say what words mean.} A true theorem can mislead if a word in it is defined oddly. In an earlier test, 72 of 86 files that argued for a false answer defined words of their own, for example a ``shown to work'' that is always false, and the certificate did not show these definitions. The gate is protected from this only because the certified challenge fixes the exact statement to be proved.

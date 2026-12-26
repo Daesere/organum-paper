@@ -1,0 +1,97 @@
+import PaperClaims
+import Lewis2026
+
+/-!
+# PaperLogic
+
+What the paper says about reuse and corrections by logic alone, and what follows about its tests.
+`PaperClaims.lean` is locked with the loop tests, so these statements are in a file of their own.
+None of them uses a result of a test.
+-/
+
+namespace Organum.PaperLogic
+open Organum Organum.PaperClaims Organum.Lewis2026
+
+/-! ## Reuse -/
+
+/-- an accepted answer can be used as it is: whatever follows from it holds, and nobody has to check it again. -/
+theorem accepted_can_be_built_on {Task Action : Type} (L : Loop Task Action) (t : Task) (a : Action) (Next : Prop)
+    (accepted : L.approved t = some a) (step : L.onRecords t a → Next) : Next :=
+  step (L.approved_sound t a accepted)
+
+/-! ## Corrections -/
+
+/-- a claim about recorded values that rests on the named records only: if those stay the same, so does its truth. -/
+def RestsOn {Name Value : Type} (claim : (Name → Value) → Prop) (names : List Name) : Prop :=
+  ∀ old new : Name → Value, (∀ n ∈ names, old n = new n) → (claim old ↔ claim new)
+
+/-- A CORRECTION CAN ONLY REACH CLAIMS THAT NAME A CORRECTED RECORD. If none of the records that a claim names is
+    changed, a claim that held still holds, whatever happened to the other records. -/
+theorem correction_reaches_only_named {Name Value : Type} (claim : (Name → Value) → Prop) (names : List Name)
+    (rests : RestsOn claim names) (old new : Name → Value) (untouched : ∀ n ∈ names, old n = new n)
+    (held : claim old) : claim new :=
+  (rests old new untouched).mp held
+
+/-- a claim built from two others rests on the records of both. -/
+theorem built_claim_rests_on_both {Name Value : Type} (c d : (Name → Value) → Prop) (cs ds : List Name)
+    (hc : RestsOn c cs) (hd : RestsOn d ds) : RestsOn (fun r => c r ∧ d r) (cs ++ ds) := fun old new h =>
+  and_congr (hc old new fun n hn => h n (List.mem_append_left _ hn)) (hd old new fun n hn => h n (List.mem_append_right _ hn))
+
+/-- WHAT THIS MISSES: a claim whose figure was typed into it names no record. It can hold before a correction and
+    fail after it, and no list of names points to it. -/
+theorem typed_figure_is_missed :
+    ∃ (claim : (Unit → Nat) → Prop) (old new : Unit → Nat), claim old ∧ ¬ claim new ∧ ¬ RestsOn claim [] :=
+  ⟨fun r => r () ≤ 20, fun _ => 15, fun _ => 25, by decide, by decide,
+    fun h => absurd ((h (fun _ => 15) (fun _ => 25) (by simp)).mp (by decide)) (by decide)⟩
+
+/-- EVERY AFFECTED ANSWER CAN BE SETTLED when Lean can compute its requirement: on the corrected records it holds or
+    it is false. So "all were settled" shows that the work was done, and not that it could have gone otherwise. -/
+theorem settled_always {Records Answer : Type} (req : Records → Answer → Prop) [∀ r a, Decidable (req r a)]
+    (corrected : Records) (answers : List Answer) :
+    answers.countP (fun a => decide (req corrected a)) + answers.countP (fun a => decide (¬ req corrected a)) =
+      answers.length := by
+  induction answers with
+  | nil => rfl
+  | cons a l ih => simp only [List.countP_cons, List.length_cons]; by_cases h : req corrected a <;> simp [h] at ih ⊢ <;> omega
+
+/-! ## What two of the tests cannot show -/
+
+/-- a gate that asks for the right answer itself accepts no wrong one, so counting them measures nothing. -/
+theorem no_wrong_answer_by_design {Task Answer : Type} (right : Task → Answer → Prop) [∀ t a, Decidable (right t a)]
+    (L : Loop Task Answer) (same : ∀ t a, L.onRecords t a → right t a) (tasks : List Task) :
+    tasks.countP (fun t => match L.approved t with | some a => decide (¬ right t a) | none => false) = 0 := by
+  rw [List.countP_eq_zero]; intro t _
+  split
+  · next a h => simpa using same t a (L.approved_sound t a h)
+  · simp
+
+/-- fewer than 6 wins are never more than chance, whatever the losses (30 challenges in all). -/
+theorem six_wins_needed : ∀ w ∈ List.range 6, ∀ l ∈ List.range 31, ¬ MoreThanChance w l := by decide +kernel
+
+/-- IF THE AI SOLVES 25 OF 30 CHALLENGES ALONE, NO HELP FROM EARLIER ENTRIES CAN SHOW, whatever happens with them. -/
+theorem no_help_can_show (d : List Pair) (n : d.length = 30) (h : 25 ≤ d.countP (·.without.accepted)) :
+    ¬ EntriesHelp d := by
+  have hw : d.countP (·.gained) + d.countP (·.without.accepted) ≤ d.length := by
+    clear n h
+    induction d with
+    | nil => simp
+    | cons p d ih =>
+      simp only [List.countP_cons, List.length_cons, Pair.gained]
+      cases p.without.accepted <;> cases p.withE.accepted <;> cases p.withE.used.isEmpty <;> simp <;>
+        simp only [Pair.gained] at ih <;> omega
+  have hl : d.countP (·.lost) ≤ d.length := List.countP_le_length
+  exact six_wins_needed _ (List.mem_range.mpr (by omega)) _ (List.mem_range.mpr (by omega))
+
+/-! ## Where a failure lands -/
+
+/-- a reviewed requirement that still doesn't say what was meant: no miscoverage, no escape, and yet a violation. So
+    the first term of the bound is gone only if review leaves no unfaithful requirement. -/
+theorem review_alone_is_not_enough :
+    count [()] faultUnfaithful.Miscovered = 0 ∧ count [()] faultUnfaithful.Escaped = 0 ∧
+      count [()] faultUnfaithful.Violates = 1 := by
+  refine ⟨count_unit_zero ?_, count_unit_zero ?_, ?_⟩
+  · simp [faultUnfaithful, faultSetting, Setting.Miscovered]
+  · simp [faultUnfaithful, faultSetting, Setting.Escaped, dispatch]
+  · exact count_unit_of (P := faultUnfaithful.Violates) (by simp [faultUnfaithful, faultSetting, Setting.Violates])
+
+end Organum.PaperLogic
