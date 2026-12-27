@@ -31,6 +31,35 @@ or at least 5% of its tries prove the exact change. The one with the highest ave
 it was shown more reliably. It would not mean that the model found the method. If "works first" qualifies without it, that is the
 stronger result, and both are reported.
 
-| Result | Average reward | Exact change, % of tries | Accepted, % |
-| --- | --- | --- | --- |
-| not run yet | | | |
+### Result (Kaggle, 2026-12-27, commit 7c243cf, 0.72 hours): STOP, by the rule
+
+480 tries per setup; `practice-1/summary-1.json` is the file that Thomas sent.
+
+| Setup | Average reward | Exact change, % of tries (5 needed) | Accepted, % | Settled in 8 tries, % | Different claims accepted |
+| --- | --- | --- | --- | --- | --- |
+| best fixed answer | 0.156 | | | | |
+| Kimina, numbers first | 0.020 | 0 | 3.8 | 15.0 | 4 |
+| Kimina, works first | 0.004 | 0.4 | 0.4 | 1.7 | 1 |
+| Kimina, works first, shown how | 0.008 | 0.8 | 0.8 | 3.3 | 1 |
+| Qwen, works first | 0.010 | 1.0 | 1.0 | 8.3 | 5 |
+| Qwen, works first, shown how | 0.039 | 3.8 | 4.0 | 28.3 | 15 |
+
+**Qwen, shown how, uses the table in some tries.** 18 of its 19 accepted tries prove the exact change, with 15 different claims, among
+them 529 to 530. No fixed answer gives that. It still misses both parts of the rule.
+**Kimina only repeats the example.** All its accepted claims are 59 to 60, true for 2 of the 60 challenges.
+
+### Two faults of the check itself, found afterwards
+
+Both make right answers count as nothing. How often they did can't be said from the summary, which shows only the first 1,200
+characters of a few replies.
+1. **The length limit.** A reply stops at 600 tokens, a limit set for proofs without working. All 12 of Qwen's shown replies reach
+   the summary's cut, several while still working, and Qwen's replies average about 1,370 characters. A reply that is cut before or inside
+   the proof earns 0. This is the likely reason why Qwen's reply to train-change-0000 was refused: it works out 39 and 40, which
+   is right, and is still explaining at character 1,200.
+2. **Which theorem is taken.** The code takes what follows the last `theorem claim :`. If a right proof is followed by an unfinished
+   second one, or by those words in a sentence, it is refused (confirmed with a made-up reply). At least one of Kimina's shown replies
+   has several theorems.
+
+**The rule stays as it was, and so does the STOP.** A next check would be a new, logged setup: Qwen only, a limit of about 1,500 tokens,
+and the last complete Lean block with the theorem instead of the last mention. Its rule would be written before it is run. It
+isn't built, and nothing is planned before the paper's review.
