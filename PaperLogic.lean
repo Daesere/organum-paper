@@ -210,4 +210,30 @@ theorem review_alone_is_not_enough :
   · simp [faultUnfaithful, faultSetting, Setting.Escaped, dispatch]
   · exact count_unit_of (P := faultUnfaithful.Violates) (by simp [faultUnfaithful, faultSetting, Setting.Violates])
 
+/-! ## Two statements of the main claim that `MainClaim` leaves out
+
+`MainClaim` joins Part 1 (`Loop.ByConstruction`, `OrganisationInside`) and Part 2 (`InPractice`). Its words also say that
+people and AI build on each other's entries and trace what a correction changes. These two say that in Lean, so that a
+person can certify them. Both are proved above. -/
+
+/-- BUILD ON EACH OTHER'S ENTRIES: once the gate has accepted an answer, whatever follows from "this answer meets its
+    challenge on the records" holds, and the answer does not have to be checked again. -/
+def CanBeBuiltOn : Prop :=
+  ∀ (Task Action : Type) (L : Loop Task Action) (t : Task) (a : Action) (Next : Prop),
+    L.approved t = some a → (L.onRecords t a → Next) → Next
+
+theorem can_be_built_on : CanBeBuiltOn :=
+  fun _ _ L t a Next accepted step => accepted_can_be_built_on L t a Next accepted step
+
+/-- TRACE WHAT A CORRECTION CHANGES: take a claim that rests on the records it names and on no others. If a correction
+    changes none of these, then a claim that held still holds. So only claims that name a corrected record have to be
+    looked at again. -/
+def CorrectionsReachOnlyNamed : Prop :=
+  ∀ (Name Value : Type) (claim : (Name → Value) → Prop) (names : List Name), RestsOn claim names →
+    ∀ before after : Name → Value, (∀ n ∈ names, before n = after n) → claim before → claim after
+
+theorem corrections_reach_only_named : CorrectionsReachOnlyNamed :=
+  fun _ _ claim names rests before after untouched held =>
+    correction_reaches_only_named claim names rests before after untouched held
+
 end Organum.PaperLogic

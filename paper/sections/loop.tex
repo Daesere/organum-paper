@@ -30,12 +30,12 @@ Whole loop & The steps work together, with no repair by hand & \textbf{to be mea
 
 \textbf{One real error, followed around the loop.} This happened in our own data. We put the example together afterwards from a saved answer, and we wrote the request ourselves, so it illustrates the loop and does not test it.
 \begin{enumerate}
-\item \emph{Record.} ClinicalTrials.gov, a public registry, posts a breast cancer trial, NCT01419197. Our program recorded the group given the drug as 19 serious adverse events in 94 patients, and constipation in 7.4\% of them.
+\item \emph{Record.} ClinicalTrials.gov, a public registry, posts a breast cancer trial, NCT01419197. Our program recorded the group given the drug as 19 serious adverse events in 94 patients, and constipation in 7.4\% of them \lm{C}{example\_counts}, \lm{C}{example\_shares}.
 \item \emph{Challenge.} A fixed Lean statement holds 22 trial records. It asks for the drug with the lowest share of serious adverse events among those that meet some conditions. One of them, constipation in more than 10\% of patients, is artificial: we wrote it to test negated conditions.
-\item \emph{Reasoning.} A small model (Claude Haiku 5.5) picks a lung cancer drug with 149 of 291, or 51\%. It gives only the answer; our code writes the Lean.
+\item \emph{Reasoning.} A small model (Claude Haiku 5.5) picks a lung cancer drug with 149 of 291, or 51\% \lm{C}{example\_shares}. It gives only the answer; our code writes the Lean.
 \item \emph{Check.} The kernel proves that this answer meets the request on the 22 records, and it is accepted.
 \item \emph{Error.} Comparing the record with its source shows that our program had read the wrong group: 94 patients who switched to the drug later. Lean could not have seen this.
-\item \emph{Correction.} A new record holds the right figures, 102 of 403, or 25\%, and constipation in 22\%. In Organum's design the old record is retracted, not deleted, so both stay visible.
+\item \emph{Correction.} A new record holds the right figures, 102 of 403, or 25\%, and constipation in 22\% \lm{C}{example\_shares}. In Organum's design the old record is retracted, not deleted, so both stay visible.
 \item \emph{Consequence.} The certificates show that 45 accepted decisions rest on the old record. With the new one, 44 are proved again and this one is refuted \lm{C}{example\_decisions}. The breast cancer drug had been left out because its recorded constipation was under 10\%. It now meets that condition \lm{C}{example\_reason}, and its 25\% is lower than 51\%.
 \end{enumerate}
 

@@ -113,4 +113,30 @@ theorem example_reason :
     ArmRecord.aeAtMost "constipation" (1 / 10) arm288.run.value = true ∧
       (arm288.fixed.map (fun r => ArmRecord.aeAtMost "constipation" (1 / 10) r.value)) = some false := by decide +kernel
 
+/-- the figures printed for the example: serious adverse events in the record as it was, in the corrected one, and in
+    the lung cancer record that was picked. -/
+theorem example_counts : arm288.run.value.saeRate = some (19 / 94) ∧
+    arm288.fixed.map (·.value.saeRate) = some (some (102 / 403)) ∧ arm478.run.value.saeRate = some (149 / 291) := by
+  decide +kernel
+
+/-- constipation's share of the group, in percent, prints as `s`. -/
+def constipationPrints (a : ArmRecord) (s : String) : Bool :=
+  ((a.events.getD []).lookup "constipation").any (fun x => decide (Prints (100 * x) s))
+
+/-- constipation in the record as it was and in the corrected one, and serious adverse events in the one picked, all in
+    percent. -/
+theorem example_shares : constipationPrints arm288.run.value "7.4" = true ∧
+    arm288.fixed.any (fun r => constipationPrints r.value "22") = true ∧
+      arm478.run.value.saeRate.any (fun x => decide (Prints (100 * x) "51")) = true := by decide +kernel
+
+/-! ### The digits: bounds on the error rates -/
+
+/-- the most errors, in percent, that Haiku, Opus and the classifier can make on the whole set, each at 97.5%: 100 less the
+    exact lower bound on what they get right. -/
+theorem digit_error_bounds :
+    (ExactLowerAbove 300 280 898 1000 ∧ Prints (100 * (1 - 898 / 1000)) "10.2") ∧
+      (ExactLowerAbove 300 298 976 1000 ∧ Prints (100 * (1 - 976 / 1000)) "2.4") ∧
+        ExactLowerAbove 300 276 883 1000 ∧ Prints (100 * (1 - 883 / 1000)) "11.7" :=
+  ⟨⟨Organum.Images.haiku_exact.1, by decide +kernel⟩, ⟨Organum.Images.opus_exact.1, by decide +kernel⟩, Organum.Images.linear_exact.1, by decide +kernel⟩
+
 end Organum.Results
