@@ -9,7 +9,7 @@ Thomas decides otherwise.
 | --- | --- | --- |
 | [AlphaProof](https://pmc.ncbi.nlm.nih.gov/articles/PMC12999475/) | only Lean decides the reward; nobody marks challenges beforehand | kept |
 | AlphaProof | a matchmaker prefers challenges with mixed results, and leaves those always or never solved | a quarter of the challenges are ones with mixed results |
-| AlphaProof | very many challenges, and variants of a hard one | 3,000 practice challenges, most of them variants of recorded pairs with the numbers moved by up to 5 |
+| AlphaProof | very many challenges, and variants of a hard one | 3,000 practice challenges, all variants of recorded pairs with the numbers moved by up to 5 |
 | AlphaProof | the budget grows for harder problems | not kept; instead three levels, the next one opened at an average reward of 0.5 |
 | AlphaProof | first supervised training on human proofs, then a tree search | not kept |
 | Partial rewards | a stronger claim earns more | kept, but steep: ((lo + 1) / hi) to the power 4 |

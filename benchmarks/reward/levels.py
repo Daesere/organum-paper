@@ -2,7 +2,7 @@
 
     python levels.py SEED OUT.json
 
-Most are variants: a pair of recorded arms with each number moved by up to 5. They are made up, and only used for training; the
+All are variants: a pair of recorded arms with each number moved by up to 5. They are made up, and only used for training; the
 test uses recorded arms only. The level is the difference in serious problems, which can be seen in the table: it is what the
 model has to divide by.
 """
