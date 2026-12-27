@@ -140,7 +140,7 @@ def texts(n, run):
 
     T, S = "paper/sections/tests.tex", "paper/sections/appendix-setup.tex"
     return [
-        ("paper/main.tex", r"Draft v4.7. Results marked \emph{pending} have not been opened or not been run.", "Draft v4.8."),
+        ("paper/main.tex", r"Draft v4.8. Results marked \emph{pending} have not been opened or not been run.", "Draft v4.9."),
         ("paper/sections/abstract.tex", "An AI has tried 30 certified challenges and one full run around the loop, and those results stay closed until a person has checked the records. So today we show parts of a solution and not the whole.", abstract),
         ("paper/sections/claim.tex", "Several results are still closed, so today we show parts of a solution.",
          r"The conditions that we had set beforehand for calling it a solution are all met (Section~\ref{sec:exists})." if ok else
@@ -195,8 +195,8 @@ def texts(n, run):
 def waiting(date, checked):
     """nothing was opened by the day the paper goes to the reviewer."""
     state = "was finished" if checked else "was not finished"
-    return [("paper/main.tex", r"Draft v4.7. Results marked \emph{pending} have not been opened or not been run.",
-             rf"Draft v4.8, for review. Results marked \emph{{pending}} were still closed, or not yet run, on {date} December."),
+    return [("paper/main.tex", r"Draft v4.8. Results marked \emph{pending} have not been opened or not been run.",
+             rf"Draft v4.9, for review. Results marked \emph{{pending}} were still closed, or not yet run, on {date} December."),
             ("paper/sections/tests.tex", "We have not opened any of their results. The author first compares every record behind the 30 challenges with its source, without seeing our values or the models' answers.",
              f"We have not opened any of their results. The author first compares every record behind the 30 challenges with its source, without seeing our values or the models' answers. On {date} December this check {state}."
              + " We have already written the sentences that will report the results, one version for each way they can come out."),

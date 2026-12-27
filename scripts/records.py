@@ -401,8 +401,22 @@ def tricks_and_overseer():
     return {"Tricks": module("Results.Raw.Tricks", "The tricks against the gate, and the overseer test.", tricks + "\n\n" + over, ("Results.Counted",))}
 
 
+def specification():
+    """The test on new requests: what each method's Lean did on every request, as Lean counted it."""
+    b = lambda x: "true" if x else "false"
+    lists = []
+    for name, folder, about in (("specAlone", "Alone", "that the AI found alone"), ("specDirected", "Together", "that the AI found with directions from the author")):
+        p = f"specification/attempts/{folder}/result.json"
+        rows = [f"⟨{b('refused' in r)}, {r.get('let through', 0)}, {r.get('refused', 0)}, {b(r['stand-in'])}, {b('layout fault' in r)}⟩" for r in read(p)["requests"]]
+        lists.append(f"/-- the method {about}, on the 50 hidden requests. -/\ndef {name} : Record (List SpecTried) :=\n  {{ value := [\n  " + ",\n  ".join(rows)
+                     + f"],\n    intake := {intake(sha(p), 'output: counted by Lean in benchmarks/specification, evaluate.py; not repeated here').replace(DAY, '2026-12-27')} }}")
+    shape = ("/-- one request: whether the method's Lean worked, unwanted answers it accepted and wanted ones it refused (10 of each), whether another\n"
+             "    model answered after the safety filter, and whether the test's own layout had a fault. -/\nstructure SpecTried where\n  worked   : Bool\n  accepted : Nat\n  refused  : Nat\n  standIn  : Bool\n  fault    : Bool\n  deriving Repr, DecidableEq\n\n")
+    return {"Specification": module("Results.Raw.Specification", "The test on new requests, request by request.", shape + "\n\n".join(lists))}
+
+
 def main(check):
-    files = {**trials(), **replies(), **outs(), **arms_and_tasks(), **registry(), **tricks_and_overseer()}
+    files = {**trials(), **replies(), **outs(), **arms_and_tasks(), **registry(), **tricks_and_overseer(), **specification()}
     OUT.mkdir(parents=True, exist_ok=True)
     files.update(causes())
     bad = []

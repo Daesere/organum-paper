@@ -7,9 +7,9 @@ Usage: `lake env lean --run scripts/Decls.lean` -/
 
 def main : IO Unit := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `PaperLogic }, { module := `Results.Counts }, { module := `Results.Again }, { module := `Results.Meaning }, { module := `Results.MeaningArxiv }, { module := `Results.Causes }, { module := `Results.Limits },
+  let env ← importModules #[{ module := `PaperLogic }, { module := `Results.Counts }, { module := `Results.Again }, { module := `Results.Meaning }, { module := `Results.MeaningArxiv }, { module := `Results.Causes }, { module := `Results.Limits }, { module := `Results.Specification },
     { module := `Results.PartAScores }, { module := `Results.PartB }] {}
-  for mod in [`Lewis2026, `PaperClaims, `PaperLogic, `Results.Counts, `Results.Gate, `Results.Again, `Results.Meaning, `Results.MeaningArxiv, `Results.Causes, `Results.Limits, `Results.PartAScores, `Results.PartB, `Organum.Core] do
+  for mod in [`Lewis2026, `PaperClaims, `PaperLogic, `Results.Counts, `Results.Gate, `Results.Again, `Results.Meaning, `Results.MeaningArxiv, `Results.Causes, `Results.Limits, `Results.Specification, `Results.PartAScores, `Results.PartB, `Organum.Core] do
     let some idx := env.getModuleIdx? mod | throw <| IO.userError s!"no module {mod}"
     for n in env.header.moduleData[idx.toNat]!.constNames do
       if n.isInternal then continue
