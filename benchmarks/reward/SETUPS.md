@@ -67,3 +67,6 @@ became part of the third run.
 ## Setup 6: levels, a matchmaker and steep partial rewards (third run)
 
 Described in `THIRD-RUN.md`. It includes a second check of the ways of asking, on 48 other practice challenges, and trains only if that passes.
+
+**Result (2026-12-27): SUCCESS, by its rule.** Exact change in 9.75% of tries before, 97.75% and 98.9% after. What that does and doesn't mean is in
+`RESULT-3.md`.
