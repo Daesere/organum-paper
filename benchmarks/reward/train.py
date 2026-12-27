@@ -13,10 +13,10 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from challenges import WORDS
-from lean_check import check_all, reward
+from lean_check import check_all, parse, reward
 
 HERE = Path(__file__).resolve().parent
-S = json.loads((HERE / "settings.json").read_text())
+S = {**json.loads((HERE / "settings.json").read_text()), **json.loads(os.environ.get("SETTINGS", "{}"))}     # a run may replace some
 MODEL, GPU = os.environ.get("MODEL", S["model"]), torch.cuda.is_available()
 SYSTEM = "You are an expert in mathematics and proving theorems in Lean 4."     # from the model's card
 START = "```lean4\ntheorem claim :"                                             # the reply starts here, so no long thinking first
@@ -28,17 +28,21 @@ WORKING = """Working: at weight 0, R01 is worse by 10 * (50 - 20) = 300. Each st
 """
 
 
+# "started" also begins the reply with the first words of that arithmetic, which keeps it short.
+WORK_STYLES = {"work": WORK_START, "worked": WORK_START, "started": WORK_START + " at weight 0, R01 is worse by 10 * ("}
+
+
 def load():
     kw = {"dtype": torch.float16, "device_map": {"": 0}} if GPU else {"dtype": torch.float32}
     return AutoTokenizer.from_pretrained(MODEL), AutoModelForCausalLM.from_pretrained(MODEL, **kw).eval()
 
 
 def prompt(tok, c, style):
-    if style in ("work", "worked"):
+    if style in WORK_STYLES:
         text = (HERE / "prompt-work.md").read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", c["words"]).replace("{LEAN}", c["lean"])
-        chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text.replace("{WORKING}", WORKING if style == "worked" else "").strip()}]
+        chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text.replace("{WORKING}", "" if style == "work" else WORKING).strip()}]
         # Qwen3 would otherwise think at length first; Kimina's template doesn't know the switch, and ignores it.
-        return tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True, enable_thinking=False) + WORK_START
+        return tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True, enable_thinking=False) + WORK_STYLES[style]
     text = (HERE / ("prompt-change.md" if c["kind"] == "change" else "prompt.md")).read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", c.get("words", WORDS)).replace("{LEAN}", c["lean"])
     if style == "examples":
         text += (HERE / "examples.md").read_text()
@@ -47,14 +51,22 @@ def prompt(tok, c, style):
 
 
 def submitted(reply, style):
-    """What Lean gets: all of it, or in the styles with working, what follows the last `theorem claim :`."""
-    return reply.rpartition("theorem claim :")[2] if style in ("work", "worked") and "theorem claim :" in reply else reply
+    """What Lean gets: all of it, or in the styles with working, the last complete code block with a readable `theorem claim :`."""
+    if style not in WORK_STYLES:
+        return reply
+    texts = reply.split("theorem claim :")[1:]
+    whole = [t for t in texts if "```" in t and parse(t)]
+    return (whole or [""])[-1]
 
 
 def settle(C, replies):
     """(proved claim or None, reward) per reply. Two Lean processes, since two trainings share Kaggle's four cores."""
     got = check_all(list(zip(C, replies)), 2)
-    return [(g, reward(g)) for g in got]
+    return [(g, reward(g) ** S.get("power", 1)) for g in got]
+
+
+def jsonl(path):
+    return [json.loads(x) for x in Path(path).read_text().splitlines()]
 
 
 def save(rows, path):
@@ -94,6 +106,14 @@ def average(rows, first, last, what=lambda r: r["reward"]):
 
 
 def train(C, out, style, seed, steps, hours=None, stop_at=None):
+    """C is a list of challenges, or levels for the matchmaker."""
+    levels = C if isinstance(C, dict) else None
+    if levels:
+        C = [c for v in levels.values() for c in v]
+    return _train(C, levels, out, style, seed, steps, hours, stop_at)
+
+
+def _train(C, levels, out, style, seed, steps, hours, stop_at):
     """Continues from its last checkpoint, if there is one. Ends early after `hours`, or at step `stop_at` if the average
     reward was no higher in the second half up to there than in the first."""
     from datasets import Dataset
@@ -107,6 +127,21 @@ def train(C, out, style, seed, steps, hours=None, stop_at=None):
     past = int(points[-1].name.split("-")[1]) if points else 0
     save([r for r in map(json.loads, path.read_text().splitlines()) if r["step"] < past] if past else [], path)
     log, ended = open(path, "a"), {"why": "all steps done"}
+    if levels:
+        from levels import Matchmaker
+        match, given = Matchmaker(levels, seed), {}
+        done = {}
+        for r in jsonl(path):
+            done.setdefault((r["step"], r["id"]), []).append(r["reward"])
+        for (_, i), v in done.items():
+            match.result(i, v)
+
+        def pick(batch):
+            """Called when a place in the training is filled, so the choice can depend on the results so far."""
+            for n in batch["place"]:
+                if n not in given:
+                    given[n] = by_id[match.next()] if n >= past * S["challenges_per_step"] else C[0]
+            return {"prompt": [prompt(tok, given[n], style) for n in batch["place"]], "id": [given[n]["id"] for n in batch["place"]]}
     clock = {"lean": 0.0}
 
     def pay(completions, id, trainer_state, **_):
@@ -116,6 +151,10 @@ def train(C, out, style, seed, steps, hours=None, stop_at=None):
             log.write(json.dumps({"step": trainer_state.global_step, "id": c["id"], "kind": c["kind"], "proved": g, "reward": p,
                                   "reply": r}, ensure_ascii=False) + "\n")
         log.flush()
+        if levels:
+            for i in range(0, len(id), S["tries"]):
+                assert len(set(id[i:i + S["tries"]])) == 1
+                match.result(id[i], [p for _, p in got[i:i + S["tries"]]])
         clock["lean"] += time.time() - t
         print(f"{out.name}: step {trainer_state.global_step + 1}/{steps}", flush=True)
         return [p for _, p in got]
@@ -127,7 +166,7 @@ def train(C, out, style, seed, steps, hours=None, stop_at=None):
         max_completion_length=S["max_proof_tokens"], loss_type="grpo", beta=0.0, temperature=1.0, learning_rate=S["learning_rate"],
         lr_scheduler_type="constant", max_grad_norm=S["max_grad_norm"], fp16=GPU, bf16=False, use_cpu=not GPU,
         gradient_checkpointing=True, logging_steps=1, save_strategy="steps", save_steps=10,
-        save_total_limit=1, report_to="none", disable_tqdm=True)
+        save_total_limit=1, shuffle_dataset=not levels, report_to="none", disable_tqdm=True)
 
     class Trainer(GRPOTrainer):
         """If all tries at a challenge earned the same, they teach nothing: their part of the loss has no gradient. Leaving out
@@ -148,7 +187,8 @@ def train(C, out, style, seed, steps, hours=None, stop_at=None):
                 ended["why"], control.should_training_stop = "the time limit", True
 
     tr = Trainer(model=model, reward_funcs=pay, args=cfg, processing_class=tok,
-                     train_dataset=Dataset.from_list([{"prompt": prompt(tok, c, style), "id": c["id"]} for c in C]),
+                     train_dataset=Dataset.from_dict({"place": list(range(steps * S["challenges_per_step"]))}).with_transform(pick) if levels else
+                     Dataset.from_list([{"prompt": prompt(tok, c, style), "id": c["id"]} for c in C]),
                      peft_config=LoraConfig(r=S["lora_rank"], lora_alpha=S["lora_rank"], target_modules="all-linear", task_type="CAUSAL_LM"))
     tr.remove_callback(PrinterCallback)          # its lines would show the rewards during the run
     tr.add_callback(Stop())

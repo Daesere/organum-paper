@@ -43,8 +43,8 @@ def plan(step, try_seconds):
     return hours, steps if steps >= MIN_STEPS else None
 
 
-def start(card, *args):
-    env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(card), "TOKENIZERS_PARALLELISM": "false"}
+def start(card, *args, **more):
+    env = {**os.environ, **more, "CUDA_VISIBLE_DEVICES": str(card), "TOKENIZERS_PARALLELISM": "false"}
     return subprocess.Popen([sys.executable, str(HERE / "train.py"), *map(str, args)], env=env)
 
 

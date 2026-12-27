@@ -79,21 +79,25 @@ def harm (w : Nat) (a : Arm) : Nat := 10 * a.side + w * a.serious
 """
 
 
-def draw_change(which, n, seed):
+def change_challenge(name, fam, a, b):
+    x, y = (f'⟨"R{i:02d}", {v[0]}, {v[1]}⟩' for i, v in ((1, a), (2, b)))
+    return {"id": name, "kind": "change", "disease": DISEASE[fam], "arms": [a, b], "words": CHANGE_WORDS,
+            "english": "R01 has more other side effects, and R02 has more serious problems. From which weight on does R01 do no more harm than R02?",
+            "lean": f"/-- R01 does more harm at weight lo, and no more harm at every weight from hi up. -/\nabbrev Between (lo hi : Nat) : Prop :=\n"
+                    f"  harm lo {y} < harm lo {x} ∧ ∀ w ≥ hi, harm w {x} ≤ harm w {y}\n"}
+
+
+def draw_change(which, n, seed, without=()):
     """Pairs with a trade-off, which is visible in the table: R01 has more other side effects, R02 more serious problems.
     So R01 is worse at weight 0 and no worse from some weight on. Which weight isn't worked out."""
     g, P, out, seen = random.Random(f"{seed}-{which}-change"), pools(which), [], set()
     while len(out) < n:
         fam = g.choice(sorted(P))
         a, b = sorted(g.sample(P[fam], 2), key=lambda x: x[1])
-        if a[1] == b[1] or a[0] <= b[0] or (a[:2], b[:2]) in seen:
+        if a[1] == b[1] or a[0] <= b[0] or (a[:2], b[:2]) in seen or (a[:2], b[:2]) in without:
             continue
         seen.add((a[:2], b[:2]))
-        x, y = (f'⟨"R{i:02d}", {v[0]}, {v[1]}⟩' for i, v in ((1, a), (2, b)))
-        out.append({"id": f"{which}-change-{len(out):04d}", "kind": "change", "disease": DISEASE[fam], "arms": [a, b], "words": CHANGE_WORDS,
-                    "english": "R01 has more other side effects, and R02 has more serious problems. From which weight on does R01 do no more harm than R02?",
-                    "lean": f"/-- R01 does more harm at weight lo, and no more harm at every weight from hi up. -/\nabbrev Between (lo hi : Nat) : Prop :=\n"
-                            f"  harm lo {y} < harm lo {x} ∧ ∀ w ≥ hi, harm w {x} ≤ harm w {y}\n"})
+        out.append(change_challenge(f"{which}-change-{len(out):04d}", fam, a, b))
     return out
 
 

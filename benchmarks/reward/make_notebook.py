@@ -1,4 +1,4 @@
-"""Packs the code and the challenges into one Kaggle notebook: python make_notebook.py check|real|first|second|setups CHALLENGES_DIR OUT.ipynb"""
+"""Packs the code and the challenges into one Kaggle notebook: python make_notebook.py check|real|first|second|setups|third CHALLENGES_DIR OUT.ipynb"""
 import base64, io, json, sys, tarfile
 from pathlib import Path
 
@@ -19,6 +19,7 @@ def main(which, qdir, out):
     names = ["train.py", "check.py", "challenges.py", "lean_check.py", "settings.json", "prompt.md", "examples.md"] \
         + {"check": [], "real": ["real.py", "lock.json"], "first": ["first.py", "score.py", "fixed.py", "solve.py"],
            "setups": ["prompt-change.md", "prompt-work.md", "setups.py", "first.py", "second.py", "score.py", "fixed.py", "solve.py"],
+           "third": ["prompt-work.md", "levels.py", "third.py", "first.py", "second.py", "score.py", "fixed.py", "solve.py", "posthoc.py"],
            "second": ["prompt-change.md", "second.py", "first.py", "score.py", "fixed.py", "solve.py"]}[which]
     questions = sorted(Path(qdir).glob("*.json"))
     buf = io.BytesIO()
@@ -31,6 +32,7 @@ def main(which, qdir, out):
     title = {"check": "Training on open challenges: the short check before the lock", "real": "Training on open challenges: the real run",
              "first": "Training on open challenges: a first, exploratory training",
              "second": "Training on open challenges: a second, exploratory training",
+             "third": "Training on open challenges: levels, a matchmaker and steep partial rewards",
              "setups": "Which setup can use the table? A short check without training"}[which]
     cells = [("markdown", f"# {title}\n\nSettings on the right: **Accelerator = GPU T4 x2**, **Internet = on**. Then **Save Version > Save & Run All**."
                           " The results are in the version's Output tab. If a run stops early, run it again."),
@@ -43,7 +45,7 @@ def main(which, qdir, out):
              ("code", LEAN),
              ("code", {**{n: ("import glob\nearlier = [p.rsplit('/', 1)[0] for p in glob.glob('/kaggle/input/**/NAME/started.json', recursive=True)][:1]\n"
                                 "!cd /kaggle/tmp/reward && python NAME.py questions /kaggle/working/NAME {' '.join(earlier)}").replace("NAME", n)
-                          for n in ("first", "second", "setups")},
+                          for n in ("first", "second", "setups", "third")},
                        "check": "!cd /kaggle/tmp/reward && python check.py questions /kaggle/working/check",
                        "real": "import glob\nearlier = [p.rsplit('/', 1)[0] for p in glob.glob('/kaggle/input/**/real/before.jsonl', recursive=True)][:1]\n"
                                "!cd /kaggle/tmp/reward && python real.py questions /kaggle/working/real {' '.join(earlier)}"}[which])]

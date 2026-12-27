@@ -61,5 +61,9 @@ characters of a few replies.
    has several theorems.
 
 **The rule stays as it was, and so does the STOP.** A next check would be a new, logged setup: Qwen only, a limit of about 1,500 tokens,
-and the last complete Lean block with the theorem instead of the last mention. Its rule would be written before it is run. It
-isn't built, and nothing is planned before the paper's review.
+and the last complete Lean block with the theorem instead of the last mention. Its rule would be written before it is run. That
+became part of the third run.
+
+## Setup 6: levels, a matchmaker and steep partial rewards (third run)
+
+Described in `THIRD-RUN.md`. It includes a second check of the ways of asking, on 48 other practice challenges, and trains only if that passes.

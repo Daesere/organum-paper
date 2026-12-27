@@ -22,6 +22,7 @@ out of the paper. Reopened on 2026-12-26 to look for a setup that can use the ta
 | `RESULT-1.md`, `RESULT-2.md`, `PAPER-TEXT.md` | the results, and a summary that the paper doesn't use |
 | `posthoc.py`, `second-tries/` | after the fact: do a model's numbers fit their own table better than another one? |
 | `setups.py`, `SETUPS.md`, `prompt-work.md` | which setup can use the table at all, without training, on `practice-1/`; the log of every setup |
+| `third.py`, `levels.py`, `THIRD-RUN.md` | the third run, on `third-challenges/`: levels, a matchmaker and steep partial rewards |
 | `real.py` | the real run; refuses to start if a file differs from `lock.json` |
 | `score.py`, `fixed.py`, `solve.py` | the scoring, the fixed submissions, and the strongest true claims (only after the test) |
 | `make_notebook.py` | packs code and challenges into one Kaggle notebook |
