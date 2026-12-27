@@ -1,6 +1,7 @@
 # Result of the third exploratory training (Kaggle, 2026-12-27): SUCCESS, by the rule in `THIRD-RUN.md`
 
-From `third-tries/summary.json`, the file that Thomas sent. 200 test challenges, 4 tries each. **Not yet recounted from the tries themselves.**
+From `third-tries/summary.json`, the file that Thomas sent. 200 test challenges, 4 tries each.
+**Recounted on 2026-12-27 from every saved try (`recount.py`, `third-tries/`): everything below matches.**
 
 | | Before | Training 1 | Training 2 |
 | --- | --- | --- | --- |
@@ -29,20 +30,17 @@ the rule would have chosen "worked" (0.219), so a training would have followed e
 two differences matter for the answer, and 167 of the 200 test challenges have the same two differences as some challenge in the
 training's pool of 3,000. The answer itself occurs in the pool for 193.
 
-**So could the model have learned a table of answers?** Not as the main explanation. The trainings were given at most 584 and 712 different
-challenges of the 3,000. `unseen.py` finds which ones they can have been. The summary doesn't say which tries failed, so below **all**
-failures are counted against each row; the real shares are the same or higher.
+**So could the model have learned a table of answers?** No. The trainings were given 451 and 541 different challenges of the 3,000
+(`tries.jsonl`), and none of the test. On test challenges that couldn't be looked up, it was as good as on the others:
 
-| Test challenges where | Training 1, exact in at least | Training 2, exact in at least |
+| Test challenges where | Training 1, exact | Training 2, exact |
 | --- | --- | --- |
-| the two differences were not in the training | 282 of 300 (94.0%), 75 challenges | 283 of 292 (96.9%), 73 challenges |
-| the answer was not in the training | 90 of 108 (83.3%), 27 challenges | 83 of 92 (90.2%), 23 challenges |
-| the division has a remainder | 330 of 348 (94.8%), 87 challenges | 339 of 348 (97.4%), 87 challenges |
+| the two differences were not in this training | 332 of 344 (96.5%), 86 challenges | 366 of 368 (99.5%), 92 challenges |
+| the two differences are nowhere in the 3,000 | 129 of 132 (97.7%), 33 challenges | 131 of 132 (99.2%), the same 33 |
+| the answer was not in this training | 123 of 128 (96.1%), 32 challenges | 166 of 168 (98.8%), 42 challenges |
+| the division has a remainder | 335 of 348 (96.3%), 87 challenges | 346 of 348 (99.4%), the same 87 |
 
-Which challenges were given is worked out, not read from a log: each level's list is shuffled with the training's seed, new challenges are taken
-from its end in order, and the summary says how many tries each level got. Repeats are counted as new, and 16 are added per level, so the list
-can only be too long. Without this step, counting all 3,000 as seen, 33 test challenges have new differences, and the bounds are 114 of 132 (86%)
-and 123 of 132 (93%). `tries.jsonl` will settle it.
+These counts replace the lower bounds that stood here before (`unseen.py`), which were 94% and 97% for the first row, and 86% and 93% for the second.
 
 All are within the range of numbers seen in training. Nothing was tested outside it. This check was thought of after the result.
 
@@ -52,6 +50,8 @@ it, and Lean refuses false claims. The full reward needs hi = lo + 1, which is t
 
 **Was the untrained model just badly asked?** Partly, and this is the strongest objection.
 - It already knew the method. Its accepted replies set up the inequality and divide, as the trained ones do.
+- It mostly copied. Of its 549 replies with a complete theorem, 251 name the example's own numbers, 59 and 60, and 90 name the right ones
+  (78 of them with a proof that Lean accepts). After training, 784 of 796 and 791 of 799 name the right ones. So finishing the reply explains only a small part.
 - 31% of its replies had no complete theorem within 1,000 tokens. Even if all of these had been right, it would have been exact in
   41% of the tries at most.
 - With the first words of the arithmetic written for it, the same untrained model was exact in 43% of tries (48 practice challenges, not the
@@ -75,11 +75,16 @@ pairs were drawn so that an exact change exists.
 - That levels, matchmaker, steep reward, model or longer limit made the difference. They were changed together.
 - Anything about harder challenges, other kinds, other models, or what the model got worse at.
 
-## Before it is used anywhere
+## The recount
 
-1. **Recount from every try**, with Lean again, on another machine. Files needed: `before.jsonl`, and `after.jsonl` and `tries.jsonl` of both trainings.
-   `tries.jsonl` also shows which challenges were really given, so the bounds above become exact counts.
-2. **Not planned, only described:** the saved adapters could be tried on challenges with larger numbers than in training, and on a different
+Lean 4.37.0-rc2 checked all 2,400 test replies again on another machine, from the replies' own text and this folder's copy of the challenges, also the refused
+ones. No verdict differs from the saved one. The same holds for the 576 tries of the entry check, and for 600 tries drawn at random from the 10,368 of
+the trainings. The right answers were worked out a second time, by trying each weight. The best fixed answer, the differences and
+their intervals come out the same. The counting is a Python program's, not a theorem in Lean.
+
+## Other steps
+
+**Not planned, only described:** the saved adapters could be tried on challenges with larger numbers than in training, and on a different
    kind of claim. A training with the program's answer as the reward would show whether Lean's check costs anything as a signal. Each needs a new run.
 
 ## Draft for the paper (not used; whether it goes in is Thomas's decision)
