@@ -39,6 +39,11 @@ failures are counted against each row; the real shares are the same or higher.
 | the answer was not in the training | 90 of 108 (83.3%), 27 challenges | 83 of 92 (90.2%), 23 challenges |
 | the division has a remainder | 330 of 348 (94.8%), 87 challenges | 339 of 348 (97.4%), 87 challenges |
 
+Which challenges were given is worked out, not read from a log: each level's list is shuffled with the training's seed, new challenges are taken
+from its end in order, and the summary says how many tries each level got. Repeats are counted as new, and 16 are added per level, so the list
+can only be too long. Without this step, counting all 3,000 as seen, 33 test challenges have new differences, and the bounds are 114 of 132 (86%)
+and 123 of 132 (93%). `tries.jsonl` will settle it.
+
 All are within the range of numbers seen in training. Nothing was tested outside it. This check was thought of after the result.
 
 **Can the reward be earned without solving the challenge?** We found no way. We write the statement, the model's text is only the proof below
