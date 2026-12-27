@@ -47,13 +47,28 @@ class Matchmaker:
         return c["id"]
 
     def result(self, i, rewards):
-        k = i.split("-")[1]
+        k = i.split("-")[-2]
         self.recent[k] = (self.recent[k] + [sum(rewards) / len(rewards)])[-WINDOW:]
         if len(set(rewards)) > 1:
             self.mixed = (self.mixed + [i])[-50:]
         r = self.recent[str(self.open)]
         if self.open < len(self.pool) and len(r) == WINDOW and sum(r) / WINDOW >= UNLOCK:
             self.open += 1
+
+
+class ByKind:
+    """The fourth run: a matchmaker for each kind of question, and the kinds take turns."""
+
+    def __init__(self, kinds, seed):
+        self.of, self.turn = {k: Matchmaker(v, f"{seed}-{k}") for k, v in kinds.items()}, 0
+
+    def next(self):
+        k = list(self.of)[self.turn % len(self.of)]
+        self.turn += 1
+        return self.of[k].next()
+
+    def result(self, i, rewards):
+        self.of[i.split("-")[1]].result(i, rewards)
 
 
 if __name__ == "__main__":

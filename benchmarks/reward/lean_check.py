@@ -16,9 +16,15 @@ FORBIDDEN = re.compile(r"#|«|\b(sorry|admit|axiom|constant|native_decide|ofRedu
 AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 
-def parse(reply):
-    """(k, "never" or [lo, hi], tactic text) from what follows `theorem claim : `, up to the end of the code block; None if unreadable."""
+def parse(reply, claims=None):
+    """(k, "never" or [lo, hi], tactic text) from what follows `theorem claim : `, up to the end of the code block; None if unreadable.
+    With claims, a name and how many numbers follow it: ([name, numbers...], tactic text)."""
     text = reply.split("```")[0].rstrip()
+    if claims:
+        m = re.match(r"\s*([A-Z]\w*)((?:\s+\d{1,6})*)\s*:=\s*by\b", text)
+        if not m or claims.get(m[1]) != len(m[2].split()) or FORBIDDEN.search(text[m.end():]):
+            return None
+        return [m[1], *map(int, m[2].split())], text[m.end():]
     m = HEAD.match(text)
     if not m or FORBIDDEN.search(text[m.end():]):
         return None
@@ -31,11 +37,11 @@ def limits():
 
 def check(challenge, reply):
     """The proved claim (k or "never"), or None. We write the statement; the model's text is only the proof below it."""
-    p = parse(reply)
+    p = parse(reply, challenge.get("claims"))
     if p is None:
         return None
     said, proof = p
-    claim = "Never" if said == "never" else "Between {} {}".format(*said) if isinstance(said, list) else f"From {said}"
+    claim = " ".join(map(str, said)) if challenge.get("claims") else "Never" if said == "never" else "Between {} {}".format(*said) if isinstance(said, list) else f"From {said}"
     src = f"namespace Open\n{challenge.get('words', WORDS)}\n{challenge['lean']}\ntheorem claim : {claim} := by{proof}\n\n"
     line = src.count("\n") + 1
     src += "#print axioms claim\nend Open\n"

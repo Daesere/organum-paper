@@ -70,3 +70,7 @@ Described in `THIRD-RUN.md`. It includes a second check of the ways of asking, o
 
 **Result (2026-12-27): SUCCESS, by its rule.** Exact change in 9.75% of tries before, 97.75% and 98.9% after. What that does and doesn't mean is in
 `RESULT-3.md`.
+
+## Setup 7: several kinds of question (fourth run)
+
+Described in `FOURTH-RUN.md`. Four kinds are practised, three are only in the test. Not run yet.

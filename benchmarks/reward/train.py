@@ -38,6 +38,10 @@ def load():
 
 
 def prompt(tok, c, style):
+    if "claims" in c:                                # a question of the fourth run
+        from asking import text
+        chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text(c, style)}]
+        return tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True, enable_thinking=False) + WORK_STYLES[style]
     if style in WORK_STYLES:
         text = (HERE / "prompt-work.md").read_text().replace("{ENGLISH}", c["english"]).replace("{WORDS}", c["words"]).replace("{LEAN}", c["lean"])
         chat = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text.replace("{WORKING}", "" if style == "work" else WORKING).strip()}]
@@ -50,18 +54,21 @@ def prompt(tok, c, style):
     return tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True) + START
 
 
-def submitted(reply, style):
+def submitted(reply, style, claims=None):
     """What Lean gets: all of it, or in the styles with working, the last complete code block with a readable `theorem claim :`."""
     if style not in WORK_STYLES:
         return reply
     texts = reply.split("theorem claim :")[1:]
-    whole = [t for t in texts if "```" in t and parse(t)]
+    whole = [t for t in texts if "```" in t and parse(t, claims)]
     return (whole or [""])[-1]
 
 
 def settle(C, replies):
     """(proved claim or None, reward) per reply. Two Lean processes, since two trainings share Kaggle's four cores."""
     got = check_all(list(zip(C, replies)), 2)
+    if C and "claims" in C[0]:
+        from answers import pay
+        return [(g, pay(c["pay"], g)) for c, g in zip(C, got)]
     return [(g, reward(g) ** S.get("power", 1)) for g in got]
 
 
@@ -76,11 +83,11 @@ def save(rows, path):
 
 
 @torch.no_grad()
-def tries(model, tok, C, out, style, batch=4):
+def tries(model, tok, C, out, style):
     """The same number of tries, drawn in the same way, before and after training."""
     tok.padding_side = "left"
     torch.manual_seed(0)
-    rows = []
+    rows, batch = [], S.get("challenges_at_once", 4)
     for i in range(0, len(C), batch):
         part = C[i:i + batch]
         x = tok([prompt(tok, c, style) for c in part], return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
@@ -90,7 +97,7 @@ def tries(model, tok, C, out, style, batch=4):
         replies = tok.batch_decode(y[:, x["input_ids"].shape[1]:], skip_special_tokens=True)
         owner = [c for c in part for _ in range(S["tries"])]
         rows += [{"id": c["id"], "kind": c["kind"], "proved": g, "reward": p, "reply": r}
-                 for c, r, (g, p) in zip(owner, replies, settle(owner, [submitted(r, style) for r in replies]))]
+                 for c, r, (g, p) in zip(owner, replies, settle(owner, [submitted(r, style, c.get("claims")) for c, r in zip(owner, replies)]))]
         print(f"{Path(out).stem}: {i + len(part)}/{len(C)} challenges tried", flush=True)
     save(rows, out)
 
@@ -109,7 +116,7 @@ def train(C, out, style, seed, steps, hours=None, stop_at=None):
     """C is a list of challenges, or levels for the matchmaker."""
     levels = C if isinstance(C, dict) else None
     if levels:
-        C = [c for v in levels.values() for c in v]
+        C = [c for v in levels.values() for w in (v.values() if isinstance(v, dict) else [v]) for c in w]
     return _train(C, levels, out, style, seed, steps, hours, stop_at)
 
 
@@ -128,8 +135,8 @@ def _train(C, levels, out, style, seed, steps, hours, stop_at):
     save([r for r in map(json.loads, path.read_text().splitlines()) if r["step"] < past] if past else [], path)
     log, ended = open(path, "a"), {"why": "all steps done"}
     if levels:
-        from levels import Matchmaker
-        match, given = Matchmaker(levels, seed), {}
+        from levels import ByKind, Matchmaker
+        match, given = (ByKind if isinstance(next(iter(levels.values())), dict) else Matchmaker)(levels, seed), {}
         done = {}
         for r in jsonl(path):
             done.setdefault((r["step"], r["id"]), []).append(r["reward"])
@@ -146,7 +153,7 @@ def _train(C, levels, out, style, seed, steps, hours, stop_at):
 
     def pay(completions, id, trainer_state, **_):
         t, owner = time.time(), [by_id[i] for i in id]
-        got = settle(owner, [submitted(r, style) for r in completions])
+        got = settle(owner, [submitted(r, style, c.get("claims")) for c, r in zip(owner, completions)])
         for c, r, (g, p) in zip(owner, completions, got):
             log.write(json.dumps({"step": trainer_state.global_step, "id": c["id"], "kind": c["kind"], "proved": g, "reward": p,
                                   "reply": r}, ensure_ascii=False) + "\n")
@@ -162,7 +169,7 @@ def _train(C, levels, out, style, seed, steps, hours, stop_at):
     parts = S["challenges_per_step"] * S["tries"] // S["micro_batch"]
     cfg = GRPOConfig(
         output_dir=str(out / "trainer"), seed=seed, data_seed=seed, max_steps=steps, num_generations=S["tries"],
-        per_device_train_batch_size=S["micro_batch"], gradient_accumulation_steps=parts, steps_per_generation=min(parts, 32 // S["micro_batch"]),     # at most 32 replies are written at once, to fit the card
+        per_device_train_batch_size=S["micro_batch"], gradient_accumulation_steps=parts, steps_per_generation=min(parts, S.get("at_once", 32) // S["micro_batch"]),     # at most 32 replies are written at once, to fit the card
         max_completion_length=S["max_proof_tokens"], loss_type="grpo", beta=0.0, temperature=1.0, learning_rate=S["learning_rate"],
         lr_scheduler_type="constant", max_grad_norm=S["max_grad_norm"], fp16=GPU, bf16=False, use_cpu=not GPU,
         gradient_checkpointing=True, logging_steps=1, save_strategy="steps", save_steps=10,
