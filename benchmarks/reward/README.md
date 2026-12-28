@@ -26,6 +26,7 @@ third run succeeded by its rule: the exact answer in 10% of tries before, 98% an
 | `third.py`, `levels.py`, `THIRD-RUN.md` | the third run, on `third-challenges/`: levels, a matchmaker and steep partial rewards |
 | `RESULT-3.md`, `third-tries/`, `recount.py`, `unseen.py` | its result, the recount from every try, and after the fact: could the answers have been looked up? |
 | `fourth.py`, `questions.py`, `asking.py`, `answers.py`, `prompt-question.md`, `FOURTH-RUN.md`, `test_questions.py` | the fourth run, on `fourth-questions/`: four kinds of question practised, three only in the test |
+| `RESULT-4.md`, `fourth-tries/`, `recount4.py` | its result: better on the kinds it practised, not on the others |
 | `real.py` | the real run; refuses to start if a file differs from `lock.json` |
 | `score.py`, `fixed.py`, `solve.py` | the scoring, the fixed submissions, and the strongest true claims (only after the test) |
 | `make_notebook.py` | packs code and challenges into one Kaggle notebook |

@@ -73,4 +73,6 @@ Described in `THIRD-RUN.md`. It includes a second check of the ways of asking, o
 
 ## Setup 7: several kinds of question (fourth run)
 
-Described in `FOURTH-RUN.md`. Four kinds are practised, three are only in the test. Not run yet.
+Described in `FOURTH-RUN.md`. Four kinds are practised, three are only in the test.
+
+**Result (2026-12-28): practised kinds only, a no by its rule.** 24% to 74% and 79% on practised kinds, 14% to 14% and 17% on new ones (`RESULT-4.md`).
