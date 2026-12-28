@@ -53,6 +53,6 @@ This check among complete replies was written down before the run. The shortcut 
 
 It should go wherever the third run is described, since leaving it out would make that result look more general than it is.
 
-> A second exploratory run used the same reward on four kinds of question about trial records. On new questions of these kinds, exact and proved answers
+> A later exploratory run used the same reward on four kinds of question about trial records. On new questions of these kinds, exact and proved answers
 > rose from 24\% of tries to 74\% and 79\%. On three kinds that the model had not practised, they did not rise reliably (14\% before, 14\% and 17\% after), and
 > stayed below the best fixed answers. By the rule fixed before the run, the training taught the kinds it practised, and nothing that we could show to carry over.
