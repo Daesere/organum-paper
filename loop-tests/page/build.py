@@ -3,8 +3,9 @@
   python3 build.py OUT.html
 
 The questions, the source tables, the choices and their order come from the locked records.py and kinds.py. Our own values
-are in the file, but scrambled, so that nobody reads them by accident. The page shows them only after every box is filled
-and the person has fixed the answers. take.py turns the exported answers into the files that `start.sh finish` reads."""
+are in the file, but scrambled, so that nobody reads them by accident. By benchmarks/loop/AMENDMENT-2.md the person fills 10 drawn
+trials beside those already started, and the page asks an AI for every trial, with the prompts of records.py. The page shows
+what differs only after that, once the person has fixed the answers. take.py turns the exported answers into the files that `start.sh finish` reads."""
 import base64
 import json
 import random
@@ -17,7 +18,7 @@ sys.path.insert(0, str(HERE.parent.parent / "benchmarks/loop"))
 import kinds     # noqa: E402
 import records   # noqa: E402
 import table     # noqa: E402
-from records import ARM, CANT, COMP, FIELDS, NOT_POSTED, PAIR, SOURCES, read   # noqa: E402
+from records import CANT, FIELDS, NOT_POSTED, SOURCES, read   # noqa: E402
 
 
 def scramble(value):
@@ -33,12 +34,9 @@ def plain(v):
 def trials(rs):
     out = []
     for n in sorted({r["trial"] for r in rs}):
-        t, mine, groups = read(SOURCES / f"{n}.json"), [r for r in rs if r["trial"] == n], []
-        for comp in dict.fromkeys(r["comparator"] for r in mine):
-            groups.append({"name": f"Comparison group: {comp}", "boxes": [[f"{n}|{comp}|comp|{f}", q, k] for f, q, k in COMP]})
-            groups += [{"name": f"Group: {r['arm']}", "boxes": [[f"{n}|{r['arm']}|arm|{f}", q, k] for f, q, k in ARM] + [[f"{n}|{r['arm']}|pair|{f}", q, k] for f, q, k in PAIR]}
-                       for r in mine if r["comparator"] == comp]
-        out.append({"id": n, "title": t["title"], "source": records.source_page(t), "groups": groups})
+        t = read(SOURCES / f"{n}.json")
+        out.append({"id": n, "title": t["title"], "source": records.source_page(t), "prompt": records.prompt(rs, n),
+                    "groups": [{"name": name, "boxes": boxes} for name, boxes in records.form(rs, n)]})
     return out
 
 
@@ -69,7 +67,7 @@ def build():
     rs = records.rows()
     items, articles = differences()
     ours = [{"id": r["id"], "trial": r["trial"], "arm": r["arm"], "comparator": r["comparator"], **{f: plain(r[f]) for f in FIELDS}} for r in rs]
-    value = {"trials": trials(rs), "items": items, "articles": articles, "fields": FIELDS, "sounds": sorted({x for g in kinds.drawn()["groups"].values() for x in g}), "cant": CANT, "notPosted": NOT_POSTED, "ours": scramble({"rows": ours, "alias": table.ALIAS})}
+    value = {"trials": trials(rs), "items": items, "articles": articles, "fields": FIELDS, "order": records.order(rs), "draw": records.DRAWN, "tries": records.TRIES, "reader": records.READER, "sounds": sorted({x for g in kinds.drawn()["groups"].values() for x in g}), "cant": CANT, "notPosted": NOT_POSTED, "ours": scramble({"rows": ours, "alias": table.ALIAS})}
     text = json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
     return (HERE / "page.html").read_text(encoding="utf-8").replace("__DATA__", text)
 

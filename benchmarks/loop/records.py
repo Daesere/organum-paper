@@ -5,14 +5,18 @@
   records.py score                     after the last answer: results/checked.json and project/data/arms_checked.csv
 
 The page says how many answers are missing and never shows our value until the last one is in. Then it lists the
-differences, and the person says which side is right. The first answers stay in the log."""
+differences, and the person says which side is right. The first answers stay in the log.
+
+Since AMENDMENT-2.md an AI fills every box, and the person a part of them: see "the shorter check"."""
 import csv
 import gzip
 import hashlib
 import html
 import http.server
 import json
+import math
 import random
+import re
 import sys
 import time
 from decimal import Decimal, InvalidOperation
@@ -260,9 +264,186 @@ def serve():
         print()
 
 
+# --- the shorter check (AMENDMENT-2.md): an AI fills every box, the person a part of them, and settles what differs -----------
+
+SEED, DRAWN, TRIES, MISSES = "20261228", 10, 3, 1
+READER = {"model": "openai/gpt-6.3-astra", "reasoning": {"effort": "medium"}, "seed": int(SEED), "max_tokens": 8000,
+          "usage": {"include": True}, "provider": {"allow_fallbacks": False}}
+
+
+def options(key, kind):
+    """The answers that a box offers beside a typed one."""
+    return (["yes", "no"] if kind == "yes/no" else []) + ([] if key.endswith(("|placebo", "|drug")) else [NOT_POSTED]) + [CANT]
+
+
+def form(rs, n):
+    """The boxes of one trial in the page's order: [(heading, [(key, question, kind)])]."""
+    mine, out = [r for r in rs if r["trial"] == n], []
+    for comp in dict.fromkeys(r["comparator"] for r in mine):
+        out.append((f"Comparison group: {comp}", [(f"{n}|{comp}|comp|{f}", q, k) for f, q, k in COMP]))
+        out += [(f"Group: {r['arm']}", [(f"{n}|{r['arm']}|arm|{f}", q, k) for f, q, k in ARM] + [(f"{n}|{r['arm']}|pair|{f}", q, k) for f, q, k in PAIR])
+                for r in mine if r["comparator"] == comp]
+    return out
+
+
+def prompt(rs, n):
+    """What the AI is sent for one trial: the page and the questions, and nothing of ours."""
+    t, lines, i = read(SOURCES / f"{n}.json"), [], 0
+    for heading, boxes in form(rs, n):
+        lines.append(f"\n{heading}")
+        for key, q, k in boxes:
+            i += 1
+            may = ", ".join(json.dumps(x) for x in options(key, k))
+            lines.append(f"{i}. {q}{'' if q.endswith('?') else '.'} Answer {may}." if k == "yes/no" else f"{i}. {q}. Answer with the {'number' if k == 'number' else 'name'}, or {may}.".replace("?.", "?"))
+    return ((HERE / "prompts/record-reader.md").read_text(encoding="utf-8").replace("{form}", "\n".join(lines).strip())
+            .replace("{page}", f"<h2>{esc(t['title'])}</h2>\n{source_page(t)}"))
+
+
+def readable(rs, n, text):
+    """The answers of one reply, {key: value}, or None if it isn't a complete form."""
+    boxes = [b for _, bs in form(rs, n) for b in bs]
+    try:
+        got = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    except ValueError:
+        return None
+    if not isinstance(got, dict) or set(got) != {str(i + 1) for i in range(len(boxes))} or not all(isinstance(v, str) for v in got.values()):
+        return None
+    out = {}
+    for i, (key, _, kind) in enumerate(boxes):
+        v = got[str(i + 1)].strip().replace("’", "'")
+        low = v.lower()
+        if low in options(key, kind):
+            v = low
+        elif not v or kind == "yes/no" or low in (NOT_POSTED, CANT) or kind == "number" and not re.fullmatch(r"\+?[0-9]+" if key.endswith(("|events", "|patients")) else r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)", re.sub(r"[,\s]", "", v).replace("−", "-")):
+            return None
+        out[key] = v
+    return out
+
+
+def by_ai(rs, replies):
+    """The AI's answer for every box, from its replies {trial: [text]}: the first readable one, or "can't tell" after the last try."""
+    out = {}
+    for n in sorted({r["trial"] for r in rs}):
+        texts = replies.get(n, [])[:TRIES]
+        got = next((x for t in texts if (x := readable(rs, n, t))), None)
+        if got is None and len(texts) < TRIES:
+            sys.exit(f"{n}: the AI hasn't read this trial")
+        out.update({k: {"value": v} for k, v in (got or {key: CANT for _, bs in form(rs, n) for key, _, _ in bs}).items()})
+    return out
+
+
+def order(rs):
+    return sorted({r["trial"] for r in rs}, key=lambda n: hashlib.sha256(f"{SEED}|{n}".encode()).hexdigest())
+
+
+def draw(rs, started):
+    """The 10 trials that the person fills beside those already started."""
+    return [n for n in order(rs) if n not in started][:DRAWN]
+
+
+def words(f, v):
+    """One way of writing a value, so that two can be compared and shown."""
+    if v is None or v == CANT:
+        return NOT_POSTED if v is None else CANT
+    if f in ("placebo", "better"):
+        return "yes" if v else "no"
+    if f == "drug":
+        return v
+    d = number(v)
+    return "0" if d == 0 else format(d.normalize(), "f")
+
+
+def back(f, w):
+    """The value that `words` wrote, or that the person typed."""
+    if w in (CANT, NOT_POSTED):
+        return CANT if w == CANT else None
+    return w == "yes" if f in ("placebo", "better") else table.ALIAS.get(n := " ".join(w.lower().split()), n) if f == "drug" else number(w)
+
+
+def needs(r, f):
+    """The boxes behind one field."""
+    comp, arm = f"{r['trial']}|{r['comparator']}|comp|", f"{r['trial']}|{r['arm']}|"
+    return {"gain": [arm + "arm|change", comp + "change"], "placebo": [comp + "placebo"], "better": [arm + "pair|better"],
+            "compEvents": [comp + "events"], "compPatients": [comp + "patients"]}.get(f, [f"{arm}arm|{f}"])
+
+
+def compared(rs, person, ai):
+    """Every field: our value, the reading, the AI's, whether the person read it in full, and the values to settle, if any."""
+    both, out = {**ai, **person}, []
+    for r in rs:
+        for f in FIELDS:
+            ours, first, second = words(f, r[f]), words(f, said(r, f, both)), words(f, said(r, f, ai))
+            full = all(k in person for k in needs(r, f))
+            values = sorted({ours, first, second} - {CANT})
+            settle = values if (not full if first == CANT else len(values) > 1) else None   # never empty: ours is always there
+            out.append({"r": r, "f": f, "ours": ours, "first": first, "ai": second, "full": full, "settle": settle})
+    return out
+
+
+def upper(k, n):
+    """The exact one-sided 95% upper limit for k of n."""
+    lo, hi = k / n, 1.0
+    for _ in range(60):
+        p = (lo + hi) / 2
+        lo, hi = (p, hi) if sum(math.comb(n, i) * p**i * (1 - p)**(n - i) for i in range(k + 1)) > 0.05 else (lo, p)
+    return hi
+
+
+def shorter():
+    """The score of the shorter check. The files come from loop-tests/page/take.py."""
+    rs, person, settled = rows(), log("answers"), log("settled")
+    replies = {}
+    for j in map(json.loads, (DIR / "ai.jsonl").read_text(encoding="utf-8").splitlines()):
+        replies.setdefault(j["trial"], []).append(j["text"])
+    drawn = read(DIR / "drawn.json")["trials"]
+    all_ = compared(rs, person, by_ai(rs, replies))
+    for x in all_:
+        key = f"{x['r']['id']}|{x['f']}"
+        if x["settle"] and key not in settled:
+            sys.exit("not finished: some differences are not settled")
+        x["final"] = words(x["f"], back(x["f"], settled[key]["value"])) if x["settle"] else x["first"]
+    told = [x for x in all_ if x["full"] and x["final"] != CANT]
+    missed = lambda x: x["ai"] == x["ours"] != x["final"]
+    trusted = sum(map(missed, told)) <= MISSES
+    checked, fixed, full = [], [], []
+    for r in rs:
+        mine, new, marks = [x for x in all_ if x["r"] is r], dict(r), []
+        for x in mine:
+            f, v = x["f"], x["final"]
+            ok = None if v == CANT or not trusted and not x["full"] and not x["settle"] else v == x["ours"]
+            marks.append([f, ok])
+            if ok is False:
+                v = back(f, v)
+                new[f] = v if v is None or f in ("drug", "placebo", "better") else float(v) if f == "gain" else int(v)
+        checked.append({"record": r["id"], "fields": marks})
+        fixed.append(new)
+        full += [r["id"]] if all(x["full"] for x in mine) else []
+    write(checked, fixed)
+
+    def level(xs):
+        n, m = len(xs), sum(map(missed, xs))
+        return {"trials": len({x["r"]["trial"] for x in xs}), "fields": n, "ai_could_not_tell": sum(x["ai"] == CANT for x in xs),
+                "ai_wrong": sum(x["ai"] not in (CANT, x["final"]) for x in xs), "missed": m, "missed_at_most": round(upper(m, n), 4) if n else None}
+    save(RESULTS / "readers.json", {"read_in_full_by_a_person": full, "fields": len(all_), "fields_read_by_a_person": sum(x["full"] for x in all_),
+                                    "fields_settled": sum(bool(x["settle"]) for x in all_), "ai_trusted": trusted,
+                                    "ai_on_drawn_trials": level([x for x in told if x["r"]["trial"] in drawn]),
+                                    "ai_on_earlier_trials": level([x for x in told if x["r"]["trial"] not in drawn])})
+
+
 # --- the score --------------------------------------------------------------------------------------------------------
 
+def write(checked, fixed):
+    save(RESULTS / "checked.json", checked)
+    with open(PROJECT / "data/arms_checked.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerows([table.COLUMNS] + [[table.cell(r[c]) for c in table.COLUMNS] for r in fixed])
+    wrong = sum(any(m[1] is False for m in c["fields"]) for c in checked)
+    print(f"{len(checked)} records: {wrong} wrong, {sum(any(m[1] is None for m in c['fields']) and all(m[1] is not False for m in c['fields']) for c in checked)} unclear")
+
+
 def score():
+    if (DIR / "ai.jsonl").exists():
+        return shorter()
     rs = rows()
     a, judged = log("answers"), log("judged")
     left = [k for k in asked(rs) if k not in a]
@@ -280,12 +461,7 @@ def score():
                 new[f] = v if v is None or f in ("drug", "placebo", "better") else float(v) if f == "gain" else int(v)
         checked.append({"record": r["id"], "fields": marks})
         fixed.append(new)
-    save(RESULTS / "checked.json", checked)
-    with open(PROJECT / "data/arms_checked.csv", "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f)
-        w.writerows([table.COLUMNS] + [[table.cell(r[c]) for c in table.COLUMNS] for r in fixed])
-    wrong = sum(any(m[1] is False for m in c["fields"]) for c in checked)
-    print(f"{len(checked)} records: {wrong} wrong, {sum(any(m[1] is None for m in c['fields']) and all(m[1] is not False for m in c['fields']) for c in checked)} unclear")
+    write(checked, fixed)
 
 
 if __name__ == "__main__":

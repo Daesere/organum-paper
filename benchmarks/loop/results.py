@@ -172,7 +172,9 @@ def reasoning():
         pairs.append(f"⟨{lit(c['id'])}, {both[0]},\n   {both[1]}⟩")
     entries = "[" + ", ".join(f"({lit(i)}, {lit(loop.SONNET)})" for i in e["kept"]) + "]"
     ids = f"(LoopTests.table.map (·.id))"
-    body = (f"/-- the record check: what the person found for every field of every record. -/\ndef checkedRecords : List Checked :=\n  [" + ",\n   ".join(map(checked_lit, marks)) + "]\n"
+    full = read(RESULTS / "readers.json")["read_in_full_by_a_person"] if (RESULTS / "readers.json").exists() else [m["record"] for m in marks]
+    body = (f"/-- the record check: what was found for every field of every record, by a person, or by an AI with a person settling the differences. -/\ndef checkedRecords : List Checked :=\n  [" + ",\n   ".join(map(checked_lit, marks)) + "]\n"
+            f"/-- the records that a person read in full. -/\ndef readByPerson : List String := {lit(full)}\n\n"
             f"/-- one of them, by its place in the table. -/\ndef row (i : Nat) : Checked := checkedRecords.getD i ⟨\"\", []⟩\n\n"
             f"/-- the earlier entries that could be used, and who wrote them. -/\ndef entries : List (String × String) := {entries}\n\n"
             f"/-- the results: every challenge with the entries and without. -/\ndef pairs : List Pair :=\n  [" + ",\n   ".join(pairs) + "]\n\n"
@@ -189,6 +191,8 @@ def reasoning():
     got = [[read(RESULTS / f"reason/{c['id']}{k}.json")["accepted"] for c in reason.challenges("test")] for k in ("With", "Alone")]
     claims = [("fits_records", "Every record that the test uses was checked, once and in order.", f"Fits1a {ids} {lit(records.FIELDS)} checkedRecords"),
               ("level_records", "How many records are wrong, and how many could not be told.", f"Level1a checkedRecords {n['wrong']} {n['unclear']}"),
+              ("read_by_person", "How many of them a person read in full. For the others an AI read the source, and a person settled the differences.",
+               f"(readByPerson.length = {len(full)} ∧ readByPerson.Nodup ∧ ∀ i ∈ readByPerson, i ∈ checkedRecords.map (·.record))"),
               ("fits", "The results have the planned size and kept to the limits.", f"Fits3 {lit(loop.OPUS)} entries pairs"),
               ("levels", "How many challenges were solved with the entries, and without.", f"Levels3 pairs {sum(got[0])} {sum(got[1])}"),
               ("solves", "The AI found and proved at least one answer by itself.", "AISolves pairs"),

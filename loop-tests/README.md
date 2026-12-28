@@ -33,3 +33,7 @@ Run these in a copy of the repository: `python3 attacks.py` and `python3 rules.p
 ## Your part without a server
 
 `loop-tests/page/build.py OUT.html` puts both parts of `start.sh person` in one HTML file that works without internet, on any computer. `python3 loop-tests/page/take.py EXPORT.json` turns the exported answers into the files that `start.sh finish` reads. In a fresh clone, run `lake build` in `benchmarks/loop/project` before `finish`.
+
+## The shorter record check
+
+Since `benchmarks/loop/AMENDMENT-2.md` the page draws 10 trials for the person beside those already started, asks an AI to read all 83 (the person pastes an OpenRouter key), and lists only what differs. Import the answers exported from the older page first. `take.py` accepts only an export of the new page.

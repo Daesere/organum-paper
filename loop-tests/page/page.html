@@ -18,16 +18,17 @@ h1{font-size:19px;margin:0 0 8px}h2,h3{font-size:16px;margin:18px 0 6px}p{margin
 .scroll{overflow-x:auto}table{border-collapse:collapse;margin:6px 0 12px;font-size:14px}td,th{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top;min-width:70px}th{background:var(--soft)}.small{font-size:13px;color:var(--mute)}
 fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 14px;padding:6px 14px 10px}legend{font-weight:600;padding:0 5px}
 .box{padding:8px 0;border-top:1px solid var(--line)}.box:first-of-type{border-top:0}.box .bar{margin-top:5px}.box input{height:34px;width:11em;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-.box.ok input:not(:placeholder-shown){border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}.say{color:var(--red);font-size:14px}
+.box.ok input:not(:placeholder-shown){border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}.key{width:20em;max-width:100%;height:34px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}.steps>li{margin-bottom:14px}.steps p{margin:2px 0 6px}
+.say{color:var(--red);font-size:14px}
 img{max-width:100%;width:640px}audio{width:100%;max-width:420px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 Georgia,serif;margin:0}
 dialog{max-width:560px;width:92vw;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:18px 22px}
 @media(max-width:860px){body{display:block}main.two{display:block;overflow:visible}main.two>section{overflow:visible}#form{border-left:0;border-top:1px solid var(--line)}}
 </style></head><body>
-<header><div class="bar"><button data-go="guide">Guide</button><button data-go="record">1. Record check</button><button data-go="differences">Differences</button><button data-go="kinds">2. Pictures, sounds, text</button>
+<header><div class="bar"><button data-go="guide">Steps</button><button data-go="record">1. Record check</button><button data-go="kinds">2. Pictures, sounds, text</button><button data-go="differences">3. Differences</button>
 <span class="sp"></span><span id="count" class="mute" role="status"></span><button id="next">Next empty</button><button id="export">Export answers</button><button id="import">Import</button><input type="file" id="file" accept=".json,application/json" hidden></div>
 <div class="alarm" id="alarm" role="alert" hidden></div><nav id="nav" aria-label="Items"></nav></header>
 <main id="main"><section id="left"></section><section id="form"></section></main>
-<dialog id="sure"><h1>Fix your answers?</h1><p>After this, your answers in part 1 can't change any more, and the page shows where our records differ from them.</p><div class="bar"><button id="yes">Fix them and show the differences</button><button id="no">Not yet</button></div></dialog>
+<dialog id="sure"><h1>Fix your answers?</h1><p>After this, your answers in part 1 can't change any more, and the page shows where the readings differ.</p><div class="bar"><button id="yes">Fix them and show the differences</button><button id="no">Not yet</button></div></dialog>
 <script type="application/json" id="data">__DATA__</script>
 <script>
 'use strict'
@@ -43,8 +44,47 @@ const store=()=>{try{const t=JSON.stringify({log,exported,at});localStorage.setI
 catch{alarm("Your browser isn't saving the answers. Export them now, and open this file in Chrome, Edge or Firefox, not in a private window.")}}
 const now=()=>new Date(Math.max(Date.now(),log.length?Date.parse(log[log.length-1].at)+1:0)).toISOString()
 const add=(part,key,value)=>{if(part==='record'&&fixed())return false;const was=last(part).get(key);if(was===value)return true;log.push({part,key,value,at:now()});store();return true}
-const valid=o=>o&&Array.isArray(o.log)&&o.log.every(e=>['record','difference','kinds','fixed'].includes(e.part)&&typeof e.key==='string'&&typeof e.value==='string'&&!isNaN(Date.parse(e.at)))
+const valid=o=>o&&Array.isArray(o.log)&&o.log.every(e=>['record','difference','kinds','fixed','draw','ai'].includes(e.part)&&typeof e.key==='string'&&typeof e.value==='string'&&!isNaN(Date.parse(e.at)))
 const load=()=>{try{const o=JSON.parse(localStorage.getItem(KEY));if(valid(o)){log=o.log;exported=o.exported||0;at=o.at||at}}catch{alarm("Your browser doesn't let this file save answers. Open it in Chrome, Edge or Firefox, not in a private window.")}}
+
+// --- the draw and the AI's reading (benchmarks/loop/AMENDMENT-2.md) ---
+const keysOf=t=>t.groups.flatMap(g=>g.boxes.map(b=>b[0])),trialOf=k=>k.split('|')[0]
+const draw=()=>log.find(e=>e.part==='draw')
+const startedBefore=end=>new Set(log.filter(e=>e.part==='record'&&(!end||e.at<end)).map(e=>trialOf(e.key)))
+const pick=end=>{const s=startedBefore(end);return D.order.filter(n=>!s.has(n)).slice(0,D.draw)}
+const drawn=()=>draw()?JSON.parse(draw().value):[]
+const mine=()=>{const d=drawn(),s=startedBefore(draw()?.at);return[...d,...D.trials.map(t=>t.id).filter(n=>s.has(n))].map(n=>D.trials.find(t=>t.id===n))}
+const asked=()=>mine().slice(0,drawn().length).flatMap(keysOf)
+const mix=(b,i)=>b^(i*7+91)%256
+const hide=x=>btoa(Array.from(new TextEncoder().encode(x),(b,i)=>String.fromCharCode(mix(b,i))).join('')),unhide=x=>new TextDecoder().decode(Uint8Array.from(atob(x),(c,i)=>mix(c.charCodeAt(0),i)))
+const options=(key,kind)=>[...(kind==='yes/no'?['yes','no']:[]),...(/\|(placebo|drug)$/.test(key)?[]:[D.notPosted]),D.cant]
+const readable=(t,text)=>{let got;try{const i=text.indexOf('{'),j=text.lastIndexOf('}');if(i<0||j<0)return null;got=JSON.parse(text.slice(i,j+1))}catch{return null}
+ const boxes=t.groups.flatMap(g=>g.boxes);if(!got||Array.isArray(got)||Object.keys(got).length!==boxes.length)return null
+ const out=[];for(let i=0;i<boxes.length;i++){const[key,,kind]=boxes[i],raw=got[i+1];if(typeof raw!=='string')return null
+  let v=raw.trim().replaceAll('’',"'");const low=v.toLowerCase()
+  if(options(key,kind).includes(low))v=low
+  else if(!v||kind==='yes/no'||low===D.notPosted||low===D.cant||kind==='number'&&!(/\|(events|patients)$/.test(key)?/^\+?\d+$/.test(clean(v)):isNumber(v)))return null
+  out.push([key,v])}return out}
+const replies=n=>log.filter(e=>e.part==='ai'&&e.key===n).map(e=>JSON.parse(e.value))
+const reading=t=>{const all=replies(t.id).map(r=>readable(t,unhide(r.text)));return all.find(x=>x)||(all.length>=D.tries?keysOf(t).map(k=>[k,D.cant]):null)}
+let unread=null;const waiting=()=>unread??=D.trials.filter(t=>!reading(t))
+const spent=()=>log.reduce((s,e)=>e.part==='ai'?s+(JSON.parse(e.value).usd||0):s,0)
+let running=0,stop='',state=()=>{}
+async function ask(t,key){
+ for(let wait=0;;wait++){if(stop)return
+  let r,j;try{r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:AbortSignal.timeout(300000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...D.reader,messages:[{role:'user',content:t.prompt}]})});j=await r.json()}
+  catch{if(wait<3){await new Promise(f=>setTimeout(f,3000*(wait+1)));continue}stop="OpenRouter can't be reached from this browser. Check the internet and try again. If it still fails, tell Claude.";return}
+  const code=j.error?Number(j.error.code)||r.status:r.status
+  if([401,403].includes(code)){stop="OpenRouter doesn't accept this key.";return}
+  if(code===402){stop='This key has no credit left. Add credit or raise its limit, then continue.';return}
+  if(j.error||!r.ok||!j.choices){if(wait<5&&(code===429||code>=500)){await new Promise(f=>setTimeout(f,5000*(wait+1)));continue}stop=`OpenRouter answered with error ${code}. Try again, and if it still fails, tell Claude this number.`;return}
+  if(!String(j.model).startsWith(D.reader.model)){stop='Another model answered than the one asked for. Tell Claude.';return}
+  log.push({part:'ai',key:t.id,value:JSON.stringify({model:j.model,id:j.id||'',usd:j.usage?.cost||0,text:hide(j.choices[0].message?.content||'')}),at:now()});store();return}}
+async function readAll(key){
+ if(running)return;stop='';const queue=waiting().slice(),work=async()=>{while(queue.length&&!stop){if(spent()+running*.4>10){stop='The limit of $10 is reached. Tell Claude.';return}
+  const t=queue.shift();while(!stop&&!reading(t))await ask(t,key);unread=null;state();head()}}
+ running=4;state();await Promise.all(Array.from({length:4},work));running=0;unread=null;state();head()}
+addEventListener('beforeunload',e=>{if(running)e.preventDefault()})
 
 // --- our records, and the comparison of records.py: `number`, `said`, `same` and `differences` ---
 const ours=()=>{const b=Uint8Array.from(atob(D.ours),(c,i)=>c.charCodeAt(0)^(i*7+91)%256);return JSON.parse(new TextDecoder().decode(b))}
@@ -59,14 +99,14 @@ const said=(r,f,a,alias)=>{const get=(role,name)=>a.get(`${r.trial}|${role==='co
  if(f==='placebo'||f==='better')return v==='yes'
  if(f==='drug'){const n=v.toLowerCase().trim().split(/\s+/).join(' ');return Object.hasOwn(alias,n)?alias[n]:n}
  return number(v)}
-const same=(r,f,v)=>{const o=r[f];return v===null?o===null:o!==null&&(['placebo','better','drug'].includes(f)?o===v:number(o)===v)}
-const differences=()=>{const{rows,alias}=ours(),a=last('record'),out=[];for(const r of rows)for(const f of D.fields){const v=said(r,f,a,alias);if(v!==undefined&&!same(r,f,v))out.push({r,f,v})}return out}
+const words=v=>v===undefined?D.cant:v===null?D.notPosted:typeof v==='boolean'?(v?'yes':'no'):typeof v==='bigint'?show(v):v
+const needs=(r,f)=>{const c=`${r.trial}|${r.comparator}|comp|`,a=`${r.trial}|${r.arm}|`;return{gain:[a+'arm|change',c+'change'],placebo:[c+'placebo'],better:[a+'pair|better'],compEvents:[c+'events'],compPatients:[c+'patients']}[f]||[`${a}arm|${f}`]}
+const differences=()=>{const{rows,alias}=ours(),person=last('record'),ai=new Map(D.trials.flatMap(reading)),both=new Map([...ai,...person]),out=[]
+ for(const r of rows)for(const f of D.fields){const o=r[f],first=words(said(r,f,both,alias)),values=[...new Set([words(o===null||typeof o==='boolean'||f==='drug'?o:number(o)),first,words(said(r,f,ai,alias))])].filter(v=>v!==D.cant).sort()
+  if(first===D.cant?!needs(r,f).every(k=>person.has(k)):values.length>1)out.push({r,f,values})}return out}
 let diff=null;const diffs=()=>fixed()?diff??=differences():[]
-const words=v=>v===null?D.notPosted:typeof v==='boolean'?(v?'yes':'no'):typeof v==='bigint'?show(v):v
 
 // --- one box: a text field, or buttons, or both ---
-const keysOf=t=>t.groups.flatMap(g=>g.boxes.map(b=>b[0]))
-const every=D.trials.flatMap(keysOf)
 function box(part,key,q,kind,choices){
  const e=el('div',{className:'box'}),say=el('div',{className:'say'}),bar=el('div',{className:'bar'}),locked=part==='record'&&fixed()
  const input=kind==='yes/no'?null:el('input',{type:'text',placeholder:' ',autocomplete:'off',ariaLabel:q||'Another answer',disabled:locked})
@@ -74,7 +114,7 @@ function box(part,key,q,kind,choices){
  const give=v=>{say.textContent='';if(add(part,key,v))draw()}
  if(input){input.onchange=()=>{const v=input.value.trim();if(!v){input.value='';draw();return}
    if(kind==='number'&&!isNumber(v)){say.textContent="That isn't a number, so it isn't saved.";return}
-   if(kind==='number'&&/\|(events|patients|platelets|white)$/.test(key)&&!/^\+?\d+$/.test(clean(v))){say.textContent="That isn't a whole number, so it isn't saved.";return}
+   if(kind==='number'&&/\|(events|patients|compEvents|compPatients|platelets|white)$/.test(key)&&!/^\+?\d+$/.test(clean(v))){say.textContent="That isn't a whole number, so it isn't saved.";return}
    if(kind==='sound'){const n=v.toLowerCase();if(!D.sounds.includes(n)){say.textContent="That isn't one of the 50 sounds, so it isn't saved. The list opens as you type.";return}input.value=n;give(n);return}
    give(v)}
   if(kind==='sound'){input.setAttribute('list','sounds');if(!$('sounds'))document.body.append(el('datalist',{id:'sounds'},...D.sounds.map(x=>el('option',{value:x}))))}
@@ -82,57 +122,69 @@ function box(part,key,q,kind,choices){
   bar.append(input)}
  for(const c of choices)bar.append(el('button',{textContent:c,type:'button',disabled:locked,onclick:()=>{if(input)input.value='';give(c)}}))
  e.append(...(q?[el('div',{textContent:q})]:[]),bar,say);draw();return e}
-const recordBox=([key,q,kind])=>box('record',key,q,kind,[...(kind==='yes/no'?['yes','no']:[]),...(/\|(placebo|drug)$/.test(key)?[]:[D.notPosted]),D.cant])
+const recordBox=([key,q,kind])=>box('record',key,q,kind,options(key,kind))
 
 // --- the pages ---
-const guide=()=>{$('left').innerHTML=`<h1>Your part of the loop tests</h1>
-<p>Everything is in this file, so no internet is needed. Every answer is saved in this browser as you give it, and you can stop at any time.</p>
-<h2>1. The record check, about 3 hours</h2><ul><li>There are ${D.trials.length} trials and ${every.length} boxes. Read each value from the trial's own tables on the left, and fill it in on the right.</li>
-<li>Type numbers exactly as posted, with their minus sign. Enter goes to the next field.</li>
-<li>“Not posted” means the tables don't give the value. “Can't tell” means they do, but you can't decide.</li>
-<li>You can change any answer until you fix them all. Then the page shows where our records differ from yours, and you say which one the source supports.</li></ul>
-<h2>2. Pictures, sounds and text, about 40 minutes</h2><ul><li>For each item there are two answers, in random order. Choose the right one. If both are wrong, give the right one yourself. You can do this part before, between or after the first.</li></ul>
-<h2>Keep your answers safe</h2><ul><li>Keep this file in one place under one name, and always open it in the same browser, not in a private window.</li>
-<li>Press “Export answers” at the end of each sitting. If anything goes wrong, “Import” brings them back, also on another computer.</li>
-<li>When both parts are done, send the last exported file to Claude in the project.</li></ul>
-<p class="mute">Our own values are in this file too, but scrambled. Please don't look for them in its source, and don't open the results on GitHub before you're done.</p>`;$('form').hidden=true}
+const guide=()=>{const boxes=last('record').size,trials=startedBefore().size,left=$('left'),d=draw()
+ const key=el('input',{type:'password',placeholder:'sk-or-...',autocomplete:'off',ariaLabel:'OpenRouter key',className:'key'}),say=el('p',{className:'mute',role:'status'})
+ const go1=el('button',{textContent:'Draw my 10 trials',disabled:!!d||!boxes,onclick:()=>{log.push({part:'draw',key:'',value:JSON.stringify(pick()),at:now()});store();go('guide')}})
+ const go2=el('button',{textContent:'Start the AI reading',onclick:()=>{if(!key.value.trim()){say.textContent='Paste the key first.';return}readAll(key.value.trim())}})
+ state=()=>{const n=waiting().length;go2.disabled=!draw()||!!running||!n;say.textContent=!n?`The AI has read all ${D.trials.length} trials, for $${spent().toFixed(2)}.`:(stop?stop+' ':'')+(running||n<D.trials.length?`${D.trials.length-n} of ${D.trials.length} trials read, $${spent().toFixed(2)} so far.${running?' Keep this page open. You can work on the other steps meanwhile.':''}`:'')}
+ const step=(t,...c)=>el('li',{},el('b',{textContent:t}),...c)
+ left.append(el('h1',{textContent:'Your part of the loop tests, the shorter way'}),
+  el('p',{textContent:'Every answer is saved in this browser as you give it, and you can stop at any time. Only step 3 needs the internet.'}),
+  el('ol',{className:'steps'},
+   step('Bring your answers.',el('p',{textContent:boxes?`Your earlier answers are here: ${boxes} boxes in ${trials} trials. If that isn't all of them, press “Import” before you go on.`:'Press “Import” above and choose the last file you exported from the old page.'})),
+   step('Draw 10 trials.',el('p',{textContent:d?'Done. They come first in part 1.':'They are drawn at random from those you have not started.'}),go1),
+   step('Let the AI read all trials.',el('p',{textContent:'It is GPT-6.3 Astra. It gets only the posted tables and the questions, not your answers or our records. It should cost $3 to $8, and it stops at $10. The key is used for this and not saved.'}),el('div',{className:'bar'},key,go2),say),
+   step('Fill your 10 trials: part 1.',el('p',{textContent:'Type numbers exactly as posted, with their minus sign. “Not posted” means the tables don’t give the value. “Can’t tell” means they do, but you can’t decide.'})),
+   step(`Do part 2: ${D.items.length} pictures, sounds and texts.`,el('p',{textContent:'Choose the right one of two answers. If both are wrong, give the right one yourself.'})),
+   step('Settle the differences: part 3.',el('p',{textContent:'First fix your answers. Then the page lists where the readings differ, without saying whose is whose.'})),
+   step('Press “Export answers” and send the file to Claude in the project.')),
+  el('p',{className:'mute',textContent:'Export after each sitting too. Use one browser, one file and no private window. Our own values and the AI’s answers are in the file, scrambled. Please don’t look for them, and don’t open the results on GitHub before you’re done.'}))
+ state();$('form').hidden=true}
 const pages={guide:{n:()=>0,done:()=>true,draw:guide},
- record:{n:()=>D.trials.length,done:(i,a)=>keysOf(D.trials[i]).every(k=>a.has(k)),draw(i){const t=D.trials[i];$('left').innerHTML=t.source;$('left').prepend(el('h1',{textContent:`Trial ${i+1} of ${D.trials.length}: ${t.id}`}),el('p',{textContent:t.title}))
-  $('form').append(...(fixed()?[el('p',{className:'mute',textContent:'Your answers are fixed.'})]:[el('p',{className:'mute',textContent:"If several serious-event groups fit, use the one for the main treatment period, whose patients at risk are closest to the number analysed. If you still can't choose, take “can't tell”."})]),
+ record:{n:()=>mine().length,done:(i,a)=>keysOf(mine()[i]).every(k=>a.has(k)),draw(i){const t=mine()[i];
+  if(!draw()){$('form').hidden=true;$('left').append(el('h1',{textContent:'Record check'}),el('p',{textContent:'First draw your 10 trials, on the page “Steps”.'}));return}
+  $('left').innerHTML=t.source;$('left').prepend(el('h1',{textContent:`Trial ${i+1} of ${mine().length}: ${t.id}`}),el('p',{textContent:t.title}))
+  $('form').append(...(fixed()?[el('p',{className:'mute',textContent:'Your answers are fixed.'})]:[...(i>=drawn().length?[el('p',{className:'mute',textContent:'You had started this trial before. You can leave its empty boxes to the AI.'})]:[]),el('p',{className:'mute',textContent:"If several serious-event groups fit, use the one for the main treatment period, whose patients at risk are closest to the number analysed. If you still can't choose, take “can't tell”."})]),
    ...t.groups.map(g=>el('fieldset',{},el('legend',{textContent:g.name}),...g.boxes.map(recordBox))),follow())}},
  differences:{n:()=>diffs().length,done:(i,a)=>a.has(`${diffs()[i].r.id}|${diffs()[i].f}`),draw(i){
-  if(!fixed()){const left=every.filter(k=>!last('record').has(k)).length;$('form').hidden=true
-   $('left').append(el('h1',{textContent:'Differences'}),el('p',{textContent:left?`${left} boxes of part 1 are still empty. This page opens when all are filled.`:'All boxes are filled. You can still look back and change answers. When you are happy with them, fix them.'}),el('button',{textContent:'Fix my answers',disabled:left>0,onclick:()=>$('sure').showModal()}));return}
+  if(!fixed()){const left=asked().filter(k=>!last('record').has(k)).length,ai=waiting().length,ready=draw()&&!left&&!ai;$('form').hidden=true
+   $('left').append(el('h1',{textContent:'Differences'}),el('p',{textContent:ready?'Your boxes are filled and the AI has read every trial. You can still look back and change answers. When you are happy with them, fix them.':!draw()?'First draw your 10 trials, on the page “Steps”.':`This page opens when your 10 trials are filled (${left} boxes left) and the AI has read every trial (${ai} left).`}),el('button',{textContent:'Fix my answers',disabled:!ready,onclick:()=>$('sure').showModal()}));return}
   if(!diffs().length){$('form').hidden=true;$('left').append(el('h1',{textContent:'Differences'}),el('p',{textContent:'There are none. This part is done.'}));return}
-  const{r,f,v}=diffs()[i],t=D.trials.find(t=>t.id===r.trial),name={drug:'medicine',placebo:'comparison is a placebo',better:'did better than the comparison group',gain:'fall in HbA1c beyond the comparison group',events:'patients with a serious event',patients:'patients at risk',compEvents:'patients with a serious event, comparison group',compPatients:'patients at risk, comparison group'}[f]
+  const{r,f,values}=diffs()[i],t=D.trials.find(t=>t.id===r.trial),name={drug:'medicine',placebo:'comparison is a placebo',better:'did better than the comparison group',gain:'fall in HbA1c beyond the comparison group',events:'patients with a serious event',patients:'patients at risk',compEvents:'patients with a serious event, comparison group',compPatients:'patients at risk, comparison group'}[f]
   $('left').innerHTML=t.source;$('left').prepend(el('h1',{textContent:`Difference ${i+1} of ${diffs().length}: ${t.id}`}),el('p',{textContent:t.title}))
-  $('form').append(el('fieldset',{},el('legend',{textContent:`${r.arm}: ${name}`}),el('p',{textContent:`Comparison group: ${r.comparator}`}),el('p',{},'You: ',el('b',{textContent:words(v)})),el('p',{},'Our record: ',el('b',{textContent:words(r[f])})),
-   ...(f==='gain'?[el('p',{className:'mute',textContent:'You typed the two changes. This is the comparison group’s change minus the group’s own.'})]:[]),
-   box('difference',`${r.id}|${f}`,'Which one does the source support?','yes/no',['mine','our record',D.cant])),follow())}},
+  $('form').append(el('fieldset',{},el('legend',{textContent:`${r.arm}: ${name}`}),el('p',{textContent:`Comparison group: ${r.comparator}`}),el('p',{className:'mute',textContent:values.length>1?'The readings of this value differ. They are in alphabetical order, so the order says nothing.':'One reading could not tell this value.'}),
+   ...(f==='gain'?[el('p',{className:'mute',textContent:'This is the comparison group’s posted change minus the group’s own posted change.'})]:[]),
+   box('difference',`${r.id}|${f}`,'Which one does the source support? If none, give the right one.',['placebo','better'].includes(f)?'yes/no':f==='drug'?'text':'number',[...new Set([...values,...(['placebo','better'].includes(f)?['yes','no']:[]),...(['placebo','drug'].includes(f)?[]:[D.notPosted]),D.cant])])),follow())}},
  kinds:{n:()=>D.items.length,done:(i,a)=>a.has(D.items[i].key),draw(i){const x=D.items[i],h=el('h1',{textContent:`Item ${i+1} of ${D.items.length}`}),rest=['increased','decreased','no difference'].filter(v=>!x.two.includes(v)),b=box('kinds',x.key,x.ask,x.article?'yes/no':x.picture?'number':'sound',[...new Set(x.two),...(x.article?rest:[]),D.cant])
   if(x.article){$('left').append(el('pre',{textContent:D.articles[x.article]}));$('form').append(h,el('p',{},'What happened to ',el('b',{textContent:x.outcome}),' with ',el('b',{textContent:x.treatment}),' compared with ',el('b',{textContent:x.comparison}),'? Count only a statistically significant change.'),el('p',{className:'mute',textContent:'The article is on the left. Ctrl+F searches it.'}),b,follow())}
   else $('form').append(h,x.picture?el('img',{src:x.picture,alt:'A blood picture'}):el('audio',{src:x.sound,controls:true}),b,follow())}}}
 const partOf={record:'record',differences:'difference',kinds:'kinds'}
 function follow(){const n=pages[at.part].n();return el('div',{className:'bar'},el('button',{textContent:'Previous',disabled:at.i===0,onclick:()=>go(at.part,at.i-1)}),el('button',{textContent:'Next',disabled:at.i>=n-1,onclick:()=>go(at.part,at.i+1)}))}
 function head(){const a=last('record'),k=last('kinds'),n=log.length-exported
- $('count').textContent=`Part 1: ${every.filter(x=>a.has(x)).length} of ${every.length}. Part 2: ${D.items.filter(x=>k.has(x.key)).length} of ${D.items.length}.${n?` ${n} answer${n>1?'s':''} not exported yet`:''}`
+ const own=asked();$('count').textContent=`Part 1: ${own.filter(x=>a.has(x)).length} of ${own.length||'?'}. AI: ${D.trials.length-waiting().length} of ${D.trials.length}. Part 2: ${D.items.filter(x=>k.has(x.key)).length} of ${D.items.length}.${n?` ${n} answer${n>1?'s':''} not exported yet`:''}`
  const p=pages[at.part],m=partOf[at.part]?last(partOf[at.part]):null;[...$('nav').children].forEach((b,i)=>{b.classList.toggle('done',p.done(i,m));b.classList.toggle('now',i===at.i)})}
-function go(part,i=0){const p=pages[part];at={part,i:Math.max(0,Math.min(i,p.n()-1))}
+function go(part,i=0){const p=pages[part];state=()=>{};at={part,i:Math.max(0,Math.min(i,p.n()-1))}
  for(const b of document.querySelectorAll('[data-go]'))b.classList.toggle('on',b.dataset.go===part)
  $('left').replaceChildren();$('form').replaceChildren();$('form').hidden=false;$('nav').hidden=!p.n()
- $('nav').replaceChildren(...Array.from({length:p.n()},(_,j)=>el('button',{textContent:j+1,title:part==='record'?D.trials[j].id:'',onclick:()=>go(part,j)})))
+ $('nav').replaceChildren(...Array.from({length:p.n()},(_,j)=>el('button',{textContent:j+1,title:part==='record'?mine()[j].id:'',onclick:()=>go(part,j)})))
  p.draw(at.i);$('left').hidden=!$('left').childNodes.length;$('main').className=$('left').hidden||$('form').hidden?'':'two';$('left').scrollTop=$('form').scrollTop=$('main').scrollTop=0;$('next').hidden=part==='guide'||!p.n();store();head()}
 for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>{const p=pages[b.dataset.go],m=partOf[b.dataset.go]?last(partOf[b.dataset.go]):null;let i=0;while(m&&i<p.n()-1&&p.done(i,m))i++;go(b.dataset.go,i)}
 $('next').onclick=()=>{const p=pages[at.part],m=last(partOf[at.part]),n=p.n();for(let d=1;d<=n;d++){const i=(at.i+d)%n;if(!p.done(i,m))return go(at.part,i)}if(at.part==='record'&&!fixed())go('differences')}
 $('no').onclick=()=>$('sure').close()
-$('yes').onclick=()=>{$('sure').close();if(every.every(k=>last('record').has(k))&&!fixed()){log.push({part:'fixed',key:'',value:'',at:now()});store()}go('differences')}
+$('yes').onclick=()=>{$('sure').close();if(draw()&&!waiting().length&&asked().every(k=>last('record').has(k))&&!fixed()){log.push({part:'fixed',key:'',value:'',at:now()});store()}go('differences')}
 $('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({id:KEY,log},null,1)],{type:'application/json'}));el('a',{href:u,download:`loop-answers-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`}).click();setTimeout(()=>URL.revokeObjectURL(u),9999);exported=log.length;store();head()}
 $('import').onclick=()=>$('file').click()
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return
  try{const o=JSON.parse(await f.text());if(o.id!==KEY||!valid(o))throw 0
   const seen=new Set(),all=[...log,...o.log].filter(e=>{const k=JSON.stringify([e.part,e.key,e.value,e.at]);return!seen.has(k)&&seen.add(k)}).sort((x,y)=>x.at<y.at?-1:x.at>y.at?1:0)
   const end=all.find(e=>e.part==='fixed')?.at   // answers given elsewhere after they were fixed here don't count
-  log=all.filter(e=>!(e.part==='record'&&end&&e.at>end)&&!(e.part==='fixed'&&e.at!==end));exported=0;diff=null;store();go(at.part,at.i)}
+  const next=all.filter(e=>!(e.part==='record'&&end&&e.at>end)&&!(e.part==='fixed'&&e.at!==end)),was=log,d=next.filter(e=>e.part==='draw')
+  if(running)return alarm('Wait until the AI has finished, then import.')
+  log=next;if(d.length>1||d.length&&d[0].value!==JSON.stringify(pick(d[0].at))){log=was;return alarm('This file holds answers that came before a draw made without them, so it was not taken. Nothing was changed. Tell Claude.')}
+  exported=0;diff=unread=null;store();go(at.part,at.i)}
  catch{alarm("That isn't a file of answers from this page. Nothing was changed.")}}
 addEventListener('storage',e=>{if(e.key===KEY)alarm('This file is open in another tab too. Close one of them and reload the other, or answers can be lost.')})
 load();go(pages[at.part]?at.part:'guide',at.i)
