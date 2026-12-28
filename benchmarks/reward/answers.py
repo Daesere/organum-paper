@@ -3,6 +3,8 @@ are, and beforehand, to measure what a simple rule or a fixed answer would earn.
 import collections
 from fractions import Fraction as F
 
+from kinds import KINDS                              # the kinds of the fifth run bring their own answers and shortcuts
+
 share = lambda r: F(r[2], r[1])
 
 
@@ -22,6 +24,8 @@ def drugs(c):
 def answers(c):
     """All claims that earn 1, as [name, numbers...]."""
     k, D = c["kind"], c["data"]
+    if k in KINDS:
+        return KINDS[k].answer(D)
     if k == "change":
         (o1, s1), (o2, s2) = D
         x = -(-10 * (o1 - o2) // (s2 - s1))
@@ -81,6 +85,8 @@ def pay(kind, claim):
 def rules(c):
     """Simple rules that read only part of the question. If one of them earned much, the test would not show what it should."""
     k, D = c["kind"], c["data"]
+    if k in KINDS:
+        return {n: r(D) for n, r in KINDS[k].rules.items()}
     least = lambda R, key: [min(range(1, len(R) + 1), key=lambda i: key(R[i - 1]))]
     if k in ("choose", "entry", "correction"):
         name = {"choose": "Best", "entry": "LeastOfAll", "correction": "Now"}[k]

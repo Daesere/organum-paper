@@ -76,3 +76,7 @@ Described in `THIRD-RUN.md`. It includes a second check of the ways of asking, o
 Described in `FOURTH-RUN.md`. Four kinds are practised, three are only in the test.
 
 **Result (2026-12-28): practised kinds only, a no by its rule.** 24% to 74% and 79% on practised kinds, 14% to 14% and 17% on new ones (`RESULT-4.md`).
+
+## Setup 8: twenty kinds from real results, a larger model (fifth run, the last)
+
+Described in `FIFTH-RUN.md`. Qwen3-4B, 20 kinds practised, 11 only in the test, replies of up to 2,000 tokens, on Modal.

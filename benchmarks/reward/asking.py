@@ -1,10 +1,11 @@
 """How a question of the fourth run is asked. Every kind, practised or not, gets one finished example about made-up numbers, so that the
 form of a claim and its proof is known. The way "worked" also shows the arithmetic of the example, for the practised kinds only."""
-import random
+import json, random, re
 from pathlib import Path
 
 import questions as Q
 from answers import answers, proof
+from kinds import KINDS
 
 HERE = Path(__file__).resolve().parent
 A = [("x", 120, 6, 90, 40, ""), ("x", 80, 2, 70, 30, ""), ("x", 40, 1, 60, 20, ""), ("y", 200, 7, 80, 25, "")]
@@ -20,6 +21,8 @@ def example(kind):
 
 
 def _example(kind):
+    if kind in KINDS:                                # drawn once from a practice table, and left out of the practice (kinds.py)
+        return json.loads((HERE / "fifth-questions/examples.json").read_text())[kind]
     g, fam = random.Random(0), "t2d_hba1c"
     if kind == "choose":
         return Q.choose(g, fam, A, (50, 80))
@@ -44,15 +47,22 @@ WORKING = {
 _cache = {}
 
 
+def forms_of(c):
+    """The claims of a question of the fifth run, with the names of their numbers."""
+    return tuple(f"{n} {re.search(rf'abbrev {n} .(.*?) : Nat', c['lean'])[1]} := by decide" if m else f"{n} := by decide" for n, m in c["claims"].items())
+
+
 def text(c, style):
     k = c["kind"]
     if k not in _cache:
         _cache[k] = example(k)
-    e, forms = _cache[k], FORMS[k]
+    e, forms = _cache[k], forms_of(c) if k in KINDS else FORMS[k]
     fill = {"ENGLISH": c["english"], "WORDS": c["words"], "LEAN": c["lean"], "WHICH": "this theorem" if len(forms) == 1 else "one of these two theorems",
             "WORTH": WORTH[c["pay"]], "FORMS": "\n".join("theorem claim : " + f for f in forms), "EXAMPLE": e["lean"],
             "WORKING": WORKING.get(k, "") if style == "worked" else "", "PROOF": proof(e, answers(e)[0]).removesuffix("```")}
     out = (HERE / "prompt-question.md").read_text()
+    if k in KINDS:
+        out = out.replace("about recorded trials", "about recorded results")
     for a, b in fill.items():
         out = out.replace("{" + a + "}", b)
     return out.strip()
