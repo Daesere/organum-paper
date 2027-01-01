@@ -80,3 +80,6 @@ Described in `FOURTH-RUN.md`. Four kinds are practised, three are only in the te
 ## Setup 8: twenty kinds from real results, a larger model (fifth run, the last)
 
 Described in `FIFTH-RUN.md`. Qwen3-4B, 20 kinds practised, 11 only in the test, replies of up to 2,000 tokens, on Modal.
+
+**Result (2027-01-01): SUCCESS, also on kinds it never practised.** Average reward on those 0.325 to 0.626 and 0.610 (best shortcuts 0.455), on practised kinds 0.525 to 0.814 and 0.820
+(`RESULT-5.md`, with what it doesn't show). Three of the eleven new kinds don't beat their shortcut in both trainings.

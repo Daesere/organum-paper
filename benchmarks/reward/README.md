@@ -29,6 +29,7 @@ third run succeeded by its rule: the exact answer in 10% of tries before, 98% an
 | `RESULT-4.md`, `fourth-tries/`, `recount4.py` | its result: better on the kinds it practised, not on the others |
 | `fifth.py`, `FIFTH-RUN.md`, `modal_run.py` | the last run, on Modal: 20 kinds practised, 11 only in the test; its rule was written before it was run |
 | `kinds.py`, `sources.py`, `fifth-tables.json.xz`, `fifth-questions/`, `test_kinds.py` | its kinds of question, the real tables behind them, and their tests |
+| `RESULT-5.md`, `fifth-tries/`, `recount5.py` | its result: better on practised kinds and on most of the kinds it never practised, with the limits (the practice tries, 170 MB, are not in the repository) |
 | `fifth-look/` | the look at real trials and papers from which the kinds come |
 | `real.py` | the real run; refuses to start if a file differs from `lock.json` |
 | `score.py`, `fixed.py`, `solve.py` | the scoring, the fixed submissions, and the strongest true claims (only after the test) |
