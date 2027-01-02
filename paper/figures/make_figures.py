@@ -46,7 +46,33 @@ for i in range(3):
     ax[1].text(i - w / 2, wrong[i] + .3, str(wrong[i]), ha="center", fontsize=6.5); ax[1].text(i + w / 2, ended[i] + .3, str(ended[i]), ha="center", fontsize=6.5)
 ax[1].set_xticks(range(3)); ax[1].set_xticklabels([a[1] for a in arms]); ax[1].set_ylim(0, 13); ax[1].set_ylabel("tasks (later rule)")
 ax[1].legend(frameon=False, fontsize=6.5, loc="upper left")
+fig.tight_layout(); fig.savefig("fig-arms-right.pdf"); plt.close(fig)
+
+
+# Fig. 3 (main text): wrong actions and tasks ended, later rule only
+r = D("fig3-recount.json")
+arms = [("prompt", "model alone"), ("selfcheck", "self-check"), ("gated", "gated")]
+fig, ax = plt.subplots(figsize=(3.4, 2.0))
+w = 0.36
+wrong = [r["prompt"]["resolved"]["wrong"], r["selfcheck"]["resolved"]["wrong"], 0]
+ended = [0, 0, r["gated"]["resolved"]["ended"]]
+for i in range(3):
+    ax.bar(i - w / 2, wrong[i], w, color="0.15", edgecolor="k", label="wrong action" if i == 0 else None)
+    ax.bar(i + w / 2, ended[i], w, color="0.8", edgecolor="k", label="ended, no action" if i == 0 else None)
+    ax.text(i - w / 2, wrong[i] + .3, str(wrong[i]), ha="center", fontsize=6.5); ax.text(i + w / 2, ended[i] + .3, str(ended[i]), ha="center", fontsize=6.5)
+ax.set_xticks(range(3)); ax.set_xticklabels([a[1] for a in arms]); ax.set_ylim(0, 13); ax.set_ylabel("tasks of 360"); ax.set_yticks([0, 3, 6, 9, 12])
+ax.legend(frameon=False, fontsize=6.5, loc="upper left")
 fig.tight_layout(); fig.savefig("fig-arms.pdf"); plt.close(fig)
+
+# Fig. 2 (main text): calibration of the corrected rate on the 5,079 past trials (Part A)
+b = D("partA-bins.json")
+fig, ax = plt.subplots(figsize=(3.6, 2.6))
+ax.plot([0, 1], [0, 1], "--", color="0.5", lw=0.8)
+for x in b:
+    ax.errorbar(x["mean_p"], x["observed"], yerr=[[x["observed"] - x["ci95"][0]], [x["ci95"][1] - x["observed"]]], fmt="o", color="k", ms=3, capsize=2, lw=0.8)
+ax.set_xlim(0.2, 0.8); ax.set_ylim(0.2, 0.8)
+ax.set_xlabel("predicted rate"); ax.set_ylabel("observed rate")
+fig.tight_layout(); fig.savefig("fig-calibration.pdf"); plt.close(fig)
 
 # Fig. 4: the correction
 f = D("fig4-correction.json")
