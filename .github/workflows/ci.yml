@@ -24,3 +24,9 @@ jobs:
           python3 scripts/check_numbers.py numbers.tsv
       # Fig. 1's theorems against the saved rulings: prints how many hold and no ruling.
       - run: python3 scripts/fig1.py
+      # The paper's Python computes what its Lean definitions say (follows.py), on recorded and made-up inputs.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "git+https://github.com/organum-lean/organum-tool@963cdf66e31133fca8b727a7c53146a9723f7391"
+      - run: organum check
