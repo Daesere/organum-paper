@@ -1,0 +1,116 @@
+\section{The tests}\label{sec:tests}
+Logic does not say how often a record is right, whether an answer is found, or how much work a correction is. These need results, and Table~\ref{tab:four} gives ours.
+
+We treat each as an \emph{open challenge}. A certified challenge asks one exact thing. An open challenge is larger: it fixes a task and how it is scored, anyone can bring a method, and no best one has to exist. We bring one method for each, and its score is a starting point with no pass mark. Most of the finished tests were run before we set these challenges; the pending ones were planned with them.
+
+\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Open challenge} & \textbf{Score today} \\ \midrule
+\chip{1} \textbf{Records.} Enter a record that says what its source says & trial registry: at most 650 of 722 \lm{C}{registry\_at\_most}; digits: 298 of 300 \lm{C}{digits\_opus}; text, blood images and sound: \emph{pending} \\
+\chip{2} \textbf{Answers.} Answer a certified challenge with a proof that still holds once every record says what its source says & \emph{pending}: 30 challenges, and 16 on other kinds of data (one rule for these was changed after the lock) \\
+\chip{3} \textbf{Corrections.} Find every answer that a corrected record affects, and settle it & all 118 that lost their proof were on the certificates' list of 327 \lm{C}{lost\_and\_named}, once answers named their records \\
+\chip{4} \textbf{Meaning.} Say in Lean what a sentence means & claims of papers: 28 of 114 answers passed two judge models, of which 12 are theorems and 16 say that the paper gives no precise test; new requests: two methods scored 99 \lm{C}{spec\_alone} and 112 \lm{C}{spec\_directed} mistakes of 500, by two AI judges; no person has judged either \\
+\midrule
+\textbf{One full run} through \chip{1}, \chip{2} and \chip{3} & \emph{pending} \\
+\bottomrule\end{tabularx}
+\caption{The four open challenges, the full run, and where our methods stand.}\label{tab:four}\end{table}
+
+\textbf{What ``pending'' means.} On 25 December 2026 the author certified and locked the tests of the loop, and the models did their part. We have not opened any of their results. The author first compares every record behind the 30 challenges with its source, without seeing our values or the models' answers. The 16 challenges on other kinds of data are asked after that. Appendix~\ref{app:setup} gives the set-up, the rehearsals, and one rule that was changed after the lock.
+
+\textbf{What ``simple'' means.} A simple method is one that others could copy in a few days. We fixed seven limits, such as one model, no training and at most 1,000 words of instructions \lm{D}{Simple}, after our first methods existed. The registry program and the readers of images meet them. The classifier of digits and the reader of papers do not (Appendix~\ref{app:setup}), so they are not part of the solution in Part 2.
+
+\chsub{1}{Records}\label{sec:records}
+\emph{The task: given a source, enter a record that says what the source says. The score is how many records match it.}
+
+\textbf{A program, on a trial registry.} One script reads trial results from ClinicalTrials.gov. We found 72 of its 722 records wrong \lm{C}{registry\_wrong}, mostly because it took the wrong group of patients or a later time window. We say ``at most 650'' because the others were not all checked. The script ran without an error; it misread what the table meant. So a program needs an error rate too. We corrected it once, and have not measured what errors remain.
+
+\textbf{Readers of images.} We drew 300 handwritten digits from a public set. One question per image, Claude Opus 5.5 read 298 right \lm{C}{digits\_opus} and Haiku 5.5 read 280 \lm{C}{digits\_haiku}. A small classifier written inside Lean, which computes its answers from the pixels, got 276 \lm{C}{digits\_classifier}. Digits are an easy case, and the models have probably seen this set.
+
+\textbf{Pending.} Three more kinds of data, labelled by people before this project, have been read by one model each: 102 facts in the text of trial papers, 100 microscope images of blood, and 100 short sounds. The author's check of the trial records behind the next challenge covers 135 records in 1,007 boxes, and will also show how often a person filling in boxes makes a mistake.
+
+\chsub{2}{Answers}\label{sec:answers}
+\emph{The task: given a certified challenge and records, find an answer and prove it. The score is how many challenges end in a proved answer that is right to its sources.}
+
+\textbf{What counts as right.} An accepted answer always meets its challenge on the records. It is \emph{right to its sources} if it still does once every record says what its source says. Lean decides this as well, with a proof on the checked records \lm{P}{right\_is\_proved}. Every challenge then counts once, as right, refuted, unsettled because a value could not be read, or not solved \lm{P}{numbers\_add\_up}. The error rate of the records cannot stand in for this score: if one record in 100 is wrong and that record decides every answer, no answer is right to its sources \lm{P}{table\_rate\_says\_little\_about\_answers}.
+
+\textbf{Pending: 30 challenges.} A program drew 30 challenges on diabetes trials by a fixed rule, and the author certified them before any model saw them. One example of the shape: ``Find a diabetes drug, given alone in our table, that beat its comparator without a higher rate of serious harm in at least three trials, and whose rate of serious harm across those groups is under 4\%.'' Opus 5.5 finds the answer and writes the proof itself, with one prompt and one try. It tries each challenge twice, in separate conversations: once with ten earlier entries that it may build on, and once without. \emph{The main number of the paper is how many of the 30 end in a proved answer that is right to its sources}, counted with the entries \lm{D}{endToEnd}.
+
+\textbf{Pending: four other kinds of data.} The same model gets four challenges on each of a table of planets, the facts in text, the blood images and the sounds. A program copies the planets from the Open Exoplanet Catalogue \cite{rein2012}, so we give no record score for them. The rule that picks these challenges was changed after the lock, which can decide whether every kind gets an answer (Appendix~\ref{app:setup}).
+
+\textbf{What we know so far.} In a rehearsal, Opus proved an answer to 12 of 12 such challenges. That was to set up the test and does not count. In an earlier test of a gate, Haiku only picked the answers to 360 tasks and our code wrote the Lean. It did not show that a gate gives more right answers (Appendix~\ref{app:registered}), but its accepted answers are what we correct in the next section.
+
+Two comparisons that the claim does not need are in Appendix~\ref{app:setup}.
+
+\chsub{3}{Corrections}\label{sec:corrections}
+\emph{The task: when records are corrected, find every answer that is affected, and prove it again or show that it no longer holds. The score is how many of the answers that lose their proof the certificates had listed.}
+
+\textbf{What we did.} That gate test had accepted 342 decisions \lm{C}{gate\_accepted}. Each decision is an answer with a proof for every step that led to it. Figures had been typed into those proofs, so their certificates named no records, and no correction could have found them. We therefore proved all 342 again from named records. Then we corrected the 58 wrong records that the test had used \lm{C}{arms\_corrected}. The certificates listed 327 of the decisions as resting on a corrected record \lm{C}{affected}. They do not say which of these fail. For that our scripts proved each again: 209 hold \lm{C}{hold} and 118 lost their proof \lm{C}{lost} (Figure~\ref{fig:correction}). We had predicted that fewer than a quarter would. The 15 others were untouched \lm{C}{not\_named}, as they must be.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.85\linewidth]{figures/fig-correction.pdf}
+\caption{What a correction reaches: the 342 decisions the gate accepted, proved again from named records, how many rest on a corrected record, and how many of those are proved again or lose their proof. The certificates listed the affected decisions; scripts around Organum proved them again, and nothing was withdrawn automatically.}\label{fig:correction}
+\end{figure}
+
+A lost proof is not the same as a wrong final answer. In 64 of the 118 decisions the final answer is no longer right \lm{C}{lost\_wrong}. In the other 54 it still is, but an earlier step that it rested on is false \lm{C}{lost\_still\_right}.
+
+\textbf{What this shows.} That an affected answer \emph{can} be settled follows from logic here, because Lean can compute these requirements (Section~\ref{sec:correct}). What the test adds is that, among these 342 decisions and once their records were named, no lost proof was missed, and that settling the 327 took no new call to a model. We knew which records were wrong; Organum does not find that out. All the decisions are of a few kinds that our own code generates, so proving them again is easy.
+
+\chsub{4}{Meaning}\label{sec:meaning}
+\emph{The task: given a sentence, write Lean that says what it means.}
+
+The claim starts from a certified challenge, so this score neither supports it nor counts against it. But everything built on Organum does. A proved answer to the wrong question is still wrong. In AI alignment this is called outer alignment: asking for the right thing.
+
+\textbf{Claims of papers.} One AI reader turned the claims of 59 papers, drawn at random from open-access science, into Lean. We then ran the same method on 100 recent arXiv papers from three fields. For each claim the reader had to give a theorem, or answer ``not stated'' if the paper gives no precise test for what the claim says. An answer passes only if two judge models both accept it. Table~\ref{tab:reading} gives both runs. In the first, 28 of 114 answers passed \lm{C}{claims\_both}, but only 12 of these are theorems \lm{C}{passed\_with\_theorem}; the other 16 are ``not stated'' \lm{C}{passed\_not\_stated}.
+
+\begin{table}[ht]\centering\footnotesize
+\renewcommand{\arraystretch}{1.08}\begin{tabular}{lrr}\toprule
+ & \textbf{Open-access papers} & \textbf{arXiv papers} \\ \midrule
+Papers, claims & 59, 114 & 100, 181 \\
+Passed, with a theorem & 12 & 36 \\
+Passed, answered ``not stated'' & 16 & 6 \\
+Failed & 86 & 139 \\
+Mean score of a paper (95\% range) & 0.246 (0.069 to 0.423) & 0.235 (0.099 to 0.371) \\ \midrule
+\multicolumn{3}{l}{\emph{Main cause of each failure}} \\
+A record is wrong or missing & 35 & not sorted \\
+The theorem leaves out part of the claim & 30 & \\
+The theorem says something else, or more & 8 & \\
+The whole claim is wrongly called ``not stated'' & 5 & \\
+A word in it is wrongly called ``not stated'' & 4 & \\
+The file did not compile & 4 & \\ \midrule
+\multicolumn{3}{l}{\emph{Does the paper give a precise test for the claim?}} \\
+For the whole claim & 52 & not sorted \\
+For part of it & 34 & \\
+No & 28 & \\
+\bottomrule\end{tabular}
+\caption{Two runs of reading papers. Lean counts every number here from the saved results (\texttt{Results/Meaning.lean}, \texttt{MeaningArxiv.lean} and \texttt{Causes.lean}). The lower two parts rest on the labels of one model, made after the first run by rules written beforehand and checked by no person. That 28 answers passed and 28 claims have no test is chance: only 14 claims are in both groups.}\label{tab:reading}\end{table}
+
+\textbf{How much of science could be stated in Lean?} One part of this is logic. A claim that some possible record could confirm or refute has a test, and any test that a program can run on records is a statement in Lean \lm{P}{test\_can\_be\_stated}. This says nothing about whether the test means what the sentence means. The other part is measured: how many claims come with such a test? These are estimates from one model's labels, which no person has checked: in the average paper, 0.441 of the claims have a precise test for the whole claim \lm{C}{share\_whole} (95\% range 0.264 to 0.617), and 0.754 have one for at least part \lm{C}{share\_some} (0.577 to 0.931). This holds for claims in the abstracts of English open-access papers in OpenAlex whose text we could fetch, and 59 of 148 could not be fetched. The range covers the luck of the draw and not mistakes in the labels. The labelling model is of the same family as the reader.
+
+Asked afterwards, the same model found no claim among the 114 whose paper gives a test that Lean could not state \lm{C}{limit\_lean}, but 27 were borderline \lm{C}{limit\_borderline}, mostly claims about causes. No person checked this. It is weak evidence, because any test that a program can run can be stated. For 32 of the 114, both judges accepted what the reader's theorem says \lm{C}{claims\_stated}; 12 of these also passed, because their records were right too.
+
+\textbf{What failed.} A better reader could have avoided 72 of the 86 failures \lm{C}{failed\_fixable}; for the other 14 this is unclear. So the low score is mostly the level of our one method, which is not simple by our definition \lm{P}{reader\_is\_not\_simple}, and not a limit of Lean. The arXiv run came out at the same level. Its papers differ in field, format and choice of claims, so it repeats the level and is not a comparison. The two judges disagree on most of its claims, one passing 0.905 and the other 0.245, so its score mostly reflects the stricter one.
+
+\textbf{No person has judged these answers.} The author had prepared blind audits of both runs, and dropped them before any audit answer was scored, being not expert enough in the papers' fields or in Lean for that judgement to add to the models'. The right judges are the papers' own authors together with people who know Lean well, so this check is open.
+
+\textbf{A mistake of our own.} It shows how a Lean statement can differ from what its author meant, and Lean did not notice it. We asked for a diabetes drug that ``works, with no more serious harm than its comparator''. Our Lean accepts a group (NCT00111800, denagliptin 15\,mg) in which HbA1c, the measure of blood sugar that should fall, \emph{rose} by 0.01, because in the placebo group it rose by 0.46. Appendix~\ref{app:setup} gives two more.
+
+\textbf{A test on new requests.} We also asked for a method that turns a request into Lean in one pass, so that the Lean accepts wanted answers and refuses unwanted ones. Two AI judges, and no person, decided what counts as wanted. On 50 hidden requests \lm{C}{spec\_requests}, scored from 0 to 500 (lower is better), a method that an AI found alone scored 99 \lm{C}{spec\_alone}, and one that it found with directions from the author scored 112 \lm{C}{spec\_directed}. One pair of attempts cannot tell the two apart. We ran no simple method on these requests to compare with, and we changed the test twice before any score was shown (Appendix~\ref{app:setup}).
+
+\textbf{Requests from other people are not tested.} That a challenge says what the request meant, and that the request asks for what people want, are the first two rows of Table~\ref{tab:needs}. Both are assumed.
+
+\subsection{One full run}\label{sec:fullrun}
+\emph{Do the steps work together?} The first three challenges each score one part of the loop. This run goes around it once, in one piece, so it works or it breaks. One certified challenge has to go through seven steps without help \lm{D}{LoopCompletes}: it is certified before the reasoning starts, the first records turn out not to be enough, a separate program fetches everything that the challenge's rule allows \chip{1}, an answer is proved, the proof uses an earlier entry, the answer is released \chip{2}, and a later result, held back until then, is taken in \chip{3}.
+
+\textbf{Pending.} We will report which steps worked. The case is arranged so that the loop has something to do: the first records are not enough, the prompt tells the model to use an earlier entry, and the case was drawn from those in which the later result changes the answer. So the run can show that the loop closes, and not how often it does or how often a correction is needed. The later result is a replay that the model may already know, so this is no prediction. Organum's tool, which carries the entries of these tests, stores a whole table as one record, so here one wrong row flags every answer from that table.
+
+\subsection{When we can say that a solution exists}\label{sec:exists}
+Part 2 does not fail because a score is low. But before we can say ``here is a solution that works'', some things must have happened \lm{D}{InPractice}:
+\begin{itemize}
+\item at least one of the 30 answers is right to its sources, and the AI solved at least one challenge without earlier entries;
+\item each of the four other kinds of data led to at least one right answer (a rule changed after the lock can decide this);
+\item the full run closed without repair by hand;
+\item the methods are simple, and Organum's tool carried the entries.
+\end{itemize}
+We fixed this list before any of these tests ran. It is a low bar on purpose, and the scores say how far beyond it we are. If something on it does not happen, we will say which part is still missing. The list does not ask that a correction took place \lm{P}{loop\_without\_correction}, although the claim speaks of corrections, so we will report that beside it \lm{D}{CorrectionExercised}.
+
+\textbf{What we can say today.} Part 1 is proved, for the design. The list above is not yet met: for Part 2 we have parts of a solution. A simple program reads a registry with errors that can be found and corrected, and images can be records \chip{1}. After a correction, the decisions that name it can be listed and settled \chip{3}. Whether an AI answers certified challenges, on five kinds of data, and whether the loop closes, is pending \chip{2}.

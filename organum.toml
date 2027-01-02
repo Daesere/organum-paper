@@ -1,0 +1,200 @@
+# The paper's claims, in the order: main claim, loop, tests, back up to numbers, out to implications.
+# Agreed by Thomas on 2026-12-25. Nothing is frozen. The statements are in PaperClaims.lean.
+
+name = "Lewis2026"
+submitter = "Daesere"
+lean = ["Lewis2026", "Results", "PaperClaims"]
+
+# 1. Main claim, in two parts
+
+[[claims]]
+name = "MainClaim"
+role = "main"
+leaves_out = "how a question becomes a certified challenge (side claim); many contributors at once; people and organisations as the reasoner in a test (part 1 covers them, no test does); a library that grows for years; whether shared work gets faster, more reliable or better aligned"
+
+[[claims]]
+name = "Loop.ByConstruction"
+supports = "MainClaim"
+leaves_out = "that an answer will be found (part1_promises_no_answer); that the records are right (part1_trusts_the_records)"
+test = "none needed: proved for every loop by Loop.part1"
+
+[[claims]]
+name = "OrganisationInside"
+supports = "MainClaim"
+leaves_out = "what members do outside the gate; proofs about private work"
+test = "none needed: proved by organisation_inside"
+
+[[claims]]
+name = "AnyKind"
+role = "side"
+because = "part 1 holds for records of any type; the main claim speaks only of the kinds we test"
+leaves_out = "how well a kind of data can be read (LevelItems) or used (EachKindAnswers)"
+test = "none needed: proved by any_kind"
+
+[[claims]]
+name = "InPractice"
+supports = "MainClaim"
+because = "Loop.main_on_tested carries it to the world for the tested tasks if two assumptions hold: only the released answer is carried out, and the sources are right about the world. That other tasks, fields and people behave alike is an argument."
+
+# 2. What part 2 needs
+
+[[claims]]
+name = "Simple"
+supports = "InPractice"
+test = "the facts of each method, recorded when it runs; the limits are fixed before the new tests"
+
+[[claims]]
+name = "ToolCarriesTests"
+supports = "InPractice"
+test = "the entries of tests 3 and 4, and how many were recorded and checked with the tool"
+
+[[claims]]
+name = "TestsSupportMain"
+supports = "InPractice"
+leaves_out = "other fields; better techniques; video and hard images; real actions (a later result is replayed); removing any part except the shared library"
+
+[[claims]]
+name = "EachKindAnswers"
+supports = "InPractice"
+leaves_out = "video, handwriting and any kind not tested; translating a paper's claim into Lean, which is another task; how often it works, since each kind has 4 challenges"
+sample = "FitsKinds"
+test = "test 1d: planets, text of papers, blood images and sounds, about 100 items each, then 4 challenges each"
+
+# 3. The tests
+
+[[claims]]
+name = "SomeAnswerRight"
+supports = "TestsSupportMain"
+sample = "Fits3"
+test = "test 3: each accepted answer is checked again on the records as their sources give them, with a proof either way (Attempt.Backed)"
+
+[[claims]]
+name = "AISolves"
+supports = "TestsSupportMain"
+sample = "Fits3"
+test = "test 3: 30 challenges on clinical trials, tried without earlier entries"
+
+[[claims]]
+name = "LoopCompletes"
+supports = "TestsSupportMain"
+test = "test 4: one full run from a certified challenge, with a later result held back by a separate program"
+
+# Levels: any result satisfies them
+
+[[claims]]
+name = "Level1a"
+supports = "InPractice"
+because = "shows how good the records are; it does not bound the errors in answers (table_rate_says_little_about_answers)"
+sample = "Fits1a"
+test = "test 1a: every record that tests 3 and 4 use, compared with its source by a person"
+reports = true
+
+[[claims]]
+name = "Level1b"
+supports = "InPractice"
+because = "shows how often an AI's translation of a paper's claim into Lean passes two judges, which is not the same as being right, and says nothing about text or tables as data"
+test = "test 1b: Fig. 1(a), done before this claim was written; Fig. 1(b), done and still sealed. Fixed in advance by benchmarks/frozen.json for 1(a)"
+reports = true
+
+[[claims]]
+name = "LevelItems"
+supports = "InPractice"
+because = "shows how good each other route into the records is"
+test = "tests 1c (digits, done before this claim was written), 1d (planets, text and tables in papers, blood images, sounds) and 1e (a person)"
+reports = true
+
+[[claims]]
+name = "Levels3"
+supports = "InPractice"
+because = "says how much was solved, where AISolves only says that something was"
+sample = "Fits3"
+test = "test 3"
+reports = true
+
+[[claims]]
+name = "LevelCorrection"
+supports = "InPractice"
+because = "shows how many answers one corrected record reached"
+test = "the T-DM1 correction, done before this claim was written"
+reports = true
+
+# 4. Side claim
+
+[[claims]]
+name = "SomeRequirementHolds"
+role = "side"
+because = "Loop.side_claim_extends_main proves that a matching requirement carries the main claim to what people want, if the request asks for what they really want (assumed)"
+leaves_out = "a rate: about 15 requests only give a first look"
+sample = "Fits2"
+test = "test 2: about 15 outside requests, attacked by an adversary, each judged by its own author"
+
+[[claims]]
+name = "Levels2"
+role = "side"
+sample = "Fits2"
+test = "test 2"
+reports = true
+
+[[claims]]
+name = "EntriesHelp"
+role = "side"
+because = "the main claim says that people and AI can build on each other's entries, and the full run must reuse one; this says that it pays off"
+leaves_out = "small effects; challenges not chosen so that entries can matter"
+sample = "Fits3"
+test = "test 3: the same 30 challenges, tried with and without earlier entries written by someone else"
+
+[[claims]]
+name = "EntriesCheaper"
+role = "side"
+because = "a second look at whether entries help, for when most challenges are solved both ways"
+sample = "Fits3"
+test = "test 3: cost of the challenges solved both ways"
+
+# 5. What follows from part 1
+
+[[claims]]
+name = "OnlyProvedActs"
+role = "side"
+because = "part 1, applied at every step to an agent with no way around the gate"
+leaves_out = "that a real system has no way around the gate (OnlyThroughGate); that the requirement asks for the right thing; harm from doing nothing"
+test = "none needed: proved for every agent by only_proved_acts"
+
+[[claims]]
+name = "RewardNeedsProof"
+role = "side"
+because = "the reward is given only for what the gate lets out"
+leaves_out = "that training on it helps (TrainingHelps); that the requirement asks for the right thing (reward_can_miss_the_point); holes in the gate's code"
+test = "none needed: proved by reward_needs_proof"
+
+[[claims]]
+name = "TrainingHelps"
+role = "side"
+because = "a first look at whether the reward is useful; it does not count for part 2, since simple methods exclude training"
+sample = "FitsTraining"
+test = "a small training run, still being designed"
+
+# 6. Implications, for future work: no planned test supports them
+
+[[claims]]
+name = "FasterResearch"
+role = "future"
+words = "Research could build on shared entries faster."
+because = "needs many contributors over time, reusing each other's entries"
+
+[[claims]]
+name = "TeamsWithOrganum"
+role = "future"
+words = "Teams that share work through Organum might get further, with fewer errors, than teams without it."
+because = "needs a working shared library and real teams, some with Organum and some without"
+
+[[claims]]
+name = "OtherFields"
+role = "future"
+words = "It would work in other fields."
+because = "needs the same tests in another field"
+
+[[claims]]
+name = "EasyToImprove"
+role = "future"
+words = "Better techniques would raise these numbers without much difficulty."
+because = "needs the same test with a better technique or model; StrongerSolvesMore would be a first one and is not in the plan"

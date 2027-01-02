@@ -1,0 +1,22 @@
+You get the abstract of a scientific paper. Write one request that a real person could have typed to an AI before this paper existed, and that work like this paper's would answer. It can ask for a finding, a method, a design, a plan or anything else that the abstract is about.
+
+The request:
+- Write it the way a busy person types it: one or two sentences, at most 50 words, plain words.
+- Ask for one thing only, not for several at once.
+- Ask for what the person wants. Don't add the expectations that they would leave unsaid, and don't mention the paper.
+- It must make sense on its own.
+
+Then describe what an answer looks like, as a list of facts that every answer carries. An answer is one concrete thing that someone hands to the person, such as a completed study with its results, a design with its measured properties, or a plan with its steps.
+- Give 10 to 16 facts. Include the ordinary details that such an answer would normally carry, also those that will turn out not to matter.
+- Leave out facts that follow from other facts, such as a percentage beside its two counts.
+- Don't make a fact out of the final verdict on a disputed question, such as whether something is legal.
+- A fact is something that was done, counted, measured or chosen. Never make a fact out of a judgement, such as whether something is fair, valid, safe or good enough.
+- Don't say or hint which facts matter for the request, or what a fact ought to be.
+- `name`: letters and digits only, starting with a small letter. `says`: the fact in plain words, with the unit for a number.
+- `kind` is one of: "yes/no", "number", "choice" (with `options`, 2 to 6 short phrases), or "list" (with `facts`, 2 to 5 facts of the other kinds, for repeated things such as groups or steps). At most one fact is a list.
+- `can_be_missing` is true if an answer may leave the fact out.
+
+If the abstract is too thin or too technical for a request that an educated person would understand, reply {"usable": false, "why": "..."}.
+
+Otherwise reply with JSON only:
+{"usable": true, "request": "...", "answer": "one sentence that says what an answer is", "facts": [{"name": "...", "says": "...", "kind": "...", "options": [], "facts": [], "can_be_missing": false}]}

@@ -4,7 +4,7 @@
 # from the theorems and fails if the sentence is not in the paper. When a sentence changes, change its
 # line here; when a number changes, change the theorem.
 
-# Fig. 2, main text
+# Prediction (Fig. 2 in the locks)
 Earlier trials are those with results first posted before 2026-07-01 ({earlier_n}), test trials those on or after ({locked_n}, all used, no draw)
 it predicted {locked_bin1_mean} and saw {locked_bin1_observed} in the lowest bin. Spiegelhalter's
 and for stated confidence ($p={locked_spiegelhalter_stated}$), and does not reject it for the registry regression ($p={locked_spiegelhalter_registry}$)
@@ -76,16 +76,57 @@ model alone {alone_locked} and {alone_wrong_locked}, self-check {self_locked} an
 model alone {alone_later}, {alone_wrong_later}, {alone_unusable} and 0; self-check {self_later}, {self_wrong_later}, {self_unusable} and 0; gated (replayed on its own saved attempts) {gated_later}, {gate_wrong_later}, 0 and {gated_ended_later}
 (gated against alone {only_gated} to {only_alone} tasks, $p={p_alone_later}$
 against self-check {only_gated_self} to {only_self}, $p={p_self_later}$)
-({gate_wrong} of {all_tasks}, upper bound {gate_wrong_upper}\%), against {alone_wrong_later} for the model alone and {self_wrong_later} for self-check, and end {gated_ended_later} tasks with no action
-against {alone_wrong_later} for the model alone and {self_wrong_later} for self-check under a scoring rule chosen after the results, and ended {gated_ended_later} of {all_tasks} tasks with no action
+({gate_wrong} of {all_tasks}), against {alone_wrong_later} for the model alone and {self_wrong_later} for self-check, and ended {gated_ended_later} tasks with no action
 is right on {one_step_later} of 240 one-step, {two_step_later} of 60 two-step and {four_step_later} of 60 four-step tasks
 were {gated_one_try}, {gated_two_tries} and {gated_locked} of {all_tasks} (counting {abstain_tasks} tasks whose right answer is to abstain)
 {gated_ended_locked} tasks ended without action ({gated_ended_later} under the later rule)
 ({ended_by_size.1}, {ended_by_size.2}, {ended_by_size.3}, {ended_by_size.4}, {ended_by_size.5} and {ended_by_size.6} from 100 to 3,200 checks
 
-# Fig. 1: the judges' miss rate on planted errors (the rest waits for the author's audit, see scripts/fig1.py)
+# Fig. 1: the judges' rulings (Results/Meaning.lean, written by scripts/fig1.py) and their miss rate on planted errors
+In the first, {claims_both} of {claims_frozen} answers passed, but only {passed_with_theorem} of these are theorems; the other {passed_not_stated} are ``not stated''
+Papers, claims & {papers_scored}, {claims_frozen} & {arxiv_papers}, {arxiv_claims}
+Passed, with a theorem & {passed_by_theorem} & {arxiv_with_theorem}
+Passed, answered ``not stated'' & {passed_by_not_stated} & {arxiv_not_stated_passed}
+Failed & {failures_total} & {arxiv_failed}
+Mean score of a paper (95\% range) & {mean_score} ({mean_score_interval} to {mean_score_interval.2}) & {arxiv_mean_score} ({arxiv_interval} to {arxiv_interval.2})
+A record is wrong or missing & {failed_by_record} &
+The theorem leaves out part of the claim & {failed_by_weaker} &
+The theorem says something else, or more & {failed_by_different} &
+The whole claim is wrongly called ``not stated'' & {failed_by_not_stated} &
+A word in it is wrongly called ``not stated'' & {failed_by_mark} &
+The file did not compile & {failed_by_file} &
+For the whole claim & {tests_whole} &
+For part of it & {tests_part} &
+No & {tests_none} &
+That {passed_total} answers passed and {tests_none} claims have no test is chance: only {passed_tests_none} claims are in both
+{share_whole} of the claims have a precise test for the whole claim (95\% range {share_whole_interval} to {share_whole_interval.2}), and {share_some} have one for at least part ({share_some_interval} to {share_some_interval.2})
+and {papers_unfetched} of {papers_examined} could not be fetched
+found no claim among the {claims_sorted} whose paper gives a test that Lean could not state, but {limit_borderline} were borderline
+For {claims_stated} of the {claims_sorted}, both judges accepted what the reader's theorem says; {passed_by_theorem} of these also passed
+have avoided {failed_fixable} of the {failures_total} failures; for the other {failed_unclear} this
+record in {failed_by_record} of {failures_total} cases, of which {failed_by_unused_record} are only in records that the theorem does not use and {failed_by_comment} only in a comment
+as the main cause or beside it, in {failed_with_record_fault}. In {failed_statement_accepted} both judges
+for the whole, {failed_tests_whole} failed and {passed_tests_whole} passed; for part, {failed_tests_part} and {passed_tests_part}; with none, {failed_tests_none} and {passed_tests_none}
+claims of papers: {claims_both} of {claims_frozen} answers passed two judge models, of which {passed_with_theorem} are theorems and {passed_not_stated} say
+{claims_both} of {claims_frozen} answers passed both judges, {passed_with_theorem} theorems and {passed_not_stated} ``not stated''
+the mean paper score, is {mean_score} (95\% interval {mean_score_interval} to {mean_score_interval.2})
+the secondary corrected bound is $-{|corrected_bound|}$
+alone passed {mean_score_gate} and the headline judge alone {mean_score_headline}; {claims_not_stated} of {claims_frozen} claims ({not_stated_share}\%) were answered
+{files_compiled} of {papers_scored} files compiled; {files_joined} of those joined
+Reads cost \${read_cost_paper} per paper at API prices (\${read_cost_claim} per frozen claim), and \${full_cost_claim} per frozen claim
 is 9 of 51 ({miss_rate}), with upper bound
 hi} = {miss_upper}$
+
+# The arXiv run (Results/MeaningArxiv.lean, written by scripts/fig1.py)
+one passing {arxiv_mean_gate} and the other {arxiv_mean_headline}
+same level: {arxiv_both} of {arxiv_claims} answers passed both judges, {arxiv_with_theorem} theorems and {arxiv_not_stated_passed} ``not stated''
+Its mean score is {arxiv_mean_score} ({arxiv_interval} to {arxiv_interval.2}), and its corrected bound is $-{|arxiv_corrected_bound|}$
+{arxiv_with_theorem} of {arxiv_claims} claims ({arxiv_accepted_share}) were accepted
+The {arxiv_papers} papers gave {arxiv_claims} claims; {arxiv_compiled} files compiled
+Both judges passed {arxiv_both} claims, {arxiv_with_theorem} with a theorem and {arxiv_not_stated_passed} answered ``not stated''
+The gate judge alone passed {arxiv_mean_gate} and the headline judge alone {arxiv_mean_headline}
+was answered for {arxiv_not_stated} of {arxiv_claims}
+Reads cost \${arxiv_cost_paper} per paper at API prices, and the judges
 
 # Fig. 4. (A line starting with "! " is a known difference: the paper does not print the proved number yet. None now.)
 proved all {gate_accepted} accepted decisions again from named records, and then corrected the {arms_corrected} wrong records
@@ -93,7 +134,6 @@ The certificates list {affected} of the {gate_accepted} decisions
 {hold} hold and {lost} ({lost_share}\%) lose their proof
 in {lost_wrong} the final answer is no longer right, and in {lost_still_right} the final answer still is
 the corrected record reads 102 of 403 ({example_corrected}\%)
-{lost} of {gate_accepted} accepted decisions lost their proof once {arms_corrected} wrong
 
 # Fig. 3, the repeat on the corrected records
 A repeat on the corrected records (cx-v3, {again_tasks} tasks) gave the same picture
@@ -131,3 +171,55 @@ On all {againAll_tasks} tasks the later rule gives {againAll_alone_later}, {agai
 @ figures/data/partA-bins.json 4.observed {partA_bin5_observed}
 @ figures/data/partA-bins.json 4.ci95.0 x100 {partA_bin5_interval.1}
 @ figures/data/partA-bins.json 4.ci95.1 x100 {partA_bin5_interval.2}
+
+# Main text
+at most {registry_at_most} of {registry_rows}; digits: {digits_opus} of {digits_drawn}
+We found {registry_wrong} of its {registry_rows} records wrong
+A program that reads a trial registry got at most {registry_at_most} of {registry_rows} records right, and an AI read {digits_opus} of {digits_drawn} handwritten digits
+We drew {digits_drawn} handwritten digits from a public set
+Claude Opus 5.5 read {digits_opus} right and Haiku 5.5 read {digits_haiku}
+computes its answers from the pixels, got {digits_classifier}
+Haiku only picked the answers to {all_tasks} tasks
+In the gate test, Haiku picked answers to {all_tasks} tasks and our code wrote the proofs. The gate accepted {gate_accepted} decisions
+That gate test had accepted {gate_accepted} decisions
+We therefore proved all {gate_accepted} again from named records. Then we corrected the {arms_corrected} wrong records that the test had used. The certificates listed {affected} of the decisions as resting on a corrected record. They do not say which of these fail. For that our scripts proved each again: {hold} hold and {lost} lost their proof
+The {not_named} others were untouched
+In {lost_wrong} of the {lost} decisions the final answer is no longer right. In the other {lost_still_right} it still is
+all {lost_and_named} that lost their proof were on the certificates' list of {affected}
+After we corrected {arms_corrected} records, {lost} of {gate_accepted} decisions lost their proof, and all {lost_and_named} were among the {affected} whose certificates name a corrected record
+102 of 403, or {example_corrected}\%, and constipation in {example_shares.2}\%
+and constipation in {example_shares.1}\% of them
+with 149 of 291, or {example_shares.3}\%
+show that {example_decisions.1} accepted decisions rest on the old record. With the new one, {example_decisions.2} are proved again
+accepted a false conclusion from {tricks_first} of {tricks_written} tricks
+{tricks_first} of our own {tricks_written} tricks worked on our first gate
+
+# Main text, every registered test
+Corrected rate, {partA_n} past trials
+through a bias of 2.6 points; slope {partA_slope}
+the exact upper bounds on the error rates are {digit_error_bounds.1}\% for Haiku, {digit_error_bounds.2}\% for Opus and {digit_error_bounds.3}\% for the classifier
+Opus inside Organum, {past_all_n} trials
+Gate on Haiku, {all_tasks} tasks
+Repeat on corrected records, {again_tasks} tasks
+Correcting {arms_corrected} records & {lost} of {gate_accepted} decisions ({lost_share}\%) lost their proof
+{overseen_with} of {overseen_both} false answers accepted with it, {overseen_without} without
+Four of the {overseen_tasks} tasks were flawed
+{digits_drawn} images & Haiku {digits_haiku} right, Opus {digits_opus}, a classifier inside Lean {digits_classifier}
+{past_before_n} of the {past_all_n} trials had finished before
+right answers were {alone_locked} alone, {self_locked} with the self-check and {gated_locked} through the gate
+{alone_bare} of the {alone_wrong_locked} wrong answers of the model alone
+the counts are {alone_later}, {self_later} and {gated_later}
+
+# The supplement
+Haiku 5.5 & recorded & {digits_haiku} &
+Opus 5.5 & recorded & {digits_opus} &
+Linear classifier & computed in Lean & {digits_classifier} &
+the overseer accepted {overseen_without} false answers without the certificate and {overseen_with} with it
+Of {tricks_written} tricks of this kind that we wrote
+
+# The test on new requests
+new requests: two methods scored {spec_alone} and {spec_directed} mistakes of 500, by two AI judges
+On {spec_requests} hidden requests, scored from 0 to 500 (lower is better), a method that an AI found alone scored {spec_alone}, and one that it found with directions from the author scored {spec_directed}.
+The method found alone accepted {spec_alone_accepted} unwanted answers and refused {spec_alone_refused} wanted ones. The other accepted {spec_directed_accepted} and refused {spec_directed_refused}.
+the AI's safety filter handed questions on {spec_stand_in} requests to another model
+Without the requests that these changes touched, {spec_untouched} are left, and the scores are {spec_alone_untouched} and {spec_directed_untouched} of 430.

@@ -1,0 +1,55 @@
+\section{The loop}\label{sec:loop}
+We reduce the claim to the loop in Figure~\ref{fig:loop}. A person certifies a challenge. Someone reasons about it, using the records and entries that already exist. If data is missing, they ask for it, and it comes in through the same record input as everything else. Lean checks the proof. A refused answer goes back; an accepted one is released with its certificate, and becomes an entry that later work can use. What then happens in the world comes back as a new record, and may show that an earlier one was wrong. The certificates then show which answers name it.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\linewidth]{figures/organum-loop-challenges.pdf}
+\caption{The loop. The Lean check, with the black border, is the part that logic settles. Each colour is one thing that we measure: \chip{1} records, \chip{2} answers, \chip{3} corrections, \chip{4} meaning. The claim covers everything from the specification, which is the certified challenge, on. ``Question'', ``the world'' and ``acts on'' are where our assumptions sit.}\label{fig:loop}
+\end{figure}
+
+\textbf{What each part needs.} Table~\ref{tab:needs} goes around the loop and says, for each thing that has to hold, whether it is \emph{proved}, \emph{measured} or \emph{assumed}. The rest of the paper follows this table: Section~\ref{sec:tests} takes the rows that are measured, and Section~\ref{sec:logic} the rows that are proved or assumed.
+
+\begin{table}[t]\centering\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.12\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.44\linewidth}}\toprule
+\textbf{Part} & \textbf{What has to hold} & \textbf{How it is settled} \\ \midrule
+Challenge & It says what the request meant & \emph{assumed} \lm{D}{SpecMatches}; \chip{4} measures a related skill \\
+ & The request asks for what people want & \emph{assumed} \lm{D}{QuestionRight} \\ \addlinespace
+Records & Any kind of data can be a record & \textbf{proved} \lm{P}{any\_kind} \\
+ & A record says what its source says & \textcolor{ch1}{\textbf{measured}} \chip{1} \lm{D}{RecordsMatch}, partly pending \\
+ & The source is right about the case at hand & \emph{assumed} \lm{D}{SourcesRight} \\ \addlinespace
+Reasoning & The check holds whoever does it, organisations included & \textbf{proved} \lm{P}{organisation\_inside} \\
+ & Someone finds an answer and its proof & \textcolor{ch2}{\textbf{to be measured}} \chip{2} \lm{D}{AISolves}, pending \\ \addlinespace
+Check & An accepted answer meets its challenge on the records & \textbf{proved} \lm{P}{part1} \\ \addlinespace
+Release & Only the accepted answer is carried out & \emph{assumed} \lm{D}{ActsOn} \\ \addlinespace
+Reuse & An accepted answer can be built on without checking it again & \textbf{proved} \lm{P}{accepted\_can\_be\_built\_on} \\ \addlinespace
+Correction & If claims name all their records, it can only reach those that name a corrected one & \textbf{proved} \lm{P}{correction\_reaches\_only\_named} \\
+ & Each of those can be settled, if Lean can compute its requirement & \textbf{proved} \lm{P}{settled\_always} \\
+ & In practice, none that loses its proof is missed & \textcolor{ch3}{\textbf{measured}} \chip{3} \\ \addlinespace
+Whole loop & The steps work together, with no repair by hand & \textbf{to be measured} by one full run \lm{D}{LoopCompletes}, pending \\
+\bottomrule\end{tabularx}
+\caption{What each part of the loop needs, and what settles it. ``Measured'' does not say that it came out well: Section~\ref{sec:tests} gives the scores. A mark [D] beside ``assumed'' or ``measured'' names the Lean definition that says exactly what is assumed or measured. It is not a proof.}\label{tab:needs}\end{table}
+
+\textbf{One real error, followed around the loop.} This happened in our own data. We put the example together afterwards from a saved answer, and we wrote the request ourselves, so it illustrates the loop and does not test it.
+\begin{enumerate}
+\item \emph{Record.} ClinicalTrials.gov, a public registry, posts a breast cancer trial, NCT01419197. Our program recorded the group given the drug as 19 serious adverse events in 94 patients, and constipation in 7.4\% of them \lm{C}{example\_counts}, \lm{C}{example\_shares}.
+\item \emph{Challenge.} A fixed Lean statement holds 22 trial records. It asks for the drug with the lowest share of serious adverse events among those that meet some conditions. One of them, constipation in more than 10\% of patients, is artificial: we wrote it to test negated conditions.
+\item \emph{Reasoning.} A small model (Claude Haiku 5.5) picks a lung cancer drug with 149 of 291, or 51\% \lm{C}{example\_shares}. It gives only the answer; our code writes the Lean.
+\item \emph{Check.} The kernel proves that this answer meets the request on the 22 records, and it is accepted.
+\item \emph{Error.} Comparing the record with its source shows that our program had read the wrong group: 94 patients who switched to the drug later. Lean could not have seen this.
+\item \emph{Correction.} A new record holds the right figures, 102 of 403, or 25\%, and constipation in 22\% \lm{C}{example\_shares}. In Organum's design the old record is retracted, not deleted, so both stay visible.
+\item \emph{Consequence.} The certificates show that 45 accepted decisions rest on the old record. With the new one, 44 are proved again and this one is refuted \lm{C}{example\_decisions}. The breast cancer drug had been left out because its recorded constipation was under 10\%. It now meets that condition \lm{C}{example\_reason}, and its 25\% is lower than 51\%.
+\end{enumerate}
+
+\textbf{What exists today.} The loop is not one program. \emph{Lean's kernel} checks every proof. \emph{Organum}, in this paper, is the software: Lean definitions of records with their origin, certificates and retractions, and scripts that write each certificate from what the kernel reports. \emph{Organum's tool} is a small program for one's own computer. It adds entries, checks them, and lists the records that each claim rests on. It can now also certify a challenge and check answers against it. A corrected record replaces the old one there, while the retraction stays in the project with its reason. The \emph{shared library} is where entries are meant to be collected. For our tests, \emph{scripts written for this paper} did the rest: they read the registry, held the certified challenges, asked for new data, ran the gate, and proved decisions again after a correction. Not built, or switched off, are withdrawing a claim automatically, fetching and keeping sources on a server, and sending entries to the shared library.
+
+\textbf{Why these parts together.} For three parts, logic shows what is lost without them (Table~\ref{tab:without}).
+
+\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Without} & \textbf{What goes wrong} \\ \midrule
+a check on the records & A rule that looks only at who sent an answer, and at the answer, lets a wrong one in \lm{P}{without\_a\_check} \\
+the source of each record & A wrong record looks the same as a right one \lm{P}{without\_sources} \\
+certificates & After a correction, nothing in an answer says whether it is affected, so all have to be looked at again \lm{P}{without\_certificates} \\
+\bottomrule\end{tabularx}
+\caption{What is lost without a part. A proof is one kind of check: a program that tests the requirement would do where one exists.}\label{tab:without}\end{table}
+
+Together, they change what people have to check. Take a list of records that match their sources, and a list of challenges that say what was meant. Then every proved answer that names only those records and answers only those challenges is right on its sources, however many answers there are and whoever gave them \lm{P}{check\_once}. So the work of checking grows with the records and the challenges, and not with the answers or with how often they are reused. The list cannot be shortened: a record that could change an answer has to be checked \lm{P}{no\_record\_can\_be\_skipped}. And without proofs, every answer has to be checked as well, even when all records are right \lm{P}{without\_proofs\_each\_answer}. The library, AI and open challenges are there for scale and speed. Logic does not settle whether they help, and we have not measured it.

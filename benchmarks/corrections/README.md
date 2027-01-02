@@ -22,6 +22,9 @@ proofs were valid for the records as written. Checking the records against their
   earlier step it was proved from is not. (Corrected 23 Dec 2026: this said 65 and 53. In `cx-1600-R-08`, two records
   tie for tenth place after the correction and `summary.py` counted that as wrong. Neither is shown to work, so the
   saved answer, that none qualifies, is right whichever is kept. The Lean proof of these counts found it.)
+- **A rule these counts use:** in a ranking, the Lean words `lowSae` and `lowExcessSae` count an unknown share as 0. After the correction, two
+  records have an unknown share. Leaving such records out of the rankings instead would give 112 and 62 in place of 118 and 64
+  (added 25 Dec 2026, a check made afterwards; `adversary_read.py`).
 - For each of the 118, the kernel also proves that the failing step is false on the corrected records.
 - One record at a time, a correction touches 51 decisions on average and 9% of those lose their proof.
   20 of the 58 corrections change nothing. The largest one takes down 16 decisions.

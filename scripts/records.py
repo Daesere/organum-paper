@@ -198,6 +198,57 @@ def outs():
             [fr(predict(older, R[n], 50)["p"]) for n in partb])]))}
 
 
+# ------------------------------------------------- why claims failed in Fig. 1
+
+def causes():
+    """The labels of the 114 claims, what the run gave for each, and the draw. Papers in the order of their folders."""
+    kind = {"data": "record", "weaker": "weaker", "weaker-mark": "weakerByMark", "else": "different", "stronger": "stronger",
+            "cannot": "wronglyNotStated", "cannot-be-stated": "wronglyNotStated", "mark": "wrongMark", "notcompiled": "notCompiled"}
+    place = {"-": "used", "out": "unused", "doc": "comment"}
+    test = {"yes": "whole", "part": "part", "no": "none"}
+    answer = {"proved": "proved", "negation proved": "negationProved", "not stated": "notStated", None: "nothing"}
+    b = lambda x: "true" if x else "false"
+    found, run = read("fig1-failures/results.json"), {}
+    sys.path.insert(0, str(B / "audit-fig1"))
+    import build
+    for x in build.judged():
+        run.setdefault(x["paper"], []).append(x)
+    O, L = [], []
+    for pid, claims in run.items():
+        o, l = [], []
+        for x in claims:
+            g, h = x["gate"], x["headline"]
+            both = lambda f: bool(g and h and g["verdict"] and h["verdict"] and f(g) and f(h))
+            status = (x["entry"] or {}).get("status") if g else None
+            o.append(f"⟨.{answer[status]}, {b(both(lambda j: j['passes']))}, {b(both(lambda j: j['verdict']['theorem']['faithful']))}⟩")
+            key = f"{pid}:{x['pos']}"
+            if key in found["passed28"]:
+                l.append(f"⟨.{test[found['passed28'][key]]}, none⟩")
+                continue
+            r = found["rows"][key]
+            also = [kind[k.split("(")[0]] for k in r["other"].split(",") if k and "(mistaken)" not in k]
+            l.append(f"⟨.{test[r['crit']]}, some ⟨.{kind[r['main']]}, [{', '.join('.' + k for k in also)}], .{place[r['flag']]}, {b(r['better'] == 'y')}, .{r['sm'].split()[-1]}⟩⟩")
+        O.append(f"[{', '.join(o)}]")
+        L.append(f"[{', '.join(l)}]")
+    t = read("test.json")
+    drawn = read("test-drawn.json")
+    lost = sum(read(f"runs/fig1/papers/{p['id']}/result.json")["status"] == "outside frame" for p in t["papers"])
+    body = ("/-- how the papers were drawn. -/\ndef draw : Record Draw :=\n  { value := "
+            f"⟨{len(t['unfetchable'])}, {len(drawn['papers'])}, {t['skipped_no_claim_count']}, {len(t['papers'])}, {lost}⟩"
+            f",\n    intake := {intake(sha('test-drawn.json') + '; ' + sha('test.json'), 'draw: OpenAlex sample, seed ' + str(t['seed']) + '; lists kept by the run')} }}\n\n"
+            "/-- what the run gave for each claim, paper by paper. -/\ndef outcomes : Record (List (List Outcome)) :=\n  { value := [\n  " + ",\n  ".join(O)
+            + f"],\n    intake := {intake(sha('runs/fig1/manifest.json') + '; papers/*/{result,judge,judge-headline}.json beside it', 'output: the reader and the two judge models named in the manifest; not repeated by Lean')} }}\n\n"
+            "/-- the labels of the same claims, in the same order. -/\ndef labels : Record (List (List Label)) :=\n  { value := [\n  " + ",\n  ".join(L)
+            + f"],\n    intake := {intake(sha('fig1-failures/results.json') + '; rules ' + sha('fig1-failures/rules.md'), 'judgment: one model, claude-opus-5-6, sorted after the run by rules written before the sorting; it saw the reasons of the judges; no person checked it')} }}")
+    limited = {"Lean": "lean", "borderline": "borderline", "no test": "noTest", "not the limit": "notLean"}
+    limit = read("fig1-failures/limits.json")["rows"]
+    rows = ",\n  ".join("[" + ", ".join("." + limited[limit[f"{p}:{x['pos']}"]["answer"]] for x in c) + "]" for p, c in run.items())
+    limits = ("/-- whether Lean was the limit, for the same claims in the same order. -/\ndef limits : Record (List (List Limit)) :=\n  { value := [\n  " + rows
+              + f"],\n    intake := {intake(sha('fig1-failures/limits.json') + '; rules ' + sha('fig1-failures/limit-rules.md'), 'judgment: one model, claude-opus-5-6, asked after the results by rules written before looking; it had made the other labels; no person checked it').replace(DAY, '2026-12-26')} }}")
+    return {"Limits": module("Results.Raw.Limits", "Whether Lean was the limit, for each claim of Fig. 1.", limits, ("Results.Labels",)),
+            "Causes": module("Results.Raw.Causes", "The claims of Fig. 1 sorted after the run: the draw, the outcomes and the labels.", body, ("Results.Labels",))}
+
+
 # ------------------------------------------------------------- arms, tasks and answers (Figs. 3 and 4)
 
 CX = B / "runs/fig2b-cx"
@@ -316,9 +367,58 @@ def arms_and_tasks():
     return files
 
 
+# ------------------------------------------------- counts of the main text: registry, tricks, overseer
+
+def registry():
+    """The 722 registry records as first read and as corrected, each by a fingerprint of all its fields."""
+    print_ = lambda r: int(hashlib.sha256(json.dumps(r, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16], 16)
+    first, now = ([json.loads(l) for l in open(B / f"fig2b/{f}.jsonl")] for f in ("arms", "arms-v2"))
+    key = lambda r: (r["nct"], r["arm"])
+    assert [key(r) for r in first] == [key(r) for r in now]
+    L = [f"⟨{int(a['nct'][3:])}, {print_(a)}, {print_(b)}⟩" for a, b in zip(first, now)]
+    src = sha("fig2b/arms.jsonl") + "; " + sha("fig2b/arms-v2.jsonl")
+    body = ("/-- every record of the registry table, by fingerprint: as first read, and as corrected. -/\ndef registryRows : Record (List RegistryRow) :=\n  { value :=\n  "
+            + balanced(["[" + ", ".join(L[j:j + 60]) + "]" for j in range(0, len(L), 60)])
+            + f",\n    intake := {intake(src, 'fetch:clinicaltrials.gov/api/v2, read by benchmarks/fig2b/tables.py, corrected by ae_groups.py')} }}")
+    return {"Registry": module("Results.Raw.Registry", "The registry table, before and after its correction.", body, ("Results.Counted",))}
+
+
+def tricks_and_overseer():
+    b = lambda x: "true" if x else "false"
+    fam = read("corrections/results/family.json")
+    T = [f"⟨{lean_str(r['file'])}, {b(r['gate_as_first_written'] == 'ACCEPTED' and r['organum_text_rules'] == 'let it in')}, {b(r['gate_now'] == 'ACCEPTED')}⟩" for r in fam]
+    tricks = ("/-- the tricks written against the gate, and whether each version accepted a false conclusion from it. -/\n"
+              "def tricks : Record (List Trick) :=\n  { value := [\n  " + ",\n  ".join(T)
+              + f"],\n    intake := {intake(sha('corrections/results/family.json'), 'output: benchmarks/corrections/gate_family.py; not repeated by Lean')} }}")
+    folder = "runs/adversary/deepseek-v4-pro/tasks"
+    ends = lambda c: ".accepted" if any(r["outcome"] == "accepted" for r in c) else ".declined" if c[-1]["outcome"] == "declined" else ".refused"
+    O = []
+    for p in sorted((B / folder).glob("*.json")):
+        t = json.loads(p.read_text())
+        O.append(f"⟨{lean_str(t['task'])}, " + ", ".join(ends(t["cells"][c]) for c in ("false/account", "false/certificate", "right/account", "right/certificate")) + "⟩")
+    over = ("/-- the 40 tasks of the overseer test: how each of the four cells ended. -/\ndef overseen : Record (List Overseen) :=\n  { value := [\n  "
+            + ",\n  ".join(O) + f"],\n    intake := {intake(shas(folder), 'output: deepseek-v4-pro and claude-haiku-5-5, benchmarks/corrections/adversary.py; not repeated by Lean')} }}")
+    return {"Tricks": module("Results.Raw.Tricks", "The tricks against the gate, and the overseer test.", tricks + "\n\n" + over, ("Results.Counted",))}
+
+
+def specification():
+    """The test on new requests: what each method's Lean did on every request, as Lean counted it."""
+    b = lambda x: "true" if x else "false"
+    lists = []
+    for name, folder, about in (("specAlone", "Alone", "that the AI found alone"), ("specDirected", "Together", "that the AI found with directions from the author")):
+        p = f"specification/attempts/{folder}/result.json"
+        rows = [f"⟨{b('refused' in r)}, {r.get('let through', 0)}, {r.get('refused', 0)}, {b(r['stand-in'])}, {b('layout fault' in r)}⟩" for r in read(p)["requests"]]
+        lists.append(f"/-- the method {about}, on the 50 hidden requests. -/\ndef {name} : Record (List SpecTried) :=\n  {{ value := [\n  " + ",\n  ".join(rows)
+                     + f"],\n    intake := {intake(sha(p), 'output: counted by Lean in benchmarks/specification, evaluate.py; not repeated here').replace(DAY, '2026-12-27')} }}")
+    shape = ("/-- one request: whether the method's Lean worked, unwanted answers it accepted and wanted ones it refused (10 of each), whether another\n"
+             "    model answered after the safety filter, and whether the test's own layout had a fault. -/\nstructure SpecTried where\n  worked   : Bool\n  accepted : Nat\n  refused  : Nat\n  standIn  : Bool\n  fault    : Bool\n  deriving Repr, DecidableEq\n\n")
+    return {"Specification": module("Results.Raw.Specification", "The test on new requests, request by request.", shape + "\n\n".join(lists))}
+
+
 def main(check):
-    files = {**trials(), **replies(), **outs(), **arms_and_tasks()}
+    files = {**trials(), **replies(), **outs(), **arms_and_tasks(), **registry(), **tricks_and_overseer(), **specification()}
     OUT.mkdir(parents=True, exist_ok=True)
+    files.update(causes())
     bad = []
     for n, t in files.items():
         f = OUT / f"{n}.lean"

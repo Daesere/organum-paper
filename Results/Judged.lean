@@ -5,8 +5,7 @@ import Results.Stats
 
 What the judged reads of Fig. 1 are scored by: a paper's score, the interval of the mean
 score, the exact upper bound of the judges' miss rate and the corrected bound. The
-verdicts themselves are not here; scripts/fig1.py adds them once the author's blind
-audit is done.
+verdicts are in Results/Raw/Judged.lean, written by scripts/fig1.py.
 -/
 
 namespace Organum.Results

@@ -1,0 +1,31 @@
+\section{The claim}\label{sec:claim}
+\emph{Lean} is a language for proofs: a small trusted program, its \emph{kernel}, accepts a theorem only if every step of the proof is right. A \emph{record} is a piece of data written in Lean together with where it came from. A \emph{challenge} is a requirement about records, also written in Lean. It is \emph{certified} when the person who asked for it has read the Lean and says that it states what they want. A \emph{gate} is a program that releases an answer only together with a proof, checked by the kernel, that the answer meets the challenge. We call a released answer \emph{accepted}. It comes with a \emph{certificate}, a list of the records and axioms that its proof uses. A trace is only as fine as this list: a figure typed into a proof is not on it, and if a whole table is one record, it names the table and not the row. An \emph{entry} is anything added for others to use: a definition, a record or a proved claim. Table~\ref{tab:small} shows one of each.
+
+\begin{table}[h]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}X}\toprule
+\textbf{Word} & \textbf{Example} \\ \midrule
+Record & ``In trial NCT01419197, 102 of the 403 patients given a breast cancer drug had a serious adverse event'', with where it was fetched and a fingerprint of the source file \lm{D}{smallBreast} \\
+Challenge & ``Name a recorded group of at least 100 patients in which fewer than 30 in 100 had a serious adverse event'' \lm{D}{SmallChallenge} \\
+Accepted answer & That breast cancer group. Lean checks that 403 is at least 100, and that $102 \times 100 = 10{,}200$ is less than $30 \times 403 = 12{,}090$ \lm{P}{small\_answer} \\
+Certificate & ``This rests on one record, the breast cancer group of NCT01419197, and on no axioms'' \\
+Refused answer & A lung cancer group with 149 of 291. No proof can exist, because 14,900 is not less than 8,730 \lm{P}{small\_answer\_refused} \\
+\bottomrule\end{tabularx}
+\caption{A small example of the words we use, written in Lean. It is an illustration and not a test. The certificate does not say that the source is right, or that 30 in 100 is the right limit to ask for.}\label{tab:small}\end{table}
+
+Our main claim starts from a certified challenge:
+
+\begin{quote}
+Starting from a certified challenge, people, AI and whole organisations can build answers and check them against recorded data, build on each other's entries, and trace what changes when a record is corrected.
+
+We prove that every accepted answer meets its challenge on the records, whoever produced it. We test how far simple methods make this practical, on several kinds of data.
+
+Whether this makes shared work faster, more reliable and better aligned with what people want is an open question. It is why we built Organum, and we hope others will help answer it.
+\end{quote}
+
+The contribution is the design and what is proved about it (Part 1). The practical part (Part 2) shows one simple way to carry it out, as a starting point, with an AI as the only reasoner. So ``can'' means in Part 1 that the design allows it, whoever does the work, and in Part 2 that we show it done. We have not tested an organisation, or people building on each other's entries.
+
+\textbf{Part 1, by construction.} Whatever the gate accepts meets its certified challenge on the recorded data, whether a person, an AI or an organisation produced it, and for any kind of data that can be recorded. This is settled by logic, and we prove it (Section~\ref{sec:logic}). The proof is about any gate of this design. It does not show that the code of our own gate has no mistakes (Section~\ref{sec:stops}).
+
+\textbf{Part 2, in practice.} Here is one solution, made of simple methods, and here are its scores (Section~\ref{sec:tests}). A low score is not a failure. It is where the next person starts. Several results are still closed, so today we show parts of a solution.
+
+Both parts, and the claim behind each test of the loop, are written as Lean statements \lm{D}{MainClaim}, so what a result means is fixed before the result is known. Building on entries and tracing corrections have statements of their own, which are proved \lm{P}{can\_be\_built\_on}, \lm{P}{corrections\_reach\_only\_named}. Each statement that a test could contradict comes with a made-up result under which it holds and one under which it fails.
